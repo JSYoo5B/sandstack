@@ -60,6 +60,8 @@ type InterfaceFixedIP struct {
 	Address  netip.Addr
 }
 
+const fixedIPInvalidOnHost = "The fixed IP associated with port %s is not compatible with the host."
+
 var interfaceStates = []domain.Status{domain.StatusActive, domain.StatusPaused, domain.StatusShutoff}
 
 func (s *Servers) ListInterfaces(projectID, serverID string) ([]ServerInterface, error) {
@@ -205,6 +207,14 @@ func (s *Servers) bindInterfacePort(
 	projectID := caller.ProjectID
 	if spec.PortID != "" {
 		port, failed, err := s.bindServerPort(projectID, spec.PortID, serverID)
+		var incompatible *appnetwork.HostNotCompatibleError
+		if errors.As(err, &incompatible) {
+			return networkdomain.Port{}, interfaceError(ErrInvalidInterfaceRequest, fixedIPInvalidOnHost, spec.PortID)
+		}
+		var unconnected *appnetwork.HostNotConnectedError
+		if errors.As(err, &unconnected) {
+			return networkdomain.Port{}, unconnected
+		}
 		if err != nil {
 			return networkdomain.Port{}, interfaceError(ErrPortInUse, "Port %s is still in use.", spec.PortID)
 		}
@@ -215,7 +225,10 @@ func (s *Servers) bindInterfacePort(
 	}
 	port, err := s.networks.CreateDevicePort(
 		caller, networkID, spec.FixedIP, nil, serverID, networkdomain.DeviceOwnerCompute)
+	var incompatible *appnetwork.HostNotCompatibleError
 	switch {
+	case errors.As(err, &incompatible):
+		return networkdomain.Port{}, interfaceError(ErrInvalidInterfaceRequest, fixedIPInvalidOnHost, incompatible.PortID)
 	case errors.Is(err, networkdomain.ErrPortIPAlreadyAllocated):
 		return networkdomain.Port{}, interfaceError(ErrFixedIPInUse, "Fixed IP %s is already in use.", spec.FixedIP)
 	case errors.Is(err, networkdomain.ErrPortIPExhausted):

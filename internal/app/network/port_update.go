@@ -75,7 +75,12 @@ func (s *Service) updatePort(
 		}) {
 			return domain.Port{}, ErrPortFixedIPUpdateWithoutKeys
 		}
-		network, err := s.narrowToServiceSubnets(s.networks[port.NetworkID], port.DeviceOwner)
+		host := port.Binding.Host
+		if changes.BindingHost != nil {
+			host = *changes.BindingHost
+		}
+		network, _, err := s.candidateSubnetsLocked(
+			s.networks[port.NetworkID], port.DeviceOwner, host, *changes.FixedIPs, true)
 		if err != nil {
 			return domain.Port{}, err
 		}
@@ -155,6 +160,11 @@ func (s *Service) updatePort(
 	}
 	if changes.PortSecurityEnabled != nil {
 		port.PortSecurityDisabled = !*changes.PortSecurityEnabled
+	}
+	if changes.FixedIPs == nil {
+		if err := s.bindPortHostLocked(&port, original.Binding.Host); err != nil {
+			return domain.Port{}, err
+		}
 	}
 	options, optionsChanged, err := updateExtraDHCPOptions(port.ExtraDHCPOptions, changes.ExtraDHCPOptions)
 	if err != nil {

@@ -38,16 +38,46 @@ Subnets on a segment get [host routes to the subnets of the other
 segments][routes] of the same IP version through their own gateway. The routes
 follow subnet creation, deletion, gateway changes, and host route updates.
 
+## Addresses on routed networks
+
+The only host, `sandstack`, is [mapped to every segment with a physical
+network][mapping], as the OVN driver maps a chassis that bridges it. Segments
+without one, such as Geneve segments, are unreachable.
+
+A network with a subnet on a segment [picks the subnets of a port][candidates]
+by the port's `binding:host_id`. Subnet service types still apply.
+
+| Port request | Result |
+| --- | --- |
+| No host and no `fixed_ips` | The port has no address and `ip_allocation` is `deferred`. |
+| `fixed_ips` is `[]` | `ip_allocation` is `none`. |
+| `fixed_ips` without a host | Allocates from one segment; two segments answer `400 FixedIpsSubnetsNotOnSameSegment`. |
+| Host `sandstack` | Allocates from the segments mapped to the host. |
+| Any other host | `409 HostNotConnectedToAnySegment`. |
+
+Setting `binding:host_id` on a deferred port [allocates its
+addresses][binding]. Setting it on a port whose addresses the host cannot reach
+answers `409 HostNotCompatibleWithFixedIps`. `ip_allocation` keeps the value
+given when the port was created and is read only.
+
+Nova [accepts a deferred or unaddressed port][nova] without fixed addresses and
+binds it to the host, which allocates a deferred port's addresses. A server
+whose port cannot work on the host goes to `ERROR`, and an interface attachment
+of such a port answers `400`.
+
 ## Differences
 
-Ports receive fixed addresses the same way as on other networks: SandStack does
-not defer the allocation until a port has a host or pick subnets by the host's
-segment. For that reason the extension list omits `segment`,
-`standard-attr-segment`, `subnet-segmentid-writable`, and
-`segments-peer-subnet-host-routes`.
+Router gateway, router interface, floating IP, and DHCP ports do not choose
+subnets by segment. The extension list omits `segment`,
+`standard-attr-segment`, `subnet-segmentid-writable`,
+`segments-peer-subnet-host-routes`, and `ip_allocation`.
 
 [db]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/db.py
 [ipam]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L361-L408
 [routes]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/plugin.py#L585-L783
 [ml2]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L2676-L2720
 [policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/segment.py
+[mapping]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1656-L1669
+[candidates]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/subnet.py#L348-L525
+[binding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L713-L780
+[nova]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2555-L2574

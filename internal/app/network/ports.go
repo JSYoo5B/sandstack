@@ -126,7 +126,7 @@ func (s *Service) createPortLocked(
 			}
 		}
 	}
-	fixedIPs, err := s.createPortFixedIPs(network, request)
+	fixedIPs, allocation, err := s.createPortFixedIPs(network, request)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -173,6 +173,7 @@ func (s *Service) createPortLocked(
 		AllowedAddressPairs:  pairs,
 		Tags:                 normalizeTags(request.Tags),
 		Binding:              request.Binding,
+		IPAllocation:         allocation,
 	}
 	prepared.SetFixedIPs(fixedIPs)
 	prepared.DeviceOwner = cmp.Or(request.AllocationOwner, request.DeviceOwner)
@@ -192,29 +193,56 @@ func (s *Service) createPortLocked(
 	return s.publishPort(port), nil
 }
 
-func (s *Service) createPortFixedIPs(network domain.Network, request PortCreate) ([]domain.FixedIP, error) {
-	network, err := s.narrowToServiceSubnets(network, cmp.Or(request.AllocationOwner, request.DeviceOwner))
+func (s *Service) createPortFixedIPs(
+	network domain.Network, request PortCreate,
+) ([]domain.FixedIP, string, error) {
+	var requests []FixedIPRequest
+	configured := request.FixedIPs != nil || request.SubnetID != nil || request.Address != nil
+	switch {
+	case request.FixedIPs != nil:
+		requests = *request.FixedIPs
+	case configured:
+		var single FixedIPRequest
+		if request.SubnetID != nil {
+			single.SubnetID = *request.SubnetID
+		}
+		if request.Address != nil {
+			single.Address = *request.Address
+		}
+		requests = []FixedIPRequest{single}
+	}
+	network, deferred, err := s.candidateSubnetsLocked(network,
+		cmp.Or(request.AllocationOwner, request.DeviceOwner), request.Binding.Host, requests, configured)
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	allocation := ""
+	if deferred {
+		allocation = domain.IPAllocationDeferred
 	}
 	if request.FixedIPs != nil {
-		return s.allocatePortFixedIPs(network, "", nil, *request.FixedIPs)
+		if len(*request.FixedIPs) == 0 {
+			allocation = domain.IPAllocationNone
+		}
+		fixedIPs, err := s.allocatePortFixedIPs(network, "", nil, *request.FixedIPs)
+		return fixedIPs, allocation, err
 	}
-	if request.SubnetID == nil && request.Address == nil {
-		return s.automaticPortFixedIPs(network)
+	if !configured {
+		fixedIPs, err := s.automaticPortFixedIPs(network)
+		return fixedIPs, allocation, err
 	}
 	subnet, err := s.selectPortSubnet(network, request.SubnetID, request.Address)
 	if err != nil || subnet.ID == "" {
-		return nil, err
+		return nil, allocation, err
 	}
 	if request.Address == nil && isAutoAddressSubnet(subnet) {
-		return nil, nil
+		return nil, allocation, nil
 	}
 	address, err := selectPortAddress(subnet, request.Address, s.usedSubnetAddresses(subnet.ID, ""))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return []domain.FixedIP{{SubnetID: subnet.ID, Address: address}}, nil
+	return []domain.FixedIP{{SubnetID: subnet.ID, Address: address}}, allocation, nil
 }
 
 // createPort prepares and publishes internal ports with the service write lock held.

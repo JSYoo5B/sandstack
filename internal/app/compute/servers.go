@@ -607,7 +607,9 @@ func (s *Servers) planNetworks(
 		if port.DeviceID != "" {
 			return nil, createError(ErrPortInUse, "Port %s is still in use.", request.PortID)
 		}
-		if !port.FixedIP.IsValid() {
+		unaddressed := port.IPAllocation == networkdomain.IPAllocationDeferred ||
+			port.IPAllocation == networkdomain.IPAllocationNone
+		if !unaddressed && !port.FixedIP.IsValid() {
 			return nil, createError(ErrPortRequiresFixedIP,
 				"Port %s requires a FixedIP in order to be used.", request.PortID)
 		}
@@ -689,7 +691,16 @@ func (s *Servers) allocatePorts(
 		}
 		if planned.portID != "" {
 			_, failed, err := s.bindServerPort(projectID, planned.portID, serverID)
-			if err != nil {
+			var incompatible *appnetwork.HostNotCompatibleError
+			var unconnected *appnetwork.HostNotConnectedError
+			switch {
+			case errors.As(err, &incompatible):
+				rollback()
+				return nil, fmt.Sprintf(fixedIPInvalidOnHost, incompatible.PortID), nil
+			case errors.As(err, &unconnected):
+				rollback()
+				return nil, unconnected.Error(), nil
+			case err != nil:
 				rollback()
 				return nil, "", createError(ErrPortInUse, "Port %s is still in use.", planned.portID)
 			}
@@ -712,6 +723,11 @@ func (s *Servers) allocatePorts(
 		port, err := s.networks.CreateDevicePort(
 			networkCaller(projectID, planned.admin), planned.networkID, planned.address, groups,
 			serverID, networkdomain.DeviceOwnerCompute)
+		var incompatible *appnetwork.HostNotCompatibleError
+		if errors.As(err, &incompatible) {
+			rollback()
+			return nil, fmt.Sprintf(fixedIPInvalidOnHost, incompatible.PortID), nil
+		}
 		if err != nil {
 			rollback()
 			return nil, err.Error(), nil

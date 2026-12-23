@@ -55,6 +55,10 @@ func (s *Service) CreateDevicePort(
 	stored.DeviceID = deviceID
 	stored.DeviceOwner = deviceOwner
 	bindDeviceHost(&stored, deviceOwner)
+	if err := s.bindPortHostLocked(&stored, ""); err != nil {
+		s.deletePort(port.ID)
+		return domain.Port{}, err
+	}
 	s.revise(&stored.StandardAttributes)
 	s.ports[port.ID] = stored
 	return clonePort(stored), nil
@@ -74,7 +78,11 @@ func (s *Service) BindPort(projectID, portID, deviceID, deviceOwner string) (dom
 	}
 	port.DeviceID = deviceID
 	port.DeviceOwner = deviceOwner
+	oldHost := port.Binding.Host
 	bindDeviceHost(&port, deviceOwner)
+	if err := s.bindPortHostLocked(&port, oldHost); err != nil {
+		return domain.Port{}, err
+	}
 	s.revise(&port.StandardAttributes)
 	s.ports[portID] = port
 	s.replugTrunk(portID)

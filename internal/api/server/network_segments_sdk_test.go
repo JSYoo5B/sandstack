@@ -4,8 +4,11 @@ import (
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/portsbinding"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/provider"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/segments"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/ports"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/subnets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -65,4 +68,36 @@ func TestGophercloudAssociatesSubnetsWithSegments(t *testing.T) {
 	assert.Equal(t, listed[0].ID, created.SegmentID)
 	require.Len(t, found, 1)
 	assert.Equal(t, created.ID, found[0].ID)
+}
+
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/ports/requests.go
+func TestGophercloudBindsDeferredPorts(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+	network, err := networks.Create(ctx, client, provider.CreateOptsExt{
+		CreateOptsBuilder: networks.CreateOpts{},
+		Segments:          []provider.Segment{{NetworkType: "vlan", PhysicalNetwork: "public", SegmentationID: 11}},
+	}).Extract()
+	require.NoError(t, err)
+	pages, err := segments.List(client, segments.ListOpts{NetworkID: network.ID}).AllPages(ctx)
+	require.NoError(t, err)
+	listed, err := segments.ExtractSegments(pages)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	_, err = subnets.Create(ctx, client, subnets.CreateOpts{
+		NetworkID: network.ID, IPVersion: gophercloud.IPv4, CIDR: "10.6.0.0/24", SegmentID: listed[0].ID,
+	}).Extract()
+	require.NoError(t, err)
+	created, err := ports.Create(ctx, client, ports.CreateOpts{NetworkID: network.ID}).Extract()
+	require.NoError(t, err)
+
+	host := "sandstack"
+	updated, err := ports.Update(ctx, client, created.ID, portsbinding.UpdateOptsExt{
+		UpdateOptsBuilder: ports.UpdateOpts{}, HostID: &host,
+	}).Extract()
+	require.NoError(t, err)
+
+	assert.Empty(t, created.FixedIPs)
+	assert.Len(t, updated.FixedIPs, 1)
 }

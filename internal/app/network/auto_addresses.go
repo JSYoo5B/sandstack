@@ -49,7 +49,7 @@ func (s *Service) automaticAddresses(port domain.Port) (map[string]netip.Addr, e
 	if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
 		return addresses, nil
 	}
-	network, err := s.narrowToServiceSubnets(s.networks[port.NetworkID], port.DeviceOwner)
+	network, err := s.portSubnetsLocked(port)
 	if err != nil {
 		return addresses, nil
 	}
@@ -97,7 +97,7 @@ func (s *Service) addSubnetAutoAddressesLocked(subnet domain.Subnet) {
 		if port.NetworkID != subnet.NetworkID || port.DeviceOwner == domain.DeviceOwnerRouterInterface {
 			continue
 		}
-		network, err := s.narrowToServiceSubnets(s.networks[port.NetworkID], port.DeviceOwner)
+		network, err := s.portSubnetsLocked(port)
 		if err != nil || !slices.Contains(network.SubnetIDs, subnet.ID) {
 			continue
 		}

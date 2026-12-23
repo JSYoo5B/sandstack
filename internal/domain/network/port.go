@@ -42,6 +42,7 @@ type Port struct {
 	RouterID       string
 	RouterPortType string
 	QoSPolicyID    string
+	IPAllocation   string
 }
 
 func (p Port) Status() string {

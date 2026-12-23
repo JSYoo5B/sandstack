@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -28,6 +29,7 @@ type portBody struct {
 	PortSecurity   bool          `json:"port_security_enabled"`
 	AddressPairs   []addressPair `json:"allowed_address_pairs"`
 	Tags           []string      `json:"tags"`
+	IPAllocation   string        `json:"ip_allocation"`
 	portBindingBody
 	ExtraDHCPOpts []extraDHCPOptionBody `json:"extra_dhcp_opts"`
 	TrunkDetails  *trunkDetailsBody     `json:"trunk_details,omitempty"`
@@ -92,6 +94,7 @@ func describePort(port domain.Port) portBody {
 		AddressPairs:           addressPairs,
 		Tags:                   describeTags(port.Tags),
 		ExtraDHCPOpts:          dhcpOptions,
+		IPAllocation:           cmp.Or(port.IPAllocation, domain.IPAllocationImmediate),
 		QoSPolicyID:            optionalString(port.QoSPolicyID),
 		standardAttributesBody: describeStandardAttributes(port.StandardAttributes),
 	}
@@ -299,7 +302,15 @@ func writePortAddressError(w http.ResponseWriter, err error) bool {
 	}
 	var missingSubnet *app.FixedIPSubnetNotFoundError
 	var foreignSubnet *app.FixedIPSubnetError
+	var unconnected *app.HostNotConnectedError
+	var incompatible *app.HostNotCompatibleError
 	switch {
+	case errors.As(err, &unconnected):
+		writeError(w, http.StatusConflict, "HostNotConnectedToAnySegment", err.Error())
+	case errors.As(err, &incompatible):
+		writeError(w, http.StatusConflict, "HostNotCompatibleWithFixedIps", err.Error())
+	case errors.Is(err, app.ErrFixedIPsSegments):
+		writeError(w, http.StatusBadRequest, "FixedIpsSubnetsNotOnSameSegment", err.Error())
 	case errors.As(err, &missingSubnet):
 		writeError(w, http.StatusNotFound, "SubnetNotFound",
 			fmt.Sprintf("Subnet %s could not be found.", missingSubnet.SubnetID))

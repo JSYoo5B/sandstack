@@ -11,6 +11,13 @@ const (
 	VIFTypeBindingFailed = "binding_failed"
 )
 
+// IP allocation states of a port. An empty value means immediate.
+const (
+	IPAllocationImmediate = "immediate"
+	IPAllocationDeferred  = "deferred"
+	IPAllocationNone      = "none"
+)
+
 // PortBinding holds the requested binding of a port. An empty VNICType means
 // normal, and Profile is a JSON object or empty.
 type PortBinding struct {
