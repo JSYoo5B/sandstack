@@ -13,7 +13,7 @@ import (
 
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L7561-L7584
 func TestConsoleOutputTailsLinesLikeNova(t *testing.T) {
-	seed := domain.Server{ID: "server", ProjectID: "project"}
+	seed := domain.Server{ID: "server", ProjectID: "project", Placed: true}
 	service := app.New(seed, time.Now, nil)
 	require.NoError(t, service.SetConsoleOutput(seed.ID, []byte("0\n1\n2\n3\n4\n")))
 	length := func(n int64) *int64 { return &n }
@@ -40,7 +40,7 @@ func TestConsoleOutputTailsLinesLikeNova(t *testing.T) {
 }
 
 func TestConsoleOutputControlAndReset(t *testing.T) {
-	seed := domain.Server{ID: "server", ProjectID: "project", State: domain.StatusShutoff, Locked: true}
+	seed := domain.Server{ID: "server", ProjectID: "project", State: domain.StatusShutoff, Locked: true, Placed: true}
 	service := app.New(seed, time.Now, nil)
 	read := func() string {
 		t.Helper()

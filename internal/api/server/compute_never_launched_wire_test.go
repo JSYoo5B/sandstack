@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servergroups"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,6 +38,13 @@ func TestNeverLaunchedServerStateRefusalsWire(t *testing.T) {
 		requireNovaMessage(t, http.StatusConflict, "conflictingRequest",
 			"Instance "+serverID+" is not ready", status, headers, body)
 	}
+	status, headers, body := computeVersionCall(t, instance, member, "2.1", http.MethodPost, path+"/action",
+		`{"os-getConsoleOutput":{}}`)
+	requireNovaMessage(t, http.StatusConflict, "conflictingRequest",
+		"Instance "+serverID+" is not ready", status, headers, body)
+	_, err = servers.ShowConsoleOutput(t.Context(), clients.compute, serverID, servers.ShowConsoleOutputOpts{}).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
+
 	for action, method := range map[string]string{`{"unpause":null}`: "unpause", `{"resume":null}`: "resume"} {
 		status, headers, body := computeVersionCall(t, instance, member, "2.1", http.MethodPost, path+"/action", action)
 

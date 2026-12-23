@@ -64,12 +64,15 @@ controller].
 ## Errors and server state
 
 An unknown server returns `404` after body validation. Nova reads the log
-without lock or state checks and returns `409` only when the server has no
-compute host. The fixture server always has a host, so the log is readable
+without lock or state checks and returns `409`
+`Instance {server_id} is not ready` only when the server has no compute
+host, such as one whose build failed before placement or a shelved
+offloaded one. The fixture server has a host, so its log is readable
 while it is stopped, paused, suspended, locked, or in an injected `ERROR`.
 SandStack does not model `404` for a missing log or `501` for a driver
 without console support. Reading the log records no
-[server action](compute-actions.md). See the [Nova console host check].
+[server action](compute-actions.md). See the [Nova console host check] and the
+[Nova console output host check].
 
 ## Replace the console log
 
@@ -176,6 +179,7 @@ metadata unchanged. These checks exercise SandStack's own control API.
 [Nova console tail]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/manager.py#L7561-L7584
 [Nova console output schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/console_output.py#L15-L36
 [Nova numeric string minimum]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/validation/validators.py#L258-L340
+[Nova console output host check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5164-L5168
 [Nova console host check]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L5040-L5044
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
