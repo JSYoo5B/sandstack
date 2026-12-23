@@ -168,10 +168,8 @@ func (s *Service) quotaUsage(projectID, userID string) map[string]int {
 			continue
 		}
 		usage[QuotaInstances]++
-		if flavor, err := s.GetFlavor(server.FlavorID); err == nil {
-			usage[QuotaCores] += flavor.VCPUs
-			usage[QuotaRAM] += flavor.RAMMiB
-		}
+		usage[QuotaCores] += server.Flavor.VCPUs
+		usage[QuotaRAM] += server.Flavor.RAMMiB
 	}
 	for _, group := range s.groups {
 		if group.ProjectID == projectID && (userID == "" || group.UserID == userID) {

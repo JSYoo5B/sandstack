@@ -50,7 +50,10 @@ func (h handler) finishServerResize(w http.ResponseWriter, r *http.Request, scop
 func writeResizeResult(w http.ResponseWriter, r *http.Request, err error, success int) {
 	var stateErr *appcompute.InvalidStateError
 	var lockedErr *appcompute.LockedError
+	var quotaErr *appcompute.RevertQuotaError
 	switch {
+	case errors.As(err, &quotaErr):
+		writeUnexpectedFault(w, quotaErr.Class)
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrInvalidResize):

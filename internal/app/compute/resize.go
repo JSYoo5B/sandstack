@@ -71,10 +71,8 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if flavor.ID == server.FlavorID {
 		return resizeError("When resizing, instances must change flavor!")
 	}
-	if current, err := s.compute.GetFlavor(server.FlavorID); err == nil {
-		if err := s.compute.checkUpsizeQuota(projectID, *server, current, flavor); err != nil {
-			return err
-		}
+	if err := s.compute.checkUpsizeQuota(projectID, *server, server.Flavor.Flavor, flavor); err != nil {
+		return err
 	}
 	if flavor.RAMMiB < imageMeta.MinRAMMiB {
 		return resizeError("Flavor's memory is too small for requested image.")
@@ -129,6 +127,9 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 		return err
 	}
 	if revert {
+		if err := s.checkRevertQuota(request.ProjectID, *server); err != nil {
+			return err
+		}
 		server.FlavorID = server.Resize.FlavorID
 		server.Flavor = server.Resize.Flavor
 	}

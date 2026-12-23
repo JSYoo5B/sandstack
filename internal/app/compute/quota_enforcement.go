@@ -24,6 +24,14 @@ func (e *QuotaExceededError) Error() string { return e.Message }
 
 func (e *QuotaExceededError) Unwrap() error { return ErrQuotaExceeded }
 
+// RevertQuotaError refuses reverting a downsize over quota. Nova's controller
+// does not expect the refusal and names the exception class.
+type RevertQuotaError struct {
+	Class string
+}
+
+func (e *RevertQuotaError) Error() string { return "reverting the resize exceeds quota" }
+
 var instanceQuotaResources = []string{QuotaInstances, QuotaCores, QuotaRAM}
 
 type quotaOver struct {
@@ -160,6 +168,21 @@ func instanceHeadroom(quotas, usages map[string]int, flavor domain.Flavor) int {
 		}
 	}
 	return allowed
+}
+
+// checkRevertQuota checks the cores and RAM that reverting a downsize takes
+// back, with the compute lock held.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4142-L4157
+func (s *Service) checkRevertQuota(projectID string, server domain.Server) error {
+	err := s.checkUpsizeQuota(projectID, server, server.Flavor.Flavor, server.Resize.Flavor.Flavor)
+	switch {
+	case errors.Is(err, errQuotaRequestUnknown):
+		return &RevertQuotaError{Class: "KeyError"}
+	case err != nil:
+		return &RevertQuotaError{Class: "nova.exception.TooManyInstances"}
+	}
+	return nil
 }
 
 // checkUpsizeQuota checks the added cores and RAM of a resize with the

@@ -81,6 +81,15 @@ locked`. A server that is not in `VERIFY_RESIZE` returns `409` `Cannot
 'confirmResize' instance {server_id} while it is in vm_state {state}`, or
 the `revertResize` equivalent. See the [Nova confirm and revert checks].
 
+Reverting a resize to a smaller flavor takes back the difference, so
+Nova checks the `cores` and `ram` quota again. Its revert handler does
+not expect the refusal: SandStack answers Nova's `500` `computeFault`
+naming `nova.exception.TooManyInstances` and leaves the server in
+`VERIFY_RESIZE`, where it can still be confirmed. See the [Nova revert
+quota check].
+
+[Nova revert quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4142-L4157
+
 ## Wait for the resize
 
 SandStack completes a resize, confirm, or revert before it answers, as it
@@ -108,7 +117,7 @@ their pending resizes.
 SandStack keeps only a finished [migration record](compute-migrations.md)
 and does not model the scheduler, so `RESIZE` and
 `REVERT_RESIZE`, cold migration without a flavor, the automatic confirm
-window, quotas, resizes to disabled flavors, flavor extra
+window, resizes to disabled flavors, flavor extra
 specs, and the compute service check that rejects shrinking a local disk
 are absent. Creating or resizing an image-backed server with a flavor of
 zero root disk needs the `admin` role and otherwise returns `403` `Only
