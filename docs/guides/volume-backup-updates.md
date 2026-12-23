@@ -74,7 +74,7 @@ representation.
 | `metadata` is not an object | `400` `badRequest` | `Invalid input for field/attribute metadata. Value: {value}. {repr} is not of type 'object'` |
 | A metadata value is not a string | `400` `badRequest` | `Invalid input for field/attribute {key}. Value: {value}. {repr} is not of type 'string'` |
 | A metadata value is longer than 255 characters | `400` `badRequest` | `Invalid input for field/attribute {key}. Value: {value}. {repr} is too long` |
-| A metadata key does not match the key pattern | `400` `badRequest` | `Invalid input for field/attribute metadata. Value: {value}. Additional properties are not allowed ({keys} was unexpected)` |
+| A metadata key does not match the key pattern | `400` `badRequest` | `Invalid input for field/attribute metadata. Value: {value}. {keys} does not match any of the regexes: '^[a-zA-Z0-9-_:. /]{1,255}$'` |
 | `backup` has another field, including `metadata` before 3.43 | `400` `badRequest` | `Invalid input for field/attribute backup. Value: {value}. Additional properties are not allowed ({keys} was unexpected)` |
 | The body has a field besides `backup` | `400` `badRequest` | `Additional properties are not allowed ({keys} was unexpected)` |
 | Unknown backup or another project's backup | `404` `itemNotFound` | `Backup {backup_id} could not be found.` |

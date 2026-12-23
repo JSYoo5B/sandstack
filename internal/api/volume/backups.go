@@ -93,11 +93,10 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 	if !ok {
 		return
 	}
-	params, err := parseCreateBackup(data, volumeVersion(r))
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	if !checkRequestSchema(w, data, backupCreateRequestSchema(volumeVersion(r))) {
 		return
 	}
+	params := parseCreateBackup(data)
 
 	if !h.guardVolume(w, r, projectID, params.volumeID, volumeGetPolicy, backupCreatePolicy) {
 		return
@@ -231,9 +230,12 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 	if !ok {
 		return
 	}
-	params, err := parseRestore(data)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	if !checkRequestSchema(w, data, backupRestoreSchema) {
+		return
+	}
+	params, ok := parseRestore(data)
+	if !ok {
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 		return
 	}
 

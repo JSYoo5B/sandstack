@@ -168,7 +168,13 @@ func parseBackupMetadata(raw json.RawMessage, allowNull bool) (map[string]string
 		metadata[field.key] = value
 	}
 	if len(extras) > 0 {
-		return nil, invalidActionInput(backupMetadataField, raw, additionalPropertiesMessage(extras))
+		slices.Sort(extras)
+		verb := " does"
+		if len(extras) > 1 {
+			verb = " do"
+		}
+		return nil, invalidActionInput(backupMetadataField, raw,
+			quotedList(extras)+verb+" not match any of the regexes: "+pythonString(metadataKeyPattern.text))
 	}
 	return metadata, ""
 }

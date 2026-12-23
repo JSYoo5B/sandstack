@@ -82,7 +82,7 @@ func TestCinderBackupUpdateWire(t *testing.T) {
 			"Invalid input for field/attribute k. Value: 1. 1 is not of type 'string'"},
 		{"invalid metadata key", "3.43", `{"backup":{"metadata":{"bad!":"v"}}}`,
 			"Invalid input for field/attribute metadata. Value: {'bad!': 'v'}. " +
-				"Additional properties are not allowed ('bad!' was unexpected)"},
+				"'bad!' does not match any of the regexes: '^[a-zA-Z0-9-_:. /]{1,255}$'"},
 		{"unknown field", "3.43", `{"backup":{"size":1}}`,
 			"Invalid input for field/attribute backup. Value: {'size': 1}. " +
 				"Additional properties are not allowed ('size' was unexpected)"},
@@ -201,7 +201,7 @@ func TestCinderBackupCreateMetadataWire(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, numericCode)
 	assert.Contains(t, string(numericBody), "Invalid input for field/attribute k. Value: 1. 1 is not of type 'string'")
 	assert.Equal(t, http.StatusBadRequest, keyCode)
-	assert.Contains(t, string(keyBody), "Additional properties are not allowed ('bad!' was unexpected)")
+	assert.Contains(t, string(keyBody), "'bad!' does not match any of the regexes: '^[a-zA-Z0-9-_:. /]{1,255}$'")
 	assert.Equal(t, http.StatusBadRequest, listCode)
 	assert.Contains(t, string(listBody), "['tier'] is not of type 'object', 'null'")
 

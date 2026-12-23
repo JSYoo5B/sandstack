@@ -10,87 +10,93 @@ import (
 )
 
 var (
-	errInvalidBackupObject  = errors.New("expected one backup object with valid fields")
-	errInvalidRestoreObject = errors.New("expected one restore object with an optional name and volume_id")
+	backupDescriptionSchema = append(append(jsonSchema{}, optionalTextSchema...), printableText)
+
+	backupCreateSchema     = backupCreateBodySchema(false, false)
+	backupCreateV343Schema = backupCreateBodySchema(true, false)
+	backupCreateV351Schema = backupCreateBodySchema(true, true)
+
+	backupRestoreSchema = envelopeSchema("restore", schemaOf(
+		typeIs("object", "null"),
+		properties(
+			property("name", zeroMinNameSchema),
+			property("volume_id", optionalUUIDSchema),
+		),
+		noAdditionalProperties([]string{"name", "volume_id"}),
+	))
 )
+
+func backupCreateBodySchema(withMetadata, withZone bool) jsonSchema {
+	fields := []schemaProperty{
+		property("volume_id", uuidSchema),
+		property("container", optionalTextSchema),
+		property("description", backupDescriptionSchema),
+		property("incremental", booleanSchema),
+		property("force", booleanSchema),
+		property("name", zeroMinNameSchema),
+		property("snapshot_id", optionalUUIDSchema),
+	}
+	if withMetadata {
+		fields = append(fields, property(backupMetadataField, metadataAllowsNullSchema))
+	}
+	if withZone {
+		fields = append(fields, property("availability_zone", optionalTextSchema))
+	}
+	return envelopeSchema("backup", closedObject(fields, required("volume_id")))
+}
+
+func printableText(node schemaNode) *schemaFault {
+	if node.value.kind != kindString || !strings.ContainsFunc(node.value.text, isOutsideCinderPrintable) {
+		return nil
+	}
+	return node.fault(node.repr() + " does not match the printable character pattern")
+}
 
 type createBackupParams struct {
 	volumeID string
 	options  app.BackupCreateOptions
 }
 
-func parseCreateBackup(data []byte, version Version) (createBackupParams, error) {
-	fields, err := readEnvelope(data, "backup")
-	if err != nil {
-		return createBackupParams{}, errInvalidBackupObject
+func backupCreateRequestSchema(version Version) jsonSchema {
+	switch {
+	case version.AtLeast(3, 51):
+		return backupCreateV351Schema
+	case version.AtLeast(3, 43):
+		return backupCreateV343Schema
+	default:
+		return backupCreateSchema
 	}
-	var params createBackupParams
-	for field, value := range fields {
-		switch field {
-		case "volume_id":
-			if json.Unmarshal(value, &params.volumeID) != nil || !resourceUUID.MatchString(params.volumeID) {
-				return createBackupParams{}, errors.New("backup volume_id must be a UUID")
-			}
-		case "snapshot_id":
-			var snapshotID *string
-			if json.Unmarshal(value, &snapshotID) != nil ||
-				(snapshotID != nil && !resourceUUID.MatchString(*snapshotID)) {
-				return createBackupParams{}, errors.New("backup snapshot_id must be a UUID or null")
-			}
-			if snapshotID != nil {
-				params.options.SnapshotID = *snapshotID
-			}
-		case "name", "description", "container":
-			text, ok := parseOptionalText(value)
-			if !ok {
-				return createBackupParams{}, errors.New("backup " + field + " must be a string of up to 255 characters or null")
-			}
-			switch field {
-			case "name":
-				params.options.Name = trimText(text)
-			case "description":
-				params.options.Description = trimText(text)
-			default:
-				params.options.Container = text
-			}
-		case "incremental", "force":
-			flag, ok := parseCinderBoolean(value)
-			if !ok {
-				return createBackupParams{}, errors.New("backup " + field + " must be a boolean")
-			}
-			if field == "incremental" {
-				params.options.Incremental = flag
-			} else {
-				params.options.Force = flag
-			}
-		case backupMetadataField:
-			if !version.AtLeast(3, 43) {
-				return createBackupParams{}, errInvalidBackupObject
-			}
-			metadata, message := parseBackupMetadata(value, true)
-			if message != "" {
-				return createBackupParams{}, errors.New(message)
-			}
-			params.options.Metadata = metadata
-		case "availability_zone":
-			if !version.AtLeast(3, 51) {
-				return createBackupParams{}, errInvalidBackupObject
-			}
-			zone, ok := parseOptionalText(value)
-			if !ok {
-				return createBackupParams{}, errors.New("backup availability_zone must be a string of up to 255 characters or null")
-			}
-			if zone != nil {
-				params.options.AvailabilityZone = *zone
-			}
-		default:
-			return createBackupParams{}, errInvalidBackupObject
-		}
+}
+
+func parseCreateBackup(data []byte) createBackupParams {
+	var request struct {
+		Backup struct {
+			VolumeID         string          `json:"volume_id"`
+			SnapshotID       string          `json:"snapshot_id"`
+			Name             *string         `json:"name"`
+			Description      *string         `json:"description"`
+			Container        *string         `json:"container"`
+			Incremental      json.RawMessage `json:"incremental"`
+			Force            json.RawMessage `json:"force"`
+			Metadata         json.RawMessage `json:"metadata"`
+			AvailabilityZone string          `json:"availability_zone"`
+		} `json:"backup"`
 	}
-	if params.volumeID == "" {
-		return createBackupParams{}, errors.New("backup volume_id must be a UUID")
+	_ = json.Unmarshal(data, &request)
+	backup := request.Backup
+	params := createBackupParams{volumeID: backup.VolumeID, options: app.BackupCreateOptions{
+		SnapshotID:       backup.SnapshotID,
+		Name:             trimText(backup.Name),
+		Description:      trimText(backup.Description),
+		Container:        backup.Container,
+		AvailabilityZone: backup.AvailabilityZone,
+	}}
+	params.options.Incremental, _ = parseCinderBoolean(backup.Incremental)
+	params.options.Force, _ = parseCinderBoolean(backup.Force)
+	if backup.Metadata != nil {
+		params.options.Metadata, _ = parseBackupMetadata(backup.Metadata, true)
 	}
-	return params, nil
+	return params
 }
 
 type restoreParams struct {
@@ -98,52 +104,31 @@ type restoreParams struct {
 	name     *string
 }
 
-func parseRestore(data []byte) (restoreParams, error) {
-	fields, err := readEnvelope(data, "restore")
-	if err != nil {
-		return restoreParams{}, errInvalidRestoreObject
+func parseRestore(data []byte) (restoreParams, bool) {
+	var request struct {
+		Restore *struct {
+			VolumeID string  `json:"volume_id"`
+			Name     *string `json:"name"`
+		} `json:"restore"`
 	}
-	var params restoreParams
-	for field, value := range fields {
-		switch field {
-		case "volume_id":
-			var volumeID *string
-			if json.Unmarshal(value, &volumeID) != nil || (volumeID != nil && !resourceUUID.MatchString(*volumeID)) {
-				return restoreParams{}, errors.New("restore volume_id must be a UUID or null")
-			}
-			if volumeID != nil {
-				params.volumeID = *volumeID
-			}
-		case "name":
-			text, ok := parseOptionalText(value)
-			if !ok {
-				return restoreParams{}, errors.New("restore name must be a string of up to 255 characters or null")
-			}
-			params.name = text
-		default:
-			return restoreParams{}, errInvalidRestoreObject
-		}
+	_ = json.Unmarshal(data, &request)
+	if request.Restore == nil {
+		return restoreParams{}, false
 	}
-	return params, nil
+	return restoreParams{volumeID: request.Restore.VolumeID, name: request.Restore.Name}, true
 }
+
+var errInvalidEnvelope = errors.New("expected one object in a single-key body")
 
 func readEnvelope(data []byte, key string) (map[string]json.RawMessage, error) {
 	if !utf8.Valid(data) {
-		return nil, errInvalidBackupObject
+		return nil, errInvalidEnvelope
 	}
 	envelope, err := readUniqueObject(data)
 	if err != nil || len(envelope) != 1 {
-		return nil, errInvalidBackupObject
+		return nil, errInvalidEnvelope
 	}
 	return readUniqueObject(envelope[key])
-}
-
-func parseOptionalText(value json.RawMessage) (*string, bool) {
-	var text *string
-	if json.Unmarshal(value, &text) != nil || (text != nil && utf8.RuneCountInString(*text) > maxVolumeTextLength) {
-		return nil, false
-	}
-	return text, true
 }
 
 func trimText(text *string) *string {

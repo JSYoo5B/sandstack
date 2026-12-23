@@ -128,6 +128,18 @@ unique keys] at `e0d047d05006cf2b9e14dc6ce782a58f3bd553f1`, verified as
 the latest default-branch commit for this scenario. Summary fields remain
 `id`, `name`, and `links`; detailed lists retain their broader projection.
 
+## Request validation
+
+The create and restore bodies are validated against Cinder's schemas before
+policy and lookup, and a violation returns `400` with the schema message, such
+as `'backup' is a required property` or `Invalid input for
+field/attribute volume_id. Value: x. 'x' is not a 'uuid'`. `metadata` is
+accepted from 3.43 and `availability_zone` from 3.51. A `null` `restore`
+object returns `500`, as Cinder's controller reads fields from it. See the
+[Cinder backup schemas].
+
+[Cinder backup schemas]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/backups.py
+
 ## Restore a backup
 
 Use `backups.RestoreFromBackup` for `POST /backups/{backup_id}/restore`.
