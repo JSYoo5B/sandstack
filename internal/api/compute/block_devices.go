@@ -1,10 +1,13 @@
 package compute
 
 import (
+	"cmp"
 	"encoding/json"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
@@ -52,6 +55,20 @@ type blockDeviceItem struct {
 	uuid            *string
 	destinationType *string
 	device          appcompute.BlockDevice
+	floatSize       bool
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L394-L404
+func (item blockDeviceItem) checkVolumeSize() error {
+	if item.floatSize && !pythonTruthy(item.fields["no_device"]) {
+		return badCreateRequest("Block Device Mapping is Invalid: Invalid volume_size.")
+	}
+	return nil
+}
+
+func isFloatLiteral(raw json.RawMessage) bool {
+	var text string
+	return json.Unmarshal(raw, &text) != nil && strings.ContainsAny(string(raw), ".eE")
 }
 
 func parseBlockDeviceItems(raw json.RawMessage, version microversion) ([]blockDeviceItem, error) {
@@ -79,6 +96,11 @@ func parseBlockDeviceItems(raw json.RawMessage, version microversion) ([]blockDe
 			}
 		}
 		items = append(items, item)
+	}
+	for _, item := range items {
+		if err := item.checkVolumeSize(); err != nil {
+			return nil, err
+		}
 	}
 	return items, nil
 }
@@ -153,6 +175,7 @@ func validBlockDeviceField(key string, raw json.RawMessage, item *blockDeviceIte
 	case "volume_size":
 		size, ok := parseSchemaInteger(raw, unsignedIntegerPattern)
 		item.device.VolumeSize = int(size)
+		item.floatSize = isFloatLiteral(raw)
 		return ok && size >= 1 && size <= maxVolumeSize
 	default:
 		return true
@@ -213,10 +236,24 @@ func parseSchemaInteger(raw json.RawMessage, pattern *regexp.Regexp) (int64, boo
 		if json.Unmarshal(raw, &number) != nil {
 			return 0, false
 		}
-		text = number.String()
+		return integralNumber(number)
 	}
 	value, err := strconv.ParseInt(text, 10, 64)
 	return value, err == nil
+}
+
+func integralNumber(number json.Number) (int64, bool) {
+	if value, err := strconv.ParseInt(number.String(), 10, 64); err == nil {
+		return value, true
+	}
+	value, err := strconv.ParseFloat(number.String(), 64)
+	if err != nil || value != math.Trunc(value) {
+		return 0, false
+	}
+	if value >= math.MaxInt64 {
+		return math.MaxInt64, true
+	}
+	return int64(max(value, math.MinInt64)), true
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L21-L44
@@ -230,6 +267,7 @@ func parseLegacyBlockDevices(raw json.RawMessage) ([]appcompute.LegacyBlockDevic
 		return nil, invalid
 	}
 	devices := make([]appcompute.LegacyBlockDevice, 0, len(values))
+	var sizeFault error
 	for _, value := range values {
 		fields, err := readUniqueObject(value)
 		if err != nil {
@@ -245,6 +283,10 @@ func parseLegacyBlockDevices(raw json.RawMessage) ([]appcompute.LegacyBlockDevic
 		device.DeviceName, device.NoDevice = item.device.DeviceName, item.device.NoDevice
 		device.VolumeSize, device.DeleteOnTermination = item.device.VolumeSize, item.device.DeleteOnTermination
 		devices = append(devices, device)
+		sizeFault = cmp.Or(sizeFault, item.checkVolumeSize())
+	}
+	if sizeFault != nil {
+		return nil, sizeFault
 	}
 	return devices, nil
 }

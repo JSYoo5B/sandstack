@@ -419,10 +419,14 @@ func parseFlavorRef(raw json.RawMessage) (string, error) {
 		if json.Unmarshal(raw, &number) != nil {
 			return "", badCreateRequest("Invalid input for field 'flavorRef'.")
 		}
-		if _, err := strconv.ParseInt(number.String(), 10, 64); err != nil {
+		value, ok := integralNumber(number)
+		if !ok {
 			return "", badCreateRequest("Invalid input for field 'flavorRef'.")
 		}
 		ref = number.String()
+		if strings.ContainsAny(ref, ".eE") {
+			ref = pythonFloatRepr(float64(value))
+		}
 	}
 	if ref == "" {
 		return "", badCreateRequest("Invalid input for field 'flavorRef'.")
@@ -555,7 +559,11 @@ func parsePositiveInteger(raw json.RawMessage, field string) (int64, error) {
 		if json.Unmarshal(raw, &number) != nil {
 			return 0, badCreateRequest("Invalid input for field '" + field + "'.")
 		}
-		text = number.String()
+		value, ok := integralNumber(number)
+		if !ok || value < 1 {
+			return 0, badCreateRequest("Invalid input for field '" + field + "'.")
+		}
+		return value, nil
 	}
 	text = strings.TrimSuffix(text, "\n")
 	value, err := strconv.ParseInt(text, 10, 64)

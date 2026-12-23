@@ -123,7 +123,10 @@ personality schema] and [Nova injected file quota].
 
 ## Create several servers
 
-`min_count` defaults to `1` and `max_count` to `min_count`. SandStack creates
+`min_count` defaults to `1` and `max_count` to `min_count`. Integer fields
+also take integral JSON floats such as `2.0`, which [Nova converts with
+`int()`](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L753-L762).
+A float `flavorRef` is looked up by its text, such as `1.0`. SandStack creates
 as many servers up to `max_count` as the port and instance quotas allow, and
 rejects the request when that is below `min_count`. With more than one
 server, names and hostnames end in `-1`, `-2`, and so on. Each server has its
@@ -341,6 +344,7 @@ order and records no server and no volume change:
 
 | Condition | Message |
 | --- | --- |
+| `volume_size` given as a float, such as `1.0` | `Block Device Mapping is Invalid: Invalid volume_size.` |
 | Missing `uuid` | `Block Device Mapping is Invalid: Missing device UUID.` |
 | `uuid` with `source_type` `blank` | `Block Device Mapping is Invalid: Invalid device UUID.` |
 | `source_type` `image` with `destination_type` `local` | `Block Device Mapping is Invalid: Mapping image to local is not supported.` |
