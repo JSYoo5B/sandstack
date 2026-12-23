@@ -27,7 +27,7 @@ func TestNeutronNetworkFieldsSelectRequestedAttributes(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	assert.JSONEq(t, `{"network":{}}`, string(body))
 
-	status, _ = wire.call(http.MethodGet, networksPath+"/"+id+"?name=x", "")
+	status, _ = wire.call(http.MethodGet, networksPath+"/"+id+"?unknown=x", "")
 	assert.Equal(t, http.StatusBadRequest, status)
 }
 

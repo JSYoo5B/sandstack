@@ -28,6 +28,6 @@ func TestNeutronSubnetFieldsSelectRequestedAttributes(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	assert.JSONEq(t, `{"subnet":{}}`, string(body))
 
-	status, _ = wire.call(http.MethodGet, subnetsPath+"/"+id+"?name=x", "")
+	status, _ = wire.call(http.MethodGet, subnetsPath+"/"+id+"?unknown=x", "")
 	assert.Equal(t, http.StatusBadRequest, status)
 }

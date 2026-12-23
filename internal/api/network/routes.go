@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
@@ -57,17 +56,17 @@ func Register(
 	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(h.deleteSecurityGroupRule))
 	router.Get(Path+"/networks", h.withIdentity(h.listNetworks))
 	router.Post(Path+"/networks", h.withProject(h.createNetwork))
-	router.Get(Path+"/networks/{networkID}", h.withIdentity(withFieldsQuery(h.showNetwork)))
+	router.Get(Path+"/networks/{networkID}", h.withIdentity(withShowQuery(networkShowQuery, h.showNetwork)))
 	router.Put(Path+"/networks/{networkID}", h.withProject(h.updateNetwork))
 	router.Delete(Path+"/networks/{networkID}", h.withProject(h.deleteNetwork))
 	router.Get(Path+"/subnets", h.withIdentity(h.listSubnets))
 	router.Post(Path+"/subnets", h.withProject(h.createSubnet))
-	router.Get(Path+"/subnets/{subnetID}", h.withIdentity(withFieldsQuery(h.showSubnet)))
+	router.Get(Path+"/subnets/{subnetID}", h.withIdentity(withShowQuery(subnetShowQuery, h.showSubnet)))
 	router.Put(Path+"/subnets/{subnetID}", h.withProject(h.updateSubnet))
 	router.Delete(Path+"/subnets/{subnetID}", h.withProject(h.deleteSubnet))
 	router.Get(Path+"/ports", h.withProject(h.listPorts))
 	router.Post(Path+"/ports", h.withProject(h.createPort))
-	router.Get(Path+"/ports/{portID}", h.withProject(withFieldsQuery(h.showPort)))
+	router.Get(Path+"/ports/{portID}", h.withProject(withShowQuery(portShowQuery, h.showPort)))
 	router.Put(Path+"/ports/{portID}", h.withProject(h.updatePort))
 	router.Delete(Path+"/ports/{portID}", h.withProject(h.deletePort))
 	router.Get(Path+"/routers", h.withProject(h.listRouters))
@@ -132,23 +131,6 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
 		if !checkLegacyBody(w, r) || !checkRevisionHeader(w, r) {
 			return
-		}
-		next(w, r, projectID)
-	}
-}
-
-func withFieldsQuery(next projectHandler) projectHandler {
-	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		query, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "BadRequest", "This operation requires an empty query string.")
-			return
-		}
-		for key := range query {
-			if key != "fields" {
-				writeError(w, http.StatusBadRequest, "BadRequest", "This operation requires an empty query string.")
-				return
-			}
 		}
 		next(w, r, projectID)
 	}

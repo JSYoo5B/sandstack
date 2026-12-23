@@ -29,6 +29,6 @@ func TestNeutronPortFieldsSelectRequestedAttributes(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	assert.JSONEq(t, `{"port":{}}`, string(body))
 
-	status, _ = wire.call(http.MethodGet, portsPath+"/"+id+"?name=x", "")
+	status, _ = wire.call(http.MethodGet, portsPath+"/"+id+"?unknown=x", "")
 	assert.Equal(t, http.StatusBadRequest, status)
 }

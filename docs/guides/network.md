@@ -55,6 +55,32 @@ Every Networking path under `/v2.0/` also accepts a `.json` suffix, as in
 [Pecan's extension handling](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/app.py#L32-L51).
 Pagination links keep the suffix.
 
+## Request content type
+
+Networking does not read `Content-Type`. A create or update body is parsed as
+JSON whatever type the request names, as in [Neutron's pecan body
+validation] and [extension deserializer selection].
+
+[Neutron's pecan body validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/body_validation.py#L33-L49
+[extension deserializer selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/wsgi.py#L51-L90
+
+## Query parameters on a show
+
+A network, subnet, or port show validates its query as the corresponding list
+does, although only `fields` changes the response:
+
+- A filter, sort, or pagination parameter that the list accepts is ignored.
+- A name that is not a filterable attribute returns `400 HTTPBadRequest`.
+- A value that the filter cannot convert, such as `admin_state_up=maybe` or
+  `ip_version=four`, returns `400 InvalidInput`.
+- An invalid `limit` or sort pair returns the list's `400` error.
+
+These checks run before the resource is looked up, so an invalid query returns
+`400` for a missing resource too. See [Neutron's query parameter hook]. Other
+Networking resources follow the [extension rules](#extension-resource-requests).
+
+[Neutron's query parameter hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L44-L99
+
 ## Delete request bodies
 
 Standard resource `DELETE` requests require an empty body. A nonempty
@@ -572,9 +598,8 @@ all original shared values in order. See the [Neutron boolean converter]
 and [oslo.utils boolean conversion].
 
 The list also accepts the pagination parameters below. SandStack returns
-`400` for invalid boolean filter values, unsupported list parameters, and
-query parameters on network creation, update, and deletion. Network detail
-accepts only `fields`.
+`400` for invalid boolean filter values and unsupported list parameters.
+Network detail validates its query [the same way](#query-parameters-on-a-show).
 
 ### Select attributes
 

@@ -104,7 +104,7 @@ func TestNetworkListFilterWire(t *testing.T) {
 	for _, path := range []string{
 		networksPath + "?name=%zz",
 		networksPath + "?unknown_filter=" + active,
-		networksPath + "/" + active + "?status=ACTIVE",
+		networksPath + "/" + active + "?unknown_filter=1",
 	} {
 		status, _, body := request(t, instance, http.MethodGet, path, "", auth)
 		assert.Equal(t, http.StatusBadRequest, status, "%s: %s", path, body)

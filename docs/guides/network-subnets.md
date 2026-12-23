@@ -168,8 +168,9 @@ and [Neutron query filters].
 in [Neutron field selection]. Repeat the parameter to name several; empty
 values and names the subnet does not have are ignored, so a request with no
 matching name returns empty objects. Attributes the caller's policy hides
-stay hidden even when named. `fields` is preserved in page links, and subnet
-detail accepts no other query parameter.
+stay hidden even when named. `fields` is preserved in page links. Subnet
+detail validates other query parameters [as a show
+does](network.md#query-parameters-on-a-show).
 
 The `id` and `gateway_ip` filters match exact values. Gateway updates
 take effect in the next list request. Malformed IDs and addresses that

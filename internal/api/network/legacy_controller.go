@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"slices"
 	"strings"
@@ -81,7 +80,7 @@ func checkLegacyBody(w http.ResponseWriter, r *http.Request) bool {
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxCreateBody+1))
 	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(data), r.Body))
-	if err != nil || len(data) > maxCreateBody || !jsonContent(r, data) {
+	if err != nil || len(data) > maxCreateBody {
 		return true
 	}
 	if len(data) > 0 && !json.Valid(data) {
@@ -100,15 +99,6 @@ func checkLegacyBody(w http.ResponseWriter, r *http.Request) bool {
 		return checkUpdateBody(w, data, body) && checkRootKey(w, memberName(collection), body)
 	}
 	return true
-}
-
-func jsonContent(r *http.Request, data []byte) bool {
-	contentType := r.Header.Get("Content-Type")
-	if len(data) == 0 || contentType == "" {
-		return true
-	}
-	mediaType, _, err := mime.ParseMediaType(contentType)
-	return err == nil && mediaType == "application/json"
 }
 
 func checkCreateBody(w http.ResponseWriter, body any) bool {

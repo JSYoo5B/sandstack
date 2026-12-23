@@ -42,7 +42,7 @@ func TestGophercloudRetriesNeutronDetailAfterOneTransientFailure(t *testing.T) {
 		status int
 	}{
 		{"invalid token", detail, "invalid-token", http.StatusUnauthorized},
-		{"unsupported query", detail + "?marker=x", token, http.StatusBadRequest},
+		{"unsupported query", detail + "?unknown=x", token, http.StatusBadRequest},
 		{"foreign project", detail, second.Token(), http.StatusNotFound},
 		{"unknown network", networksPath + "/" + missingNetworkMarker, token, http.StatusNotFound},
 	} {

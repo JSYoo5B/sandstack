@@ -20,7 +20,8 @@ in [Neutron field selection]. Repeat the parameter to name several; empty
 values and names the port does not have are ignored, so a request with no
 matching name returns empty objects. Attributes the caller's policy hides
 stay hidden even when named. `fields` is preserved in page links. Port
-detail accepts no other query parameter and returns `400` for one.
+detail validates other query parameters [as a show
+does](network.md#query-parameters-on-a-show).
 
 ## Describe a port
 

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"strings"
 
@@ -25,13 +24,6 @@ func readCreateBody(w http.ResponseWriter, r *http.Request, resource string) ([]
 		}
 		writeError(w, http.StatusBadRequest, "BadRequest", "Unable to read the "+resource+" request.")
 		return nil, false
-	}
-	if contentType := r.Header.Get("Content-Type"); len(data) != 0 && contentType != "" {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		if err != nil || mediaType != "application/json" {
-			writeError(w, http.StatusUnsupportedMediaType, "BadMediaType", "Expected an application/json request.")
-			return nil, false
-		}
 	}
 	return data, true
 }
