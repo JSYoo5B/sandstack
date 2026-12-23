@@ -148,7 +148,7 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		volume.PreviousState = volume.State
 		s.updateState(volume, domain.StateBackingUp)
 	}
-	if backup.AvailabilityZone != "" && backup.AvailabilityZone != StandardAvailabilityZone {
+	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
 		backup.State = domain.StateError
 		backup.FailReason = backupServiceNotFoundReason
 		s.recordFailureLocked(id, projectID, messageBackupResource, id, messageBackupAction, messageScheduleBackup)
@@ -267,6 +267,9 @@ func (s *Service) DeleteBackup(projectID, backupID string) error {
 		if other.ParentID == backupID {
 			return ErrBackupHasDependents
 		}
+	}
+	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
+		return ErrNoBackupService
 	}
 	if parent, found := s.backups[backup.ParentID]; found && parent.DependentBackups > 0 {
 		parent.DependentBackups--
@@ -387,6 +390,12 @@ func (s *Service) RestoreBackup(
 	}
 	if backup.Size > volume.Size {
 		return domain.Restore{}, ErrRestoreVolumeTooSmall
+	}
+	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
+		if volumeID == "" {
+			s.volumes[volume.ID] = volume
+		}
+		return domain.Restore{}, ErrNoBackupService
 	}
 	backup.State = domain.StateRestoring
 	s.origins[backupID] = messageOrigin{projectID, strings.Join(requestID, "")}

@@ -86,12 +86,14 @@ type backupRecord struct {
 }
 
 func (s *Service) backupServiceEnabled(zone string) bool {
-	if zone != "" && zone != StandardAvailabilityZone {
-		return false
-	}
-	return slices.ContainsFunc(s.BlockServices(), func(service BlockService) bool {
-		return service.Binary == backupBinary && !service.Disabled
-	})
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.backupServiceEnabledLocked(zone)
+}
+
+func (s *Service) backupServiceEnabledLocked(zone string) bool {
+	return (zone == "" || zone == StandardAvailabilityZone) && !s.serviceStates[backupBinary].disabled
 }
 
 // ExportBackupRecord returns the backup driver name and the encoded record.

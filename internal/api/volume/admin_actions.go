@@ -367,6 +367,8 @@ func (h handler) backupAction(w http.ResponseWriter, r *http.Request, projectID 
 		writeBackupNotFound(w, backupID)
 	case errors.Is(err, app.ErrBackupHasDependents):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid backup: Incremental backups exist for this backup.")
+	case errors.Is(err, app.ErrNoBackupService):
+		writeNoBackupService(w)
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	}

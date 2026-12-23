@@ -104,3 +104,55 @@ func TestImportRecordPathReadsAsBackupID(t *testing.T) {
 	assert.Contains(t, string(f.send(t, http.MethodGet, path, "", f.admin, http.StatusNotFound)),
 		"Backup import_record could not be found.")
 }
+
+func TestDisabledBackupServiceRefusesBackupOperationsWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	project := volumePath + "/" + f.adminProject
+	created := f.send(t, http.MethodPost, project+"/volumes", `{"volume":{"size":1}}`, f.admin, http.StatusAccepted)
+	var volume struct{ Volume struct{ ID string } }
+	require.NoError(t, json.Unmarshal(created, &volume))
+	f.send(t, http.MethodPost, project+"/volumes/"+volume.Volume.ID+"/action",
+		`{"os-reset_status":{"status":"available"}}`, f.admin, http.StatusAccepted)
+	request := `{"backup":{"volume_id":"` + volume.Volume.ID + `"}}`
+	var backup struct{ Backup struct{ ID string } }
+	require.NoError(t, json.Unmarshal(
+		f.send(t, http.MethodPost, project+"/backups", request, f.admin, http.StatusAccepted), &backup))
+	path := project + "/backups/" + backup.Backup.ID
+	reset := `{"os-reset_status":{"status":"available"}}`
+	f.send(t, http.MethodPost, path+"/action", reset, f.admin, http.StatusAccepted)
+	f.send(t, http.MethodPost, project+"/volumes/"+volume.Volume.ID+"/action",
+		`{"os-reset_status":{"status":"available"}}`, f.admin, http.StatusAccepted)
+	f.send(t, http.MethodPut, project+"/os-services/disable-log-reason",
+		`{"host":"sandstack","binary":"cinder-backup"}`, f.admin, http.StatusOK)
+
+	missing := `{"itemNotFound":{"code":404,"message":"Service cinder-backup could not be found."}}`
+	for _, call := range []struct{ method, path, body string }{
+		{http.MethodPost, path + "/restore", `{"restore":{"volume_id":"` + volume.Volume.ID + `"}}`},
+		{http.MethodPost, path + "/action", reset},
+		{http.MethodPost, path + "/action", `{"os-force_delete":{}}`},
+		{http.MethodDelete, path, ""},
+	} {
+		assert.JSONEq(t, missing,
+			string(f.send(t, call.method, call.path, call.body, f.admin, http.StatusNotFound)))
+	}
+	var scheduled struct{ Backup struct{ ID string } }
+	require.NoError(t, json.Unmarshal(
+		f.send(t, http.MethodPost, project+"/backups", request, f.admin, http.StatusAccepted), &scheduled))
+	assert.Contains(t,
+		string(f.send(t, http.MethodGet, project+"/backups/"+scheduled.Backup.ID, "", f.admin, http.StatusOK)),
+		`"status":"error"`)
+}
+
+func TestResetStatusLeavesForeignBackupWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	base := volumePath + "/" + f.adminProject + "/backups"
+	record := base64.StdEncoding.EncodeToString([]byte(`{"id":"foreign","size":1}`))
+	f.send(t, http.MethodPost, base+"/import_record",
+		`{"backup-record":{"backup_service":"other.Driver","backup_url":"`+record+`"}}`, f.admin, http.StatusCreated)
+
+	f.send(t, http.MethodPost, base+"/foreign/action",
+		`{"os-reset_status":{"status":"available"}}`, f.admin, http.StatusAccepted)
+
+	assert.Contains(t, string(f.send(t, http.MethodGet, base+"/foreign", "", f.admin, http.StatusOK)),
+		`"status":"error"`)
+}

@@ -222,6 +222,8 @@ func (h handler) deleteBackup(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", "Backup status must be available or error.")
 	case errors.Is(err, app.ErrBackupHasDependents):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Incremental backups exist for this backup.")
+	case errors.Is(err, app.ErrNoBackupService):
+		writeNoBackupService(w)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to delete the backup.")
 	default:
@@ -258,6 +260,8 @@ func (h handler) restoreBackup(w http.ResponseWriter, r *http.Request, projectID
 	switch {
 	case errors.Is(err, app.ErrBackupNotFound):
 		writeBackupNotFound(w, pathParam(r, "backupID"))
+	case errors.Is(err, app.ErrNoBackupService):
+		writeNoBackupService(w)
 	case errors.As(err, &creationErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", creationErr.Error())
 	case errors.Is(err, app.ErrVolumeNotFound):

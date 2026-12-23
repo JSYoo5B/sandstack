@@ -45,7 +45,7 @@ func (h handler) exportBackupRecord(w http.ResponseWriter, r *http.Request, proj
 	case errors.As(err, &state), errors.As(err, &foreign):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid backup: "+err.Error())
 	case errors.Is(err, app.ErrNoBackupService):
-		writeFault(w, http.StatusNotFound, "itemNotFound", "Service cinder-backup could not be found.")
+		writeNoBackupService(w)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	default:
@@ -174,4 +174,8 @@ func decodePythonBase64(text string) ([]byte, error) {
 		return nil, errBase64Padding
 	}
 	return base64.RawStdEncoding.DecodeString(data.String())
+}
+
+func writeNoBackupService(w http.ResponseWriter) {
+	writeFault(w, http.StatusNotFound, "itemNotFound", "Service cinder-backup could not be found.")
 }

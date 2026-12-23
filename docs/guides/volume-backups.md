@@ -206,6 +206,16 @@ Cinder allows deleting a source volume that has backups. Its backups
 remain available for restore. [Reset the sandbox](reset.md) to discard
 all backups and pending outcomes.
 
+## Disabled backup service
+
+While `cinder-backup` is disabled through
+[`disable-log-reason`](volume-backend.md#services), restore, delete, force
+delete, and `os-reset_status` return `404`
+`Service cinder-backup could not be found.` after their own checks, and a new
+backup ends in `error`. A restore without `volume_id` still leaves the volume
+it created. `os-reset_status` accepts, and leaves unchanged, a backup made by
+another backup driver. See the [Cinder backup service selection].
+
 ## Export and import backup records
 
 An admin token moves a backup's record with `backups.Export`
@@ -307,3 +317,4 @@ reference OpenStack deployment. See the [Cinder backup read and delete controlle
 [Cinder backup record controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L239-L280
 [Cinder backup record checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L477-L640
 [Cinder backup record import]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/manager.py#L976-L1124
+[Cinder backup service selection]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/api.py#L191-L232

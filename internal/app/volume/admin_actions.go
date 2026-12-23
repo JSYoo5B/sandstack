@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -214,6 +215,13 @@ func (s *Service) ResetBackupStatus(projectID, backupID, status string) error {
 	if !ok {
 		return ErrBackupNotFound
 	}
+	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
+		return ErrNoBackupService
+	}
+	// The backup service leaves a backup made by another driver alone.
+	if !strings.HasPrefix(BackupDriverName, backup.Service) {
+		return nil
+	}
 	backup.State = domain.State(status)
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
@@ -234,6 +242,9 @@ func (s *Service) ForceDeleteBackup(requesterProjectID, projectID, backupID stri
 		if other.ParentID == backupID && other.ProjectID == requesterProjectID {
 			return ErrBackupHasDependents
 		}
+	}
+	if !s.backupServiceEnabledLocked(backup.AvailabilityZone) {
+		return ErrNoBackupService
 	}
 	if parent, found := s.backups[backup.ParentID]; found && parent.DependentBackups > 0 {
 		parent.DependentBackups--
