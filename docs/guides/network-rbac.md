@@ -121,6 +121,24 @@ network itself still returns `409 NetworkInUse` while any project has
 ports on it. See [RBAC update and delete], [network RBAC validation],
 [RbacPolicyInUse], and [InvalidSharedSetting].
 
+## Delete a shared object
+
+A target project can read and use a shared object, but its update or delete
+returns `403`. The owner's delete depends on what the target holds:
+
+| Object | Target's use | Owner's delete |
+| --- | --- | --- |
+| Network | A port | `409 NetworkInUse` |
+| Security group | A port in the group | `409 SecurityGroupInUse` |
+| Address group | A rule naming the group | `409 AddressGroupInUse` |
+| QoS policy | A network or port bound to it | `409 QosPolicyInUse` |
+| Subnet pool | A subnet the owner cannot see | `204` |
+| Address scope | A subnet pool the owner cannot see | `204` |
+
+The [address group check] ignores who owns the rules, while the
+[subnet pool check] and [address scope check] count only what the caller can
+see. Deleting an object removes its policies.
+
 ## Grant external access
 
 An administrator can create `access_as_external` policies on any network.
@@ -221,3 +239,6 @@ without a reference OpenStack deployment.
 [policy refusal message]: https://github.com/openstack/oslo.policy/blob/1ba12b667f931073317b6cc5f1b62ef7e6c7af3e/oslo_policy/policy.py#L298-L308
 [external network RBAC handling]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L104-L257
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
+[address group check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_group_db.py#L181-L189
+[subnet pool check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1466-L1472
+[address scope check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L122-L128
