@@ -86,13 +86,16 @@ port when it rejects one.
 | Unknown network, or a network without a subnet | `400` |
 | Omitted networks with more than one available network | `409` |
 | Unknown key pair | `400` |
+| Unknown `hw_architecture` on the image or boot volume | `400` |
 | More than 128 metadata items | `403` |
 | Image that is not `active`, including a [deactivated image](image.md) | `400` |
 | Unknown server group | `400` |
 | Server group with 10 servers of the same user | `403` |
 
 See the [Nova create errors], [Nova create checks], [Nova network
-checks], and [Nova image status check].
+checks], and [Nova image status check]. An unknown architecture answers
+`Invalid image metadata. Error: Architecture name '{name}' is not valid`, as in
+the [Nova image metadata check].
 
 ## Config drive
 
@@ -1056,6 +1059,7 @@ OpenStack deployment.
 [Gophercloud create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L441-L516
 [Nova create view]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/views/servers.py#L78-L99
 [Nova password generation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/utils.py#L217-L250
+[Nova image metadata check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L365-L373
 [Nova create errors]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/servers.py#L835-L910
 [Nova create checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L1140-L1162
 [Nova network checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L2523-L2623

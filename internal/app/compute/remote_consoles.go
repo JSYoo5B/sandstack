@@ -2,6 +2,7 @@ package compute
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"maps"
 	"time"
@@ -20,6 +21,8 @@ const (
 	vncAccessPath   = "8f1f3c52-6f0e-4d3b-9a1e-2c7b5d4e9a10"
 )
 
+var ErrConsoleWhileDeleting = errors.New("the server is being deleted")
+
 type ConsoleUnavailableError struct {
 	Type string
 }
@@ -35,6 +38,7 @@ type ConsoleTypeError struct {
 func (e *ConsoleTypeError) Error() string { return fmt.Sprintf("Invalid console type %s", e.Type) }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L7604-L7648
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5128-L5162
 func (s *Service) RemoteConsole(projectID, serverID, protocol, consoleType string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -48,6 +52,9 @@ func (s *Service) RemoteConsole(projectID, serverID, protocol, consoleType strin
 	}
 	if !record.server.Placed {
 		return "", &NotReadyError{ServerID: serverID}
+	}
+	if record.server.TaskState == taskDeleting {
+		return "", ErrConsoleWhileDeleting
 	}
 	if protocol != "vnc" {
 		return "", &ConsoleUnavailableError{Type: consoleType}

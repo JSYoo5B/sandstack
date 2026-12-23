@@ -128,6 +128,13 @@ the server, and `remote-consoles` checks it after. A server with no compute
 host, such as a shelved offloaded one, returns `409`. A stopped or locked
 server still returns a URL.
 
+A server left in task state `deleting`, as when its ports cannot be deleted
+while the compute service is down, refuses a console. `os-getVNCConsole`
+returns `409` `Cannot 'get_vnc_console' instance {server_id} while it is in
+task_state deleting`. The other actions and `remote-consoles` return `500`
+naming `nova.exception.InstanceInvalidState`, because Nova does not catch the
+refusal there. See the [Nova console state check].
+
 ## Show a console token
 
 `GET /os-console-auth-tokens/{token}` is an admin call that returns the
@@ -185,6 +192,7 @@ metadata unchanged. These checks exercise SandStack's own control API.
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Nova remote console controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/remote_consoles.py#L45-L209
 [Nova remote console schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/remote_consoles.py#L17-L121
+[Nova console state check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5128-L5162
 [Nova console manager]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L7604-L7648
 [Nova remote console policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/remote_consoles.py#L23-L55
 [Nova console token controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/console_auth_tokens.py#L33-L109

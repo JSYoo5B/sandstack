@@ -17,6 +17,7 @@ const (
 	spiceDirectVersion      = 99
 
 	rdpConsoleAction = "os-getRDPConsole"
+	vncConsoleAction = "os-getVNCConsole"
 
 	resourceNotFoundFault  = "The resource could not be found."
 	malformedRequestFault  = "The server could not comply with the request since it is either malformed or otherwise incorrect."
@@ -28,7 +29,7 @@ var consoleActions = []struct {
 	name, protocol string
 	types          []string
 }{
-	{"os-getVNCConsole", "vnc", []string{"novnc", "xvpvnc"}},
+	{vncConsoleAction, "vnc", []string{"novnc", "xvpvnc"}},
 	{"os-getSPICEConsole", "spice", []string{"spice-html5"}},
 	{rdpConsoleAction, "rdp", nil},
 	{"os-getSerialConsole", "serial", []string{"serial"}},
@@ -134,6 +135,11 @@ func (h handler) getServerConsole(
 	}
 	consoleType := body.fields[name].fields["type"].text
 	url, err := h.service.RemoteConsole(scope.projectID, serverID, protocol, consoleType)
+	if errors.Is(err, appcompute.ErrConsoleWhileDeleting) && name == vncConsoleAction {
+		writeFault(w, http.StatusConflict, "conflictingRequest",
+			"Cannot 'get_vnc_console' instance "+serverID+" while it is in task_state deleting")
+		return
+	}
 	if err != nil {
 		writeConsoleError(w, r, err)
 		return
@@ -154,6 +160,8 @@ func writeConsoleError(w http.ResponseWriter, r *http.Request, err error) {
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &unavailable):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, appcompute.ErrConsoleWhileDeleting):
+		writeUnexpectedFault(w, "nova.exception.InstanceInvalidState")
 	case errors.As(err, &invalid):
 		writeFault(w, http.StatusInternalServerError, "computeFault", invalidConsoleTypeText)
 	default:

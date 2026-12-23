@@ -21,6 +21,7 @@ import (
 
 var (
 	ErrImageNotFound          = errors.New("can not find requested image")
+	ErrImageMetadata          = errors.New("invalid image metadata")
 	ErrImageNotActive         = errors.New("image is not active")
 	ErrSecurityGroupNotFound  = errors.New("security group not found")
 	ErrSecurityGroupAmbiguous = errors.New("security group name matches more than one group")
@@ -299,6 +300,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.checkRootDeviceName(projectID, spec); err != nil {
 		return CreatedServer{}, err
 	}
+	if err := s.checkImageArchitecture(projectID, spec, source, flavor.DiskGiB); err != nil {
+		return CreatedServer{}, err
+	}
 	spec.BlockDevices, err = s.transformBlockDevices(projectID, flavor, spec, &source)
 	if err != nil {
 		return CreatedServer{}, err
@@ -528,6 +532,21 @@ func (s *Servers) bootSource(projectID string, spec ServerCreate) (bootSource, e
 		}
 	}
 	return source, nil
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L365-L373
+func (s *Servers) checkImageArchitecture(
+	projectID string, spec ServerCreate, source bootSource, flavorDisk int,
+) error {
+	meta := s.bootImageMeta(projectID, spec, source, flavorDisk)
+	if meta == nil {
+		return nil
+	}
+	if name, ok := meta.Properties["hw_architecture"]; ok && !knownArchitecture(name) {
+		return createError(ErrImageMetadata,
+			"Invalid image metadata. Error: Architecture name '%s' is not valid", name)
+	}
+	return nil
 }
 
 func (s *Servers) allocateServerIDs(count int) ([]string, error) {
