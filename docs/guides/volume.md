@@ -584,12 +584,13 @@ the [Cinder metadata not-found errors]. The URL key is decoded once and
 cannot contain `/`, so a key such as `team/owner` is readable through the
 collection but not through this path; `team%2Fowner` returns `404`.
 
-Cinder rejects metadata changes for volumes in `maintenance` or
-`uploading` status. The sandbox models neither status, so these
-operations succeed in every modeled status and preserve the status,
-attachment, and update timestamp. A scheduled [detail
-failure](#fail-the-next-volume-detail-read) stays pending. See the
-[Cinder volume metadata status checks].
+A volume in `maintenance` or `uploading` refuses `PUT`, `POST`, and a single
+key's `PUT` with `400` `Invalid volume: Updating volume metadata is not allowed
+for volumes in <status> status.`, including an empty merge. Deleting a present
+key returns the same with `Deleting`. Reads still work, and every other status
+accepts the change, preserving the status, attachment, and update timestamp. A
+scheduled [detail failure](#fail-the-next-volume-detail-read) stays pending. See
+the [Cinder volume metadata status checks].
 
 Gophercloud v2.15.0 has no helper for single metadata keys. Use
 `ServiceClient.Get`, `ServiceClient.Put`, and `ServiceClient.Delete` with

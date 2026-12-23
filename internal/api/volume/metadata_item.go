@@ -166,6 +166,8 @@ func (t metadataItemTarget) write(w http.ResponseWriter, id, key string, item ma
 		writeFault(w, http.StatusNotFound, "itemNotFound", t.resource+" "+id+" could not be found.")
 	case errors.Is(err, app.ErrMetadataKeyNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound", t.resource+" "+id+" has no metadata with key "+key+".")
+	case errors.Is(err, app.ErrVolumeStateConflict):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault",
 			"Unable to access "+strings.ToLower(t.resource)+" metadata.")

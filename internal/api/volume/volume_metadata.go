@@ -64,6 +64,8 @@ func writeVolumeMetadata(w http.ResponseWriter, volumeID string, values map[stri
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
+	case errors.Is(err, app.ErrVolumeStateConflict):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to access volume metadata.")
 	default:

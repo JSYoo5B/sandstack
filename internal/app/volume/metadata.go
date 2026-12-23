@@ -48,6 +48,9 @@ func (s *Service) writeVolumeMetadata(
 	if !ok {
 		return nil, ErrVolumeNotFound
 	}
+	if err := checkMetadataWritable("Updating", volume.State); err != nil {
+		return nil, err
+	}
 	// Stored metadata maps are immutable, including maps observed by list readers.
 	switch {
 	case replace:
@@ -86,6 +89,9 @@ func (s *Service) DeleteVolumeMetadataKey(projectID, volumeID, key string) error
 	}
 	if _, ok := volume.Metadata[key]; !ok {
 		return ErrMetadataKeyNotFound
+	}
+	if err := checkMetadataWritable("Deleting", volume.State); err != nil {
+		return err
 	}
 	volume.Metadata = copyMetadata(volume.Metadata)
 	delete(volume.Metadata, key)
