@@ -28,6 +28,15 @@ type InvalidVolumeError struct {
 
 func (e *InvalidVolumeError) Error() string { return "Invalid volume: " + e.Reason }
 
+// VolumeInputError carries the refusal Nova relays from Cinder with 400.
+type VolumeInputError struct {
+	Reason string
+}
+
+func (e *VolumeInputError) Error() string {
+	return "Invalid input received: Invalid volume: " + e.Reason + " (HTTP 400)"
+}
+
 type attachmentVolumes interface {
 	attachmentLookup
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
@@ -126,6 +135,18 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if spec.DeferReservation && record.server.Status() != computedomain.StatusShelvedOffloaded &&
 		reservationFailure(err) {
 		return ServerVolume{}, nil
+	}
+	if errors.Is(err, appvolume.ErrVolumeStateConflict) {
+		if volume, lookupErr := a.volumes.Lookup(request.ProjectID, spec.VolumeID); lookupErr == nil &&
+			volume.State != volumedomain.StateAvailable && volume.State != volumedomain.StateDownloading {
+			allowed := "available or downloading"
+			if volume.Multiattach {
+				allowed = "available, in-use or downloading"
+			}
+			return ServerVolume{}, &VolumeInputError{Reason: fmt.Sprintf(
+				"Volume %s status must be %s to reserve, but the current status is %s.",
+				volume.ID, allowed, volume.State)}
+		}
 	}
 	if err != nil {
 		return ServerVolume{}, err
@@ -238,6 +259,11 @@ func (a *Attachments) DetachVolume(
 		}
 		return ErrServiceUnavailable
 	}
+	if server.Status() != computedomain.StatusShelvedOffloaded && !retained {
+		if err := a.checkDetachable(projectID, serverID, volumeID); err != nil {
+			return err
+		}
+	}
 	if err := a.volumes.Detach(projectID, serverID, volumeID); err != nil && !retained {
 		return err
 	}
@@ -246,6 +272,19 @@ func (a *Attachments) DetachVolume(
 		func(mapping computedomain.AttachedVolume) bool { return mapping.VolumeID == volumeID })
 	a.compute.recordAction(record, request, computedomain.ActionDetachVolume)
 	return nil
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L799-L816
+func (a *Attachments) checkDetachable(projectID, serverID, volumeID string) error {
+	if _, err := a.volumes.GetAttachment(projectID, serverID, volumeID); err != nil {
+		return err
+	}
+	volume, err := a.volumes.Lookup(projectID, volumeID)
+	if err != nil || volume.State == volumedomain.StateInUse || volume.MigrationStatus == "migrating" {
+		return err
+	}
+	return &InvalidVolumeError{Reason: (&VolumeInputError{Reason: "Unable to detach volume. " +
+		"Volume status must be 'in-use' and attach_status must be 'attached' to detach."}).Error()}
 }
 
 func (a *Attachments) server(

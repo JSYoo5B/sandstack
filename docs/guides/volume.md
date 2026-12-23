@@ -741,8 +741,8 @@ response are unchanged, and other volume states still require
 `available`.
 
 The volume shows `extending` with its original size and keeps its
-attachment. Nova detach requests return `409` until the extension
-finishes. `complete-extend` applies the new size and returns the volume to
+attachment. Nova detach requests return `400` until the extension
+finishes. Deleting the server releases the volume and drops the extension. `complete-extend` applies the new size and returns the volume to
 `in-use`, because Cinder restores `in-use` for a volume with attachments.
 `fail-extend` enters `error_extending` and keeps the original size. An
 attached `error_extending` volume cannot be deleted, and clearing it

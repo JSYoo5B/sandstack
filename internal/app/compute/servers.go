@@ -107,6 +107,7 @@ type serverVolumes interface {
 	ReplaceAttachments(projectID, serverID string, reserved bool) error
 	NameDevices(projectID, serverID string) error
 	Detach(projectID, serverID, volumeID string) error
+	ReleaseAttachment(projectID, serverID, volumeID string) error
 	Delete(projectID, volumeID string) error
 	CreateServerSnapshot(projectID, userID, volumeID, name string) (volumedomain.Snapshot, error)
 }
@@ -824,7 +825,7 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 			s.releaseBootVolume(projectID, serverID, bootVolume)
 			continue
 		}
-		if err := s.volumes.Detach(projectID, serverID, attachment.VolumeID); err != nil {
+		if err := s.volumes.ReleaseAttachment(projectID, serverID, attachment.VolumeID); err != nil {
 			continue
 		}
 		if slices.ContainsFunc(record.server.AttachedVolumes, func(mapping domain.AttachedVolume) bool {

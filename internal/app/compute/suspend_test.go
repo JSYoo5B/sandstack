@@ -116,7 +116,7 @@ func (r *recordedAttachments) Attach(_, _, volumeID, _ string) (volumedomain.Att
 }
 
 func (r *recordedAttachments) Lookup(_, volumeID string) (volumedomain.Volume, error) {
-	return volumedomain.Volume{ID: volumeID}, nil
+	return volumedomain.Volume{ID: volumeID, State: volumedomain.StateInUse}, nil
 }
 
 func (r *recordedAttachments) GetAttachment(_, _, volumeID string) (volumedomain.Attachment, error) {

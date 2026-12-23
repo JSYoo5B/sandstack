@@ -305,6 +305,29 @@ func (s *Service) Detach(projectID, serverID, volumeID string) error {
 	return nil
 }
 
+// ReleaseAttachment removes a deleted server's attachment in any volume state.
+//
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2233-L2300
+func (s *Service) ReleaseAttachment(projectID, serverID, volumeID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.volumes[volumeID]
+	if !ok || volume.ProjectID != projectID {
+		return ErrVolumeNotFound
+	}
+	attachment, ok := volume.ServerAttachment(serverID)
+	if !ok {
+		return ErrAttachmentNotFound
+	}
+	s.removeAttachment(volume, attachment.ID)
+	if s.volumes[volumeID].State != domain.StateExtending {
+		delete(s.extensions, volumeID)
+		delete(s.origins, volumeID)
+	}
+	return nil
+}
+
 // removeAttachment runs with the service's write lock held.
 func (s *Service) removeAttachment(volume domain.Volume, attachmentID string) {
 	delete(s.attachmentVolumes, attachmentID)

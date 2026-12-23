@@ -597,9 +597,24 @@ The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, or
 `VERIFY_RESIZE` to attach. See the [Nova attachment state checks]. A
 volume that is not [multiattach](#attach-a-multiattach-volume) can have one
 attachment. The device can be `/dev/vdb` through
-`/dev/vdz`. Omitting it picks the first free device on the server. An
-unavailable volume, server reporting `ERROR`, or occupied device returns
-`409`. A volume that a server already attached returns `400` `Invalid
+`/dev/vdz`. Omitting it picks the first free device on the server. A
+server reporting `ERROR` or an occupied device returns `409`. A volume that
+is not `available`, such as one in `creating` or `extending`, returns `400`
+`Invalid input received: Invalid volume: Volume {volume_id} status must be
+available or downloading to reserve, but the current status is {status}.
+(HTTP 400)`, as Nova relays [Cinder's reservation
+refusal](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2416-L2469).
+A multiattach volume also allows `in-use`, and the message names it. From
+2.101 the request is accepted and the volume is left unchanged. A
+`downloading` volume, which Cinder can reserve, returns `409` here.
+
+`volumeattach.Delete` requires the volume to be `in-use`. Otherwise it
+returns `400` `Invalid volume: Invalid input received: Invalid volume: Unable
+to detach volume. Volume status must be 'in-use' and attach_status must be
+'attached' to detach. (HTTP 400)`, as [Cinder's begin
+detaching](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L799-L816)
+does. Deleting a server releases its volumes in any status, and they become
+`available`. A volume that a server already attached returns `400` `Invalid
 volume: volume {volume_id} is already attached to instances: {server_id}`,
 because Nova finds its block device mapping before it asks Cinder. See the
 [Nova duplicate attachment check]. Server and volume IDs are scoped to the

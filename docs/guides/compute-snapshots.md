@@ -49,6 +49,13 @@ lock for snapshots, so a locked server can be snapshotted. A rejected
 request creates no image and records no action. See the [Nova metadata
 quota check], [Nova snapshot state check], and [Nova state conflict].
 
+For a volume-backed server, an attached volume that is neither `available`
+nor `in-use` returns `400` `Invalid input received: Invalid volume: Volume
+{volume_id} status must be available, in-use, but current status is:
+{status}. (HTTP 400) (Request-ID: {request_id})`, the [Cinder snapshot
+check](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L998-L1011)
+that Nova relays.
+
 ## Another project's server
 
 The snapshot or backup of another project's server, such as one taken by an

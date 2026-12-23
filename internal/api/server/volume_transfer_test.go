@@ -66,7 +66,7 @@ func TestGophercloudTransfersVolume(t *testing.T) {
 	assert.Equal(t, "awaiting-transfer", held.Status)
 	assert.True(t, gophercloud.ResponseCodeIs(repeatErr, http.StatusBadRequest), "%v", repeatErr)
 	assert.True(t, gophercloud.ResponseCodeIs(deleteErr, http.StatusBadRequest), "%v", deleteErr)
-	assert.True(t, gophercloud.ResponseCodeIs(attachErr, http.StatusConflict), "%v", attachErr)
+	assert.True(t, gophercloud.ResponseCodeIs(attachErr, http.StatusBadRequest), "%v", attachErr)
 
 	_, wrongKeyErr := transfers.Accept(ctx, receiver, created.ID, transfers.AcceptOpts{AuthKey: "wrong"}).Extract()
 	accepted, err := transfers.Accept(ctx, receiver, created.ID, transfers.AcceptOpts{AuthKey: created.AuthKey}).Extract()

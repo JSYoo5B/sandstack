@@ -45,8 +45,8 @@ views] and [Cinder backup create request].
 | Unknown volume or snapshot | `404` |
 
 While a volume is `backing-up`, it cannot be deleted, attached, extended,
-retyped, snapshotted, or backed up again. Nova returns `409` if you try
-to detach it. The volume fault control also returns `409`.
+retyped, snapshotted, or backed up again. Nova returns `400` if you try
+to detach it, and deleting the server releases it as `available`. The volume fault control also returns `409`.
 
 Take the backup ID from the create response and drive the outcome with
 the dedicated admin token.

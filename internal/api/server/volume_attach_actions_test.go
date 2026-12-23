@@ -141,7 +141,7 @@ func TestGophercloudLegacyAttachmentsStayOutOfCompute(t *testing.T) {
 	assert.Equal(t, fixtureServerID, legacy.Attachments[0].ServerID)
 	assert.Equal(t, "ro", legacy.Metadata["attached_mode"])
 	assert.Empty(t, computeView)
-	assert.True(t, gophercloud.ResponseCodeIs(novaErr, http.StatusConflict), "%v", novaErr)
+	assert.True(t, gophercloud.ResponseCodeIs(novaErr, http.StatusBadRequest), "%v", novaErr)
 	assert.True(t, gophercloud.ResponseCodeIs(novaDeleteErr, http.StatusNotFound), "%v", novaDeleteErr)
 	assert.True(t, gophercloud.ResponseCodeIs(cinderDetachErr, http.StatusConflict), "%v", cinderDetachErr)
 	assert.True(t, gophercloud.ResponseCodeIs(reserveErr, http.StatusBadRequest), "%v", reserveErr)
