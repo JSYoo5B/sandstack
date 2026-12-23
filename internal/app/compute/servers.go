@@ -237,7 +237,6 @@ type adminImages struct{ serverImages }
 
 func (a adminImages) Get(_, imageID string) (imagedomain.Image, error) { return a.AdminGet(imageID) }
 
-// scopedTo lets an administrator's request read every project's images.
 func (s *Servers) scopedTo(request ActionRequest) *Servers {
 	if !request.Admin {
 		return s
@@ -364,6 +363,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	var builds []serverBuild
 	for _, serverID := range serverIDs {
 		build := serverBuild{id: serverID, mappings: newVolumeMappings(spec.BlockDevices)}
+		if request.Admin {
+			build.mappings.readAnyImage()
+		}
 		build.local = localDisks(flavor, spec.BlockDevices)
 		var names deviceNames
 		build.rootName, names = assignDeviceNames(imageMeta,

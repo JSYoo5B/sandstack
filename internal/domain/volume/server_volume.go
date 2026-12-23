@@ -7,4 +7,5 @@ type ServerVolumeSource struct {
 	SnapshotID string
 	Size       int
 	VolumeType string
+	Admin      bool
 }

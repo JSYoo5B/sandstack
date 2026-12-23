@@ -20,7 +20,6 @@ type imageLookup interface {
 	AdminGet(imageID string) (imagedomain.Image, error)
 }
 
-// sourceImage reads a source image with the caller's view of Image.
 func (s *Service) sourceImage(projectID string, admin bool, imageID string) (imagedomain.Image, error) {
 	if admin {
 		return s.images.AdminGet(imageID)
@@ -42,6 +41,7 @@ func (s *Service) CreateServerVolume(
 ) (domain.Volume, error) {
 	volume, err := s.CreateVolume(projectID, userID, CreateRequest{
 		ImageID: source.ImageID, SnapshotID: source.SnapshotID, Size: source.Size, VolumeType: source.VolumeType,
+		Admin: source.Admin,
 	})
 	if err != nil {
 		return domain.Volume{}, err

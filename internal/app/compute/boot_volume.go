@@ -447,6 +447,15 @@ func newVolumeMappings(devices []BlockDevice) volumeMappings {
 	return mappings
 }
 
+func (m *volumeMappings) readAnyImage() {
+	if m.root != nil {
+		m.root.AnyImage = true
+	}
+	for i := range m.pending {
+		m.pending[i].AnyImage = true
+	}
+}
+
 func serverVolumeMappings(server domain.Server) volumeMappings {
 	return volumeMappings{root: server.BootVolume, attached: server.AttachedVolumes, pending: server.PendingVolumes}
 }
@@ -551,6 +560,7 @@ func (s *Servers) createMappedVolume(
 ) (string, bool) {
 	source := volumedomain.ServerVolumeSource{
 		ImageID: mapping.ImageID, SnapshotID: mapping.SnapshotID, Size: mapping.Size, VolumeType: mapping.VolumeType,
+		Admin: mapping.AnyImage,
 	}
 	if mapping.ImageID == "" && mapping.SnapshotID == "" {
 		source.Name = serverID + "-blank-vol"

@@ -34,6 +34,18 @@ func TestAdministratorBootsAnotherProjectsImage(t *testing.T) {
 	}, nil).Extract()
 	require.NoError(t, err)
 
+	booted, err := servers.Create(t.Context(), client, servers.CreateOpts{
+		Name: "admin-bfv", FlavorRef: "1", Networks: []servers.Network{{UUID: network}},
+		BlockDevice: []servers.BlockDevice{{
+			SourceType: servers.SourceImage, DestinationType: servers.DestinationVolume,
+			UUID: fixtureImageID, VolumeSize: 2, BootIndex: 0,
+		}},
+	}, nil).Extract()
+	require.NoError(t, err)
+	_, _, bootedView := computeVersionCall(t, instance, admin, "2.1", http.MethodGet, "/servers/"+booted.ID, "")
+	_, _, bootedView = computeVersionCall(t, instance, admin, "2.1", http.MethodGet, "/servers/"+booted.ID, "")
+
+	assert.Contains(t, string(bootedView), `"status":"ACTIVE"`)
 	assert.NotEmpty(t, volume.ID)
 	assert.NotEmpty(t, created.ID)
 	assert.NotEqual(t, http.StatusNotFound, status, "%s", body)
