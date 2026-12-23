@@ -33,13 +33,18 @@ returns `200` with the import methods and an empty `plugins` list. See the
 
 A method no operation serves returns `405` with Glance's `Allow` value after
 authentication. As in Glance, `Allow` for the location listing names only
-`POST`, and other methods on an image's tasks or on `info/usage` return `404`.
+`POST`, and other methods on an image's tasks or on `info/usage` match no
+route. A request that matches no route returns `404`, or `501` for a method
+other than `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, and `DELETE`. A chunked
+`GET` or `DELETE` is not treated as carrying a body. See the
+[Glance unmatched requests].
 `DELETE /image/v2/stores/{store_id}/{image_id}` returns `404`, because the
 single default store has no store identifiers. See the [Glance routes] and
 [Glance store deletion].
 
 [Glance schema validation]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/schema.py#L39-L45
 [Glance image factory]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/domain/__init__.py#L48-L80
+[Glance unmatched requests]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L204-L221
 [Glance routes]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py
 [Glance store deletion]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L966-L969
 [Glance list filter messages]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1811-L1830

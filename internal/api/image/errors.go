@@ -9,6 +9,8 @@ import (
 const (
 	noContentType = "text/html; charset=UTF-8"
 
+	methodNotImplemented = "The server has either erred or is incapable of performing the requested operation."
+
 	unauthorizedExplanation = "This server could not verify that you are authorized to access the document " +
 		"you requested. Either you supplied the wrong credentials (e.g., bad password), or your browser does " +
 		"not understand how to supply the credentials required."

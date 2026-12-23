@@ -70,7 +70,7 @@ func rejectedRoutes() []rejectedRoute {
 }
 
 // registerRejectedMethods answers the methods no operation serves. Glance
-// matches the task and usage subresources for GET only, so they answer 404.
+// matches the task and usage subresources for GET only, so they match no route.
 func registerRejectedMethods(router chi.Router, h handler) {
 	register := func(path string, allowed []string, next http.HandlerFunc) {
 		for _, method := range routedMethods {
@@ -84,7 +84,7 @@ func registerRejectedMethods(router chi.Router, h handler) {
 	}
 	register(locationsPath, []string{http.MethodGet, http.MethodPost}, h.withProject(rejectMethod("POST")))
 	for _, path := range getOnlyPaths {
-		register(path, []string{http.MethodGet}, h.withProject(showNotFound))
+		register(path, []string{http.MethodGet}, h.withProject(refuseUnmatched))
 	}
 }
 
@@ -98,22 +98,24 @@ func RefuseMethod(
 ) http.HandlerFunc {
 	h := handler{tokenContext: tokenContext, newRequestID: newRequestID}
 	paths := chi.NewRouter()
-	refuse := func(path string, next func(http.ResponseWriter, *http.Request, app.Caller)) {
-		answer := h.withProject(next)
-		paths.Get(path, func(w http.ResponseWriter, r *http.Request) {
+	restoreMethod := func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
 			requested := r.WithContext(r.Context())
 			requested.Method, _ = r.Context().Value(requestedMethodKey{}).(string)
-			answer(w, requested)
-		})
+			next(w, requested)
+		}
+	}
+	refuse := func(path string, next func(http.ResponseWriter, *http.Request, app.Caller)) {
+		paths.Get(path, restoreMethod(h.withProject(next)))
 	}
 	for _, route := range rejectedRoutes() {
 		refuse(route.path, rejectMethod(route.allowed))
 	}
 	refuse(locationsPath, rejectMethod("POST"))
 	for _, path := range getOnlyPaths {
-		refuse(path, showNotFound)
+		refuse(path, refuseUnmatched)
 	}
-	paths.NotFound(Unrouted(tokenContext, newRequestID))
+	paths.NotFound(restoreMethod(Unrouted(tokenContext, newRequestID)))
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), requestedMethodKey{}, r.Method)
@@ -132,6 +134,10 @@ func rejectMethod(allowed string) func(http.ResponseWriter, *http.Request, app.C
 		webob.WriteBody(w, r, http.StatusMethodNotAllowed, "The method "+r.Method+middle,
 			"The method "+webob.EscapeHTML(r.Method)+middle)
 	}
+}
+
+func refuseUnmatched(w http.ResponseWriter, r *http.Request, _ app.Caller) {
+	writeUnmatched(w, r)
 }
 
 // showNotFound also answers single-store deletion, which needs multiple stores.

@@ -32,7 +32,7 @@ func rejectBody(
 	next func(http.ResponseWriter, *http.Request, app.Caller),
 ) func(http.ResponseWriter, *http.Request, app.Caller) {
 	return func(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-		if r.ContentLength != 0 {
+		if hasBody(r) {
 			writeError(w, r, "A body is not expected with this request.", http.StatusBadRequest)
 			return
 		}

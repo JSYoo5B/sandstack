@@ -19,7 +19,7 @@ func (h handler) changeActivation(
 	w http.ResponseWriter, r *http.Request, caller app.Caller, action string,
 	change func(app.Caller, string) error,
 ) {
-	if r.ContentLength != 0 {
+	if hasBody(r) {
 		writeError(w, r, "A body is not expected with this request.", http.StatusBadRequest)
 		return
 	}

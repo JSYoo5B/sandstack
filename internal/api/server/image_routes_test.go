@@ -1,7 +1,9 @@
 package server_test
 
 import (
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -47,6 +49,36 @@ func TestImageCacheRoutesWithoutCache(t *testing.T) {
 	}
 }
 
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L372-L404
+func TestImageChunkedBodyByMethodWire(t *testing.T) {
+	instance := startServer(t, "")
+	token := authenticate(t, instance).Token()
+	image := imagesPath + "/" + fixtureImageID
+
+	for _, tc := range []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodGet, image, 200},
+		{http.MethodDelete, image + "/tags/absent", 404},
+		{http.MethodPut, image + "/tags/chunked", 400},
+		{http.MethodPost, image + "/actions/deactivate", 400},
+	} {
+		req, err := http.NewRequestWithContext(t.Context(), tc.method, instance.URL+tc.path,
+			io.NopCloser(strings.NewReader("")))
+		require.NoError(t, err)
+		req.ContentLength = -1
+		req.TransferEncoding = []string{"chunked"}
+		req.Header.Set("X-Auth-Token", token)
+
+		response, err := instance.Client().Do(req)
+
+		require.NoError(t, err)
+		require.NoError(t, response.Body.Close())
+		assert.Equal(t, tc.status, response.StatusCode, "%s %s", tc.method, tc.path)
+	}
+}
+
 func TestImageUndispatchedMethodsAndVersionPrefixes(t *testing.T) {
 	instance := startServer(t, "")
 	auth := map[string]string{"X-Auth-Token": authenticate(t, instance).Token()}
@@ -59,8 +91,14 @@ func TestImageUndispatchedMethodsAndVersionPrefixes(t *testing.T) {
 		{http.MethodTrace, imagesPath, "GET, POST", 405},
 		{"PROPFIND", image, "GET, PATCH, DELETE", 405},
 		{"PROPFIND", image + "/locations", "POST", 405},
-		{"PROPFIND", image + "/tasks", "", 404},
-		{"PROPFIND", imagePath + "/v2/nope", "", 404},
+		{"PROPFIND", image + "/tasks", "", 501},
+		{http.MethodOptions, imagePath + "/v2/info/usage", "", 501},
+		{http.MethodPost, image + "/tasks", "", 404},
+		{"PROPFIND", imagePath + "/v2/nope", "", 501},
+		{http.MethodOptions, imagePath + "/v2/nope", "", 501},
+		{http.MethodOptions, imagePath + "/v2", "", 501},
+		{http.MethodTrace, imagePath + "/v2/nope", "", 501},
+		{http.MethodPatch, imagePath + "/v2/nope", "", 404},
 	} {
 		status, headers, body := request(t, instance, tc.method, tc.path, "", auth)
 
@@ -68,6 +106,10 @@ func TestImageUndispatchedMethodsAndVersionPrefixes(t *testing.T) {
 		assert.Equal(t, tc.allow, headers.Get("Allow"), tc.path)
 		if tc.status == 405 {
 			assert.Contains(t, string(body), "The method "+tc.method+" is not allowed for this resource.")
+		}
+		if tc.status == 501 {
+			assert.Equal(t, "The server has either erred or is incapable of performing the requested operation.",
+				glanceErrorMessage(t, body))
 		}
 		status, _, _ = request(t, instance, tc.method, tc.path, "", nil)
 		assert.Equal(t, http.StatusUnauthorized, status, tc.path)

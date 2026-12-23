@@ -2,6 +2,7 @@ package image
 
 import (
 	"net/http"
+	"slices"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
@@ -23,6 +24,19 @@ func Unrouted(
 			return
 		}
 		w.Header().Set("X-Openstack-Request-Id", newRequestID())
-		writeError(w, r, resourceNotFound, http.StatusNotFound)
+		writeUnmatched(w, r)
 	}
+}
+
+var implementedMethods = []string{
+	http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch,
+}
+
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L204-L221
+func writeUnmatched(w http.ResponseWriter, r *http.Request) {
+	if slices.Contains(implementedMethods, r.Method) {
+		writeError(w, r, resourceNotFound, http.StatusNotFound)
+		return
+	}
+	writeError(w, r, methodNotImplemented, http.StatusNotImplemented)
 }
