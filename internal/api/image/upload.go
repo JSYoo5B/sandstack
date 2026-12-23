@@ -9,7 +9,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
-const maxImageUploadBytes = 16 * 1024 * 1024
+const MaxUploadBytes = 16 * 1024 * 1024
 
 func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
 	if !acceptsImageData(w, r) {
@@ -20,11 +20,11 @@ func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, caller app.
 		writeUploadError(w, r, err)
 		return
 	}
-	if r.ContentLength > maxImageUploadBytes {
+	if r.ContentLength > MaxUploadBytes {
 		writeError(w, r, "Image upload exceeds 16 MiB.", http.StatusRequestEntityTooLarge)
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageUploadBytes))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxUploadBytes))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
 		writeError(w, r, "Image upload exceeds 16 MiB.", http.StatusRequestEntityTooLarge)

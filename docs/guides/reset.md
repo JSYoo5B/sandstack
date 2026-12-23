@@ -34,6 +34,8 @@ curl --fail -X POST -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
 
 The server returns `204` after the reset. The reset waits for in-flight
 stateful requests to finish, and subsequent requests see the restored
-fixtures. Authenticate again with the same fixture credentials. Repeating
+fixtures. A request counts as in flight once SandStack has received its
+body, so a slow client does not delay reset; its request runs afterwards
+against the restored fixtures. Authenticate again with the same fixture credentials. Repeating
 reset restores the same fixtures and invalidates any tokens issued since the
 previous reset.
