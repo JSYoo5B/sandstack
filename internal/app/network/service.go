@@ -426,6 +426,9 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 		network.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
 	network.QoSPolicyID = changes.QoS.apply(network.QoSPolicyID)
+	if err := s.checkQoSNetworkPorts(networkID, original.QoSPolicyID, network.QoSPolicyID); err != nil {
+		return domain.Network{}, err
+	}
 	sharingChanged, err := s.setNetworkSharedLocked(network, changes.Shared)
 	if err != nil {
 		return domain.Network{}, err

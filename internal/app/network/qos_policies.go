@@ -296,6 +296,8 @@ func checkDuplicateRule(item domain.QoSPolicy, candidate domain.QoSRule) error {
 	return nil
 }
 
+func compareQoSRuleTypes(a, b domain.QoSRule) int { return strings.Compare(a.Type, b.Type) }
+
 // checkPlacementUsage refuses minimum bandwidth changes while a server port
 // uses the policy, because Placement would track the bandwidth.
 func (s *Service) checkPlacementUsage(policyID, ruleType string) error {
@@ -463,6 +465,12 @@ func (s *Service) CreateQoSRule(
 	if err := checkDuplicateRule(item, rule); err != nil {
 		return domain.QoSRule{}, err
 	}
+	candidate := item
+	candidate.Rules = append(slices.Clone(item.Rules), rule)
+	slices.SortStableFunc(candidate.Rules, compareQoSRuleTypes)
+	if err := s.checkQoSPolicyPorts(candidate); err != nil {
+		return domain.QoSRule{}, err
+	}
 	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {
 		return domain.QoSRule{}, err
 	}
@@ -470,7 +478,7 @@ func (s *Service) CreateQoSRule(
 		return domain.QoSRule{}, err
 	}
 	item.Rules = append(item.Rules, rule)
-	slices.SortStableFunc(item.Rules, func(a, b domain.QoSRule) int { return strings.Compare(a.Type, b.Type) })
+	slices.SortStableFunc(item.Rules, compareQoSRuleTypes)
 	s.revise(&item.StandardAttributes)
 	s.qosPolicies[policyID] = item
 	return rule, nil
@@ -533,6 +541,9 @@ func (s *Service) UpdateQoSRule(
 	rule := before
 	changes.Apply(&rule)
 	if err := checkDuplicateRule(item, rule); err != nil {
+		return domain.QoSRule{}, err
+	}
+	if err := s.checkQoSPolicyPorts(item); err != nil {
 		return domain.QoSRule{}, err
 	}
 	if err := s.checkPlacementUsage(policyID, ruleType); err != nil {

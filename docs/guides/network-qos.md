@@ -94,6 +94,20 @@ network, on the same terms. See the [floating IP attribute] and the
 | Deleting a bound policy | `409 QosPolicyInUse` |
 | Unsharing a bound policy, even one bound only by its owner | `409 RbacPolicyInUse` |
 
+## Port support
+
+The OVN driver applies rules to `normal` ports only, so a policy with rules
+cannot take effect on a port with another `binding:vnic_type`. These requests
+return `409 QosRuleNotSupported` and name the first rule type and the port:
+
+- creating such a port with its own or its network's policy;
+- changing the policy of such a port;
+- changing the policy of a network that has such a port without its own;
+- creating or updating a rule of a policy that such a port uses.
+
+A change of `binding:vnic_type` alone is not checked. See the
+[driver checks] and the [port checks].
+
 ## Floating IPs and router gateways
 
 A floating IP reports `qos_policy_id`, and create and update requests take a
@@ -164,8 +178,9 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 - Applying rules to traffic.
 - Packet rate rules.
 - Tags on create. Set them through the [tag routes](network-tags.md).
-- Checking rules against the ports that use a policy.
 
+[driver checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/manager.py#L137-L164
+[port checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py#L425-L437
 [OVN driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/ovn/driver.py
 [floating IP binding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_fip_qos.py
 [gateway binding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_gateway_ip_qos.py

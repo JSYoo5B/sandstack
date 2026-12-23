@@ -206,6 +206,10 @@ func (s *Service) createPortLocked(
 		return domain.Port{}, err
 	}
 	port.QoSPolicyID = request.QoS.apply("")
+	effective := cmp.Or(port.QoSPolicyID, s.networks[port.NetworkID].QoSPolicyID)
+	if err := checkQoSPortSupport(s.qosPolicies[effective], port); err != nil {
+		return domain.Port{}, err
+	}
 	return s.publishPort(port), nil
 }
 

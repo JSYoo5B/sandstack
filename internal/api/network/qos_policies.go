@@ -100,7 +100,20 @@ func (c policyCaller) bindGatewayQoS(projectID string, gateway *app.RouterGatewa
 	}
 }
 
+func writeQoSRuleUnsupportedError(w http.ResponseWriter, err error) bool {
+	var unsupported *app.QoSRuleUnsupportedError
+	if !errors.As(err, &unsupported) {
+		return false
+	}
+	writeError(w, http.StatusConflict, "QosRuleNotSupported", fmt.Sprintf(
+		"Rule %s is not supported by port %s", unsupported.RuleType, unsupported.PortID))
+	return true
+}
+
 func writeQoSAttachmentError(w http.ResponseWriter, err error) bool {
+	if writeQoSRuleUnsupportedError(w, err) {
+		return true
+	}
 	var attachment *app.QoSAttachmentError
 	if !errors.As(err, &attachment) {
 		return false
@@ -661,6 +674,9 @@ func writeQoSError(w http.ResponseWriter, policyID, ruleID string, err error) {
 	var inUse *app.QoSPolicyInUseError
 	var rates *app.QoSRateConflictError
 	var hasDefault *app.QoSDefaultExistsError
+	if writeQoSRuleUnsupportedError(w, err) {
+		return
+	}
 	switch {
 	case errors.As(err, &hasDefault):
 		writeError(w, http.StatusConflict, "QoSPolicyDefaultAlreadyExists", fmt.Sprintf(

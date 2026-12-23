@@ -175,6 +175,11 @@ func (s *Service) updatePort(
 		return domain.Port{}, err
 	}
 	port.QoSPolicyID = changes.QoS.apply(port.QoSPolicyID)
+	if port.QoSPolicyID != original.QoSPolicyID {
+		if err := checkQoSPortSupport(s.qosPolicies[port.QoSPolicyID], port); err != nil {
+			return domain.Port{}, err
+		}
+	}
 	if faultEligible {
 		if _, pending := s.portUpdateUnavailable[portID]; pending {
 			delete(s.portUpdateUnavailable, portID)
