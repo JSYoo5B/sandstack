@@ -24,6 +24,17 @@ type limitBody struct {
 	Links         projectLinks `json:"links"`
 }
 
+type embeddedLimit struct {
+	ID            string  `json:"id"`
+	ServiceID     string  `json:"service_id"`
+	RegionID      *string `json:"region_id"`
+	ResourceName  string  `json:"resource_name"`
+	ProjectID     *string `json:"project_id"`
+	DomainID      *string `json:"domain_id"`
+	ResourceLimit int64   `json:"resource_limit"`
+	Description   *string `json:"description"`
+}
+
 func registerLimits(router chi.Router, h handler) {
 	getAndHead(router, limitsPath, h.listLimits)
 	router.Post(limitsPath, h.createLimits)
@@ -117,6 +128,20 @@ func (h handler) limitBody(r *http.Request, record domainidentity.Limit) limitBo
 		ResourceLimit: record.ResourceLimit, Description: record.Description,
 		Links: projectLinks{Self: h.endpointURL(r, limitsPath+"/"+record.ID)},
 	}
+}
+
+// Limits embedded in a project carry no links.
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L639-L649
+func embeddedLimits(records []domainidentity.Limit) []embeddedLimit {
+	limits := make([]embeddedLimit, 0, len(records))
+	for _, record := range records {
+		limits = append(limits, embeddedLimit{
+			ID: record.ID, ServiceID: record.ServiceID, RegionID: record.RegionID,
+			ResourceName: record.ResourceName, ProjectID: record.ProjectID, DomainID: record.DomainID,
+			ResourceLimit: record.ResourceLimit, Description: record.Description,
+		})
+	}
+	return limits
 }
 
 func (h handler) writeLimit(w http.ResponseWriter, r *http.Request, record domainidentity.Limit, err error, action string) {

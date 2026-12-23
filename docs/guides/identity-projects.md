@@ -119,7 +119,8 @@ parameter is present with any value except `0`.
 - `parents_as_list` and `subtree_as_list` add the same projects as a list of
   `{"project": {...}}` members, keeping only projects on which the token's
   user has an effective role assignment. With `include_limits`, each member
-  also has an empty `limits` list.
+  also has [its project limits](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L639-L649)
+  in `limits`, without `links`.
 
 Asking for both forms of `parents` or of `subtree` returns `400` with
 `Cannot use parents_as_list and parents_as_ids query params at the same
@@ -223,8 +224,7 @@ links.
 
 ## Not implemented
 
-Keystone's `cascade` deletion and limits returned by `include_limits` are not
-implemented. A database rejecting
+Keystone's `cascade` deletion is not implemented. A database rejecting
 duplicate tags after whitespace stripping is replaced by keeping the first.
 
 [Keystone project handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/projects.py

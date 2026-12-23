@@ -21,6 +21,7 @@ type ProjectDetail struct {
 	Subtree    []domain.ProjectRecord
 	ParentIDs  map[string]any
 	SubtreeIDs map[string]any
+	Limits     map[string][]domain.Limit
 }
 
 func (s *Service) GetProjectDetail(token, projectID string, view ProjectView) (ProjectDetail, error) {
@@ -60,7 +61,20 @@ func (s *Service) GetProjectDetail(token, projectID string, view ProjectView) (P
 	case view.SubtreeAsIDs:
 		detail.SubtreeIDs = subtreeIDTree(project.ID, subtree)
 	}
+	if view.IncludeLimits {
+		detail.Limits = s.limitsByProject()
+	}
 	return detail, nil
+}
+
+func (s *Service) limitsByProject() map[string][]domain.Limit {
+	limits := map[string][]domain.Limit{}
+	for _, limit := range s.resources.ListLimits() {
+		if limit.ProjectID != nil {
+			limits[*limit.ProjectID] = append(limits[*limit.ProjectID], limit)
+		}
+	}
+	return limits
 }
 
 func (s *Service) visibleProjects(userID string, projects []domain.ProjectRecord) []domain.ProjectRecord {

@@ -72,13 +72,13 @@ func (h handler) getProject(w http.ResponseWriter, r *http.Request) {
 	body := h.projectBody(r, detail.Project)
 	switch {
 	case detail.View.ParentsAsList:
-		body["parents"] = h.projectMembers(r, detail.Parents, detail.View.IncludeLimits)
+		body["parents"] = h.projectMembers(r, detail.Parents, detail)
 	case detail.View.ParentsAsIDs:
 		body["parents"] = treeOrNil(detail.ParentIDs)
 	}
 	switch {
 	case detail.View.SubtreeAsList:
-		body["subtree"] = h.projectMembers(r, detail.Subtree, detail.View.IncludeLimits)
+		body["subtree"] = h.projectMembers(r, detail.Subtree, detail)
 	case detail.View.SubtreeAsIDs:
 		body["subtree"] = treeOrNil(detail.SubtreeIDs)
 	}
@@ -215,13 +215,13 @@ func (h handler) projectTags(r *http.Request, tags []string) any {
 }
 
 func (h handler) projectMembers(
-	r *http.Request, projects []domainidentity.ProjectRecord, includeLimits bool,
+	r *http.Request, projects []domainidentity.ProjectRecord, detail appidentity.ProjectDetail,
 ) []map[string]any {
 	members := make([]map[string]any, 0, len(projects))
 	for _, project := range projects {
 		body := h.projectBody(r, project)
-		if includeLimits {
-			body["limits"] = []any{}
+		if detail.View.IncludeLimits {
+			body["limits"] = embeddedLimits(detail.Limits[project.ID])
 		}
 		members = append(members, map[string]any{"project": body})
 	}
