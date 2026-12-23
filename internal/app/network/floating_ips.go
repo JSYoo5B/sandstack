@@ -49,6 +49,18 @@ func (e *FloatingIPPortMultipleIPv4Error) Error() string {
 		"Must provide a specific IPv4 address when assigning a floating IP"
 }
 
+type FloatingIPDuplicateError struct {
+	NetworkID string
+	PortID    string
+	FixedIP   netip.Addr
+}
+
+func (e *FloatingIPDuplicateError) Error() string {
+	return "Failed to create a duplicate FloatingIP: for attribute(s) " +
+		"['floatingnetworkid', 'fixedportid', 'fixedipaddress'] with value(s) " +
+		e.NetworkID + "-" + e.PortID + "-" + e.FixedIP.String()
+}
+
 type FloatingIPCreate struct {
 	NetworkID       string
 	SubnetID        string
@@ -425,16 +437,8 @@ func (s *Service) associateFloatingIP(
 			return err
 		}
 	}
-	if target != floatingIP.PortID {
-		for _, other := range s.floatingIPs {
-			if other.ID != floatingIP.ID && other.PortID == target &&
-				other.FloatingNetworkID == floatingIP.FloatingNetworkID && other.FixedIP == internal.Address {
-				return refuseFloatingIP(ErrFloatingIPPortAlreadyAssociated,
-					"Cannot associate floating IP %s (%s) with port %s using fixed IP %s, "+
-						"as that fixed IP already has a floating IP on external network %s.",
-					floatingIP.FloatingAddress, floatingIP.ID, target, internal.Address, floatingIP.FloatingNetworkID)
-			}
-		}
+	if err := s.checkFloatingIPSocket(*floatingIP, target, internal.Address); err != nil {
+		return err
 	}
 	// Neutron retains a router-only allocation's hosting router after validating
 	// the router selected for its newly associated port.
@@ -442,6 +446,27 @@ func (s *Service) associateFloatingIP(
 		routerID = floatingIP.RouterID
 	}
 	floatingIP.PortID, floatingIP.FixedIP, floatingIP.RouterID = target, internal.Address, routerID
+	return nil
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1443-L1481
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models/l3.py#L109-L113
+func (s *Service) checkFloatingIPSocket(floatingIP domain.FloatingIP, portID string, address netip.Addr) error {
+	for _, other := range s.floatingIPs {
+		if other.ID == floatingIP.ID || other.PortID != portID ||
+			other.FloatingNetworkID != floatingIP.FloatingNetworkID || other.FixedIP != address {
+			continue
+		}
+		if portID == floatingIP.PortID {
+			return &FloatingIPDuplicateError{
+				NetworkID: floatingIP.FloatingNetworkID, PortID: portID, FixedIP: address,
+			}
+		}
+		return refuseFloatingIP(ErrFloatingIPPortAlreadyAssociated,
+			"Cannot associate floating IP %s (%s) with port %s using fixed IP %s, "+
+				"as that fixed IP already has a floating IP on external network %s.",
+			floatingIP.FloatingAddress, floatingIP.ID, portID, address, floatingIP.FloatingNetworkID)
+	}
 	return nil
 }
 

@@ -506,6 +506,8 @@ func writeFloatingIPError(w http.ResponseWriter, floatingIPID, portID string, er
 	var foreignSubnet *app.FixedIPSubnetError
 	var refused *app.FloatingIPRequestError
 	switch {
+	case errors.As(err, new(*app.FloatingIPDuplicateError)):
+		writeError(w, http.StatusConflict, "NeutronDbObjectDuplicateEntry", err.Error())
 	case errors.As(err, &refused):
 		writeFloatingIPRefusal(w, refused)
 	case errors.As(err, &foreignSubnet):

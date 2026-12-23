@@ -203,6 +203,11 @@ For a port with several fixed IPv4 addresses, `fixed_ip_address` selects
 one of them, and the router is chosen for that address's subnet. Without
 `fixed_ip_address` the request returns `400` with `BadRequest` and
 `Bad floatingip request: Port {port_id} has multiple fixed IPv4 addresses.  Must provide a specific IPv4 address when assigning a floating IP.`
+Moving an association to another address of the same port returns
+`409 NeutronDbObjectDuplicateEntry` when that address already has a floating IP
+on the external network, as the upstream [unique constraint] does. The message
+follows the MySQL driver.
+
 A [port update](network-ports.md#update-a-port) that does not name the address
 a floating IP uses returns `400`.
 See [Neutron internal address selection].
@@ -508,3 +513,5 @@ and a `fixed_ip_address` without a `port_id`. An unreachable port answers
 port IDs, and an already associated fixed IP answers
 `409 FloatingIPPortAlreadyAssociated` with both addresses and IDs. A DHCP port
 cannot take a floating IP.
+
+[unique constraint]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models/l3.py#L109-L113
