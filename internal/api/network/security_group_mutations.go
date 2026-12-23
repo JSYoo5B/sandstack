@@ -23,6 +23,9 @@ func (h handler) createSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 		quota:      "security_group",
 		owner:      func(plan securityGroupCreatePlan) string { return plan.owner },
 		plan: func(data []byte) (securityGroupCreatePlan, bool) {
+			if caller.rejectForeignProject(w, data, "security_group", projectID) {
+				return securityGroupCreatePlan{}, false
+			}
 			params, err := parseCreateSecurityGroup(data)
 			if err != nil {
 				writeSecurityGroupRequestError(w, err)

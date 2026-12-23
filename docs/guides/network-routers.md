@@ -17,7 +17,11 @@ and return `404`. Names and UUID references in JSON stay literal. See
 
 Use the project's `X-Auth-Token` on the v2.0 network endpoint. SandStack
 creates each router in the token's project. A supplied `project_id` or
-`tenant_id` must match that project. Send a `router` object with an optional
+`tenant_id` must match that project, except for `admin` and `service`.
+Router, floating IP, and security group creates check this before any
+attribute, so a mismatch of the two keys or a foreign project is
+`400 HTTPBadRequest` even when the body has other errors. See the
+[Neutron owner check]. Send a `router` object with an optional
 `name`, `description`, and `admin_state_up`. The name and description
 default to empty strings and the administrative state defaults to up. The
 router starts with `status: ACTIVE` even if you create it with
@@ -583,3 +587,4 @@ listed above and run against SandStack without a reference deployment.
 [gateway port foreign key]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models/l3.py
 [Neutron IPv6 port rule]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py
 [Neutron automatic addresses]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L295-L350
+[Neutron owner check]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py

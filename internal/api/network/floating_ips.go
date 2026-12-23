@@ -230,6 +230,9 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		quota:      "floatingip",
 		owner:      func(plan floatingIPCreatePlan) string { return plan.owner },
 		plan: func(data []byte) (floatingIPCreatePlan, bool) {
+			if caller.rejectForeignProject(w, data, "floatingip", projectID) {
+				return floatingIPCreatePlan{}, false
+			}
 			fields, err := parseFloatingIPFields(data, true)
 			if err != nil {
 				writeFloatingIPRequestError(w, err)

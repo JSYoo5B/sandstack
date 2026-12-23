@@ -219,7 +219,8 @@ func TestNetworkFloatingIPAddressCreateWire(t *testing.T) {
 	require.Equal(t, http.StatusCreated, foreignStatus, "%s", foreignBody)
 	assert.Contains(t, string(foreignBody), `"project_id":"`+project+`"`)
 	assert.Equal(t, http.StatusBadRequest, memberForeignStatus)
-	assert.JSONEq(t, neutronErrorBody("BadRequest", "Floating IP ownership must match the authenticated project."),
+	assert.JSONEq(t, neutronErrorBody("HTTPBadRequest", "Specifying 'project_id' other than the authenticated project "+
+		"in request is not allowed for the current user."),
 		string(memberForeignBody))
 }
 

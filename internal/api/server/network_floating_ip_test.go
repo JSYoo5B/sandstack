@@ -229,7 +229,7 @@ func TestFloatingIPWire(t *testing.T) {
 			name: "foreign project",
 			body: fmt.Sprintf(`{"floatingip":{"floating_network_id":%q,"project_id":%q}}`,
 				resources.externalNetworkID, externalProjectID),
-			status: http.StatusBadRequest, kind: "BadRequest",
+			status: http.StatusBadRequest, kind: "HTTPBadRequest",
 		},
 		{
 			name: "fixed IP without port",

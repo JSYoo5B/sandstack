@@ -130,6 +130,9 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 		quota:      "router",
 		owner:      func(plan routerCreatePlan) string { return plan.owner },
 		plan: func(data []byte) (routerCreatePlan, bool) {
+			if caller.rejectForeignProject(w, data, "router", projectID) {
+				return routerCreatePlan{}, false
+			}
 			params, err := parseCreateRouter(data)
 			if err != nil {
 				writeRouterRequestError(w, err)
