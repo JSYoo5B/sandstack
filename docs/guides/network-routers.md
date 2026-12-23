@@ -330,6 +330,11 @@ Neutron's [gateway actions]. `external_gateways` lists the gateway of
 create and update; change it with `PUT /routers/{id}/{action}` and a body
 such as `{"router":{"external_gateways":[{"network_id":"..."}]}}`.
 
+Gophercloud v2.15.0 has `routers.AddExternalGateways`,
+`routers.UpdateExternalGateways` and `routers.RemoveExternalGateways`. Read
+`external_gateways` with `ExtractInto`, as `routers.Router` omits it. It has no
+default route or HA fields.
+
 | Action | Effect |
 | --- | --- |
 | `add_external_gateways` | Add one port per entry; the first becomes `external_gateway_info` on a router without a gateway |
