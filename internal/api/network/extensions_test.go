@@ -101,7 +101,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"stateful-security-group",
 		"subnet_allocation",
 		"subnet-dns-publish-fixed-ip",
-		"subnet-segmentid-writable",
+		"subnet-external-network", "subnet_onboard", "subnet-segmentid-writable",
 		"subnet-service-types",
 		"subnetpool-prefix-ops",
 		"tag-ports-during-bulk-creation",

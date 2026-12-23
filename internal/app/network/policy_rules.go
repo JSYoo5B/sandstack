@@ -1707,4 +1707,10 @@ var policyRules = []policy.RuleDefault{
 		ScopeTypes: projectScope,
 		Source:     neutronPolicySource + "service_type.py",
 	},
+	{
+		Name:       "onboard_network_subnets",
+		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "subnetpool.py",
+	},
 }

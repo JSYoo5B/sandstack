@@ -85,6 +85,7 @@ func describeSubnetPool(pool domain.SubnetPool, numericLengths bool) subnetPoolB
 }
 
 func (h handler) registerSubnetPools(router chi.Router) {
+	router.Put(Path+"/subnetpools/{subnetPoolID}/onboard_network_subnets", h.withProject(h.onboardNetworkSubnets))
 	router.Get(Path+"/subnetpools", h.withProject(h.listSubnetPools))
 	router.Post(Path+"/subnetpools", h.withProject(h.createSubnetPool))
 	router.Get(Path+"/subnetpools/{subnetPoolID}", h.withProject(h.showSubnetPool))

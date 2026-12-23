@@ -114,6 +114,8 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
 | `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
 | `subnet-dns-publish-fixed-ip` | Subnet DNS publish fixed IP | `2019-05-24T10:00:00-00:00` | [definition][subnet-dns-publish-fixed-ip] |
+| `subnet-external-network` | Subnet belongs to an external network | `2024-02-05T18:00:00-00:00` | [subnet bodies](network.md#make-a-network-external) |
+| `subnet_onboard` | Subnet Onboard | `2018-12-18T09:00:00-00:00` | [onboarding](network-subnet-pools.md#onboard-network-subnets) |
 | `subnet-segmentid-writable` | Subnet SegmentID (writable) | `2018-03-12T00:00:00-00:00` | [routed networks](network-segments.md) |
 | `subnet-service-types` | Subnet service types | `2016-03-15T18:00:00-00:00` | [definition][subnet-service-types] |
 | `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |

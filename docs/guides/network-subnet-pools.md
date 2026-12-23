@@ -215,3 +215,16 @@ allowed while the target only uses the owner's pool.
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron shared objects]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py#L150-L400
 [Neutron subnet pool sharing check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/subnetpool.py#L106-L148
+
+## Onboard network subnets
+
+`PUT /subnetpools/{id}/onboard_network_subnets` with
+`{"network_id":"..."}` serves `subnet_onboard`. It adds the CIDR of every
+subnet of the pool's IP version on that network to the pool's prefixes, sets
+their `subnetpool_id` and returns a bare list of `id` and `cidr`, following
+[onboarding]. A CIDR overlapping a prefix already allocated from the pool
+answers `400 IllegalSubnetPoolUpdate`. A missing `network_id` answers `400`,
+an unseen network `404`, and another project's network `403` unless the
+caller is an administrator.
+
+[onboarding]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1474-L1552

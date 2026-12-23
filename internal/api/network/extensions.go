@@ -535,6 +535,18 @@ var implementedExtensions = []extension{
 		updated:     "2019-05-24T10:00:00-00:00",
 	},
 	{
+		name:        "Subnet belongs to an external network",
+		alias:       "subnet-external-network",
+		description: "Informs if the subnet belongs to an external network",
+		updated:     "2024-02-05T18:00:00-00:00",
+	},
+	{
+		name:        "Subnet Onboard",
+		alias:       "subnet_onboard",
+		description: "Provides support for onboarding subnets into subnet pools",
+		updated:     "2018-12-18T09:00:00-00:00",
+	},
+	{
 		name:        "Subnet SegmentID (writable)",
 		alias:       "subnet-segmentid-writable",
 		description: "Provides a writable segment_id attribute for a subnet resource.",
