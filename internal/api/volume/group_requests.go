@@ -56,8 +56,13 @@ func checkGroupBody(w http.ResponseWriter, r *http.Request, major, minor int, sc
 func checkGroupAction(
 	w http.ResponseWriter, r *http.Request, actions []groupAction, collection bool,
 ) (string, *jsonValue, bool) {
-	body, ok := readGroupBody(w, r)
+	data, ok := readJSONBody(w, r, "group")
+	if !ok || !checkActionPeek(w, r, pathParam(r, "projectID"), data) {
+		return "", nil, false
+	}
+	body, ok := decodeJSONValue(data)
 	if !ok {
+		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
 		return "", nil, false
 	}
 	if body.kind != kindObject || len(body.keys) != 1 {

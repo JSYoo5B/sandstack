@@ -379,15 +379,10 @@ func readActionBody(
 	if !ok {
 		return nil, "", nil, false
 	}
-	if len(data) == 0 || r.Header.Get("Content-Type") == "" {
-		writeNoSuchAction(w, "None")
+	if !checkActionPeek(w, r, projectID, data) {
 		return nil, "", nil, false
 	}
 	action, status := peekAction(data)
-	if status == http.StatusNotFound {
-		writeResourceNotFound(w, r, projectID)
-		return nil, "", nil, false
-	}
 	actions, err := readUniqueObject(data)
 	if status != http.StatusOK || err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestBody)

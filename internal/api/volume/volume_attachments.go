@@ -206,6 +206,18 @@ func writeNoSuchAction(w http.ResponseWriter, action string) {
 		"There is no such action: "+action+". Verify the request body and Content-Type header and try again.")
 }
 
+func checkActionPeek(w http.ResponseWriter, r *http.Request, projectID string, data []byte) bool {
+	if len(data) == 0 || r.Header.Get("Content-Type") == "" {
+		writeNoSuchAction(w, "None")
+		return false
+	}
+	if _, status := peekAction(data); status == http.StatusNotFound {
+		writeResourceNotFound(w, r, projectID)
+		return false
+	}
+	return true
+}
+
 func peekAction(data []byte) (string, int) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()

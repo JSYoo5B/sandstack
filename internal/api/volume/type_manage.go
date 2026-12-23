@@ -164,8 +164,11 @@ func (h handler) volumeTypeAction(w http.ResponseWriter, r *http.Request, projec
 	if !ok {
 		return
 	}
+	if !checkActionPeek(w, r, projectID, body) {
+		return
+	}
 	value, valid := decodeValidJSON(bytes.TrimSpace(body))
-	if body == nil || !valid || value.kind != kindObject || len(value.keys) == 0 {
+	if !valid || value.kind != kindObject || len(value.keys) != 1 {
 		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
 		return
 	}

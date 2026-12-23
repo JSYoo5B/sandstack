@@ -31,7 +31,10 @@ keyword order is reported. See the [Cinder schema validator] and the
 [Cinder group schemas], [Cinder group type schemas], [Cinder group spec
 schemas], and [Cinder group snapshot schemas].
 
-For an action, `POST .../action` peeks at the body first: a body with
+For an action, `POST .../action` peeks at the body first, as [attachment
+actions](volume-attachments.md#complete-an-attachment) do: an empty body or
+one without `Content-Type` names the action `None`, a number, boolean,
+`null`, or one-element array or string returns `404`, and a body with
 more than one key returns `Malformed request body`, and an unknown action
 returns `400` `There is no such action: <name>. Verify the request body
 and Content-Type header and try again.` at every version. A known action
