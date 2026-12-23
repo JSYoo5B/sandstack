@@ -118,12 +118,16 @@ func (s *Service) GetTransfer(projectID, transferID string) (domain.Transfer, er
 }
 
 func (s *Service) ListTransfers(projectID string) []domain.Transfer {
+	return s.listTransfers(projectID, false)
+}
+
+func (s *Service) listTransfers(projectID string, allProjects bool) []domain.Transfer {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	transfers := []domain.Transfer{}
 	for _, transfer := range s.transfers {
-		if transfer.ProjectID == projectID {
+		if allProjects || transfer.ProjectID == projectID {
 			transfers = append(transfers, withoutAuthKey(transfer))
 		}
 	}

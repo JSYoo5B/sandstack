@@ -17,6 +17,7 @@ var transferSortColumns = []string{
 }
 
 type TransferListOptions struct {
+	AllProjects  bool
 	Filters      map[string]string
 	MatchNothing bool
 	SortKeys     []string
@@ -34,12 +35,16 @@ func (s *Service) ListTransferPage(projectID string, options TransferListOptions
 	if options.MatchNothing {
 		return []domain.Transfer{}, nil
 	}
-	transfers := slices.DeleteFunc(s.ListTransfers(projectID), func(transfer domain.Transfer) bool {
+	transfers := slices.DeleteFunc(s.listTransfers(projectID, options.AllProjects), func(transfer domain.Transfer) bool {
 		return !transferMatches(transfer, options.Filters)
 	})
 	var marker domain.Transfer
 	if options.Marker != nil {
-		if marker, err = s.GetTransfer(projectID, *options.Marker); err != nil {
+		markerProject := projectID
+		if owner, ok := s.TransferProject(*options.Marker); ok && options.AllProjects {
+			markerProject = owner
+		}
+		if marker, err = s.GetTransfer(markerProject, *options.Marker); err != nil {
 			return nil, err
 		}
 	}

@@ -59,6 +59,9 @@ func parseTransferListQuery(rawQuery string, paged bool) (transferListQuery, err
 		}
 	}
 
+	if value, ok := firstQueryValue(params, "all_tenants"); ok {
+		options.AllProjects = slices.Contains(trueStrings, strings.ToLower(strings.TrimSpace(value)))
+	}
 	filters := withoutFirstParam(params, "all_tenants")
 	name, hasName := firstQueryValue(filters, "name")
 	filters = withoutFirstParam(filters, "name")

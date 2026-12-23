@@ -171,6 +171,7 @@ func (h handler) listTransfers(detail, current bool) projectHandler {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 			return
 		}
+		query.options.AllProjects = query.options.AllProjects && h.isAdmin(r)
 		listed, err := h.service.ListTransferPage(projectID, query.options)
 		switch {
 		case errors.Is(err, app.ErrTransferNotFound):

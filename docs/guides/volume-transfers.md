@@ -77,6 +77,9 @@ returns `404` with `Transfer <transfer_id> could not be found.` Cinder
 reads a transfer only through the project that owns its volume, so the
 accepting project also receives `404` before it accepts. See the [Cinder
 transfer reads] and the [Cinder transfer lookup].
+An administrator lists every project's transfers with `all_tenants` set to a
+true value. Other callers' `all_tenants` is ignored. See the [Cinder transfer
+service](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L85-L104).
 
 The `/os-volume-transfer` lists at every version, and the
 `/volume-transfers` lists below 3.59, include `transfers_links` only
