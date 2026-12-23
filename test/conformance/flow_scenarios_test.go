@@ -8,13 +8,17 @@ import (
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/snapshots"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/attachinterfaces"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/secgroups"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/volumeattach"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/floatingips"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/routers"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/security/groups"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/ports"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/subnets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -232,4 +236,136 @@ func flowBootFromVolume(t *testing.T, env *Env) {
 	remaining, err := floatingips.Get(env.Ctx(), networkClient, floatingID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, portID, remaining.PortID)
+}
+
+func flowNetworkLife(t *testing.T, env *Env) {
+	fixture := prepareCompute(t, env)
+	compute := fixture.client
+	var client *gophercloud.ServiceClient
+	var externalID string
+	env.Quietly(func() {
+		client = env.Primary().Network()
+		externalID = externalNetwork(t, env, client)
+	})
+	env.Alias(externalID, "external-network")
+	network, subnet := createNetworkWithSubnet(t, env, client)
+	router := createRouter(t, env, client, &routers.GatewayInfo{NetworkID: externalID})
+	added, err := routers.AddInterface(env.Ctx(), client, router.ID, routers.AddInterfaceOpts{
+		SubnetID: subnet.ID,
+	}).Extract()
+	require.NoError(t, err)
+	env.Cleanup("router interface", func(ctx context.Context) error {
+		return routers.RemoveInterface(ctx, client, router.ID, routers.RemoveInterfaceOpts{
+			SubnetID: subnet.ID,
+		}).Err
+	})
+
+	var first, second *groups.SecGroup
+	env.Quietly(func() {
+		first = createSecurityGroup(t, env, client, "first")
+		second = createSecurityGroup(t, env, client, "second")
+	})
+	port := createPortWith(t, env, client, ports.CreateOpts{
+		NetworkID: network.ID, SecurityGroups: &[]string{first.ID},
+	}, "port")
+
+	server, err := servers.Create(env.Ctx(), compute, servers.CreateOpts{
+		Name: env.Name("server"), ImageRef: fixture.imageID, FlavorRef: fixture.flavorID,
+		Networks: []servers.Network{{Port: port.ID}},
+	}, nil).Extract()
+	require.NoError(t, err)
+	cleanupServer(env, compute, server.ID)
+	expectServerStatus(t, env, compute, server.ID, "ACTIVE")
+	floating, err := floatingips.Create(env.Ctx(), client, floatingips.CreateOpts{
+		FloatingNetworkID: externalID, PortID: port.ID,
+	}).Extract()
+	require.NoError(t, err)
+	env.Cleanup("floating IP "+floating.ID, func(ctx context.Context) error {
+		return floatingips.Delete(ctx, client, floating.ID).ExtractErr()
+	})
+	addressed, err := servers.Get(env.Ctx(), compute, server.ID).Extract()
+	require.NoError(t, err)
+	assert.Len(t, addressed.Addresses, 1)
+
+	_, err = ports.Update(env.Ctx(), client, port.ID, ports.UpdateOpts{
+		SecurityGroups: &[]string{second.ID},
+	}).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, []string{second.Name}, serverSecurityGroupNames(t, env, compute, server.ID))
+	require.NoError(t, secgroups.AddServer(env.Ctx(), compute, server.ID, first.Name).ExtractErr())
+	changed, err := ports.Get(env.Ctx(), client, port.ID).Extract()
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{first.ID, second.ID}, changed.SecurityGroups)
+	require.NoError(t, secgroups.RemoveServer(env.Ctx(), compute, server.ID, second.Name).ExtractErr())
+	shown, err := servers.Get(env.Ctx(), compute, server.ID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, []map[string]any{{"name": first.Name}}, shown.SecurityGroups)
+
+	conflict := func(err error) {
+		t.Helper()
+		assertStatusCode(t, err, http.StatusConflict)
+	}
+	conflict(groups.Delete(env.Ctx(), client, first.ID).ExtractErr())
+	conflict(ports.Delete(env.Ctx(), client, added.PortID).ExtractErr())
+	conflict(routers.Delete(env.Ctx(), client, router.ID).ExtractErr())
+	conflict(subnets.Delete(env.Ctx(), client, subnet.ID).ExtractErr())
+	_, err = routers.RemoveInterface(env.Ctx(), client, router.ID, routers.RemoveInterfaceOpts{
+		SubnetID: subnet.ID,
+	}).Extract()
+	conflict(err)
+	_, err = routers.Update(env.Ctx(), client, router.ID, routers.UpdateOpts{
+		GatewayInfo: &routers.GatewayInfo{},
+	}).Extract()
+	conflict(err)
+
+	require.NoError(t, floatingips.Delete(env.Ctx(), client, floating.ID).ExtractErr())
+	assertStatusCode(t, ports.Delete(env.Ctx(), client, port.ID).ExtractErr(), http.StatusForbidden)
+	require.NoError(t, attachinterfaces.Delete(env.Ctx(), compute, server.ID, port.ID).ExtractErr())
+	env.Poll("server without the port", func(ctx context.Context) error {
+		return gophercloud.WaitFor(ctx, func(ctx context.Context) (bool, error) {
+			current, err := servers.Get(ctx, compute, server.ID).Extract()
+			if err != nil {
+				return false, err
+			}
+			return len(current.Addresses) == 0, nil
+		})
+	})
+	bare, err := servers.Get(env.Ctx(), compute, server.ID).Extract()
+	require.NoError(t, err)
+	assert.Empty(t, bare.SecurityGroups)
+	assert.Empty(t, serverSecurityGroupNames(t, env, compute, server.ID))
+	err = ports.Get(env.Ctx(), client, port.ID).Err
+	require.NoError(t, err)
+	require.NoError(t, ports.Delete(env.Ctx(), client, port.ID).ExtractErr())
+	deleteServer(t, env, compute, server.ID)
+
+	require.NoError(t, groups.Delete(env.Ctx(), client, first.ID).ExtractErr())
+	require.NoError(t, groups.Delete(env.Ctx(), client, second.ID).ExtractErr())
+	conflict(networks.Delete(env.Ctx(), client, network.ID).ExtractErr())
+	_, err = routers.RemoveInterface(env.Ctx(), client, router.ID, routers.RemoveInterfaceOpts{
+		SubnetID: subnet.ID,
+	}).Extract()
+	require.NoError(t, err)
+	require.NoError(t, routers.Delete(env.Ctx(), client, router.ID).ExtractErr())
+	require.NoError(t, subnets.Delete(env.Ctx(), client, subnet.ID).ExtractErr())
+	require.NoError(t, networks.Delete(env.Ctx(), client, network.ID).ExtractErr())
+	err = ports.Get(env.Ctx(), client, added.PortID).Err
+	assertStatusCode(t, err, http.StatusNotFound)
+
+	pages, err := groups.List(client, groups.ListOpts{Name: "default", ProjectID: env.Primary().ProjectID()}).AllPages(env.Ctx())
+	require.NoError(t, err)
+	defaults, err := groups.ExtractGroups(pages)
+	require.NoError(t, err)
+	require.Len(t, defaults, 1)
+	conflict(groups.Delete(env.Ctx(), client, defaults[0].ID).ExtractErr())
+}
+
+func createSecurityGroup(t *testing.T, env *Env, client *gophercloud.ServiceClient, suffix string) *groups.SecGroup {
+	t.Helper()
+	group, err := groups.Create(env.Ctx(), client, groups.CreateOpts{Name: env.Name(suffix)}).Extract()
+	require.NoError(t, err)
+	env.Cleanup("security group "+group.ID, func(ctx context.Context) error {
+		return groups.Delete(ctx, client, group.ID).ExtractErr()
+	})
+	return group
 }

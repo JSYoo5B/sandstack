@@ -115,6 +115,7 @@ var scenarios = []scenario{
 	{name: "compute-admin-flavors", run: computeAdminFlavors},
 	{name: "compute-admin-all-tenants", run: computeAdminAllTenants},
 	{name: "flow-boot-from-volume", run: flowBootFromVolume},
+	{name: "flow-network-life", run: flowNetworkLife},
 }
 
 func TestConformance(t *testing.T) {
