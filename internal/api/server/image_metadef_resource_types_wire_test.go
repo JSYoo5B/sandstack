@@ -64,6 +64,12 @@ func TestGlanceMetadefResourceTypeAssociationsWire(t *testing.T) {
 	assert.Equal(t, []string{"compute"},
 		names(send(http.MethodGet, filtered, "", member, http.StatusOK), "namespaces", "namespace"))
 
+	replaced := send(http.MethodPut, metadefNamespacesPath+"/compute",
+		`{"namespace":"compute","visibility":"public"}`, admin, http.StatusOK)
+	assert.NotContains(t, replaced, "resource_type_associations")
+	kept := send(http.MethodGet, metadefNamespacesPath+"/compute", "", member, http.StatusOK)
+	assert.Len(t, kept["resource_type_associations"], 2)
+
 	send(http.MethodDelete, collection+"/OS::Nova::Server", "", admin, http.StatusNoContent)
 	assert.Empty(t, names(send(http.MethodGet, filtered, "", member, http.StatusOK), "namespaces", "namespace"))
 	send(http.MethodDelete, metadefNamespacesPath+"/compute", "", admin, http.StatusNoContent)

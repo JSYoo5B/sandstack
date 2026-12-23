@@ -54,7 +54,8 @@ name containing `/` can be stored but its detail route returns `404`.
 `PUT` replaces the namespace: an omitted `display_name` or `description` is
 removed, and omitted `visibility`, `protected`, and `owner` return to their
 defaults, with the owner taken from the caller. The response carries the
-`updated_at` from before the update; the next read shows the new time.
+`updated_at` from before the update; the next read shows the new time. It
+also omits `resource_type_associations`, which the namespace keeps.
 `protected` blocks `DELETE` only. See the [Glance namespace database].
 
 ## Resource type associations

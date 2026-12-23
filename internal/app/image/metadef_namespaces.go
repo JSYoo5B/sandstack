@@ -340,6 +340,7 @@ func (s *Service) UpdateMetadefNamespace(
 	updated.Objects = current.Objects
 	updated.Tags = current.Tags
 	response := updated
+	response.Associations = nil
 	if !sameNamespace(current, updated) {
 		updated.UpdatedAt = s.now().UTC().Truncate(time.Second)
 	}
