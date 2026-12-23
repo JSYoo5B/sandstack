@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/agents"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/routers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -129,9 +130,15 @@ func TestGophercloudSchedulesL3Routers(t *testing.T) {
 	err = agents.ScheduleL3Router(ctx, client, agent, agents.ScheduleL3RouterOpts{RouterID: router}).ExtractErr()
 	require.NoError(t, err)
 	scheduled := hosted()
+	hostPages, err := routers.ListL3Agents(client, router).AllPages(ctx)
+	require.NoError(t, err)
+	hosts, err := routers.ExtractL3Agents(hostPages)
+	require.NoError(t, err)
 	err = agents.RemoveL3Router(ctx, client, agent, router).ExtractErr()
 	require.NoError(t, err)
 
 	assert.Contains(t, scheduled, router)
+	require.Len(t, hosts, 1)
+	assert.Equal(t, agent, hosts[0].ID)
 	assert.NotContains(t, hosted(), router)
 }
