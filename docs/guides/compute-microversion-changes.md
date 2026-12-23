@@ -107,8 +107,8 @@ Neutron ports that carry a resource request, such as a QoS minimum
 bandwidth rule, and SandStack computes no port resource requests. 2.51 adds the
 `volume-extended` external event and 2.76 the `power-update` event; see
 [Server external events](compute-external-events.md). 2.60 allows attaching a
-`multiattach` volume to more than one server, and no Block Storage volume
-in SandStack is `multiattach`. 2.82 adds the `accelerator-request-bound`
+[`multiattach` volume](compute.md#attach-a-multiattach-volume) to more than
+one server. 2.82 adds the `accelerator-request-bound`
 external event, which Cyborg sends; SandStack answers it as Nova's API
 does but models no accelerator requests. 2.55 adds no flavor `description` to the
 server views, so the [embedded flavor](#embedded-flavor) is unchanged. The

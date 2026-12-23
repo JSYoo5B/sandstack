@@ -90,7 +90,7 @@ type serverVolumes interface {
 	attachmentLookup
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
 	ReserveRoot(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
-	CompleteReservation(projectID, volumeID string) error
+	CompleteReservation(projectID, serverID, volumeID string) error
 	CreateServerVolume(
 		projectID, userID string, source volumedomain.ServerVolumeSource,
 	) (volumedomain.Volume, error)

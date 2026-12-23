@@ -114,5 +114,8 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	}) {
 		return &InvalidVolumeError{Reason: "Old volume is attached to a different instance."}
 	}
+	if readWriteAttachments(old) > 1 {
+		return &AttachmentUpdateError{Message: multiattachSwapMessage}
+	}
 	return ErrVolumeSwapUnsupported
 }

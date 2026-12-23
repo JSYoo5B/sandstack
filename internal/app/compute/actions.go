@@ -53,11 +53,12 @@ func PageActions(actions []domain.Action, page ActionPage) ([]domain.Action, err
 
 // ActionRequest identifies the caller and API request that starts a server action.
 type ActionRequest struct {
-	ProjectID      string
-	UserID         string
-	RequestID      string
-	ActorProjectID string
-	Admin          bool
+	ProjectID           string
+	UserID              string
+	RequestID           string
+	ActorProjectID      string
+	Admin               bool
+	SupportsMultiattach bool
 }
 
 func (r ActionRequest) flavorAccess() FlavorAccess {

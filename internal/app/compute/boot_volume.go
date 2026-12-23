@@ -328,8 +328,12 @@ func (s *Servers) validateBlockDevice(
 		}
 	case BlockDeviceSourceVolume:
 		volume := volumes[device.UUID]
-		if volume.State != volumedomain.StateAvailable {
-			return reservationError(device.UUID, volume.State)
+		if volume.State != volumedomain.StateAvailable &&
+			!(volume.Multiattach && volume.State == volumedomain.StateInUse) {
+			return reservationError(device.UUID, volume)
+		}
+		if volume.Multiattach && !request.SupportsMultiattach {
+			return createError(ErrVolumeNotReservable, "%s", ErrMultiattachMicroversion.Error())
 		}
 		volume.State = volumedomain.StateReserved
 		volumes[device.UUID] = volume
@@ -351,10 +355,14 @@ func (s *Servers) validateBlockDevice(
 	return nil
 }
 
-func reservationError(volumeID string, state volumedomain.State) error {
+func reservationError(volumeID string, volume volumedomain.Volume) error {
+	statuses := "available or downloading"
+	if volume.Multiattach {
+		statuses = "available, in-use or downloading"
+	}
 	return createError(ErrVolumeNotReservable,
-		"Invalid volume: Invalid input received: Invalid volume: Volume %s status must be available or "+
-			"downloading to reserve, but the current status is %s. (HTTP 400)", volumeID, state)
+		"Invalid volume: Invalid input received: Invalid volume: Volume %s status must be %s "+
+			"to reserve, but the current status is %s. (HTTP 400)", volumeID, statuses, volume.State)
 }
 
 // volumeMappings are a server's boot-time volumes. Existing data volumes are
@@ -450,7 +458,7 @@ func (s *Servers) reserveVolumes(projectID, serverID string, mappings *volumeMap
 			if lookupErr != nil {
 				return createError(ErrBlockDeviceVolumeNotFound, "Volume %s could not be found.", volumeID)
 			}
-			return reservationError(volumeID, volume.State)
+			return reservationError(volumeID, volume)
 		}
 		return nil
 	}
@@ -485,12 +493,12 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 			}
 			root.VolumeID = volumeID
 		}
-		if err := s.volumes.CompleteReservation(projectID, root.VolumeID); err != nil {
+		if err := s.volumes.CompleteReservation(projectID, serverID, root.VolumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
 	}
 	for _, attached := range mappings.attached {
-		if err := s.volumes.CompleteReservation(projectID, attached.VolumeID); err != nil {
+		if err := s.volumes.CompleteReservation(projectID, serverID, attached.VolumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
 	}
@@ -501,7 +509,7 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 		}
 		mapping.VolumeID = volumeID
 		mappings.attached = append(mappings.attached, attachedVolume(mapping))
-		if err := s.volumes.CompleteReservation(projectID, volumeID); err != nil {
+		if err := s.volumes.CompleteReservation(projectID, serverID, volumeID); err != nil {
 			return blockDevicePrepareFailure
 		}
 	}

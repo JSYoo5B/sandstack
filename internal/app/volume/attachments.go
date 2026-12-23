@@ -87,7 +87,7 @@ func (s *Service) ReserveData(projectID, serverID, volumeID, device string) (dom
 	return s.attach(volume, serverID, device, domain.StateReserved)
 }
 
-func (s *Service) CompleteReservation(projectID, volumeID string) error {
+func (s *Service) CompleteReservation(projectID, serverID, volumeID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -95,13 +95,11 @@ func (s *Service) CompleteReservation(projectID, volumeID string) error {
 	if !ok || volume.ProjectID != projectID {
 		return ErrVolumeNotFound
 	}
-	reserved := false
-	for _, attachment := range volume.Attachments {
-		if attachment.Compute() && attachment.Status == domain.AttachStatusReserved {
-			attachment.Status = domain.AttachStatusAttached
-			volume.PutAttachment(attachment)
-			reserved = true
-		}
+	attachment, reserved := volume.ServerAttachment(serverID)
+	reserved = reserved && attachment.Status == domain.AttachStatusReserved
+	if reserved {
+		attachment.Status = domain.AttachStatusAttached
+		volume.PutAttachment(attachment)
 	}
 	switch {
 	case volume.State == domain.StateReserved, volume.State == domain.StateInUse && reserved:
@@ -121,7 +119,7 @@ func (s *Service) attachableVolume(projectID, serverID, volumeID string) (domain
 	if serverID == "" {
 		return domain.Volume{}, ErrAttachmentNotFound
 	}
-	if volume.State != domain.StateAvailable {
+	if volume.State != domain.StateAvailable && !(volume.Multiattach && volume.State == domain.StateInUse) {
 		return domain.Volume{}, ErrVolumeStateConflict
 	}
 	return volume, nil
@@ -185,13 +183,15 @@ func (s *Service) ReplaceAttachments(projectID, serverID string, reserved bool) 
 		}
 		attachment.ID = id
 		attachment.AttachedAt = s.now().UTC()
-		state := volume.State
 		if reserved {
 			attachment.Status = domain.AttachStatusReserved
-			state = domain.StateReserved
 		}
 		volume.PutAttachment(attachment)
 		s.attachmentVolumes[id] = volume.ID
+		state := volume.State
+		if reserved {
+			state = detachedState(volume)
+		}
 		s.updateState(volume, state)
 	}
 	return nil

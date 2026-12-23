@@ -10,6 +10,7 @@ import (
 
 const (
 	shelvedAttachmentVersion             = 20
+	multiattachVersion                   = 60
 	deviceTagViewVersion                 = 70
 	attachmentDeleteOnTerminationVersion = 79
 	attachmentIdentifiersVersion         = 89
@@ -185,7 +186,8 @@ func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error, vol
 		errors.Is(err, appcompute.ErrServiceUnavailable):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, new(*appcompute.InvalidVolumeError)), errors.Is(err, appvolume.ErrInvalidAttachmentDevice),
-		errors.Is(err, appcompute.ErrRootVolumeDetach), errors.Is(err, appcompute.ErrTaggedAttachToShelved):
+		errors.Is(err, appcompute.ErrRootVolumeDetach), errors.Is(err, appcompute.ErrTaggedAttachToShelved),
+		errors.Is(err, appcompute.ErrMultiattachMicroversion), errors.Is(err, appcompute.ErrMultiattachShelved):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the attachment request.")

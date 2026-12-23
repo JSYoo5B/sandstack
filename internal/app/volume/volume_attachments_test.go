@@ -348,7 +348,7 @@ func TestAttachmentDeletionFollowsAttachmentOwner(t *testing.T) {
 	reservedRoot, err := service.ShowAttachment(seed.ProjectID, nova.ID)
 	require.NoError(t, err)
 	computeView := service.ListAttachments(seed.ProjectID, attachmentServerID)
-	require.NoError(t, service.CompleteReservation(seed.ProjectID, seed.ID))
+	require.NoError(t, service.CompleteReservation(seed.ProjectID, attachmentServerID, seed.ID))
 	_, novaErr := service.DeleteAttachment(seed.ProjectID, nova.ID)
 	_, updateErr := service.UpdateAttachment(seed.ProjectID, legacy.ID, connector("h", "/dev/vdb", "rw"))
 	_, legacyErr := service.DeleteAttachment(seed.ProjectID, legacy.ID)

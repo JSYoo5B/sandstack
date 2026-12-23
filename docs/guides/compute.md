@@ -594,8 +594,9 @@ Create and delete ignore query parameters at every microversion, as
 [Nova attachment writes] declare no query schema.
 
 The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, or
-`VERIFY_RESIZE` to attach. See the [Nova attachment state checks]. Each
-volume can have one attachment. The device can be `/dev/vdb` through
+`VERIFY_RESIZE` to attach. See the [Nova attachment state checks]. A
+volume that is not [multiattach](#attach-a-multiattach-volume) can have one
+attachment. The device can be `/dev/vdb` through
 `/dev/vdz`. Omitting it picks the first free device on the server. An
 unavailable volume, server reporting `ERROR`, or occupied device returns
 `409`. A volume that a server already attached returns `400` `Invalid
@@ -603,6 +604,25 @@ volume: volume {volume_id} is already attached to instances: {server_id}`,
 because Nova finds its block device mapping before it asks Cinder. See the
 [Nova duplicate attachment check]. Server and volume IDs are scoped to the
 authenticated project.
+
+### Attach a multiattach volume
+
+A [multiattach volume](volume-attachments.md#multiattach-volumes) can be
+attached to several servers, once each; attaching it to the same server
+again returns `400` `Invalid volume: volume {volume_id} already attached`.
+From microversion 2.60 the volume may be attached, or named in a new
+server's block device mappings, while `available` or `in-use`. Below 2.60
+both return `400` `Multiattach volumes are only supported starting with
+compute API version 2.60.`, and a `SHELVED_OFFLOADED` server returns `400`
+`Attaching multiattach volumes is not supported for shelved-offloaded
+instances.` See the [Nova attachment checks](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5260-L5394).
+
+Detaching or deleting one server leaves the other attachments, and the
+volume stays `in-use`. A volume marked `delete_on_termination` is kept while
+another server still has it. A swap of a volume with more than one
+read/write attachment returns `400` `Swapping multi-attach volumes with more
+than one read/write attachment is not supported.` See the [Nova swap
+checks](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5438-L5540).
 
 The fixture completes attachment immediately in either supported state and
 shows the corresponding `in-use` state in Cinder. A stopped server stays
