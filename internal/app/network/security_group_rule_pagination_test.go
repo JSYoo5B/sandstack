@@ -68,8 +68,8 @@ func TestSecurityGroupRulePagesUseGlobalAnchorsAndScopedSnapshots(t *testing.T) 
 	unpaged := listSecurityGroupRulesPage(t, service, "owner", filter, app.PageOptions{
 		Marker: second.Rule.ID, Reverse: true,
 	})
-	assert.Equal(t, baseline, unpaged.Items)
 	require.Len(t, unpaged.Items, 2)
+	assert.Equal(t, []app.SecurityGroupRuleDetail{baseline[1], baseline[0]}, unpaged.Items)
 	require.NotNil(t, unpaged.Items[0].Rule.PortRangeMin)
 	require.NotNil(t, unpaged.Items[0].Rule.PortRangeMax)
 	*unpaged.Items[0].Rule.PortRangeMin = 1

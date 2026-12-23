@@ -108,16 +108,18 @@ func TestSecurityGroupRulePaginationWire(t *testing.T) {
 	read(query, fixture[2:4]...)
 	query.Set("limit", "0")
 	query.Set("marker", missingSecurityGroupMarker)
-	read(query, fixture[2:]...)
+	read(query, fixture[4], fixture[3], fixture[2])
 	query.Del("limit")
-	read(query, fixture[2:]...)
+	read(query, fixture[4], fixture[3], fixture[2])
 	query.Del("id")
 	query.Set("security_group_id", missingSecurityGroupMarker)
 	read(query)
-	for _, invalid := range []string{"limit=-1", "limit=bad"} {
+	for _, invalid := range []string{"limit=-1", "limit=bad", "limit=1__0", "limit=-99999999999999999999"} {
 		status, headers, body := request(t, instance, http.MethodGet, securityGroupRulesPath+"?"+invalid, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)
 		requireJSON(t, headers)
 		assertPortNeutronError(t, body, "BadRequest")
 	}
+	_, _, body := request(t, instance, http.MethodGet, securityGroupRulesPath+"?limit=-0_5", "", auth)
+	assert.Contains(t, string(body), "Limit must be an integer 0 or greater and not '-5'.")
 }

@@ -32,6 +32,9 @@ func paginate[T any](
 	compare := fields.compare(options.Sort, id)
 	slices.SortFunc(items, compare)
 	if options.Limit <= 0 {
+		if options.Reverse {
+			slices.Reverse(items)
+		}
 		return Page[T]{Items: items}
 	}
 	start, end := 0, len(items)

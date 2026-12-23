@@ -62,7 +62,7 @@ func TestNetworkPagesLinkLikeNeutronPaginationHelper(t *testing.T) {
 		{
 			name:    "unlimited list",
 			options: app.PageOptions{Reverse: true},
-			items:   []string{first, second.ID, third.ID},
+			items:   []string{third.ID, second.ID, first},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

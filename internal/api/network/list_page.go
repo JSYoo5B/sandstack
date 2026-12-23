@@ -2,6 +2,7 @@ package network
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 func parsePageOptions(query url.Values) (app.PageOptions, error) {
@@ -20,12 +22,9 @@ func parsePageOptions(query url.Values) (app.PageOptions, error) {
 	}
 	var limit int
 	if query.Has("limit") {
-		value := last("limit")
 		var err error
-		limit, err = strconv.Atoi(strings.TrimSpace(value))
-		if err != nil || limit < 0 {
-			return app.PageOptions{}, fmt.Errorf(
-				"Bad limit request: Limit must be an integer 0 or greater and not '%s'.", value)
+		if limit, err = parseLimit(last("limit")); err != nil {
+			return app.PageOptions{}, err
 		}
 	}
 	return app.PageOptions{
@@ -33,6 +32,24 @@ func parsePageOptions(query url.Values) (app.PageOptions, error) {
 		Limit:   limit,
 		Reverse: strings.EqualFold(last("page_reverse"), "true"),
 	}, nil
+}
+
+// parseLimit converts as Python's int does and names a negative limit by its
+// converted value.
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L220-L229
+func parseLimit(value string) (int, error) {
+	converted, ok := integers.Parse(value)
+	if ok {
+		value = converted
+	}
+	if !ok || strings.HasPrefix(converted, "-") {
+		return 0, fmt.Errorf("Bad limit request: Limit must be an integer 0 or greater and not '%s'.", value)
+	}
+	limit, err := strconv.Atoi(converted)
+	if err != nil {
+		return math.MaxInt, nil
+	}
+	return limit, nil
 }
 
 type pageLink struct {

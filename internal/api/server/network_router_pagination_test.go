@@ -138,9 +138,9 @@ func TestRouterPaginationWire(t *testing.T) {
 	requireJSON(t, headers)
 	assertPortNeutronError(t, body, "RouterNotFound")
 	query.Set("limit", "0")
-	assert.Empty(t, read(query.Encode(), a, b, c, d))
+	assert.Empty(t, read(query.Encode(), d, c, b, a))
 	query.Del("limit")
-	assert.Empty(t, read(query.Encode(), a, b, c, d))
+	assert.Empty(t, read(query.Encode(), d, c, b, a))
 
 	status, _, body = request(t, instance, http.MethodGet, routersPath+"?limit=2", "", nil)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)

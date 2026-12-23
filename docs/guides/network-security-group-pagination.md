@@ -16,8 +16,8 @@ A raw `page_reverse=true` query returns the preceding window, or the last
 window without a valid marker. Both directions preserve the requested presentation order.
 The pinned SDK has no `PageReverse` field for groups.
 
-Zero or omitted limits return all matches and ignore markers and reverse
-navigation. A negative or noninteger limit returns
+Zero or omitted limits return all matches and ignore markers;
+[`page_reverse=true` then reverses their order](network.md#page-links). A negative or noninteger limit returns
 `400 BadRequest` in the `NeutronError` wrapper. A repeated `limit`, `marker`, or `page_reverse`
 uses its last value. Name sorting is available through the separately documented name-sorting
 options.

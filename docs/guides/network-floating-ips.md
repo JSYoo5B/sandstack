@@ -282,8 +282,8 @@ marker anchors the list even when other filters exclude it.
 A missing, deleted or private foreign marker is ignored: a forward request
 starts at the first matching window, and a reverse request starts at the
 last matching window. This differs from network pagination's marker404.
-Zero or omitted limits return all matches and ignore markers and reverse
-navigation. Detail reads for unknown or private foreign IDs still return
+Zero or omitted limits return all matches and ignore markers;
+[`page_reverse=true` then reverses their order](network.md#page-links). Detail reads for unknown or private foreign IDs still return
 `404 FloatingIPNotFound`; cursor handling changes no resource visibility.
 See the [Floating IP paged collection], [Floating IP object pager], and
 [Floating IP scoped marker lookup].

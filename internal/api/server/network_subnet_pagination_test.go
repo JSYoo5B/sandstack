@@ -127,9 +127,9 @@ func TestSubnetPaginationWire(t *testing.T) {
 	check(empty["next"], "", false)
 	query.Set("limit", "0")
 	query.Set("marker", d)
-	assert.Empty(t, read(query.Encode(), a, b, c, d))
+	assert.Empty(t, read(query.Encode(), d, c, b, a))
 	query.Del("limit")
-	assert.Empty(t, read(query.Encode(), a, b, c, d))
+	assert.Empty(t, read(query.Encode(), d, c, b, a))
 
 	status, _, body := request(t, instance, http.MethodGet, subnetsPath+"?limit=2", "", nil)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)

@@ -65,7 +65,7 @@ func TestSecurityGroupPagesPreserveDefaultScopeAndDetachedRules(t *testing.T) {
 	unpaged := listSecurityGroupsPage(t, service, "owner", filter, app.SecurityGroupPageOptions{
 		PageOptions: app.PageOptions{Marker: "missing", Reverse: true},
 	})
-	assert.Equal(t, []domain.SecurityGroup{first, second}, unpaged.Items)
+	assert.Equal(t, []domain.SecurityGroup{second, first}, unpaged.Items)
 	assert.Zero(t, unpaged.PageLinks)
 	require.Len(t, unpaged.Items, 2)
 	require.Len(t, unpaged.Items[0].Rules, 2)

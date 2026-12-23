@@ -81,7 +81,7 @@ func TestRouterNameSortingPreservesIDTiesAndScopedMarkerValidation(t *testing.T)
 	options.Reverse = true
 	unpaged, err := service.ListRoutersPage("owner", app.RouterListFilter{}, options)
 	require.NoError(t, err)
-	assert.Equal(t, []domain.Router{routers[3], renamed, routers[1], routers[2]}, unpaged.Items)
+	assert.Equal(t, []domain.Router{routers[2], routers[1], renamed, routers[3]}, unpaged.Items)
 	options.Marker = ""
 	options.Limit = 2
 	options.Reverse = false

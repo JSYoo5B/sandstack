@@ -668,7 +668,17 @@ its `<collection>_links` with the rules of the [Neutron link helper]:
   It then appends `marker`: the last returned ID for `next` and the first
   returned ID for `previous`. An empty page has no marker to append.
   `previous` finally appends `page_reverse=True`.
-- A response without a positive `limit` omits the links field.
+- A response without a positive `limit` omits the links field. Such a
+  response ignores `marker`, and `page_reverse=true` still [reverses the sort
+  directions][reverse sort], so the whole list comes back in reverse order.
+
+`limit` is converted [as Python converts an integer][limit parsing], so
+` +2 ` and `1_0` are accepted, and a negative value is named by its converted
+value in the `400 BadRequest` message. `pagination_max_limit` keeps its
+default of no maximum.
+
+[reverse sort]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/utils.py#L62-L72
+[limit parsing]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L220-L229
 
 ## Resource guides
 

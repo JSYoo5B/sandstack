@@ -105,5 +105,5 @@ func TestSubnetNameSortingUsesCurrentTupleForPagesAndRenames(t *testing.T) {
 	options.Marker = "missing"
 	options.Reverse = true
 	unpaged := service.ListSubnetsPage("owner", app.SubnetListFilter{}, options)
-	assert.Equal(t, []domain.Subnet{subnets[3], renamed, subnets[1], subnets[2]}, unpaged.Items)
+	assert.Equal(t, []domain.Subnet{subnets[2], subnets[1], renamed, subnets[3]}, unpaged.Items)
 }

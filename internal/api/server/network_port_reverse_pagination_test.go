@@ -94,5 +94,5 @@ func TestGophercloudFollowsPreviousAndNextPortPageLinks(t *testing.T) {
 		check(forward["next"], query("2", b, ""))
 		check(forward["previous"], query("2", a, "True"))
 	}
-	assert.Empty(t, follow(baseURL+"?"+query("0", d, "true").Encode(), a, b, c, d))
+	assert.Empty(t, follow(baseURL+"?"+query("0", d, "true").Encode(), d, c, b, a))
 }

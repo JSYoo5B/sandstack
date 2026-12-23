@@ -133,9 +133,9 @@ func TestNetworkPaginationWire(t *testing.T) {
 	check(empty["next"], "", false)
 	query.Set("marker", missingNetworkMarker)
 	query.Set("limit", "0")
-	assert.Empty(t, read(query.Encode(), a, b, c, d))
+	assert.Empty(t, read(query.Encode(), d, c, b, a))
 	query.Del("limit")
-	assert.Empty(t, read(query.Encode(), a, b, c, d))
+	assert.Empty(t, read(query.Encode(), d, c, b, a))
 
 	status, _, body := request(t, instance, http.MethodGet, networksPath+"?limit=1", "", nil)
 	assert.Equal(t, http.StatusUnauthorized, status, "%s", body)

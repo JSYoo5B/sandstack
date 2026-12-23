@@ -16,8 +16,8 @@ where a private foreign group marker is ignored. A raw
 without a valid marker. Both directions display ID ascending. The pinned
 SDK has no rule `PageReverse` field.
 
-Zero or omitted limits return all matches and ignore markers and reverse
-navigation. A negative or noninteger limit returns
+Zero or omitted limits return all matches and ignore markers;
+[`page_reverse=true` then reverses their order](network.md#page-links). A negative or noninteger limit returns
 `400 BadRequest` in the `NeutronError` wrapper. A repeated `limit`, `marker`, or `page_reverse`
 uses its last value. Empty lists return
 `{"security_group_rules":[]}`.

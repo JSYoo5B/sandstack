@@ -18,7 +18,8 @@ other list filters. Missing or invisible markers are ignored, preserving
 Reverse windows preserve the requested presentation order. Page links
 retain the original filters, sorting and repeated query values, and
 follow the [network page links](network.md#page-links). Zero or omitted limits
-remain unpaginated and ignore markers and reverse navigation.
+remain unpaginated and ignore markers;
+[`page_reverse=true` then reverses their order](network.md#page-links).
 
 The default group is initialized as before. This scenario changes no
 reserved-name, sharing, ownership or port-binding rules. Use custom groups

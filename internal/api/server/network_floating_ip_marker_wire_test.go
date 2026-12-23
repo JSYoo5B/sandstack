@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"testing"
 
@@ -73,9 +74,13 @@ func TestFloatingIPListsIgnoreMissingAndPrivateMarkers(t *testing.T) {
 		query.Del("id")
 		query.Set("limit", "0")
 		query.Set("marker", foreign.ID)
-		read(query, owned)
+		unpaged := slices.Clone(owned)
+		if reverse {
+			slices.Reverse(unpaged)
+		}
+		read(query, unpaged)
 		query.Del("limit")
-		read(query, owned)
+		read(query, unpaged)
 	}
 	// Detail visibility is independent of ignored list cursors.
 	for _, id := range []string{foreign.ID, missingNetworkMarker} {

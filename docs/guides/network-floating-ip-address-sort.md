@@ -21,8 +21,8 @@ Positive-limit markers use the full address and ID tuple independently
 of the other filters. Missing and private foreign markers remain ignored,
 as described in [floating-IP pagination](network-floating-ips.md#filter-and-page-through-floating-ips).
 Reverse windows preserve the requested presentation order. Links retain
-sorting, filters and repeated query values. Zero or omitted limits remain
-unpaginated and ignore markers and reverse navigation.
+sorting, filters and repeated query values. Zero or omitted limits remain unpaginated and ignore markers;
+[`page_reverse=true` then reverses their order](network.md#page-links).
 
 Sorted lists and association leave a scheduled
 [floating-IP detail failure](network-floating-ips.md#fail-the-next-floating-ip-detail-read)
