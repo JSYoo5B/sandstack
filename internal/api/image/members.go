@@ -158,6 +158,19 @@ func (h handler) removeMember(w http.ResponseWriter, r *http.Request, caller app
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// memberVisibilityMessage is how each member operation reports an image that
+// is not shared.
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/image_members.py#L228-L330
+func memberVisibilityMessage(method, imageID string) string {
+	switch method {
+	case http.MethodPut:
+		return "Not allowed to update members for image " + imageID + "."
+	case http.MethodDelete:
+		return "Not allowed to delete members for image " + imageID + "."
+	}
+	return "Not allowed to list members for image " + imageID + ": Only shared images have members."
+}
+
 func pythonFalsy(value any) bool {
 	switch typed := value.(type) {
 	case []any:
@@ -198,7 +211,7 @@ func writeMemberError(w http.ResponseWriter, r *http.Request, err error, memberI
 	switch {
 	case writePolicyError(w, r, err):
 	case errors.Is(err, app.ErrImageNotFound):
-		writeError(w, r, "Image not found.", http.StatusNotFound)
+		writeError(w, r, "Image "+imageID+" not found.", http.StatusNotFound)
 	case errors.Is(err, app.ErrMemberNotFound):
 		writeError(w, r, memberID+" not found in the member list of the image "+imageID+".", http.StatusNotFound)
 	case errors.Is(err, app.ErrMemberExists):
@@ -208,7 +221,7 @@ func writeMemberError(w http.ResponseWriter, r *http.Request, err error, memberI
 			"number of allowed image members for this image. Attempted: 129, Maximum: 128:",
 			http.StatusRequestEntityTooLarge)
 	case errors.Is(err, app.ErrMemberVisibility):
-		writeError(w, r, "Only shared images have members.", http.StatusForbidden)
+		writeError(w, r, memberVisibilityMessage(r.Method, imageID), http.StatusForbidden)
 	case errors.Is(err, app.ErrMemberStatus):
 		writeError(w, r, `Incorrect request: Status must be "pending", "accepted" or "rejected".`, http.StatusBadRequest)
 	default:

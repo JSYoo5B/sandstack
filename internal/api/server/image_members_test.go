@@ -429,3 +429,31 @@ type schemaLinkBody struct {
 	Rel  string `json:"rel"`
 	Href string `json:"href"`
 }
+
+func TestImageMemberRefusalMessagesWire(t *testing.T) {
+	instance := startServer(t, "")
+	auth := map[string]string{"X-Auth-Token": authenticate(t, instance).Token()}
+	const missing = "00000000-0000-0000-0000-000000000000"
+	base := imagesPath + "/" + fixtureImageID + "/members"
+
+	for _, test := range []struct {
+		method, path, body string
+		status             int
+		text               string
+	}{
+		{http.MethodGet, imagesPath + "/" + missing + "/members", "", http.StatusNotFound,
+			"Image " + missing + " not found."},
+		{http.MethodGet, base, "", http.StatusForbidden,
+			"Not allowed to list members for image " + fixtureImageID + ": Only shared images have members."},
+		{http.MethodPut, base + "/other", `{"status":"accepted"}`, http.StatusForbidden,
+			"Not allowed to update members for image " + fixtureImageID + "."},
+		{http.MethodDelete, base + "/other", "", http.StatusForbidden,
+			"Not allowed to delete members for image " + fixtureImageID + "."},
+		{http.MethodGet, base + "/other", "", http.StatusNotFound, "Only shared images have members."},
+	} {
+		status, _, body := request(t, instance, test.method, test.path, test.body, auth)
+
+		assert.Equal(t, test.status, status, "%s %s", test.method, test.path)
+		assert.Contains(t, string(body), test.text)
+	}
+}

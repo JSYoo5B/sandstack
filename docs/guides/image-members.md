@@ -89,6 +89,17 @@ another project's membership read by a member, returns `404`. Reading a
 member of an image that is not `shared` returns `404`, and listing its
 members returns `403`. See the [Glance member lookup].
 
+Each operation words the refusal for an image that is not `shared` in its
+own way, and a missing image returns `404` with `Image <id> not found.`
+
+| Operation | Message |
+| --- | --- |
+| Create | `Not allowed to create members for image <id>.` |
+| List | `Not allowed to list members for image <id>: Only shared images have members.` |
+| Read | `Only shared images have members.` |
+| Update | `Not allowed to update members for image <id>.` |
+| Delete | `Not allowed to delete members for image <id>.` |
+
 ## Change the member status
 
 Use `members.Update` with `members.UpdateOpts{Status: status}` and the
