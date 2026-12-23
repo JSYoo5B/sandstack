@@ -97,7 +97,7 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 		case "tenant_id":
 			target = &params.tenantID
 		default:
-			return createPortParams{}, refuseAttribute("port", field, true, errInvalidPortRequest)
+			return createPortParams{}, errInvalidPortRequest
 		}
 		if !decodeCreateField(value, target) {
 			return createPortParams{}, errInvalidPortRequest
@@ -280,7 +280,7 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 			changes.FixedIPs = fixedIPs
 			continue
 		default:
-			return updatePortParams{}, refuseAttribute("port", field, false, errInvalidPortRequest)
+			return updatePortParams{}, errInvalidPortRequest
 		}
 		if !decodeCreateField(value, target) {
 			return updatePortParams{}, errInvalidPortRequest

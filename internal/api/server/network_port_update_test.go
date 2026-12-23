@@ -135,7 +135,7 @@ func TestPortUpdateWire(t *testing.T) {
 		{`{"port":{"fixed_ips":[{"ip_address":"2001:db8::1"}]}}`, "InvalidIpForNetwork"},
 		{`{"port":{"name":"must not change","status":"ACTIVE"}}`, "HTTPBadRequest"},
 		{fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID), "HTTPBadRequest"},
-		{`{"port":{"name":null}}`, "BadRequest"},
+		{`{"port":{"name":null}}`, "HTTPBadRequest"},
 		{`{"port":{"admin_state_up":null}}`, "InvalidInput"},
 	} {
 		status, headers, body := request(t, instance, http.MethodPut, path, invalid.body, auth)

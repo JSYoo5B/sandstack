@@ -150,6 +150,9 @@ func (p portCreatePlan) request() app.PortCreate {
 func (h handler) planPortCreate(
 	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
 ) (portCreatePlan, bool) {
+	if !h.checkCoreRequest(w, r, projectID, data, "port", portAttributeSpecs, true) {
+		return portCreatePlan{}, false
+	}
 	params, err := parseCreatePort(data)
 	if err != nil {
 		writePortRequestError(w, err)
@@ -412,6 +415,9 @@ func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID stri
 func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readCreateBody(w, r, "port")
 	if !ok {
+		return
+	}
+	if !h.checkCoreRequest(w, r, projectID, data, "port", portAttributeSpecs, false) {
 		return
 	}
 	params, err := parseUpdatePort(data)

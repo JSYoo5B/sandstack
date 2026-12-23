@@ -82,7 +82,7 @@ func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 			externalField, isDefaultField, qosPolicyIDField:
 			continue
 		default:
-			return app.NetworkUpdate{}, refuseAttribute("network", field, false, errInvalidCreateRequest)
+			return app.NetworkUpdate{}, errInvalidCreateRequest
 		}
 		if !decodeCreateField(value, target) {
 			return app.NetworkUpdate{}, errInvalidCreateRequest

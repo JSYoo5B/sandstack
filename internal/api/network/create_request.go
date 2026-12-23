@@ -98,7 +98,7 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			externalField, isDefaultField, qosPolicyIDField:
 			continue
 		default:
-			return createNetworkParams{}, refuseAttribute("network", field, true, errInvalidCreateRequest)
+			return createNetworkParams{}, errInvalidCreateRequest
 		}
 		if !decodeCreateField(value, target) {
 			return createNetworkParams{}, errInvalidCreateRequest

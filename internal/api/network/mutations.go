@@ -80,6 +80,9 @@ func (p networkCreatePlan) target() policy.Target {
 func (h handler) planNetworkCreate(
 	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
 ) (networkCreatePlan, bool) {
+	if !h.checkCoreRequest(w, r, projectID, data, "network", networkAttributeSpecs, true) {
+		return networkCreatePlan{}, false
+	}
 	params, err := parseCreateNetwork(data)
 	if writeAvailabilityZoneError(w, err) || writeDescriptionError(w, err) || writeRequestError(w, err) {
 		return networkCreatePlan{}, false
@@ -146,6 +149,9 @@ func (h handler) createdNetworkBody(
 func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readCreateBody(w, r, "network")
 	if !ok {
+		return
+	}
+	if !h.checkCoreRequest(w, r, projectID, data, "network", networkAttributeSpecs, false) {
 		return
 	}
 	changes, attributes, err := parseUpdateNetwork(data)

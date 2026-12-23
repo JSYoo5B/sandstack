@@ -20,7 +20,7 @@ func TestNeutronAttributeRefusalWire(t *testing.T) {
 			"Cannot update read-only attribute subnets"},
 		{http.MethodPost, networkPolicySubnetsPath, `{"subnet":{"colour":"red"}}`, "Unrecognized attribute(s) 'colour'"},
 		{http.MethodPost, portsPath, `{"port":{"tags_":[]}}`, "Unrecognized attribute(s) 'tags_'"},
-		{http.MethodPost, portsPath, `{"port":{"binding:vif_type":"ovs"}}`,
+		{http.MethodPost, portsPath, `{"port":{"network_id":"` + networkID + `","binding:vif_type":"ovs"}}`,
 			"Attribute 'binding:vif_type' not allowed in POST"},
 		{http.MethodPost, routersPath, `{"router":{"routes":[]}}`, "Attribute 'routes' not allowed in POST"},
 		{http.MethodPut, routersPath + "/" + routerID, `{"router":{"tenant_id":"x"}}`,

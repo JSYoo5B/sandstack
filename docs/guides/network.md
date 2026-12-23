@@ -225,8 +225,8 @@ operation: 'maybe' cannot be converted to boolean.`
 
 [Neutron attribute boolean conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py
 
-Network, subnet, port, and router create and update requests refuse other
-attributes with `400 HTTPBadRequest`, as the [Neutron request body
+Network, subnet, port, subnet pool, and router create and update requests
+refuse other attributes with `400 HTTPBadRequest`, as the [Neutron request body
 check][Neutron attribute refusal] does:
 
 - `Attribute 'status' not allowed in POST` for a server-assigned attribute on
@@ -235,10 +235,28 @@ check][Neutron attribute refusal] does:
   does not accept.
 - `Unrecognized attribute(s) 'colour'` for a name no resource attribute has.
 
-SandStack names one attribute per response; Neutron lists every unrecognized
-one. A few attributes that Neutron accepts and SandStack does not implement,
-such as `vlan_transparent` and `flavor_id`, return `400 BadRequest`.
+`project_id` and `tenant_id` name the same attribute, so an update that
+sends either one is refused as `tenant_id`. Router attributes that Neutron
+accepts and SandStack does not implement, such as `flavor_id`, return
+`400 BadRequest`.
 
+Creates and updates of networks, subnets, ports, and subnet pools check a
+body in [Neutron's order][Neutron attribute order], after the
+[body checks](#network-subnet-and-port-request-bodies) and before looking up
+the resource:
+
+1. `project_id` and `tenant_id` must match, and only an administrator may
+   name another project.
+2. Every unrecognized attribute is listed.
+3. Missing required and unacceptable attributes are reported one at a time,
+   in attribute order: the core attributes first, then the extension ones.
+4. Values are converted and validated in the same order. A failed validator
+   returns `400 HTTPBadRequest`, `Invalid input for <attribute>. Reason:
+   <reason>.`; a failed conversion returns `400 InvalidInput`.
+
+Each item of a collection body passes these checks before the next one.
+
+[Neutron attribute order]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L148-L237
 [Neutron attribute refusal]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
 
 ## Extension resource requests

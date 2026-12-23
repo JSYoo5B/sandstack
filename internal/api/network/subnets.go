@@ -138,6 +138,9 @@ type subnetCreatePlan struct {
 func (h handler) planSubnetCreate(
 	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
 ) (subnetCreatePlan, bool) {
+	if !h.checkCoreRequest(w, r, projectID, data, "subnet", subnetAttributeSpecs, true) {
+		return subnetCreatePlan{}, false
+	}
 	params, err := parseCreateSubnet(data)
 	if err != nil {
 		writeSubnetRequestError(w, err)
@@ -294,6 +297,9 @@ func (h handler) showSubnet(w http.ResponseWriter, r *http.Request, projectID st
 func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readCreateBody(w, r, "subnet")
 	if !ok {
+		return
+	}
+	if !h.checkCoreRequest(w, r, projectID, data, "subnet", subnetAttributeSpecs, false) {
 		return
 	}
 	changes, err := parseUpdateSubnet(data)

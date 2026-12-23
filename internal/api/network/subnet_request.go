@@ -70,7 +70,8 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			}
 			continue
 		case "ip_version":
-			target = &params.ipVersion
+			params.ipVersion, _ = pythonInteger(value)
+			continue
 		case "ipv6_address_mode":
 			if params.ipv6AddressMode, err = parseIPv6Mode(field, value); err != nil {
 				return createSubnetParams{}, err
@@ -137,7 +138,7 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 		case "tenant_id":
 			target = &params.tenantID
 		default:
-			return createSubnetParams{}, refuseAttribute("subnet", field, true, errInvalidSubnetRequest)
+			return createSubnetParams{}, errInvalidSubnetRequest
 		}
 		if !decodeCreateField(value, target) {
 			return createSubnetParams{}, errInvalidSubnetRequest
@@ -250,7 +251,7 @@ func parseUpdateSubnet(data []byte) (app.SubnetUpdate, error) {
 			}
 			continue
 		default:
-			return app.SubnetUpdate{}, refuseAttribute("subnet", field, false, errInvalidSubnetRequest)
+			return app.SubnetUpdate{}, errInvalidSubnetRequest
 		}
 		if !decodeCreateField(value, target) {
 			return app.SubnetUpdate{}, errInvalidSubnetRequest

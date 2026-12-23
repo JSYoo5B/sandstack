@@ -26,6 +26,7 @@ func checkRequestAttributes(data []byte, resource string, specs []attributeSpec,
 	if requestErr != nil {
 		return requestErr
 	}
+	attributes.populateProjectInfo()
 	for _, spec := range specs {
 		switch {
 		case create && !spec.post && attributes.has(spec.name):
@@ -44,6 +45,16 @@ func checkRequestAttributes(data []byte, resource string, specs []attributeSpec,
 		}
 	}
 	return nil
+}
+
+// populateProjectInfo names the owner both ways, as Neutron does before it looks
+// for read-only attributes.
+func (a resourceAttributes) populateProjectInfo() {
+	for name, other := range map[string]string{"tenant_id": "project_id", "project_id": "tenant_id"} {
+		if value, found := a.fields[name]; found && !a.has(other) {
+			a.fields[other] = value
+		}
+	}
 }
 
 func readOnlyAttributes(names ...string) []attributeSpec {

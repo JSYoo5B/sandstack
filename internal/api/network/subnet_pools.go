@@ -225,6 +225,9 @@ func (h handler) createSubnetPool(w http.ResponseWriter, r *http.Request, projec
 		quota:      "subnetpool",
 		owner:      func(plan subnetPoolCreatePlan) string { return plan.owner },
 		plan: func(data []byte) (subnetPoolCreatePlan, bool) {
+			if !h.checkCoreRequest(w, r, projectID, data, "subnetpool", subnetPoolAttributeSpecs, true) {
+				return subnetPoolCreatePlan{}, false
+			}
 			params, requestErr := parseCreateSubnetPool(data)
 			if requestErr != nil {
 				writeResourceRequestError(w, requestErr)
@@ -311,6 +314,9 @@ func (h handler) authorizeSubnetPoolChange(
 func (h handler) updateSubnetPool(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readCreateBody(w, r, "subnetpool")
 	if !ok {
+		return
+	}
+	if !h.checkCoreRequest(w, r, projectID, data, "subnetpool", subnetPoolAttributeSpecs, false) {
 		return
 	}
 	changes, requestErr := parseUpdateSubnetPool(data)
