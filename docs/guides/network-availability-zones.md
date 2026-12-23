@@ -80,6 +80,9 @@ empty by default, so unhinted resources keep `[]` hints. Gophercloud
 extracts the hints into `AvailabilityZoneHints` but does not extract
 `availability_zones`. See the [OVN network zones], [OVN router zones], and
 [Neutron default zone hints].
+With the ML2/OVS agents Neutron would instead report the zones of the hosting
+agents, so the [agent bindings](network-agents.md) do not change these values
+here.
 
 ## Update hints
 

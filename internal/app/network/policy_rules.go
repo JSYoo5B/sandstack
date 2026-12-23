@@ -1226,6 +1226,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "agent.py",
 	},
 	{
+		Name:       "get_dhcp-networks",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "create_dhcp-network",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "delete_dhcp-network",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
+		Name:       "get_dhcp-agents",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "agent.py",
+	},
+	{
 		Name:       "get_availability_zone",
 		Check:      "role:reader",
 		ScopeTypes: projectScope,

@@ -151,6 +151,7 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	slices.Sort(network.SubnetIDs)
 	s.revise(&network.StandardAttributes)
 	s.networks[networkID] = network
+	s.scheduleDHCPLocked(networkID)
 	if isAutoAddressSubnet(subnet) {
 		s.addSubnetAutoAddressesLocked(subnet)
 	}

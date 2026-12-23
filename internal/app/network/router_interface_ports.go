@@ -80,6 +80,7 @@ func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID,
 	s.revise(&port.StandardAttributes)
 	s.revise(&port.StandardAttributes)
 	s.ports[portID] = port
+	s.scheduleDHCPLocked(port.NetworkID)
 	s.replugTrunk(portID)
 	s.reviseRouter(routerID)
 	return clonePort(port), nil

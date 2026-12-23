@@ -27,6 +27,12 @@ var implementedExtensions = []extension{
 		updated:     "2013-02-03T10:00:00-00:00",
 	},
 	{
+		name:        "DHCP Agent Scheduler",
+		alias:       "dhcp_agent_scheduler",
+		description: "Schedule networks among dhcp agents",
+		updated:     "2013-02-07T10:00:00-00:00",
+	},
+	{
 		name:        "Address group",
 		alias:       "address-group",
 		description: "Support address group",

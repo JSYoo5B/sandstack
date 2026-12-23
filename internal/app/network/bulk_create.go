@@ -172,6 +172,7 @@ func createAllOrNone[T, R any](s *Service, items []T, create func(T) (R, error))
 	routers, floatingIPs := maps.Clone(s.routers), maps.Clone(s.floatingIPs)
 	addressScopes, addressGroups := maps.Clone(s.addressScopes), maps.Clone(s.addressGroups)
 	subnetPools, trunks := maps.Clone(s.subnetPools), maps.Clone(s.trunks)
+	bindings := maps.Clone(s.dhcpBindings)
 	attributeIDs := s.standardAttrIDs
 
 	created := make([]R, len(items))
@@ -184,6 +185,7 @@ func createAllOrNone[T, R any](s *Service, items []T, create func(T) (R, error))
 			s.routers, s.floatingIPs = routers, floatingIPs
 			s.addressScopes, s.addressGroups = addressScopes, addressGroups
 			s.subnetPools, s.trunks = subnetPools, trunks
+			s.dhcpBindings = bindings
 			s.standardAttrIDs = attributeIDs
 			return nil, &BulkItemError{Index: i, Err: err}
 		}

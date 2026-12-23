@@ -264,6 +264,9 @@ func (s *Service) publishPort(port domain.Port) domain.Port {
 		s.revise(&port.StandardAttributes)
 	}
 	s.ports[port.ID] = port
+	if port.DeviceID != reservedDHCPPortDevice {
+		s.scheduleDHCPLocked(port.NetworkID)
+	}
 	return clonePort(port)
 }
 

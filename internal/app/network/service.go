@@ -44,6 +44,7 @@ type Service struct {
 	subnetPools             map[string]domain.SubnetPool
 	qosPolicies             map[string]domain.QoSPolicy
 	agents                  []domain.Agent
+	dhcpBindings            map[string]string
 	fipDetailUnavailable    map[string]struct{}
 	detailUnavailable       map[string]bool
 	unavailableLists        map[string]struct{}
@@ -478,6 +479,7 @@ func (s *Service) Delete(projectID, networkID string, ifMatch ...*RevisionMatch)
 		delete(s.subnets, subnetID)
 	}
 	delete(s.networks, networkID)
+	delete(s.dhcpBindings, networkID)
 	s.deleteNetworkRBACPolicies(networkID)
 	delete(s.detailUnavailable, networkID)
 	delete(s.staleDetails, networkID)

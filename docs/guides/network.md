@@ -106,8 +106,8 @@ Every resource request parses the header, so a malformed one also returns `400`
 on reads and creation. A valid revision is ignored when reading one resource.
 It returns `500 HTTPInternalServerError` and changes nothing on a request
 without a resource ID, such as a list or a create, including those under a QoS
-policy or floating IP, and on every tag request and every quota request for a
-project. The version and extension documents ignore the header.
+policy or floating IP, and on every tag request, agent scheduler request, and
+quota request for a project. The version and extension documents ignore the header.
 
 Neutron serves networks, subnets, and ports through its [Neutron If-Match hook]
 and extension resources through its [legacy controllers].
@@ -651,7 +651,8 @@ the current limits.
 Use the [address group guide](network-address-groups.md) to manage named
 sets of addresses.
 
-The [agent guide](network-agents.md) lists the sandbox agents.
+The [agent guide](network-agents.md) lists the sandbox agents and schedules
+networks on them.
 
 Use the [QoS guide](network-qos.md) to manage QoS policies and their
 bandwidth limit rules.

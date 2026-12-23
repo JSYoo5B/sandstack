@@ -38,6 +38,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
 | `availability_zone_filter` | Availability Zone Filter Extension | `2018-06-22T10:00:00-00:00` | [definition][availability_zone_filter] |
 | `default-subnetpools` | Default Subnetpools | `2016-02-18T18:00:00-00:00` | [definition][default-subnetpools] |
+| `dhcp_agent_scheduler` | DHCP Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][dhcp_agent_scheduler] |
 | `expose-port-forwarding-in-fip` | Expose Floating IP port forwardings | `2018-06-28T16:00:00-00:00` | [definition][expose-port-forwarding-in-fip] |
 | `external-net` | Neutron external network | `2013-01-14T10:00:00-00:00` | [definition][external-net] |
 | `extra_dhcp_opt` | Neutron Extra DHCP options | `2013-03-17T12:00:00-00:00` | [definition][extra_dhcp_opt] |
@@ -287,6 +288,7 @@ reference OpenStack deployment.
 [network_availability_zone]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/network_availability_zone.py#L22-L28
 [port-security]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/port_security.py#L31-L56
 [project-id]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/project_id.py#L20-L26
+[dhcp_agent_scheduler]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/dhcpagentscheduler.py
 [agent]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/agent.py
 [agent_sort_key]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/agent_sort_key.py
 [qos]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/qos.py#L32-L40

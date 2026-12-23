@@ -32,6 +32,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 	assert.Equal(t, []string{
 		"agent",
 		"agent_sort_key",
+		"dhcp_agent_scheduler",
 		"address-group",
 		"address-scope",
 		"allowed-address-pairs",

@@ -55,6 +55,12 @@ func (s *Service) restoreAgents() {
 		agent(l3AgentID, domain.AgentTypeL3, "neutron-l3-agent", "l3_agent",
 			map[string]any{"agent_mode": "legacy"}),
 	}
+	s.dhcpBindings = make(map[string]string)
+	for _, network := range s.networks {
+		if len(network.SubnetIDs) > 0 {
+			s.scheduleDHCPLocked(network.ID)
+		}
+	}
 }
 
 // reportedAgent stamps the heartbeat at read time, so fixture agents stay alive.
@@ -117,13 +123,18 @@ func (s *Service) UpdateAgent(id string, changes AgentUpdate, ifMatch ...*Revisi
 		}
 	}
 	agent := s.agents[index]
+	enabled := false
 	if changes.AdminStateUp != nil {
+		enabled = agent.AdminDown && *changes.AdminStateUp
 		agent.AdminDown = !*changes.AdminStateUp
 	}
 	if changes.SetDescription {
 		agent.Description = changes.Description
 	}
 	s.agents[index] = agent
+	if enabled && agent.Type == domain.AgentTypeDHCP {
+		s.resyncDHCPLocked()
+	}
 	return s.reportedAgent(agent), nil
 }
 
@@ -139,5 +150,6 @@ func (s *Service) DeleteAgent(id string, ifMatch ...*RevisionMatch) error {
 		return err
 	}
 	s.agents = slices.Delete(s.agents, index, index+1)
+	s.unbindDHCPAgentLocked(id)
 	return nil
 }
