@@ -34,8 +34,12 @@ port, so `addFloatingIp` returns `400`
 
 An unreachable subnet or an already associated fixed address returns `400`,
 an unknown address `404`. `removeFloatingIp` returns `409` when the address
-is not associated with the server. The Neutron error text in these
-messages carries no client request IDs.
+is not associated with the server. Its policy target is the server holding
+the address, so an address on no server is refused with `403` for everyone
+but an administrator. See the [Nova floating IP removal]. The Neutron error
+text in these messages carries no client request IDs.
+
+[Nova floating IP removal]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ips.py#L281-L311
 
 Gophercloud v2.15.0 has no calls for these URLs; raw HTTP tests cover them.
 

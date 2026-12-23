@@ -92,7 +92,10 @@ func TestNovaFloatingIPProxyWire(t *testing.T) {
 	fault(token, "2.1", http.MethodPost, action,
 		fmt.Sprintf(`{"addFloatingIp":{"address":%q,"fixed_address":"192.0.2.250"}}`, floating.IP),
 		400, "badRequest", "Specified fixed address not assigned to instance")
-	fault(token, "2.1", http.MethodPost, action, remove, 409, "conflictingRequest",
+	fault(token, "2.1", http.MethodPost, action, remove, 403, "forbidden",
+		"Policy doesn't allow os_compute_api:os-floating-ips:remove to be performed.")
+	fault(computeRoleToken(t, instance, projectID, "admin"), "2.1", http.MethodPost, action, remove,
+		409, "conflictingRequest",
 		"Floating IP "+floating.IP+" is not associated with instance "+fixtureServerID+".")
 	for _, path := range []string{"/os-floating-ips", action} {
 		status, headers, data := call(reader, "2.1", http.MethodPost, path, add)

@@ -242,7 +242,7 @@ func (s *Servers) floatingIPInstance(
 ) (instanceID, projectID string, err error) {
 	deviceID := s.floatingIPDevice(floatingIP)
 	if deviceID == nil || *deviceID == "" {
-		return "", caller.ProjectID, nil
+		return "", "", nil
 	}
 	owner, ok := s.compute.Owner(*deviceID)
 	if !ok || !caller.Admin && owner.ProjectID != caller.ProjectID {
