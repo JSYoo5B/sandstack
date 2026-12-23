@@ -72,8 +72,8 @@ the [Nova action event policy] and [Nova event view].
 
 SandStack names each event after the conductor or compute method that Nova
 runs, such as `compute_stop_instance`, or `conductor_migrate_server` and
-`cold_migrate` for a migration. A step starts and finishes at the action's
-`start_time`. `details` holds the error text of a failed step. `traceback` is
+`cold_migrate` for a migration. A step starts at the action's `start_time`
+and finishes at once, or, for a held build, when the build finishes. `details` holds the error text of a failed step. `traceback` is
 always `null`, where Nova returns the Python traceback of a failed step.
 Actions that only the API service handles have no events: lock, unlock,
 `resetState`, a volume-backed `createImage`, and actions on a server without

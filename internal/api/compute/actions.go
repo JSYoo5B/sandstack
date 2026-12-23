@@ -155,7 +155,7 @@ func describeAction(action domaincompute.Action, version microversion) actionBod
 		body.Message = &action.Message
 	}
 	if version.atLeast(actionPagingMicroversion) {
-		updatedAt := body.StartTime
+		updatedAt := action.Updated().UTC().Format(actionTimeLayout)
 		body.UpdatedAt = &updatedAt
 	}
 	return body
@@ -174,10 +174,11 @@ func (h handler) describeActionEvents(action domaincompute.Action, scope request
 	}
 	details := scope.version.atLeast(eventDetailsMicroversion) &&
 		allowed("os_compute_api:os-instance-actions:events:details")
-	at := action.StartTime.UTC().Format(actionTimeLayout)
+	started := action.StartTime.UTC().Format(actionTimeLayout)
+	finished := action.Updated().UTC().Format(actionTimeLayout)
 	events := make([]map[string]any, 0, len(action.Events))
 	for _, step := range slices.Backward(action.Events) {
-		event := map[string]any{"event": step.Name, "start_time": at, "finish_time": at, "result": "Success"}
+		event := map[string]any{"event": step.Name, "start_time": started, "finish_time": finished, "result": "Success"}
 		if step.Failure != "" {
 			event["result"] = "Error"
 		}

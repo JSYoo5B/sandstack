@@ -2,6 +2,7 @@ package compute
 
 import (
 	"slices"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -104,7 +105,7 @@ func setEvents(record *serverRecord, failure string, names ...string) {
 }
 
 // finishHeldBuild records the outcome of a build that was held in BUILD.
-func finishHeldBuild(record *serverRecord, rejection string) {
+func finishHeldBuild(record *serverRecord, rejection string, finished time.Time) {
 	index := slices.IndexFunc(record.actions, func(action domain.Action) bool {
 		return action.Name == domain.ActionCreate
 	})
@@ -112,6 +113,7 @@ func finishHeldBuild(record *serverRecord, rejection string) {
 		return
 	}
 	action := &record.actions[index]
+	action.UpdatedAt = finished
 	if rejection != "" {
 		action.Events = []domain.ActionEvent{{Name: eventScheduleBuild, Failure: rejection}}
 		action.Message = "Error"

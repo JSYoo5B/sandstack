@@ -508,11 +508,14 @@ returns `400` with the schema message, and an unknown marker returns
 the query is ignored.
 
 From 2.58, list and show also carry `updated_at` in the `start_time`
-layout. Nova moves it when an action event starts; SandStack records no
-action events, so it equals `start_time`. Gophercloud
-`instanceactions.ListOpts` sets `Limit`, `Marker`, and `ChangesSince`.
-See the [Nova instance action list], [Nova instance action query schema],
-[Nova instance action links], and [Nova instance action query].
+layout. Nova moves it when an action event starts or finishes. SandStack
+finishes actions at once, so it equals `start_time`, except for a [held
+build](compute-servers.md#wait-for-the-server), whose `create` action
+moves it to the time the build finishes. See [Nova action event finish].
+Gophercloud `instanceactions.ListOpts` sets `Limit`, `Marker`, and
+`ChangesSince`. See the [Nova instance action list], [Nova instance
+action query schema], [Nova instance action links], and [Nova instance
+action query].
 
 ## Flavor extra specs
 
@@ -1169,6 +1172,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova limit filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/limits.py#L30-L61
 [Nova quota set filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L37-L46
 [Nova quota class filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_classes.py#L39-L45
+[Nova action event finish]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L3993-L4034
 [Nova instance action list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L82-L139
 [Nova instance action query schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/instance_actions.py#L26-L44
 [Nova instance action links]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/instance_actions.py#L20-L23

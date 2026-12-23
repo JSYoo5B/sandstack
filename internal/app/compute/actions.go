@@ -43,7 +43,7 @@ func PageActions(actions []domain.Action, page ActionPage) ([]domain.Action, err
 		if len(selected) == page.Limit {
 			break
 		}
-		updated := action.StartTime.Truncate(time.Microsecond)
+		updated := action.Updated().Truncate(time.Microsecond)
 		if (page.Since == nil || !updated.Before(*page.Since)) && (page.Before == nil || !updated.After(*page.Before)) {
 			selected = append(selected, action)
 		}

@@ -305,6 +305,7 @@ func (s *ServersSuite) TestHeldBuildHidesAddressesUntilFinished() {
 	s.Empty(building.Networks)
 	s.Equal([]string{"default"}, building.SecurityGroups)
 
+	accepted := s.start
 	s.start = s.start.Add(time.Minute)
 	s.Require().NoError(s.servers.FinishBuild(completed.Server.ID, false))
 	s.Require().NoError(s.servers.FinishBuild(failed.Server.ID, true))
@@ -314,6 +315,11 @@ func (s *ServersSuite) TestHeldBuildHidesAddressesUntilFinished() {
 	s.Equal(domain.StatusActive, active.Status())
 	s.Len(active.Networks, 1)
 	s.Equal(s.start, active.UpdatedAt)
+	history, err := s.compute.ListActions(serverProject, completed.Server.ID)
+	s.Require().NoError(err)
+	s.Require().Len(history, 1)
+	s.Equal(accepted, history[0].StartTime)
+	s.Equal(s.start, history[0].Updated())
 	errored, err := s.servers.Get(serverProject, failed.Server.ID)
 	s.Require().NoError(err)
 	s.Equal(domain.StatusError, errored.Status())

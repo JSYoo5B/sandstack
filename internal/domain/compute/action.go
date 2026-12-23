@@ -49,8 +49,16 @@ type Action struct {
 	ProjectID string
 	UserID    string
 	StartTime time.Time
+	UpdatedAt time.Time
 	Message   string
 	Events    []ActionEvent
+}
+
+func (a Action) Updated() time.Time {
+	if a.UpdatedAt.IsZero() {
+		return a.StartTime
+	}
+	return a.UpdatedAt
 }
 
 // ActionEvent is one step a Nova service recorded for an action. A step with
