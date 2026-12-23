@@ -60,5 +60,9 @@ func parseSubnetListQuery(query url.Values) (app.SubnetListFilter, error) {
 	if err != nil {
 		return app.SubnetListFilter{}, err
 	}
+	filter.External, err = parseNativeBooleanFilters(query["router:external"])
+	if err != nil {
+		return app.SubnetListFilter{}, err
+	}
 	return filter, nil
 }

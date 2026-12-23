@@ -56,6 +56,9 @@ func (h handler) listIPAvailabilities(w http.ResponseWriter, r *http.Request, _ 
 		writeError(w, http.StatusBadRequest, "BadRequest", "The IP availability list query is malformed.")
 		return
 	}
+	if rejectInvalidFilters(w, r.URL.RawQuery, ipAvailabilityFilters...) {
+		return
+	}
 	availabilities := h.service.ListIPAvailabilities(app.IPAvailabilityFilter{
 		NetworkIDs: query["network_id"], NetworkNames: query["network_name"],
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], IPVersions: query["ip_version"],

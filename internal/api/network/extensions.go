@@ -113,6 +113,12 @@ var implementedExtensions = []extension{
 		updated:     "2019-07-10T00:00:00+00:00",
 	},
 	{
+		name:        "Filter parameters validation",
+		alias:       "filter-validation",
+		description: "Provides validation on filter parameters.",
+		updated:     "2018-07-04T10:00:00-00:00",
+	},
+	{
 		name:        "Floating IP Port Forwarding new attribute description",
 		alias:       "floating-ip-port-forwarding-description",
 		description: "Add a description field to Port Forwarding rules",

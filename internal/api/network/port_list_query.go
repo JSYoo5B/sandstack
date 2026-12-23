@@ -29,6 +29,7 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 		DeviceOwners:     query["device_owner"],
 		Tags:             parseTagFilter(query),
 		BindingHosts:     query[bindingHostField],
+		IPAllocations:    query["ip_allocation"],
 	}
 	for _, value := range query["mac_address"] {
 		filter.MACAddresses = append(filter.MACAddresses, normalizePortMACFilter(value))

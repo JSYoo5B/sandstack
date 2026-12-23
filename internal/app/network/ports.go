@@ -326,6 +326,7 @@ func clonePort(port domain.Port) domain.Port {
 
 type PortListFilter struct {
 	BindingHosts           []string
+	IPAllocations          []string
 	IDs                    []string
 	Names                  []string
 	Descriptions           []string
@@ -370,6 +371,8 @@ func (f PortListFilter) matches(port domain.Port) bool {
 			return slices.Contains(f.FixedSubnetIDs, fixedIP.SubnetID)
 		})) &&
 		(len(f.BindingHosts) == 0 || slices.Contains(f.BindingHosts, port.Binding.Host)) &&
+		(len(f.IPAllocations) == 0 || slices.Contains(f.IPAllocations,
+			cmp.Or(port.IPAllocation, domain.IPAllocationImmediate))) &&
 		f.Tags.matches(port.Tags)
 }
 

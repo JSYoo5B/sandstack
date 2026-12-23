@@ -28,6 +28,9 @@ func (h handler) listFloatingIPPools(w http.ResponseWriter, r *http.Request, pro
 		writeError(w, http.StatusBadRequest, "BadRequest", "The floating IP pool list query is malformed.")
 		return
 	}
+	if rejectInvalidFilters(w, r.URL.RawQuery, floatingIPPoolFilters...) {
+		return
+	}
 	response := struct {
 		Pools []any `json:"floatingip_pools"`
 	}{Pools: []any{}}

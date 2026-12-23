@@ -22,7 +22,8 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "security_group_id", "remote_group_id",
 		"remote_address_group_id", "remote_ip_prefix", "port_range_min", "port_range_max", "protocol", "description",
-		"direction", "ethertype", "project_id", "tenant_id", "belongs_to_default_sg") {
+		"direction", "ethertype", "project_id", "tenant_id", "belongs_to_default_sg",
+		"normalized_cidr") {
 		return
 	}
 	var prefixes []netip.Prefix

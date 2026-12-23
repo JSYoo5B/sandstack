@@ -245,7 +245,10 @@ with `400 HTTPBadRequest`, for example
 request order. Subnet lists also filter by `subnetpool_id` and `shared`,
 and subnet pool lists by `default_quota`, `default_prefixlen`,
 `min_prefixlen`, and `max_prefixlen`. Security group rule lists accept
-`belongs_to_default_sg` without narrowing the result, as Neutron does.
+`belongs_to_default_sg` without narrowing the result, as Neutron does, and
+`normalized_cidr` likewise. Subnet lists filter by `router:external`, port
+lists by `ip_allocation`, and floating IP pool and IP availability lists
+refuse unknown keys too.
 Filters that
 neutron-lib defines on attributes outside a list's served set are refused
 the same way. See
