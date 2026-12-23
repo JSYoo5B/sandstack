@@ -103,6 +103,7 @@ A successful request records one of these actions:
 | [`os-resetState`](compute.md#administrator-server-actions) | `resetState` |
 | Volume attachment create | `attach_volume` |
 | Volume attachment delete | `detach_volume` |
+| [Share attach and detach](compute-server-shares.md) | `attach_share` and `detach_share` |
 | [`createImage`](compute-snapshots.md) | `createImage` |
 | [`rebuild`](compute-servers.md#rebuild-a-server) | `rebuild` |
 | [`resize`](compute-resize.md) | `resize` |

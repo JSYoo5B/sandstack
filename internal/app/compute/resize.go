@@ -98,6 +98,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionResize)
 	s.compute.recordResizeMigration(request, *server, oldFlavor, s.newID())
+	record.deactivateShares()
 	return nil
 }
 

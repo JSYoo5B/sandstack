@@ -99,6 +99,8 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
+	case errors.Is(err, appcompute.ErrForbiddenWithShare):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrPersonalityQuota):

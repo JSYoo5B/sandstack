@@ -23,37 +23,41 @@ var hardRebootStates = []domain.Status{
 
 func (s *Service) SetPower(request ActionRequest, serverID string, powered bool) error {
 	if powered {
-		return s.transition(request, serverID, domain.ActionStart, domain.StatusActive, domain.StatusShutoff)
+		return s.transition(request, serverID, domain.ActionStart, domain.StatusActive, s.startShares,
+			domain.StatusShutoff)
 	}
-	return s.transition(request, serverID, domain.ActionStop,
-		domain.StatusShutoff, domain.StatusActive, domain.StatusError)
+	return s.transition(request, serverID, domain.ActionStop, domain.StatusShutoff, s.stopShares,
+		domain.StatusActive, domain.StatusError)
 }
 
 func (s *Service) Reboot(request ActionRequest, serverID string, hard bool) error {
 	if hard {
-		return s.transition(request, serverID, domain.ActionReboot, domain.StatusActive, hardRebootStates...)
+		return s.transition(request, serverID, domain.ActionReboot, domain.StatusActive, s.hardRebootShares,
+			hardRebootStates...)
 	}
-	return s.transition(request, serverID, domain.ActionReboot, domain.StatusActive, domain.StatusActive)
+	return s.transition(request, serverID, domain.ActionReboot, domain.StatusActive, s.softRebootShares,
+		domain.StatusActive)
 }
 
 func (s *Service) Pause(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionPause, domain.StatusPaused, domain.StatusActive)
+	return s.transition(request, serverID, domain.ActionPause, domain.StatusPaused, nil, domain.StatusActive)
 }
 
 func (s *Service) Unpause(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionUnpause, domain.StatusActive, domain.StatusPaused)
+	return s.transition(request, serverID, domain.ActionUnpause, domain.StatusActive, nil, domain.StatusPaused)
 }
 
 func (s *Service) Suspend(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionSuspend, domain.StatusSuspended, domain.StatusActive)
+	return s.transition(request, serverID, domain.ActionSuspend, domain.StatusSuspended, nil, domain.StatusActive)
 }
 
 func (s *Service) Resume(request ActionRequest, serverID string) error {
-	return s.transition(request, serverID, domain.ActionResume, domain.StatusActive, domain.StatusSuspended)
+	return s.transition(request, serverID, domain.ActionResume, domain.StatusActive, nil, domain.StatusSuspended)
 }
 
 func (s *Service) transition(
-	request ActionRequest, serverID, action string, target domain.Status, allowed ...domain.Status,
+	request ActionRequest, serverID, action string, target domain.Status,
+	settle func(record *serverRecord, previous domain.Status), allowed ...domain.Status,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -62,6 +66,11 @@ func (s *Service) transition(
 	if !ok {
 		return ErrServerNotFound
 	}
+	if action == domain.ActionSuspend {
+		if err := record.refuseShares(); err != nil {
+			return err
+		}
+	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {
 		return err
@@ -69,9 +78,13 @@ func (s *Service) transition(
 	if err := checkInstanceState(action, *server, allowed...); err != nil {
 		return &PowerStateError{Message: err.Error()}
 	}
+	previous := server.Status()
 	server.State = target
 	server.Fault = nil
 	server.UpdatedAt = s.now().UTC()
 	s.recordAction(record, request, action)
+	if settle != nil {
+		settle(record, previous)
+	}
 	return nil
 }

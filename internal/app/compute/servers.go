@@ -742,6 +742,7 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	s.compute.closeResizeMigration(serverID, domain.MigrationStatusConfirmed)
 	if record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status()) {
 		s.compute.recordAction(record, request, domain.ActionDelete)
+		s.compute.releaseShares(record)
 	}
 	s.compute.deleted[serverID] = &serverRecord{
 		server: deletedServer(record.server, s.compute.now().UTC()), actions: record.actions,

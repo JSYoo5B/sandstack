@@ -95,6 +95,7 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 	server.UpdatedAt = s.compute.now().UTC()
 	server.LaunchedAt = server.UpdatedAt
 	s.compute.recordAction(record, request, domain.ActionRescue)
+	s.compute.rescueShares(record)
 	return nil
 }
 

@@ -36,6 +36,8 @@ const (
 	ActionMigrate          = "migrate"
 	ActionLiveMigrate      = "live-migration"
 	ActionEvacuate         = "evacuate"
+	ActionAttachShare      = "attach_share"
+	ActionDetachShare      = "detach_share"
 )
 
 // Action is a server action record keyed by the request that started it.

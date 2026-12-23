@@ -270,6 +270,8 @@ func writeMoveResult(w http.ResponseWriter, r *http.Request, action string, err 
 	case errors.As(err, &unknownHost), errors.Is(err, appcompute.ErrMigrateToSameHost),
 		errors.Is(err, appcompute.ErrComputeServiceBusy):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, appcompute.ErrForbiddenWithShare):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &notReady), errors.As(err, &stateErr), errors.Is(err, appcompute.ErrServiceUnavailable):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	default:

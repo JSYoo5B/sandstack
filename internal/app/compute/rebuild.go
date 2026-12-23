@@ -79,6 +79,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if !ok {
 		return ServerDetail{}, ErrServerNotFound
 	}
+	if err := record.refuseShares(); err != nil {
+		return ServerDetail{}, err
+	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {
 		return ServerDetail{}, err

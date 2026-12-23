@@ -34,6 +34,9 @@ type Service struct {
 	attachments attachmentLookup
 	flavors     flavorCatalog
 	computeHost computeHostState
+	shares      shareCatalog
+
+	newShareMappingID func() string
 
 	consoleTokens map[string]domain.ConsoleConnection
 
@@ -47,6 +50,7 @@ type serverRecord struct {
 	detailUnavailable atomic.Bool
 	actions           []domain.Action
 	console           []byte
+	shares            []domain.ShareMapping
 }
 
 type attachmentLookup interface {

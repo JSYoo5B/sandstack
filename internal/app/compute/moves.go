@@ -92,6 +92,9 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 	if !ok {
 		return nil, ErrServerNotFound
 	}
+	if err := record.refuseShares(); err != nil {
+		return nil, err
+	}
 	server := record.server
 	if err := request.checkMove("os-migrateLive", server, domain.StatusActive, domain.StatusPaused); err != nil {
 		return nil, err
@@ -132,6 +135,9 @@ func (s *Servers) Evacuate(request ActionRequest, serverID string) error {
 	record, ok := s.compute.find(request.ProjectID, serverID)
 	if !ok {
 		return ErrServerNotFound
+	}
+	if err := record.refuseShares(); err != nil {
+		return err
 	}
 	server := record.server
 	if err := checkLaunchedState("evacuate", server,

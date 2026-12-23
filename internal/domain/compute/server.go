@@ -165,3 +165,21 @@ func (s Server) RootDevice() string {
 	}
 	return s.RootDeviceName
 }
+
+const (
+	ShareAttaching = "attaching"
+	ShareDetaching = "detaching"
+	ShareActive    = "active"
+	ShareInactive  = "inactive"
+	ShareError     = "error"
+)
+
+// ShareMapping is one share attached to a server.
+type ShareMapping struct {
+	UUID           string
+	ShareID        string
+	Status         string
+	Tag            string
+	ExportLocation string
+	Protocol       string
+}

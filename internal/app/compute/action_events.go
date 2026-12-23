@@ -22,13 +22,17 @@ const (
 	eventLiveMigrate    = "conductor_live_migrate_instance"
 	eventShelveOffload  = "compute_shelve_offload_instance"
 	eventShelveInstance = "compute_shelve_instance"
+	eventStart          = "compute_start_instance"
+	eventReboot         = "compute_reboot_instance"
+	eventAllowShare     = "compute_allow_share"
+	eventDenyShare      = "compute_deny_share"
 )
 
 var actionEventNames = map[string][]string{
 	domain.ActionDelete:           {"compute_terminate_instance"},
 	domain.ActionStop:             {"compute_stop_instance"},
-	domain.ActionStart:            {"compute_start_instance"},
-	domain.ActionReboot:           {"compute_reboot_instance"},
+	domain.ActionStart:            {eventStart},
+	domain.ActionReboot:           {eventReboot},
 	domain.ActionPause:            {"compute_pause_instance"},
 	domain.ActionUnpause:          {"compute_unpause_instance"},
 	domain.ActionSuspend:          {"compute_suspend_instance"},
@@ -48,6 +52,8 @@ var actionEventNames = map[string][]string{
 	},
 	domain.ActionConfirmResize: {"compute_confirm_resize"},
 	domain.ActionRevertResize:  {"compute_revert_resize", "compute_finish_revert_resize"},
+	domain.ActionAttachShare:   {eventAllowShare},
+	domain.ActionDetachShare:   {eventDenyShare},
 	domain.ActionRebuild:       {eventRebuildServer, eventRebuild},
 }
 

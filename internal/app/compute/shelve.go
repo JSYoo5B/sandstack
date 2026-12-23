@@ -27,6 +27,9 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 	if !ok {
 		return ErrServerNotFound
 	}
+	if err := record.refuseShares(); err != nil {
+		return err
+	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {
 		return err

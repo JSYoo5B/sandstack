@@ -75,6 +75,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.94 | A fully qualified domain name as `hostname` | [Hostname](#hostname) |
 | 2.95 | An evacuated server is stopped on the destination | [Move a server](compute-migrations.md#move-a-server) |
 | 2.96 | `pinned_availability_zone` in show, list, update, and rebuild views | [Pinned availability zone](#pinned-availability-zone) |
+| 2.97 | Share attachments under `/servers/{server_id}/shares` | [Server shares](compute-server-shares.md) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which

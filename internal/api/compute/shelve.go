@@ -110,6 +110,8 @@ func (h handler) shelveServer(
 	case errors.Is(err, appcompute.ErrUnshelveHostForbidden):
 		writeFault(w, http.StatusForbidden, "forbidden",
 			"Policy doesn't allow "+unshelveToHostRule+" to be performed.")
+	case errors.Is(err, appcompute.ErrForbiddenWithShare):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr), errors.As(err, &hostZoneErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &zoneErr):

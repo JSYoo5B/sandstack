@@ -747,6 +747,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     novaPolicySource + "availability_zone.py",
 	},
 	{
+		Name:       "os_compute_api:os-server-shares:index",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_shares.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-shares:create",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_shares.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-shares:show",
+		Check:      "rule:project_reader_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_shares.py",
+	},
+	{
+		Name:       "os_compute_api:os-server-shares:delete",
+		Check:      "rule:project_member_or_admin",
+		ScopeTypes: []string{policy.ScopeProject},
+		Source:     novaPolicySource + "server_shares.py",
+	},
+	{
 		Name:       "os_compute_api:os-volumes-attachments:index",
 		Check:      "rule:project_reader_or_admin",
 		ScopeTypes: []string{policy.ScopeProject},

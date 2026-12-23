@@ -156,6 +156,7 @@ func New(config Config) (http.Handler, error) {
 		StartTime: created,
 	}).WithFlavorIDs(randomUUID)
 	shareService := appshare.New()
+	computeService.WithShares(shareService, randomUUID)
 	keyPairs := appcompute.NewKeyPairs(now, rand.Reader)
 	journal := sandbox.NewRequestJournal(128)
 	state := sandbox.NewState(
