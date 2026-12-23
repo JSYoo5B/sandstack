@@ -79,6 +79,7 @@ microversion history] and applies to the routes SandStack implements.
 | 2.98 | Image `properties` in show, list, update, and rebuild views | [Image properties](#image-properties) |
 | 2.99 | `spice-direct` console type, no query parameters on console token reads | [Open a remote console](compute-console.md#open-a-remote-console), [Show a console token](compute-console.md#show-a-console-token) |
 | 2.100 | `scheduler_hints` in show, list, update, and rebuild views | [Scheduler hints](#scheduler-hints) |
+| 2.101 | Volume attach returns `202` without a body | [Accepted volume attachments](#accepted-volume-attachments) |
 
 Microversions 2.4, 2.12, and 2.14 change fixed IPs,
 virtual interfaces, and evacuation, which
@@ -905,6 +906,31 @@ response body. See the [Nova scheduler hint view], [Nova stored hints], and
 [Nova scheduler hint view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L247-L261
 [Nova stored hints]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L325-L331
 [Nova deleted group hint]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L759-L775
+
+## Accepted volume attachments
+
+From 2.101, `POST /servers/{id}/os-volume_attachments` returns `202` with no
+body. Watch the volume, the attachment, or the server actions for the result.
+These refusals are still returned by the request: request validation, `404`
+for the server or the volume, `403` from policy, `409` for a locked server or
+its state, and `400` for a volume that a server already attached. Attaching
+to a shelved-offloaded server stays synchronous, with every refusal it has
+below 2.101.
+
+For other servers Nova reserves the device and the volume after the response.
+SandStack attaches before it returns, so an attachment is visible as soon as
+the client reads it. A volume that is not `available`, an occupied device, and
+a device outside `/dev/vdb` to `/dev/vdz` return `202` and change nothing: no
+attachment, no volume state change, and no `attach_volume` action.
+
+Gophercloud v2.15.0 `volumeattach.Create` accepts only `200`, so from 2.101
+it returns an unexpected status error although the request was accepted. See
+the [Nova accepted attach response], [Nova attach request checks], and [Nova
+attach reservation].
+
+[Nova accepted attach response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L223-L261
+[Nova attach request checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5409
+[Nova attach reservation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L2287-L2425
 
 ## Rebuild a volume-backed server
 

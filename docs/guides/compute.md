@@ -28,19 +28,19 @@ and [URI decoding].
 
 ## Microversions
 
-SandStack advertises Compute API microversions **2.1** to **2.100** and
+SandStack advertises Compute API microversions **2.1** to **2.101** and
 negotiates them as Nova does on every Compute route. Gophercloud sends
 `ServiceClient.Microversion` in both `OpenStack-API-Version: compute X.Y`
 and `X-OpenStack-Nova-API-Version: X.Y`. The standard header wins; its last
 comma-separated `compute` entry is used, the service name is compared
 without case, and entries for other services are ignored. Without a
 `compute` entry, the last value of the legacy header is used. A request
-with neither is served at 2.1, and `latest` selects 2.100.
+with neither is served at 2.1, and `latest` selects 2.101.
 
 | Requested version | Status | Fault message |
 | --- | --- | --- |
-| Absent, `2.1` to `2.100`, or `latest` | Normal | None |
-| `X.Y` outside 2.1 to 2.100 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 2.1 and maximum is 2.100.` |
+| Absent, `2.1` to `2.101`, or `latest` | Normal | None |
+| `X.Y` outside 2.1 to 2.101 | `406` `computeFault` | `Version X.Y is not supported by the API. Minimum is 2.1 and maximum is 2.101.` |
 | Not `MajorNum.MinorNum` | `400` `badRequest` | `API Version String ... is of invalid format. Must be of format MajorNum.MinorNum.` |
 
 Responses after negotiation, including later faults, carry
@@ -53,13 +53,13 @@ faults], [Nova fault headers], [Nova version limits], and
 [microversion-parse header parsing].
 
 The [changes by microversion](compute-microversion-changes.md) list what
-each microversion from 2.2 to 2.100 changes.
+each microversion from 2.2 to 2.101 changes.
 
 ### Discover the microversion range
 
 `GET /compute/` lists the Compute API versions without authentication
 and without negotiating a microversion. It returns `200` with one
-`versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.100`,
+`versions` entry with `id` `v2.1`, `status` `CURRENT`, `version` `2.101`,
 `min_version` `2.1`, `updated` `2013-07-23T11:33:21Z`, and a `self` link
 to `/compute/v2.1/`. Nova's deprecated `v2.0` entry is absent because
 SandStack does not serve the legacy v2 API.
@@ -213,7 +213,7 @@ literal `+`.
 
 These reads require a project-scoped token. A live unscoped token receives
 `403` before flavor or key lookup. Both project-prefixed and projectless
-Compute URLs are supported. Through microversion 2.100, extra query
+Compute URLs are supported. Through microversion 2.101, extra query
 parameters are ignored. See [Nova extra-spec reads],
 [Nova extra-spec policy], and [Nova extra-spec query schema].
 
@@ -534,7 +534,9 @@ one. See the [Nova deferred delete actions].
 Use Gophercloud's `volumeattach.Create` with the fixture server ID and an
 `available` volume from the [Block Storage sandbox](volume.md).
 `POST /servers/{server_id}/os-volume_attachments` returns `200` with the
-attachment. Use `volumeattach.List` and `volumeattach.Get` to read the
+attachment below microversion 2.101; see
+[Accepted volume attachments](compute-microversion-changes.md#accepted-volume-attachments).
+Use `volumeattach.List` and `volumeattach.Get` to read the
 collection and a particular attachment. At Nova v2.1 the attachment `id`
 and the last segment of the item URL are the volume ID.
 

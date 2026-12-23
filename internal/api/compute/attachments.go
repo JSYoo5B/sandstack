@@ -13,6 +13,7 @@ const (
 	deviceTagViewVersion                 = 70
 	attachmentDeleteOnTerminationVersion = 79
 	attachmentIdentifiersVersion         = 89
+	acceptedAttachmentVersion            = 101
 )
 
 type attachmentBody struct {
@@ -92,6 +93,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	if !allowed {
 		return
 	}
+	accepted := scope.version.atLeast(acceptedAttachmentVersion)
 	attachment, err := h.attachments.AttachVolume(scope.actionRequest(), pathParam(r, "serverID"),
 		appcompute.VolumeAttach{
 			VolumeID:            request.volumeID,
@@ -99,9 +101,14 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 			Tag:                 request.tag,
 			DeleteOnTermination: request.deleteOnTermination,
 			ShelvedOffloaded:    scope.version.atLeast(20),
+			DeferReservation:    accepted,
 		})
 	if err != nil {
 		writeAttachmentError(w, r, err, request.volumeID)
+		return
+	}
+	if accepted {
+		writeEmpty(w, http.StatusAccepted)
 		return
 	}
 	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment, scope.version)})

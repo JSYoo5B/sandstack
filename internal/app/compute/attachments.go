@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	computedomain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -54,6 +55,7 @@ type VolumeAttach struct {
 	Tag                 *string
 	DeleteOnTermination bool
 	ShelvedOffloaded    bool
+	DeferReservation    bool
 }
 
 type ServerVolume struct {
@@ -106,6 +108,10 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 		}
 	}
 	attachment, err := a.volumes.Attach(request.ProjectID, serverID, spec.VolumeID, spec.Device)
+	if spec.DeferReservation && record.server.Status() != computedomain.StatusShelvedOffloaded &&
+		reservationFailure(err) {
+		return ServerVolume{}, nil
+	}
 	if err != nil {
 		return ServerVolume{}, err
 	}
@@ -116,6 +122,14 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 		func(existing computedomain.AttachedVolume) bool { return existing.VolumeID == mapping.VolumeID }), mapping)
 	a.compute.recordAction(record, request, computedomain.ActionAttachVolume)
 	return ServerVolume{Attachment: attachment, Tag: spec.Tag, DeleteOnTermination: spec.DeleteOnTermination}, nil
+}
+
+// reservationFailure reports the refusals Nova meets after it has accepted an
+// asynchronous attach.
+func reservationFailure(err error) bool {
+	return errors.Is(err, appvolume.ErrVolumeStateConflict) ||
+		errors.Is(err, appvolume.ErrInvalidAttachmentDevice) ||
+		errors.Is(err, appvolume.ErrAttachmentDeviceConflict)
 }
 
 func (a *Attachments) Get(projectID, serverID, volumeID string) (ServerVolume, error) {
