@@ -92,12 +92,6 @@ func cloneTrunk(trunk domain.Trunk) domain.Trunk {
 	return trunk
 }
 
-// boundParent reports whether the port's host binding forbids trunking it or
-// removing its trunk.
-func (s *Service) boundParent(portID string) bool {
-	return s.ports[portID].Binding.Host != ""
-}
-
 func (s *Service) ownedTrunk(projectID, id string) (domain.Trunk, error) {
 	trunk, ok := s.trunks[id]
 	if !ok || trunk.ProjectID != projectID {
@@ -292,9 +286,6 @@ func (s *Service) createTrunkLocked(owner string, caller TrunkCaller, request Tr
 	if _, err := s.visiblePort(caller, request.PortID); err != nil {
 		return domain.Trunk{}, err
 	}
-	if s.boundParent(request.PortID) {
-		return domain.Trunk{}, parentPortInUse(request.PortID)
-	}
 	validated, err := s.validateSubPorts(caller, request.PortID, request.SubPorts)
 	if err != nil {
 		return domain.Trunk{}, err
@@ -316,6 +307,11 @@ func (s *Service) createTrunkLocked(owner string, caller TrunkCaller, request Tr
 		revision = 1
 	}
 	trunk.StandardAttributes = s.newStandardAttributes(revision)
+	if s.trunkHandled(trunk.PortID) {
+		s.setSubPorts(trunk.PortID, trunk.SubPorts)
+		trunk.Status = domain.TrunkStatusActive
+		s.revise(&trunk.StandardAttributes)
+	}
 	s.trunks[id] = trunk
 	return cloneTrunk(trunk), nil
 }
@@ -412,12 +408,14 @@ func (s *Service) DeleteTrunk(projectID, id string, ifMatch ...*RevisionMatch) e
 	if err != nil {
 		return err
 	}
-	if s.boundParent(trunk.PortID) {
-		return trunkError("TrunkInUse", "Trunk %s is currently in use.", id)
-	}
 	if err := checkRevision(ifMatch, trunk.StandardAttributes); err != nil {
 		return err
 	}
+	portIDs := make([]string, 0, len(trunk.SubPorts))
+	for _, subPort := range trunk.SubPorts {
+		portIDs = append(portIDs, subPort.PortID)
+	}
+	s.unsetSubPorts(portIDs)
 	delete(s.trunks, id)
 	return nil
 }
@@ -442,10 +440,6 @@ func (s *Service) AddSubPorts(
 	if _, err := s.manageableTrunk(projectID, id); err != nil {
 		return domain.Trunk{}, err
 	}
-	if trunk.Status == domain.TrunkStatusError {
-		return domain.Trunk{}, trunkError("TrunkInErrorState",
-			"Trunk %s is in error state. Attempt to resolve the error condition before proceeding.", id)
-	}
 	before := cloneTrunk(trunk)
 	trunk.SubPorts, err = appendSubPorts(trunk, validated)
 	if err != nil {
@@ -454,15 +448,16 @@ func (s *Service) AddSubPorts(
 	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
 		return domain.Trunk{}, err
 	}
+	trunk.Status = domain.TrunkStatusDown
 	s.reviseIfChanged(before, trunk, &trunk.StandardAttributes)
-	if len(validated) > 0 {
-		trunk.Status = domain.TrunkStatusDown
-		if s.ports[trunk.PortID].Plugged() {
-			trunk.Status = s.wireSubPorts(trunk.PortID, validated)
-		}
+	response := cloneTrunk(trunk)
+	if len(validated) > 0 && s.trunkHandled(trunk.PortID) {
+		s.setSubPorts(trunk.PortID, validated)
+		trunk.Status = domain.TrunkStatusActive
+		s.revise(&trunk.StandardAttributes)
 	}
 	s.trunks[id] = trunk
-	return cloneTrunk(trunk), nil
+	return response, nil
 }
 
 // CheckSubPortLimit reports whether the trunk can take more entries.
@@ -506,18 +501,16 @@ func (s *Service) RemoveSubPorts(projectID, id string, portIDs []string, ifMatch
 	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
 		return domain.Trunk{}, err
 	}
-	for _, portID := range portIDs {
-		s.unwireSubPort(portID)
-	}
-	if len(portIDs) > 0 {
-		trunk.Status = domain.TrunkStatusDown
-		if s.ports[trunk.PortID].Plugged() {
-			trunk.Status = domain.TrunkStatusActive
-		}
-	}
+	trunk.Status = domain.TrunkStatusDown
 	s.reviseIfChanged(before, trunk, &trunk.StandardAttributes)
+	response := cloneTrunk(trunk)
+	if len(portIDs) > 0 && s.trunkHandled(trunk.PortID) {
+		s.unsetSubPorts(portIDs)
+		trunk.Status = domain.TrunkStatusActive
+		s.revise(&trunk.StandardAttributes)
+	}
 	s.trunks[id] = trunk
-	return cloneTrunk(trunk), nil
+	return response, nil
 }
 
 // forgetTrunkPort drops trunk references to a port that no longer exists.

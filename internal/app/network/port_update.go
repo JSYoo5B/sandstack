@@ -191,6 +191,7 @@ func (s *Service) updatePort(
 	} else {
 		s.reviseIfChanged(original, port, &port.StandardAttributes)
 	}
+	before := s.ports[portID]
 	s.ports[portID] = port
 	if changes.FixedIPs != nil {
 		s.followRouterGatewayPort(port)
@@ -200,7 +201,7 @@ func (s *Service) updatePort(
 		s.removePortForwardings(portID, port.FixedIPs())
 		port = s.ports[portID]
 	}
-	s.replugTrunk(portID)
+	s.replugTrunk(before)
 	return clonePort(port), nil
 }
 

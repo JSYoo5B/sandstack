@@ -37,19 +37,18 @@ type Port struct {
 	Tags                 []string
 	ExtraDHCPOptions     []ExtraDHCPOption
 	Binding              PortBinding
-	// TrunkWired marks a subport that the trunk of a plugged parent wired.
-	TrunkWired     bool
-	RouterID       string
-	RouterPortType string
-	QoSPolicyID    string
-	IPAllocation   string
+	TrunkWired           bool
+	RouterID             string
+	RouterPortType       string
+	QoSPolicyID          string
+	IPAllocation         string
 }
 
 func (p Port) Status() string {
 	if p.DeviceOwner == DeviceOwnerFloatingIP {
 		return "N/A"
 	}
-	wired := p.Plugged() || p.TrunkWired && p.Binding.VIFType() == VIFTypeOVS
+	wired := p.Plugged() || p.TrunkWired
 	if wired && !p.AdminDown {
 		return "ACTIVE"
 	}

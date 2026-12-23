@@ -24,6 +24,7 @@ type PortBinding struct {
 	Host     string
 	VNICType string
 	Profile  string
+	Trunked  bool
 }
 
 func (b PortBinding) VNIC() string {
@@ -36,6 +37,8 @@ func (b PortBinding) VNIC() string {
 // VIFType reports how the port is bound.
 func (b PortBinding) VIFType() string {
 	switch {
+	case b.Trunked:
+		return VIFTypeOVS
 	case b.Host == "":
 		return VIFTypeUnbound
 	case b.Host == BindingHost && b.VNIC() == VNICTypeNormal:

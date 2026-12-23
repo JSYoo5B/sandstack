@@ -73,8 +73,9 @@ func (s *Service) BindPort(projectID, portID, deviceID, deviceOwner string) (dom
 		return domain.Port{}, err
 	}
 	s.revise(&port.StandardAttributes)
+	before := s.ports[portID]
 	s.ports[portID] = port
-	s.replugTrunk(portID)
+	s.replugTrunk(before)
 	return clonePort(port), nil
 }
 
@@ -92,8 +93,9 @@ func (s *Service) UnbindPort(projectID, portID, deviceID string) error {
 		port.DeviceOwner = ""
 		port.Binding.Host = ""
 		s.revise(&port.StandardAttributes)
+		before := s.ports[portID]
 		s.ports[portID] = port
-		s.replugTrunk(portID)
+		s.replugTrunk(before)
 	}
 	return nil
 }

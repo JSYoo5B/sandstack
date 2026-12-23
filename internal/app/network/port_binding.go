@@ -40,7 +40,8 @@ func (s *Service) RebindDevicePorts(projectID, deviceID, host string) {
 		}
 		port.Binding.Host = host
 		s.revise(&port.StandardAttributes)
+		before := s.ports[id]
 		s.ports[id] = port
-		s.replugTrunk(id)
+		s.replugTrunk(before)
 	}
 }

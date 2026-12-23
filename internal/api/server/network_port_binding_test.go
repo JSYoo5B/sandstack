@@ -55,7 +55,6 @@ func TestGophercloudBindsPortsToTheComputeHost(t *testing.T) {
 	require.NoError(t, ports.Get(ctx, client, ids[0]).ExtractInto(&asMember))
 	active, err := trunks.Get(ctx, client, trunk.ID).Extract()
 	require.NoError(t, err)
-	inUse := trunks.Delete(ctx, client, trunk.ID).ExtractErr()
 	require.NoError(t, servers.Delete(ctx, clients.compute, server.ID).ExtractErr())
 	released := show()
 	require.NoError(t, trunks.Delete(ctx, client, trunk.ID).ExtractErr())
@@ -68,7 +67,6 @@ func TestGophercloudBindsPortsToTheComputeHost(t *testing.T) {
 	assert.Equal(t, map[string]any{"port_filter": true, "connectivity": "l2"}, bound.VIFDetails)
 	assert.Equal(t, portsbinding.PortsBindingExt{VNICType: "normal"}, asMember.PortsBindingExt)
 	assert.Equal(t, "ACTIVE", active.Status)
-	assert.True(t, gophercloud.ResponseCodeIs(inUse, http.StatusConflict), "%v", inUse)
 	assert.Equal(t, "unbound", released.VIFType)
 	assert.Empty(t, released.HostID)
 }
@@ -208,8 +206,8 @@ func TestShelveUnbindsServerPortsUntilUnshelve(t *testing.T) {
 	assert.Equal(t, "ACTIVE", unshelved.Status)
 }
 
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rpc/server.py#L127-L193
-func TestTrunkSubportsFollowTheParentBinding(t *testing.T) {
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/drivers/ovn/trunk_driver.py
+func TestTrunkOnABoundParentFollowsTheOVNDriver(t *testing.T) {
 	instance := startServer(t, "")
 	clients := newBootClients(t, instance)
 	client := clients.network
@@ -222,67 +220,68 @@ func TestTrunkSubportsFollowTheParentBinding(t *testing.T) {
 		ProviderClient: &gophercloud.ProviderClient{TokenID: issueAdminToken(t, instance, "").ID},
 		Endpoint:       instance.URL + "/network/", ResourceBase: instance.URL + "/network/v2.0/",
 	}
-	ids := createTrunkPorts(t, client, 4)
-	status, _, body := request(t, instance, http.MethodPut, "/network/v2.0/ports/"+ids[3],
-		`{"port":{"binding:vnic_type":"baremetal"}}`, map[string]string{"X-Auth-Token": client.Token()})
-	require.Equal(t, http.StatusOK, status, string(body))
+	ids := createTrunkPorts(t, client, 3)
 	subPort := func(index int) trunks.Subport {
 		return trunks.Subport{PortID: ids[index], SegmentationType: "vlan", SegmentationID: 100 + index}
 	}
-	trunk, err := trunks.Create(ctx, client, trunks.CreateOpts{
-		PortID: ids[0], Subports: []trunks.Subport{subPort(1)},
-	}).Extract()
-	require.NoError(t, err)
 	show := func(index int) boundPort {
 		var port boundPort
 		require.NoError(t, ports.Get(ctx, admin, ids[index]).ExtractInto(&port))
 		return port
 	}
-	add := func(index int) (*trunks.Trunk, error) {
-		return trunks.AddSubports(ctx, client, trunk.ID, trunks.AddSubportsOpts{
-			Subports: []trunks.Subport{subPort(index)},
-		}).Extract()
+	get := func(id string) *trunks.Trunk {
+		trunk, err := trunks.Get(ctx, client, id).Extract()
+		require.NoError(t, err)
+		return trunk
 	}
-
 	server, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
 		Name: "trunked", ImageRef: fixtureImageID, FlavorRef: "1",
 		Networks: []servers.Network{{Port: ids[0]}},
 	}, nil).Extract()
 	require.NoError(t, err)
-	booted := show(1)
-	added, err := add(2)
-	require.NoError(t, err)
-	hotAdded := show(2)
-	failed, err := add(3)
-	require.NoError(t, err)
-	unwired := show(3)
-	_, refused := add(3)
-	removed, err := trunks.RemoveSubports(ctx, client, trunk.ID, trunks.RemoveSubportsOpts{
-		Subports: []trunks.RemoveSubport{{PortID: ids[3]}, {PortID: ids[2]}},
+
+	trunk, err := trunks.Create(ctx, client, trunks.CreateOpts{
+		PortID: ids[0], Subports: []trunks.Subport{subPort(1)},
 	}).Extract()
 	require.NoError(t, err)
-	detached := show(2)
-	require.NoError(t, servers.Delete(ctx, clients.compute, server.ID).ExtractErr())
-	released, err := trunks.Get(ctx, client, trunk.ID).Extract()
+	created := show(1)
+	added, err := trunks.AddSubports(ctx, client, trunk.ID, trunks.AddSubportsOpts{
+		Subports: []trunks.Subport{subPort(2)},
+	}).Extract()
 	require.NoError(t, err)
-	leftover := show(1)
+	afterAdd, hotAdded := get(trunk.ID), show(2)
+	removed, err := trunks.RemoveSubports(ctx, client, trunk.ID, trunks.RemoveSubportsOpts{
+		Subports: []trunks.RemoveSubport{{PortID: ids[2]}},
+	}).Extract()
+	require.NoError(t, err)
+	afterRemove, detached := get(trunk.ID), show(2)
+	require.NoError(t, servers.Delete(ctx, clients.compute, server.ID).ExtractErr())
+	released, leftover := get(trunk.ID), show(1)
+	require.NoError(t, trunks.Delete(ctx, client, trunk.ID).ExtractErr())
+	cleared := show(1)
 
-	assert.Equal(t, "sandstack", booted.HostID)
-	assert.Equal(t, "trunk:subport", booted.DeviceOwner)
-	assert.Empty(t, booted.DeviceID)
-	assert.Equal(t, "ACTIVE", booted.Status)
-	assert.Equal(t, "ACTIVE", added.Status)
+	assert.Equal(t, "ACTIVE", trunk.Status)
+	assert.Equal(t, "trunk:subport", created.DeviceOwner)
+	assert.Empty(t, created.DeviceID)
+	assert.Empty(t, created.HostID)
+	assert.Equal(t, "ovs", created.VIFType)
+	assert.Empty(t, created.VIFDetails)
+	assert.Equal(t, map[string]any{"parent_name": ids[0], "tag": float64(101)}, created.Profile)
+	assert.Equal(t, "ACTIVE", created.Status)
+	assert.Equal(t, "DOWN", added.Status)
+	assert.Equal(t, "ACTIVE", afterAdd.Status)
 	assert.Equal(t, "ACTIVE", hotAdded.Status)
-	assert.Equal(t, "ERROR", failed.Status)
-	assert.Equal(t, "binding_failed", unwired.VIFType)
-	assert.Equal(t, "DOWN", unwired.Status)
-	assert.True(t, gophercloud.ResponseCodeIs(refused, http.StatusConflict), "%v", refused)
-	assert.Equal(t, "ACTIVE", removed.Status)
+	assert.Equal(t, "DOWN", removed.Status)
+	assert.Equal(t, "ACTIVE", afterRemove.Status)
+	assert.Empty(t, detached.DeviceOwner)
+	assert.Empty(t, detached.Profile)
+	assert.Equal(t, "unbound", detached.VIFType)
 	assert.Equal(t, "DOWN", detached.Status)
 	assert.Equal(t, "DOWN", released.Status)
-	assert.Equal(t, "sandstack", leftover.HostID)
 	assert.Equal(t, "trunk:subport", leftover.DeviceOwner)
 	assert.Equal(t, "DOWN", leftover.Status)
+	assert.Empty(t, cleared.DeviceOwner)
+	assert.Equal(t, "unbound", cleared.VIFType)
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/rpc/handlers/l3_rpc.py#L151-L185

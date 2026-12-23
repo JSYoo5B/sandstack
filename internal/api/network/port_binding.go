@@ -144,7 +144,7 @@ func (h handler) describePortBinding(caller policyCaller, port domain.Port) port
 	}
 	if allowed("vif_details") {
 		body.VIFDetails = &vifDetails{}
-		if vifType == domain.VIFTypeOVS {
+		if vifType == domain.VIFTypeOVS && !port.Binding.Trunked {
 			body.VIFDetails = &vifDetails{PortFilter: true, Connectivity: "l2"}
 		}
 	}

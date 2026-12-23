@@ -69,7 +69,7 @@ func TestGophercloudManagesTrunks(t *testing.T) {
 	_, missingErr := trunks.Get(ctx, client, created.ID).Extract()
 	require.NoError(t, ports.Delete(ctx, client, ids[0]).ExtractErr())
 
-	assert.Equal(t, "DOWN", created.Status)
+	assert.Equal(t, "ACTIVE", created.Status)
 	assert.True(t, created.AdminStateUp)
 	assert.Equal(t, ids[0], created.PortID)
 	require.Len(t, added.Subports, 2)

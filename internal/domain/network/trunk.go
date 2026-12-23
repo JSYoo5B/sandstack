@@ -3,7 +3,6 @@ package network
 const (
 	TrunkStatusDown      = "DOWN"
 	TrunkStatusActive    = "ACTIVE"
-	TrunkStatusError     = "ERROR"
 	SegmentationTypeVLAN = "vlan"
 	// SegmentationTypeInherit takes the segmentation of the subport's network.
 	SegmentationTypeInherit = "inherit"

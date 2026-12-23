@@ -21,9 +21,9 @@ Gophercloud v2.15.0 serves it through
 
 A trunk reports `id`, `name`, `description`, `port_id`, `status`,
 `admin_state_up`, `project_id`, `tenant_id`, `sub_ports`, `tags`,
-`created_at`, `updated_at`, and `revision_number`. Its status is `DOWN`
-until a server holds the parent port [bound](network-port-binding.md) with
-`vif_type` `ovs`; see [subport binding](#subport-binding). See [resource tags](network-tags.md) for `tags`.
+`created_at`, `updated_at`, and `revision_number`. See
+[trunk status](#trunk-status) for `status` and
+[resource tags](network-tags.md) for `tags`.
 
 ## Subports
 
@@ -59,26 +59,35 @@ a router interface on such a port returns the same refusal.
 
 ## Bound parents
 
-As with Neutron's Open vSwitch driver, a port with a `binding:host_id` cannot
-become a parent (`409 ParentPortInUse`), and a trunk whose parent has one
-cannot be deleted (`409 TrunkInUse`). Create the trunk before booting a server
-with its parent port.
+As with Neutron's [OVN trunk driver], a parent port can be trunked, and its
+trunk deleted, whether or not it has a `binding:host_id`, a server, or a
+router. A subport is refused when it has a `device_id`, not when it only has a
+host.
+
+## Trunk status
+
+A trunk becomes `ACTIVE` when it is created, including on an unbound parent.
+Releasing the parent from its host makes it `DOWN`, and the parent becoming
+`ACTIVE` makes it `ACTIVE` again.
+
+`add_subports` and `remove_subports` answer with `DOWN`, and a later read shows
+`ACTIVE`. A request with an empty `sub_ports` list leaves the trunk `DOWN`.
+
+A parent with `binding:vnic_type` `direct`, `direct-physical`, `macvtap`, or
+`baremetal` is left to hardware outside OVN: the trunk stays `DOWN` and its
+subports are not changed when they are attached.
 
 ## Subport binding
 
-While a server holds the parent port with `vif_type` `ovs`, the trunk is
-`ACTIVE` and each subport is bound to the parent's host, as the
-[Open vSwitch trunk driver] does: `device_owner` becomes `trunk:subport`,
-`device_id` stays empty, and the status is `ACTIVE` unless `admin_state_up` is
-false. Adding subports binds them at once.
+Attaching a subport sets its `device_owner` to `trunk:subport`, its
+`binding:vif_type` to `ovs`, and `parent_name` and `tag` in its
+`binding:profile`. `device_id` and `binding:host_id` are not changed. The
+subport is `ACTIVE` while a server or router holds the parent port and
+`admin_state_up` is true on the subport, and `DOWN` otherwise.
 
-A subport whose `binding:vnic_type` cannot bind puts the trunk in `ERROR`; the
-subports of that attempt stay `DOWN`, and adding subports returns `409
-TrunkInErrorState` until a removal or a new server binding clears it.
-
-Removing a subport, or releasing the parent from its server, leaves the
-subports' `binding:host_id` and `device_owner` in place and reports them
-`DOWN`. Neutron does not unbind them either.
+Removing a subport or deleting the trunk clears `device_owner` and the two
+profile keys and keeps `binding:host_id`. The subport becomes `DOWN`, and one
+without a host reports `unbound` again.
 
 ## Port details
 
@@ -104,11 +113,11 @@ actions, needs the `member` role in the owning project or `admin`, as the
 ## Not supported
 
 - Trunk quotas.
-- The transient `BUILD` status, and `DEGRADED`.
+- The `BUILD`, `ERROR`, and `DEGRADED` statuses.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L115
 [port details definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk_details.py#L17-L57
 [trunk plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/plugin.py
 [validation rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rules.py
-[Open vSwitch trunk driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rpc/server.py#L127-L193
+[OVN trunk driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/drivers/ovn/trunk_driver.py
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/trunk.py
