@@ -37,25 +37,38 @@ func writePythonValue(builder *strings.Builder, decoder *json.Decoder) error {
 		if value == '{' {
 			closing, open = "}", "{"
 		}
-		builder.WriteString(open)
-		for first := true; decoder.More(); first = false {
-			if !first {
-				builder.WriteString(", ")
-			}
+		var keys []string
+		members := map[string]string{}
+		for index := 0; decoder.More(); index++ {
+			key := strconv.Itoa(index)
 			if value == '{' {
-				key, err := decoder.Token()
+				token, err := decoder.Token()
 				if err != nil {
 					return err
 				}
-				builder.WriteString(pythonString(key.(string)))
-				builder.WriteString(": ")
+				key = pythonString(token.(string))
 			}
-			if err := writePythonValue(builder, decoder); err != nil {
+			var member strings.Builder
+			if err := writePythonValue(&member, decoder); err != nil {
 				return err
 			}
+			if _, seen := members[key]; !seen {
+				keys = append(keys, key)
+			}
+			members[key] = member.String()
 		}
 		if _, err := decoder.Token(); err != nil {
 			return err
+		}
+		builder.WriteString(open)
+		for i, key := range keys {
+			if i > 0 {
+				builder.WriteString(", ")
+			}
+			if value == '{' {
+				builder.WriteString(key + ": ")
+			}
+			builder.WriteString(members[key])
 		}
 		builder.WriteString(closing)
 	case string:

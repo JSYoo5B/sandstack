@@ -33,7 +33,7 @@ func (h handler) setVolumeBootable(
 }
 
 func parseBootable(data json.RawMessage) (bool, error) {
-	fields, err := readUniqueObject(data)
+	fields, err := readLastValueObject(data)
 	if err != nil || len(fields) != 1 {
 		return false, errInvalidBootableAction
 	}

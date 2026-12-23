@@ -42,11 +42,11 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 	if !utf8.Valid(data) {
 		return createVolumeParams{}, errInvalidVolumeObject
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readLastValueObject(data)
 	if err != nil {
 		return createVolumeParams{}, errInvalidVolumeObject
 	}
-	fields, err := readUniqueObject(envelope["volume"])
+	fields, err := readLastValueObject(envelope["volume"])
 	if err != nil {
 		return createVolumeParams{}, errInvalidVolumeObject
 	}
@@ -163,8 +163,7 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 	return groupedVolumeParams(params, sourceVolumeID, consistencyGroupID, groupID)
 }
 
-// Check both object levels for repeated keys before accepting field values.
-func readUniqueObject(data []byte) (map[string]json.RawMessage, error) {
+func readLastValueObject(data []byte) (map[string]json.RawMessage, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	start, err := decoder.Token()
 	if err != nil || start != json.Delim('{') {
@@ -174,7 +173,7 @@ func readUniqueObject(data []byte) (map[string]json.RawMessage, error) {
 	for decoder.More() {
 		token, err := decoder.Token()
 		key, ok := token.(string)
-		if err != nil || !ok || fields[key] != nil {
+		if err != nil || !ok {
 			return nil, errInvalidVolumeObject
 		}
 		var value json.RawMessage

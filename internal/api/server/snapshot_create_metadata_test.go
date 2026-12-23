@@ -105,7 +105,6 @@ func TestSnapshotCreateMetadataWire(t *testing.T) {
 		`{"key":null}`,
 		`{"key":true}`,
 		`{"":"empty key"}`,
-		`{"duplicate":"first","duplicate":"second"}`,
 		fmt.Sprintf(`{%q:"long key"}`, long),
 		fmt.Sprintf(`{"long-value":%q}`, long),
 	} {

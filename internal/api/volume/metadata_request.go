@@ -18,7 +18,7 @@ func parseMetadataRequest(data []byte, keyPattern *regexp.Regexp) (map[string]st
 	if !utf8.Valid(data) {
 		return nil, errInvalidMetadataRequest
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readLastValueObject(data)
 	if err != nil {
 		return nil, errInvalidMetadataRequest
 	}
@@ -26,7 +26,7 @@ func parseMetadataRequest(data []byte, keyPattern *regexp.Regexp) (map[string]st
 }
 
 func parseMetadataValues(data json.RawMessage, keyPattern *regexp.Regexp) (map[string]string, error) {
-	fields, err := readUniqueObject(data)
+	fields, err := readLastValueObject(data)
 	if err != nil {
 		return nil, errInvalidMetadataRequest
 	}

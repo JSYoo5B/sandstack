@@ -174,7 +174,6 @@ func TestVolumeMetadataUpdateWire(t *testing.T) {
 		`{"volume":null}`,
 		`{"volume":{"name":23}}`,
 		`{"volume":{"description":[]}}`,
-		`{"volume":{"name":"one","name":"two"}}`,
 		`{"volume":{"name":"must-not-change","size":3}}`,
 		`{"volume":{"status":"in-use"}}`,
 		`{"volume":{"metadata":{"test":1}}}`,

@@ -47,11 +47,11 @@ func parseUpdateVolume(data []byte) (app.VolumeUpdate, error) {
 	if !utf8.Valid(data) {
 		return app.VolumeUpdate{}, errInvalidVolumeObject
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readLastValueObject(data)
 	if err != nil || len(envelope) != 1 {
 		return app.VolumeUpdate{}, errInvalidVolumeObject
 	}
-	fields, err := readUniqueObject(envelope["volume"])
+	fields, err := readLastValueObject(envelope["volume"])
 	if err != nil {
 		return app.VolumeUpdate{}, errInvalidVolumeObject
 	}

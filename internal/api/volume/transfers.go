@@ -5,9 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"regexp"
-	"strings"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -18,11 +15,7 @@ const (
 	volumeTransferCollection = "volume-transfers"
 )
 
-var (
-	errInvalidTransferObject = errors.New("expected one transfer object with a volume_id and an optional name")
-	errInvalidAcceptObject   = errors.New("expected one accept object with an auth_key")
-	integerAuthKey           = regexp.MustCompile(`^-?(0|[1-9][0-9]*)$`)
-)
+var ()
 
 type transferSummaryBody struct {
 	ID       string       `json:"id"`
@@ -125,12 +118,7 @@ func (h handler) createVolumeTransfer(w http.ResponseWriter, r *http.Request, pr
 	if !checkRequestSchema(w, data, schema) {
 		return
 	}
-	volumeID, name, noSnapshots, err := parseCreateTransfer(data)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-		return
-	}
-
+	volumeID, name, noSnapshots := parseCreateTransfer(data)
 	if !h.guardVolume(w, r, projectID, volumeID, transferCreatePolicy) {
 		return
 	}
@@ -274,11 +262,7 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 	if !checkRequestSchema(w, data, transferAcceptSchema) {
 		return
 	}
-	authKey, err := parseAcceptTransfer(data)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
-		return
-	}
+	authKey := parseAcceptTransfer(data)
 
 	transferID := pathParam(r, "transferID")
 	userID, ok := h.requestUser(w, r)
@@ -312,59 +296,21 @@ func writeTransferNotFound(w http.ResponseWriter, transferID string) {
 	writeFault(w, http.StatusNotFound, "itemNotFound", "Transfer "+transferID+" could not be found.")
 }
 
-func parseCreateTransfer(data []byte) (string, *string, bool, error) {
-	fields, err := readEnvelope(data, "transfer")
-	if err != nil {
-		return "", nil, false, errInvalidTransferObject
-	}
+func parseCreateTransfer(data []byte) (string, *string, bool) {
+	fields, _ := readEnvelope(data, "transfer")
 	var volumeID string
 	var name *string
-	var noSnapshots bool
-	for field, value := range fields {
-		switch field {
-		case "volume_id":
-			if json.Unmarshal(value, &volumeID) != nil || !resourceUUID.MatchString(volumeID) {
-				return "", nil, false, errors.New("transfer volume_id must be a UUID")
-			}
-		case "name":
-			if json.Unmarshal(value, &name) != nil {
-				return "", nil, false, errors.New("transfer name must be a string or null")
-			}
-			if name != nil {
-				trimmed := strings.TrimSpace(*name)
-				if trimmed == "" || utf8.RuneCountInString(trimmed) > maxVolumeTextLength {
-					return "", nil, false, errors.New("transfer name must contain 1 to 255 characters after trimming")
-				}
-				name = &trimmed
-			}
-		case "no_snapshots":
-			flag, ok := parseCinderBoolean(value)
-			if !ok {
-				return "", nil, false, errors.New("transfer no_snapshots must be a boolean")
-			}
-			noSnapshots = flag
-		default:
-			return "", nil, false, errInvalidTransferObject
-		}
-	}
-	if volumeID == "" {
-		return "", nil, false, errors.New("transfer volume_id must be a UUID")
-	}
-	return volumeID, name, noSnapshots, nil
+	_ = json.Unmarshal(fields["volume_id"], &volumeID)
+	_ = json.Unmarshal(fields["name"], &name)
+	noSnapshots, _ := parseCinderBoolean(fields["no_snapshots"])
+	return volumeID, trimText(name), noSnapshots
 }
 
-func parseAcceptTransfer(data []byte) (string, error) {
-	fields, err := readEnvelope(data, "accept")
-	if err != nil || len(fields) != 1 || fields["auth_key"] == nil {
-		return "", errInvalidAcceptObject
-	}
-	value := fields["auth_key"]
+func parseAcceptTransfer(data []byte) string {
+	fields, _ := readEnvelope(data, "accept")
 	var authKey string
-	if string(value) != "null" && json.Unmarshal(value, &authKey) == nil {
-		return authKey, nil
+	if json.Unmarshal(fields["auth_key"], &authKey) != nil {
+		return string(fields["auth_key"])
 	}
-	if text := string(value); integerAuthKey.MatchString(text) {
-		return text, nil
-	}
-	return "", errors.New("transfer auth_key must be a string or an integer")
+	return authKey
 }

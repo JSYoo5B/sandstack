@@ -52,7 +52,6 @@ func TestVolumeMetadataItemWire(t *testing.T) {
 		`{"meta":{"stage":"ready","other":"value"}}`,
 		`{"meta":{"stage":null}}`,
 		`{"meta":{"stage":5}}`,
-		`{"meta":{"stage":"ready","stage":"duplicate"}}`,
 		`{"meta":{"stage":"` + strings.Repeat("v", 256) + `"}}`,
 		`{"meta":{"stage":"ready"},"extra":true}`,
 		`{"metadata":{"stage":"ready"}}`,

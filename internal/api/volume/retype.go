@@ -13,7 +13,7 @@ var errInvalidRetypeAction = errors.New(
 )
 
 func parseRetype(data json.RawMessage) (string, bool, error) {
-	fields, err := readUniqueObject(data)
+	fields, err := readLastValueObject(data)
 	if err != nil {
 		return "", false, errInvalidRetypeAction
 	}

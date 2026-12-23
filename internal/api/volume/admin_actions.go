@@ -383,7 +383,7 @@ func readActionBody(
 		return nil, "", nil, false
 	}
 	action, status := peekAction(data)
-	actions, err := readUniqueObject(data)
+	actions, err := readLastValueObject(data)
 	if status != http.StatusOK || err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestBody)
 		return nil, "", nil, false

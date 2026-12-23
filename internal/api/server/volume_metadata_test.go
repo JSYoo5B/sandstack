@@ -117,9 +117,7 @@ func TestVolumeMetadataReplacementWire(t *testing.T) {
 		`{"metadata":[]}`,
 		`{"metadata":{"item":null}}`,
 		`{"metadata":{"item":12}}`,
-		`{"metadata":{"stable":"must-not-change","stable":"duplicate"}}`,
 		`{"metadata":{"stable":"must-not-change"},"extra":true}`,
-		`{"metadata":{},"metadata":{}}`,
 		`{"metadata":{"` + strings.Repeat("k", 256) + `":"too-long"}}`,
 		`{"metadata":{"long":"` + strings.Repeat("v", 256) + `"}}`,
 	} {

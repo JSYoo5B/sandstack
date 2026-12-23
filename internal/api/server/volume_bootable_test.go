@@ -126,7 +126,6 @@ func TestCinderSetBootableWire(t *testing.T) {
 		`{"os-set_bootable":{"bootable":"tRuE"}}`,
 		`{"os-set_bootable":{"bootable":"yes "}}`,
 		`{"os-set_bootable":{"bootable":false,"extra":true}}`,
-		`{"os-set_bootable":{"bootable":true,"bootable":false}}`,
 		`{"os-set_bootable":{"bootable":false},"extra":true}`,
 	} {
 		status, headers, body := request(t, instance, http.MethodPost, action, invalid, auth)

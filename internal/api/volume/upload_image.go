@@ -64,7 +64,7 @@ func parseUploadImage(version Version, data json.RawMessage) (uploadImageParams,
 	if withParams {
 		errInvalid = errInvalidUploadImageParamsAction
 	}
-	fields, err := readUniqueObject(data)
+	fields, err := readLastValueObject(data)
 	if err != nil {
 		return uploadImageParams{}, errInvalid
 	}

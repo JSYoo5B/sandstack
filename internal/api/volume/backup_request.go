@@ -124,11 +124,11 @@ func readEnvelope(data []byte, key string) (map[string]json.RawMessage, error) {
 	if !utf8.Valid(data) {
 		return nil, errInvalidEnvelope
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readLastValueObject(data)
 	if err != nil || len(envelope) != 1 {
 		return nil, errInvalidEnvelope
 	}
-	return readUniqueObject(envelope[key])
+	return readLastValueObject(envelope[key])
 }
 
 func trimText(text *string) *string {

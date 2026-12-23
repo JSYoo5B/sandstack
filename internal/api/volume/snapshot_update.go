@@ -43,11 +43,11 @@ func parseUpdateSnapshot(data []byte) (app.TextUpdate, error) {
 	if !utf8.Valid(data) {
 		return app.TextUpdate{}, errInvalidSnapshotObject
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readLastValueObject(data)
 	if err != nil || len(envelope) != 1 {
 		return app.TextUpdate{}, errInvalidSnapshotObject
 	}
-	fields, err := readUniqueObject(envelope["snapshot"])
+	fields, err := readLastValueObject(envelope["snapshot"])
 	if err != nil || len(fields) == 0 {
 		return app.TextUpdate{}, errInvalidSnapshotObject
 	}

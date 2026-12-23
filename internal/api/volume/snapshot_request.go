@@ -23,11 +23,11 @@ func parseCreateSnapshot(data []byte) (createSnapshotParams, error) {
 	if !utf8.Valid(data) {
 		return createSnapshotParams{}, errInvalidSnapshotObject
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readLastValueObject(data)
 	if err != nil || len(envelope) != 1 {
 		return createSnapshotParams{}, errInvalidSnapshotObject
 	}
-	fields, err := readUniqueObject(envelope["snapshot"])
+	fields, err := readLastValueObject(envelope["snapshot"])
 	if err != nil {
 		return createSnapshotParams{}, errInvalidSnapshotObject
 	}

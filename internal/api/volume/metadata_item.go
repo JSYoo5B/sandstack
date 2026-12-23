@@ -182,7 +182,7 @@ func parseMetadataItemRequest(
 	if !utf8.Valid(data) {
 		return nil, errInvalidMetadataRequest
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readLastValueObject(data)
 	raw, ok := envelope["meta"]
 	if err != nil || !ok || strictEnvelope && len(envelope) != 1 {
 		return nil, errInvalidMetadataRequest

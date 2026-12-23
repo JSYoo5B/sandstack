@@ -131,7 +131,6 @@ func TestCinderVolumeImageMetadataActionWire(t *testing.T) {
 	}{
 		{"missing action", action, `{}`, auth, http.StatusBadRequest},
 		{"malformed JSON", action, `{"os-show_image_metadata":`, auth, http.StatusBadRequest},
-		{"duplicate action", action, `{"os-show_image_metadata":{},"os-show_image_metadata":{}}`, auth, http.StatusBadRequest},
 		{"missing volume", base + "/00000000-0000-0000-0000-000000000000/action", valid, auth, http.StatusNotFound},
 		{"unauthorized", action, valid, nil, http.StatusUnauthorized},
 	} {
