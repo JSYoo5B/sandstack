@@ -79,7 +79,7 @@ func (s *Servers) AddSecurityGroup(request ActionRequest, serverID, nameOrID str
 			if errors.Is(err, networkdomain.ErrSecurityGroupConflict) {
 				return securityGroupError(ErrSecurityGroupStateConflict, "%s", err)
 			}
-			return err
+			return securityGroupUpdateError(err)
 		}
 	}
 	return nil
@@ -99,7 +99,7 @@ func (s *Servers) RemoveSecurityGroup(request ActionRequest, serverID, nameOrID 
 		}
 		groups := slices.Delete(slices.Clone(port.SecurityGroups), index, index+1)
 		if _, err := s.networks.SetPortSecurityGroups(projectID, port.ID, groups, request.Admin); err != nil {
-			return err
+			return securityGroupUpdateError(err)
 		}
 		removed = true
 	}
@@ -108,6 +108,15 @@ func (s *Servers) RemoveSecurityGroup(request ActionRequest, serverID, nameOrID 
 			"Security group %s not associated with the instance %s", nameOrID, serverID)
 	}
 	return nil
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L1204-L1234
+func securityGroupUpdateError(err error) error {
+	if errors.Is(err, appnetwork.ErrSecurityGroupNotFound) {
+		return securityGroupError(ErrSecurityGroupUnexpected,
+			"<class 'neutronclient.common.exceptions.NotFound'>")
+	}
+	return err
 }
 
 func (s *Servers) ListSecurityGroups(request ActionRequest, serverID string) ([]ServerSecurityGroup, error) {

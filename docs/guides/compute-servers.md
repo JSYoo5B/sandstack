@@ -681,6 +681,10 @@ whose ID equals the value wins, including a group
 project's group. Otherwise the value must match exactly one group name in the
 token's project, so shared groups are not found by name. Add appends the group to every port bound to the server, in
 the server's port order, and remove takes it off every port that has it.
+A port that also holds a group the caller cannot see makes Neutron refuse
+its update, and the action returns `500` naming
+`neutronclient.common.exceptions.NotFound`. Ports updated before it keep the
+change. See the [Neutron port group check].
 Neither action checks the lock, the server state, or a task in progress,
 and neither records a [server action](compute-actions.md). See [Nova add
 to instance], [Nova remove from instance], and [neutronclient name or ID
@@ -1149,6 +1153,7 @@ OpenStack deployment.
 [Nova delete handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L925-L957
 [Nova delete checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L2818-L2824
 [Nova network deallocation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L1841-L1876
+[Neutron port group check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L1204-L1234
 [Nova security group action controller]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/security_groups.py#L401-L468
 [Nova security group action schema]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/schemas/security_groups.py#L106-L144
 [Gophercloud server security group operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/secgroups/requests.go#L182-L193

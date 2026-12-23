@@ -58,8 +58,10 @@ type serverRecord struct {
 	finished          *bool
 }
 
-func (r *serverRecord) attachments(live []volumedomain.Attachment) []volumedomain.Attachment {
-	for _, retained := range r.retained {
+func (r *serverRecord) attachments(
+	live []volumedomain.Attachment, orphaned ...volumedomain.Attachment,
+) []volumedomain.Attachment {
+	for _, retained := range append(r.mapped(orphaned), r.retained...) {
 		if !slices.ContainsFunc(live, func(attachment volumedomain.Attachment) bool {
 			return attachment.VolumeID == retained.VolumeID
 		}) {
@@ -69,8 +71,27 @@ func (r *serverRecord) attachments(live []volumedomain.Attachment) []volumedomai
 	return live
 }
 
+func (r *serverRecord) mapped(orphaned []volumedomain.Attachment) []volumedomain.Attachment {
+	var mapped []volumedomain.Attachment
+	for _, attachment := range orphaned {
+		boot := r.server.BootVolume
+		if boot != nil && boot.VolumeID == attachment.VolumeID || slices.ContainsFunc(r.server.AttachedVolumes,
+			func(mapping domain.AttachedVolume) bool { return mapping.VolumeID == attachment.VolumeID }) {
+			mapped = append(mapped, attachment)
+		}
+	}
+	return mapped
+}
+
+func (r *serverRecord) orphans(orphaned []volumedomain.Attachment, volumeID string) bool {
+	return slices.ContainsFunc(r.mapped(orphaned), func(attachment volumedomain.Attachment) bool {
+		return attachment.VolumeID == volumeID
+	})
+}
+
 type attachmentLookup interface {
 	ListAttachments(serverID string) []volumedomain.Attachment
+	OrphanedAttachments(serverID string) []volumedomain.Attachment
 }
 
 // ServerDetail is the server and the resources visible at the time of the read.
@@ -277,7 +298,7 @@ func (s *Service) liveDetail(record *serverRecord) ServerDetail {
 	s.dropDeletedGroupHint(&detail.Server)
 	if s.attachments != nil && record.server.TerminatedAt.IsZero() {
 		for _, attachment := range record.attachments(
-			s.attachments.ListAttachments(record.server.ID),
+			s.attachments.ListAttachments(record.server.ID), s.attachments.OrphanedAttachments(record.server.ID)...,
 		) {
 			detail.AttachedVolumeIDs = append(detail.AttachedVolumeIDs, attachment.VolumeID)
 		}

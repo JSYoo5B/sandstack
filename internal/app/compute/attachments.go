@@ -117,6 +117,9 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 		}) {
 		return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf("volume %s already attached", spec.VolumeID)}
 	}
+	if record.orphans(a.volumes.OrphanedAttachments(serverID), spec.VolumeID) {
+		return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf("volume %s already attached", spec.VolumeID)}
+	}
 	owner := volumeAccess(a.volumes, request.Admin, request.ProjectID, spec.VolumeID)
 	if volume, err := a.volumes.Lookup(owner, spec.VolumeID); err == nil {
 		if err := checkVolumeNotAttached(volume, serverID); err != nil {
@@ -254,10 +257,11 @@ func (a *Attachments) DetachVolume(
 	}
 	retains := func(attachment volumedomain.Attachment) bool { return attachment.VolumeID == volumeID }
 	retained := slices.ContainsFunc(record.retained, retains)
+	orphaned := record.orphans(a.volumes.OrphanedAttachments(serverID), volumeID)
 	lockErr := request.checkLock(server)
 	stateErr := checkIdleServerState(ErrServerAttachmentState, "detach_volume", server, detachStates)
 	if lockErr != nil || stateErr != nil {
-		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil && !retained {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil && !retained && !orphaned {
 			return err
 		}
 		if lockErr != nil {
@@ -266,10 +270,16 @@ func (a *Attachments) DetachVolume(
 		return stateErr
 	}
 	if a.compute.computeHost.down() && server.Status() != computedomain.StatusShelvedOffloaded {
-		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil && !retained {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil && !retained && !orphaned {
 			return err
 		}
 		return ErrServiceUnavailable
+	}
+	if orphaned {
+		if _, err := a.volumes.Lookup(owner, volumeID); err != nil {
+			return err
+		}
+		return notDetachable()
 	}
 	if server.Status() != computedomain.StatusShelvedOffloaded && !retained {
 		if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
@@ -295,6 +305,10 @@ func (a *Attachments) checkDetachable(owner, serverID, volumeID string) error {
 	if err != nil || volume.State == volumedomain.StateInUse || volume.MigrationStatus == "migrating" {
 		return err
 	}
+	return notDetachable()
+}
+
+func notDetachable() error {
 	return &InvalidVolumeError{Reason: (&VolumeInputError{Reason: "Unable to detach volume. " +
 		"Volume status must be 'in-use' and attach_status must be 'attached' to detach."}).Error()}
 }
@@ -308,6 +322,8 @@ func (a *Attachments) server(
 	if !ok {
 		return computedomain.Server{}, nil, false
 	}
-	attachments := record.attachments(a.volumes.ListAttachments(serverID))
+	attachments := record.attachments(
+		a.volumes.ListAttachments(serverID), a.volumes.OrphanedAttachments(serverID)...,
+	)
 	return cloneServer(record.server), attachments, true
 }

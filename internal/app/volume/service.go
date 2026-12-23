@@ -38,6 +38,7 @@ type Service struct {
 	transfers         map[string]domain.Transfer
 	newAuthKey        func() string
 	attachmentVolumes map[string]string
+	orphaned          []domain.Attachment
 	// guestDevices are the device names a server's boot disks take.
 	guestDevices               map[string]guestDevices
 	extensions                 map[string]int
@@ -339,6 +340,7 @@ func (s *Service) Reset() {
 	s.backups = make(map[string]domain.Backup)
 	s.transfers = make(map[string]domain.Transfer)
 	s.attachmentVolumes = make(map[string]string)
+	s.orphaned = nil
 	s.guestDevices = make(map[string]guestDevices)
 	s.extensions = make(map[string]int)
 	s.origins = make(map[string]messageOrigin)

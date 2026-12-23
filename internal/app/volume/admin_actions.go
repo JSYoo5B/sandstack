@@ -70,6 +70,7 @@ func (s *Service) ResetVolumeStatus(projectID, volumeID string, reset VolumeStat
 	volume.UpdatedAt = s.now().UTC()
 	if reset.AttachStatus == AttachStatusDetached {
 		if volume.Attached() {
+			s.orphanAttachmentsLocked(volume)
 			s.detachAllLocked(&volume)
 			if volume.State != stateUploading {
 				volume.State = domain.StateAvailable
@@ -82,6 +83,27 @@ func (s *Service) ResetVolumeStatus(projectID, volumeID string, reset VolumeStat
 	}
 	s.volumes[volumeID] = volume
 	return nil
+}
+
+func (s *Service) orphanAttachmentsLocked(volume domain.Volume) {
+	for _, attachment := range volume.Attachments {
+		if attachment.Compute() {
+			s.orphaned = append(s.orphaned, guestView(attachment))
+		}
+	}
+}
+
+func (s *Service) OrphanedAttachments(serverID string) []domain.Attachment {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var orphaned []domain.Attachment
+	for _, attachment := range s.orphaned {
+		if attachment.ServerID == serverID {
+			orphaned = append(orphaned, attachment)
+		}
+	}
+	return orphaned
 }
 
 // ForceDetachVolume terminates the connection and detaches the volume as

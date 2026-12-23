@@ -877,7 +877,9 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 	}
 	s.compute.leaveGroups(serverID)
 	bootVolume := record.server.BootVolume
-	for _, attachment := range record.attachments(s.volumes.ListAttachments(serverID)) {
+	for _, attachment := range record.attachments(
+		s.volumes.ListAttachments(serverID), s.volumes.OrphanedAttachments(serverID)...,
+	) {
 		if bootVolume != nil && bootVolume.VolumeID == attachment.VolumeID {
 			s.releaseBootVolume(request.Admin, projectID, serverID, bootVolume)
 			continue

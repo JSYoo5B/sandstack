@@ -86,3 +86,5 @@ type seededAttachments []volumedomain.Attachment
 func (attachments seededAttachments) ListAttachments(_ string) []volumedomain.Attachment {
 	return attachments
 }
+
+func (seededAttachments) OrphanedAttachments(string) []volumedomain.Attachment { return nil }

@@ -53,6 +53,8 @@ func (h handler) changeServerSecurityGroup(
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
+	case errors.Is(err, appcompute.ErrSecurityGroupUnexpected) && errors.As(err, &groupErr):
+		writeSecurityGroupUnexpected(w, groupErr.Message)
 	case errors.Is(err, appcompute.ErrSecurityGroupNotFound) && errors.As(err, &groupErr):
 		writeFault(w, http.StatusNotFound, "itemNotFound", groupErr.Message)
 	case errors.Is(err, appcompute.ErrSecurityGroupAmbiguous) && errors.As(err, &groupErr),

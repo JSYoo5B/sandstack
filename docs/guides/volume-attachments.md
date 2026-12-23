@@ -218,6 +218,16 @@ views, because Nova only lists the attachments it created. `os-detach`
 can remove them, as Cinder allows when Nova does not report the
 attachment. A [sandbox reset](reset.md) removes all attachments.
 
+`os-reset_status` with `attach_status` `detached` removes a Nova
+attachment behind Nova's back. The server keeps listing the volume, also
+after it is force-deleted or unmanaged. A Nova detach then returns `400`
+for the remaining volume and `404` for a removed one, and deleting the
+server clears the reference. See the [Cinder status reset] and [Nova
+volume detach].
+
+[Cinder status reset]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L56-L126
+[Nova volume detach]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L390-L440
+
 ## List queries
 
 `GET /attachments` and `/attachments/detail` list the project's
