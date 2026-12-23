@@ -3,6 +3,7 @@ package identity
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"math/big"
 	"slices"
 	"unicode/utf8"
@@ -224,6 +225,11 @@ func identityProviderInteger(value any) (*big.Int, bool) {
 		rational, valid := new(big.Rat).SetString(string(number))
 		if valid && rational.IsInt() && rational.Sign() >= 0 {
 			return new(big.Int).Set(rational.Num()), true
+		}
+	case float64:
+		if number == math.Trunc(number) && number >= 0 && !math.IsInf(number, 1) {
+			whole, _ := big.NewFloat(number).Int(nil)
+			return whole, true
 		}
 	case int:
 		return big.NewInt(int64(number)), number >= 0
