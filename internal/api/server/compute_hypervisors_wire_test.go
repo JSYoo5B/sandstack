@@ -59,7 +59,7 @@ func TestComputeHypervisorViewsWire(t *testing.T) {
 	assert.JSONEq(t, `{"hypervisor":{"id":"`+hypervisorUUID+`","hypervisor_hostname":"sandstack",`+
 		`"state":"up","status":"enabled","service":{"id":"`+hypervisorServiceUUID+`","host":"sandstack",`+
 		`"disabled_reason":null},"cpu_info":{},`+hypervisorUsage+`,`+
-		`"servers":[{"name":"fixture-server","uuid":"`+fixtureServerID+`"}]}}`,
+		`"servers":[{"name":"instance-00000001","uuid":"`+fixtureServerID+`"}]}}`,
 		string(uuid))
 	require.Equal(t, http.StatusOK, plainStatus, "%s", plain)
 	assert.JSONEq(t, `{"hypervisors":[{"id":"`+hypervisorUUID+`","hypervisor_hostname":"sandstack",`+
@@ -180,7 +180,7 @@ func TestComputeHypervisorStatisticsAndSearchWire(t *testing.T) {
 		string(search))
 	require.Equal(t, http.StatusOK, serversStatus, "%s", servers)
 	assert.JSONEq(t, `{"hypervisors":[{"id":1,"hypervisor_hostname":"sandstack","state":"up",`+
-		`"status":"enabled","servers":[{"name":"fixture-server","uuid":"`+fixtureServerID+`"}]}]}`,
+		`"status":"enabled","servers":[{"name":"instance-00000001","uuid":"`+fixtureServerID+`"}]}]}`,
 		string(servers))
 }
 

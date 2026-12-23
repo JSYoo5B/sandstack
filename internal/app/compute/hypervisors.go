@@ -195,7 +195,7 @@ func (s *Service) hypervisor() Hypervisor {
 		if server.TaskState != "" {
 			hypervisor.CurrentWorkload++
 		}
-		hypervisor.Servers = append(hypervisor.Servers, HypervisorServer{ID: server.ID, Name: server.Name})
+		hypervisor.Servers = append(hypervisor.Servers, HypervisorServer{ID: server.ID, Name: InstanceName(server)})
 	}
 	return hypervisor
 }

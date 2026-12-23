@@ -70,7 +70,8 @@ it returns `400` `Paging over hypervisors with the
 hypervisor_hostname_pattern query parameter is not supported.`, and a
 pattern that matches nothing returns `404` `No hypervisor matching
 '{pattern}' could be found.`. A true `with_servers` adds `servers`, the
-`name` and `uuid` of each placed server in creation order; with no
+`name` (the `OS-EXT-SRV-ATTR:instance_name`, not the display name) and `uuid`
+of each placed server in creation order; with no
 placed server, `servers` is omitted below 2.75 and is `[]` from 2.75.
 
 Query parameters are validated against Nova's schemas before the policy

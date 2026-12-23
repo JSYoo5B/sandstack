@@ -3,7 +3,6 @@ package compute
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
@@ -106,7 +105,7 @@ func hostFields(server appcompute.ServerDetail) []viewField {
 	}
 	return []viewField{
 		{key: "OS-EXT-SRV-ATTR:host", value: host},
-		{key: "OS-EXT-SRV-ATTR:instance_name", value: fmt.Sprintf("instance-%08x", server.InstanceSequence+1)},
+		{key: "OS-EXT-SRV-ATTR:instance_name", value: appcompute.InstanceName(server.Server)},
 		{key: "OS-EXT-SRV-ATTR:hypervisor_hostname", value: host},
 	}
 }

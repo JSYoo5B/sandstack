@@ -45,7 +45,9 @@ func (s *ServersSuite) TestHypervisorCountsPlacedServersInCreationOrder() {
 	s.Equal(1+3+4+1, hypervisor.LocalGiBUsed)
 	s.Equal(2, hypervisor.RunningVMs)
 	s.Equal(1, hypervisor.CurrentWorkload)
-	s.Equal([]app.HypervisorServer{{ID: first, Name: "web"}, {ID: created.Server.ID, Name: "swap"}},
+	s.Equal([]app.HypervisorServer{
+		{ID: first, Name: "instance-00000002"}, {ID: created.Server.ID, Name: "instance-00000003"},
+	},
 		hypervisor.Servers)
 }
 
