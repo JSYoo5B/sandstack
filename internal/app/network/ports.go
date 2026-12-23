@@ -377,6 +377,14 @@ func (f PortListFilter) matches(port domain.Port) bool {
 }
 
 func (s *Service) DeletePort(projectID, portID string, ifMatch ...*RevisionMatch) error {
+	return s.DeletePortSeeingFloatingIPs("", projectID, portID, ifMatch...)
+}
+
+// DeletePortSeeingFloatingIPs refuses to disassociate a floating IP outside
+// floatingIPProjectID. An empty floatingIPProjectID sees every floating IP.
+func (s *Service) DeletePortSeeingFloatingIPs(
+	floatingIPProjectID, projectID, portID string, ifMatch ...*RevisionMatch,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -388,6 +396,9 @@ func (s *Service) DeletePort(projectID, portID string, ifMatch ...*RevisionMatch
 		return err
 	}
 	if err := s.trunkPortDeletion(portID); err != nil {
+		return err
+	}
+	if err := s.checkPortFloatingIPsVisible(floatingIPProjectID, portID); err != nil {
 		return err
 	}
 	if err := checkRevision(ifMatch, port.StandardAttributes); err != nil {

@@ -53,11 +53,21 @@ func (f TagFilter) matches(tags []string) bool {
 		(len(f.NotAny) == 0 || !slices.ContainsFunc(f.NotAny, has))
 }
 
+// TagResourceHiddenError reports a resource the policy passes but the caller's
+// queries do not return.
+type TagResourceHiddenError struct{ ID string }
+
+func (e *TagResourceHiddenError) Error() string { return "tagged resource is hidden from the project" }
+
 type taggedResource struct {
 	tags    []string
 	visible bool
 	owned   bool
-	store   func([]string)
+	// removable lets a network owner delete the tags of a port they do not own.
+	removable bool
+	// hidden marks a subnet that the network owner's policy passes but queries omit.
+	hidden bool
+	store  func([]string)
 }
 
 func (s *Service) taggedResource(projectID string, kind TagResource, id string) (taggedResource, bool) {
@@ -76,10 +86,12 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 		}, ok
 	case TagSubnet:
 		subnet, ok := s.subnets[id]
+		visible := ok && s.visibleSubnet(subnet, projectID)
 		return taggedResource{
 			tags:    subnet.Tags,
-			visible: ok && s.visibleSubnet(subnet, projectID),
+			visible: visible,
 			owned:   subnet.ProjectID == projectID,
+			hidden:  !visible && s.networks[subnet.NetworkID].ProjectID == projectID,
 			store: func(tags []string) {
 				s.reviseTags(&subnet.StandardAttributes, subnet.Tags, tags)
 				subnet.Tags = tags
@@ -88,10 +100,12 @@ func (s *Service) taggedResource(projectID string, kind TagResource, id string) 
 		}, ok
 	case TagPort:
 		port, ok := s.ports[id]
+		networkOwned := s.networks[port.NetworkID].ProjectID == projectID
 		return taggedResource{
-			tags:    port.Tags,
-			visible: port.ProjectID == projectID,
-			owned:   port.ProjectID == projectID,
+			tags:      port.Tags,
+			visible:   port.ProjectID == projectID || networkOwned,
+			owned:     port.ProjectID == projectID,
+			removable: networkOwned,
 			store: func(tags []string) {
 				s.reviseTags(&port.StandardAttributes, port.Tags, tags)
 				port.Tags = tags

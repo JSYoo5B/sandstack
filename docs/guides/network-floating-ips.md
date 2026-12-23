@@ -326,7 +326,10 @@ Delete those floating IPs before deleting the router. See
 [Neutron gateway removal] and [Neutron router deletion].
 
 Deleting the port disassociates its floating IPs. They remain allocated
-with `null` association fields and `DOWN` status. See [Neutron port
+with `null` association fields and `DOWN` status. A caller without the admin or
+`service` role receives `409 FipAssociated`, and the port stays, when any of
+those floating IPs belongs to a project other than the caller's, even when the
+caller owns the port or its network. See [Neutron port
 disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 
 ### Omissions
@@ -465,7 +468,7 @@ reference OpenStack deployment.
 [Neutron interface checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1113-L1140
 [Neutron gateway removal]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L464-L498
 [Neutron fixed IP guard]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1816-L1829
-[Neutron port disassociation]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1872-L1944
+[Neutron port disassociation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1869-L1897
 [Neutron explicit floating IP router selection]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/db/l3_db.py#L1345-L1444
 [Neutron router-only floating IP tests]: https://github.com/openstack/neutron/blob/ba6e6096ce38b124d8afbfb347dd35e4e31ffd3f/neutron/tests/unit/extensions/test_l3.py#L3500-L3557
 [Neutron writable router attribute]: https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/floatingip_router_writable.py#L51-L61

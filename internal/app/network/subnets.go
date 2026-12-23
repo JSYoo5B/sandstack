@@ -193,7 +193,9 @@ func (s *Service) GetSubnet(projectID, subnetID string) (domain.Subnet, error) {
 }
 
 func (s *Service) visibleSubnet(subnet domain.Subnet, projectID string) bool {
-	return subnet.ProjectID == projectID || s.visibleNetwork(s.networks[subnet.NetworkID], projectID)
+	network := s.networks[subnet.NetworkID]
+	return subnet.ProjectID == projectID || s.networkExternalTo(network, projectID) ||
+		s.networkSharedWith(network.ID, projectID)
 }
 
 func (s *Service) ownedSubnet(projectID, subnetID string) (domain.Subnet, error) {

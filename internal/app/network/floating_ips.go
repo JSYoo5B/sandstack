@@ -533,6 +533,20 @@ func (s *Service) storeFloatingIP(floatingIP domain.FloatingIP) {
 	s.floatingIPs[floatingIP.ID] = floatingIP
 }
 
+var ErrPortFloatingIPAssociated = errors.New("port has an associated floating IP")
+
+func (s *Service) checkPortFloatingIPsVisible(projectID, portID string) error {
+	if projectID == "" {
+		return nil
+	}
+	for _, floatingIP := range s.floatingIPs {
+		if floatingIP.PortID == portID && floatingIP.ProjectID != projectID {
+			return ErrPortFloatingIPAssociated
+		}
+	}
+	return nil
+}
+
 func (s *Service) disassociatePortFloatingIPs(portID string) {
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.PortID == portID {

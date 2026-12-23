@@ -1,6 +1,7 @@
 package network
 
 import (
+	"errors"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -18,6 +19,11 @@ func (s *Service) readableTagsWithAccess(
 	projectID string, kind TagResource, id string, access TagReadAccess,
 ) (taggedResource, error) {
 	resource, err := s.readableTags(projectID, kind, id, access.Admin)
+	if access.Reader && errors.Is(err, ErrTagResourceForbidden) {
+		if hidden, _ := s.taggedResource(projectID, kind, id); hidden.hidden {
+			err = &TagResourceHiddenError{ID: id}
+		}
+	}
 	if err != nil {
 		return taggedResource{}, err
 	}

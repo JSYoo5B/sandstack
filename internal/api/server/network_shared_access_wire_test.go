@@ -91,7 +91,8 @@ func TestNetworkOwnerActsOnAnotherProjectPortWire(t *testing.T) {
 		`{"floatingip":{"floating_network_id":%q,"port_id":%q}}`, externalNetworkID, port), owner.Token())
 	deleteStatus, deleted := networkPolicySend(t, instance, http.MethodDelete, portURL, "", owner.Token())
 
-	assert.Equal(t, http.StatusOK, subnetStatus, "%s", renamed)
+	assert.Equal(t, http.StatusNotFound, subnetStatus)
+	assert.JSONEq(t, neutronErrorBody("SubnetNotFound", "Subnet "+adminSubnet+" could not be found."), string(renamed))
 	assert.Equal(t, http.StatusOK, showStatus, "%s", shown)
 	assert.Contains(t, listedIDs(t, listed, "ports"), port)
 	assert.Equal(t, http.StatusForbidden, updateStatus)

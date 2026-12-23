@@ -22,7 +22,7 @@ with other roles.
 | Resource | Read (`get_*`) | Create, update, delete |
 | --- | --- | --- |
 | Networks | `reader` of the owner, or any project for shared and external networks | `member` of the owner |
-| Subnets | `reader` of the owner or network owner, or any project on shared and external networks | `member` of the network owner; update and delete also `member` of the owner |
+| Subnets | `reader` of the owner, or any project on shared and external networks | `member` of the network owner; update and delete also `member` of the owner |
 | Ports | `reader` of the owner or network owner | create: `member` of the network owner, or anyone on a shared network; update: `member` of the owner; delete: `member` of the owner or network owner unless the device owner starts with `compute:`, `baremetal:`, or `manila:` or is `network:distributed` |
 | Routers, interfaces, extra routes | `reader` of the owner | `member` of the owner |
 | Floating IPs | `reader` of the owner | `member` of the owner |
@@ -107,9 +107,15 @@ The owner of a network lists and shows other projects' ports on it,
 deletes them with the `member` role, and is refused `403` when updating
 them. It may create a trunk from such a port. Associating one with its own
 floating IP answers `400`, since only `admin` may cross projects there. It
-also updates and deletes subnets that another project holds on the network.
-See the [Neutron port query hook] and the [Neutron floating IP
-association].
+reads the port's [tags](network-tags.md) and, with the `member` role, deletes
+them, but is refused `403` when adding or replacing them.
+
+It does not see a subnet that another project holds on the network unless the
+network is shared with it or external: lists omit the subnet, and show,
+update, and delete answer `404 SubnetNotFound`. Its tag routes answer
+`404 TagResourceNotFound`, because the policy passes and the query does not.
+See the [Neutron port query hook], the [Neutron model query], and the
+[Neutron floating IP association].
 
 ## Administrator access
 
@@ -161,8 +167,6 @@ quotas and default quotas; quota details of another project require
   IPs, security group rules, and RBAC policies of the token's project;
   ports also on its networks; and networks, subnets, and security groups
   also shared with it.
-- A network owner sees subnets that another project holds on the network,
-  and tag routes do not reach another project's port on it.
 - Unscoped, domain-scoped, and system-scoped tokens keep their existing
   network and subnet reads without a rule check.
 

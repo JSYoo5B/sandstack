@@ -1,6 +1,9 @@
 package network
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 type TagWriteAccess struct {
 	Member  bool
@@ -15,6 +18,11 @@ func (s *Service) writableTagsWithAccess(
 	projectID string, kind TagResource, id string, access TagWriteAccess,
 ) (taggedResource, error) {
 	resource, err := s.writableTags(projectID, kind, id, access.Admin)
+	if access.Member && errors.Is(err, ErrTagResourceForbidden) {
+		if hidden, _ := s.taggedResource(projectID, kind, id); hidden.hidden {
+			err = &TagResourceHiddenError{ID: id}
+		}
+	}
 	if err != nil {
 		return taggedResource{}, err
 	}
@@ -25,6 +33,15 @@ func (s *Service) writableTagsWithAccess(
 		return taggedResource{}, ErrTagResourceForbidden
 	}
 	return resource, nil
+}
+
+func (s *Service) removableTagsWithAccess(
+	projectID string, kind TagResource, id string, access TagWriteAccess,
+) (taggedResource, error) {
+	if resource, ok := s.taggedResource(projectID, kind, id); ok && resource.removable && access.Member {
+		return resource, nil
+	}
+	return s.writableTagsWithAccess(projectID, kind, id, access)
 }
 
 func (s *Service) ReplaceResourceTagsWithAccess(
@@ -56,7 +73,7 @@ func (s *Service) RemoveResourceTagWithAccess(
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	resource, err := s.writableTagsWithAccess(projectID, kind, id, access)
+	resource, err := s.removableTagsWithAccess(projectID, kind, id, access)
 	if err != nil {
 		return err
 	}
@@ -73,7 +90,7 @@ func (s *Service) ClearResourceTagsWithAccess(
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	resource, err := s.writableTagsWithAccess(projectID, kind, id, access)
+	resource, err := s.removableTagsWithAccess(projectID, kind, id, access)
 	if err != nil {
 		return err
 	}

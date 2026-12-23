@@ -281,7 +281,11 @@ func writeInvalidTagInput(w http.ResponseWriter, message string) {
 }
 
 func writeTagError(w http.ResponseWriter, resource tagResource, action, tag string, err error) {
+	var hidden *app.TagResourceHiddenError
 	switch {
+	case errors.As(err, &hidden):
+		writeError(w, http.StatusNotFound, "TagResourceNotFound",
+			fmt.Sprintf("Resource %s %s could not be found.", resource.collection, hidden.ID))
 	case errors.Is(err, app.ErrTagResourceNotFound):
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")

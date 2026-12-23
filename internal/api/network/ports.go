@@ -513,7 +513,11 @@ func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID st
 	if !ok {
 		return
 	}
-	if err := h.service.DeletePort(acting, portID, ifMatch); err != nil {
+	floatingIPProjectID := projectID
+	if h.policyCaller(r).seesNetworkProjects() {
+		floatingIPProjectID = ""
+	}
+	if err := h.service.DeletePortSeeingFloatingIPs(floatingIPProjectID, acting, portID, ifMatch); err != nil {
 		writePortError(w, portID, err)
 		return
 	}
@@ -542,6 +546,11 @@ func writePortError(w http.ResponseWriter, portID string, err error) {
 	}
 	if errors.Is(err, app.ErrPortNotFound) {
 		writeError(w, http.StatusNotFound, "PortNotFound", fmt.Sprintf("Port %s could not be found.", portID))
+		return
+	}
+	if errors.Is(err, app.ErrPortFloatingIPAssociated) {
+		writeError(w, http.StatusConflict, "FipAssociated", fmt.Sprintf(
+			"Unable to complete the operation on port %s because the port still has an associated floating IP.", portID))
 		return
 	}
 	var servicePort *app.ServicePortInUseError
