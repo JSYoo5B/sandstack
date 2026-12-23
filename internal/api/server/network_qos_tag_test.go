@@ -64,3 +64,26 @@ func TestGophercloudTagsQoSPolicies(t *testing.T) {
 	assert.Equal(t, []string{"db", "web"}, shown.Tags)
 	assert.Equal(t, policy.RevisionNumber+2, shown.RevisionNumber)
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/tagging.py#L78-L89
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/root.py#L121-L148
+func TestQoSPolicyUnprefixedTagPathWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	id := createPolicyNetworkResource(t, instance, qosPoliciesPath, `{"policy":{"name":"tagged"}}`, admin)
+	tags := "/network/v2.0/policies/" + id + "/tags"
+
+	replacedStatus, replaced := networkPolicySend(t, instance, http.MethodPut, tags, `{"tags":["blue"]}`, admin)
+	addedStatus, _ := networkPolicySend(t, instance, http.MethodPut, tags+"/red", "", admin)
+	_, listed := networkPolicySend(t, instance, http.MethodGet, qosPoliciesPath+"/"+id+"/tags", "", admin)
+	malformedStatus, malformed := networkPolicySend(t, instance, http.MethodPut, tags, `{`, admin)
+	clearedStatus, _ := networkPolicySend(t, instance, http.MethodDelete, tags, "", admin)
+
+	assert.Equal(t, http.StatusOK, replacedStatus)
+	assert.JSONEq(t, `{"tags":["blue"]}`, string(replaced))
+	assert.Equal(t, http.StatusCreated, addedStatus)
+	assert.JSONEq(t, `{"tags":["blue","red"]}`, string(listed))
+	assert.Equal(t, http.StatusBadRequest, malformedStatus)
+	assert.Contains(t, string(malformed), "MalformedRequestBody")
+	assert.Equal(t, http.StatusNoContent, clearedStatus)
+}
