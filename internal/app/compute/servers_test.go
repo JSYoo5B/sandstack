@@ -323,6 +323,10 @@ func (s *ServersSuite) TestHeldBuildHidesAddressesUntilFinished() {
 	s.ErrorIs(s.servers.FinishBuild(completed.Server.ID, true), app.ErrBuildNotPending)
 	s.ErrorIs(s.servers.FinishBuild("missing", true), app.ErrServerNotFound)
 
+	_, err = s.servers.Rebuild(s.request("req-rebuild"), failed.Server.ID, app.ServerRebuild{ImageID: serverImage})
+
+	s.ErrorAs(err, new(*app.UnqualifiedStateError))
+
 	s.compute.Reset()
 
 	s.Len(s.servers.List(serverProject, app.ListFilter{}), 1)

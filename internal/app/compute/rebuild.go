@@ -86,7 +86,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if err := request.checkLock(*server); err != nil {
 		return ServerDetail{}, err
 	}
-	if err := checkInstanceState("rebuild", *server,
+	if err := checkLaunchedState("rebuild", *server,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusError); err != nil {
 		return ServerDetail{}, err
 	}

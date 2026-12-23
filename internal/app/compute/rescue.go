@@ -55,7 +55,7 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 	if err := request.checkLock(*server); err != nil {
 		return err
 	}
-	if err := checkInstanceState("rescue", *server,
+	if err := checkLaunchedState("rescue", *server,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusError); err != nil {
 		return err
 	}

@@ -34,7 +34,7 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 	if err := request.checkLock(*server); err != nil {
 		return err
 	}
-	if err := checkInstanceState("shelve", *server,
+	if err := checkLaunchedState("shelve", *server,
 		domain.StatusActive, domain.StatusShutoff, domain.StatusPaused, domain.StatusSuspended); err != nil {
 		return err
 	}

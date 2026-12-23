@@ -77,6 +77,9 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrForbiddenWithShare):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest",
+			invalidStateFault(pathParam(r, "serverID"), "rebuild"))
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrPersonalityQuota):

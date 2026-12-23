@@ -23,6 +23,10 @@ func (h handler) resizeServer(w http.ResponseWriter, r *http.Request, scope requ
 		return
 	}
 	err := h.servers.Resize(scope.actionRequest(), pathParam(r, "serverID"), flavorID, autoDiskConfig)
+	if errors.As(err, new(*appcompute.UnqualifiedStateError)) {
+		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(pathParam(r, "serverID"), "resize"))
+		return
+	}
 	writeResizeResult(w, r, err, http.StatusAccepted)
 }
 

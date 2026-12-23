@@ -56,7 +56,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if err := request.checkLock(*server); err != nil {
 		return err
 	}
-	if err := checkInstanceState("resize", *server, domain.StatusActive, domain.StatusShutoff); err != nil {
+	if err := checkLaunchedState("resize", *server, domain.StatusActive, domain.StatusShutoff); err != nil {
 		return err
 	}
 	imageMeta := s.snapshotImageMeta(projectID, *server)

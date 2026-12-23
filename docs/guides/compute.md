@@ -488,7 +488,9 @@ returns `500` `computeFault`, as in Nova. See the [Nova host lookup].
 `409`, with Nova's `Instance {server_id} is in an invalid state for
 'changePassword'`. A server reset to `active` that never launched returns
 the same message, and one without a host returns `500` and keeps the
-`updating_password` task, as in Nova. See the [Nova password action] and
+`updating_password` task, as in Nova. A server that never launched also
+refuses `resize`, `rebuild`, `rescue`, `shelve`, `createImage`, and
+`trigger_crash_dump` with that message and the action's name. See the [Nova password action] and
 [Nova password checks].
 
 `GET /servers/{server_id}/os-server-password` returns `{"password":""}`

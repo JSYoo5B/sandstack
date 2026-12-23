@@ -24,6 +24,9 @@ func (h handler) triggerCrashDump(w http.ResponseWriter, r *http.Request, scope 
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
+	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest",
+			invalidStateFault(pathParam(r, "serverID"), "trigger_crash_dump"))
 	case errors.As(err, &notReady), errors.As(err, &stateErr), errors.As(err, &lockedErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:

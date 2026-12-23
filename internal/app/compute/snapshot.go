@@ -311,7 +311,7 @@ func encodeMapping(values map[string]any) string {
 }
 
 func checkSnapshotState(server domain.Server) error {
-	return checkInstanceState("createImage", server,
+	return checkLaunchedState("createImage", server,
 		domain.StatusActive, domain.StatusPaused, domain.StatusSuspended, domain.StatusShutoff)
 }
 

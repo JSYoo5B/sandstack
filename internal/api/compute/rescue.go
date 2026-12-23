@@ -32,6 +32,9 @@ func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requ
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)
+	case errors.As(err, new(*appcompute.UnqualifiedStateError)):
+		writeFault(w, http.StatusConflict, "conflictingRequest",
+			invalidStateFault(pathParam(r, "serverID"), "rescue"))
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr), errors.As(err, &volumeErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &rescueErr):

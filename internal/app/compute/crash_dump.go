@@ -24,7 +24,7 @@ func (s *Service) TriggerCrashDump(request ActionRequest, serverID string) error
 	if !record.server.Placed {
 		return &NotReadyError{ServerID: serverID}
 	}
-	if err := checkInstanceState(domain.ActionTriggerCrashDump, record.server, crashDumpStates...); err != nil {
+	if err := checkLaunchedState(domain.ActionTriggerCrashDump, record.server, crashDumpStates...); err != nil {
 		return err
 	}
 	s.recordAction(record, request, domain.ActionTriggerCrashDump)

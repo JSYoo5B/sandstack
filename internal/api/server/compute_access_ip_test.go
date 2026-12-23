@@ -52,6 +52,7 @@ func TestNovaAccessIPCreateWire(t *testing.T) {
 func TestGophercloudSetsNovaAccessIPs(t *testing.T) {
 	instance := startServer(t, "")
 	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
 	ctx := t.Context()
 	created, err := servers.Create(ctx, clients.compute, servers.CreateOpts{
 		Name: "web", ImageRef: fixtureImageID, FlavorRef: "1", AccessIPv4: "192.0.2.1",

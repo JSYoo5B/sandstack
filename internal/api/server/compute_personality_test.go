@@ -51,6 +51,7 @@ func TestNovaPersonalityWire(t *testing.T) {
 func TestGophercloudBootsAndRebuildsNovaServerWithPersonality(t *testing.T) {
 	instance := startServer(t, "")
 	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
 	files := servers.Personality{&servers.File{Path: "/etc/motd", Contents: []byte("hello")}}
 
 	created, err := servers.Create(t.Context(), clients.compute, servers.CreateOpts{
