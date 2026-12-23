@@ -481,8 +481,11 @@ addition to the [fixture server fields](compute.md):
 - `hostId` is the SHA-224 hex digest of the project ID followed by the
   compute host name `sandstack`, or `""` while the server has no host:
   during a held build, after a failed build, and when shelved offloaded.
-- `progress` is `0` for `ACTIVE`, `BUILD`, and `VERIFY_RESIZE` servers and
-  absent otherwise. `accessIPv4` and `accessIPv6` are `""` until set. See
+- `progress` is `0` while `status` is `ACTIVE`, `BUILD`, `REBUILD`, or
+  `VERIFY_RESIZE`, and absent otherwise.
+- `addresses` is `{}` while the server is building.
+- `fault` is present for `ERROR` servers and for deleted servers that
+  failed before deletion. `accessIPv4` and `accessIPv6` are `""` until set. See
   [Access IP addresses](#access-ip-addresses).
 
 SandStack reads the ports when it answers, so a floating IP associated in

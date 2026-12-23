@@ -66,3 +66,29 @@ func TestGophercloudForcedDownHostRefusesResize(t *testing.T) {
 
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusConflict), "%v", err)
 }
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L456
+func TestComputeServerViewFollowsServiceStateWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	server := "/servers/" + fixtureServerID
+	update := func(action, body string) {
+		t.Helper()
+		status, _, response := computeVersionCall(t, instance, admin, "2.11", http.MethodPut, "/os-services/"+action,
+			`{"host":"sandstack","binary":"nova-compute"`+body+`}`)
+		require.Equal(t, http.StatusOK, status, "%s", response)
+	}
+	show := func() string {
+		t.Helper()
+		status, _, body := computeVersionCall(t, instance, admin, "2.16", http.MethodGet, server, "")
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		return string(body)
+	}
+
+	assert.Contains(t, show(), `"host_status":"UP"`)
+	update("disable", "")
+	assert.Contains(t, show(), `"host_status":"MAINTENANCE"`)
+	update("force-down", `,"forced_down":true`)
+	assert.Contains(t, show(), `"host_status":"DOWN"`)
+	assert.Contains(t, show(), `"progress":0`)
+}

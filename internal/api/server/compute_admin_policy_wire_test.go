@@ -160,8 +160,12 @@ func TestComputeShowAddsExtendedAttributesForAdmins(t *testing.T) {
 	require.NoError(t, json.Unmarshal(memberBody, &memberView))
 
 	assert.JSONEq(t, `"sandstack"`, string(adminView.Server["OS-EXT-SRV-ATTR:host"]))
-	assert.NotContains(t, memberView.Server, "OS-EXT-SRV-ATTR:host")
-	delete(adminView.Server, "OS-EXT-SRV-ATTR:host")
+	assert.JSONEq(t, `"sandstack"`, string(adminView.Server["OS-EXT-SRV-ATTR:hypervisor_hostname"]))
+	assert.JSONEq(t, `"instance-00000001"`, string(adminView.Server["OS-EXT-SRV-ATTR:instance_name"]))
+	for _, key := range []string{"host", "hypervisor_hostname", "instance_name"} {
+		assert.NotContains(t, memberView.Server, "OS-EXT-SRV-ATTR:"+key)
+		delete(adminView.Server, "OS-EXT-SRV-ATTR:"+key)
+	}
 	assert.Equal(t, memberView.Server, adminView.Server)
 }
 

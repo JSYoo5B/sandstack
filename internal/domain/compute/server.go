@@ -25,6 +25,7 @@ const (
 
 type Server struct {
 	ID               string
+	InstanceSequence int
 	Name             string
 	Description      *string
 	Hostname         string
@@ -144,6 +145,9 @@ type ServerPort struct {
 }
 
 func (s Server) Status() Status {
+	if s.State == StatusDeleted {
+		return StatusDeleted
+	}
 	if s.Fault != nil {
 		return StatusError
 	}

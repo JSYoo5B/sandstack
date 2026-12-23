@@ -3,6 +3,7 @@ package compute
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 )
@@ -96,6 +97,20 @@ func mutationFields(server appcompute.ServerDetail, view serverView) []viewField
 	return fields
 }
 
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L389-L424
+func hostFields(server appcompute.ServerDetail) []viewField {
+	var host *string
+	if server.Placed {
+		name := appcompute.ComputeHost
+		host = &name
+	}
+	return []viewField{
+		{key: "OS-EXT-SRV-ATTR:host", value: host},
+		{key: "OS-EXT-SRV-ATTR:instance_name", value: fmt.Sprintf("instance-%08x", server.InstanceSequence+1)},
+		{key: "OS-EXT-SRV-ATTR:hypervisor_hostname", value: host},
+	}
+}
+
 func extendedFields(server appcompute.ServerDetail, view serverView) []viewField {
 	var rootDevice *string
 	if !server.LaunchedAt.IsZero() {
@@ -114,14 +129,6 @@ func extendedFields(server appcompute.ServerDetail, view serverView) []viewField
 		fields = append(fields, viewField{key: "OS-EXT-SRV-ATTR:user_data", value: server.UserData})
 	}
 	return fields
-}
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6277-L6294
-func hostStatus(server appcompute.ServerDetail) string {
-	if server.Placed {
-		return "UP"
-	}
-	return ""
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L230-L245

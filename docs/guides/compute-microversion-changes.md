@@ -160,7 +160,11 @@ See the [Nova key pair 2.92 schema] and [Nova key pair 2.92 name].
 
 From 2.3, `GET /servers/{id}` and `GET /servers/detail` add these fields
 for a token that passes `os_compute_api:os-extended-server-attributes`,
-next to `OS-EXT-SRV-ATTR:host`:
+next to the fields that token gets in every microversion:
+`OS-EXT-SRV-ATTR:host` and `OS-EXT-SRV-ATTR:hypervisor_hostname`
+(`sandstack`, or `null` while the server has no host) and
+`OS-EXT-SRV-ATTR:instance_name` (`instance-` and an eight-digit hexadecimal
+sequence number, `instance-00000001` for the fixture server):
 
 | Field | Value |
 | --- | --- |
@@ -219,9 +223,9 @@ schema].
 
 From 2.16, show and detailed list add `host_status` for a token that
 passes `os_compute_api:servers:show:host_status`, which defaults to
-`context_is_admin`. The value is `UP` while the server is placed on the
-SandStack host and `""` otherwise, as Nova reports a server without a
-host. SandStack never reports `UNKNOWN`, so the
+`context_is_admin`. The value is `""` while the server has no host, `DOWN`
+while the compute service is forced down, `MAINTENANCE` while it is
+disabled, and `UP` otherwise. SandStack never reports `UNKNOWN`, so the
 `os_compute_api:servers:show:host_status:unknown-only` rule adds nothing.
 See the [Nova server view] and [Nova host status].
 

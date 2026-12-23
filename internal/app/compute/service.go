@@ -30,6 +30,7 @@ type Service struct {
 	quotas      quotaStore
 	holdBuilds  bool
 	holdImages  bool
+	lastID      int
 	now         func() time.Time
 	attachments attachmentLookup
 	flavors     flavorCatalog
@@ -110,6 +111,7 @@ func (s *Service) restoreSeed() {
 	s.quotas = newQuotaStore()
 	s.holdBuilds = false
 	s.holdImages = false
+	s.lastID = 0
 	s.migrations = nil
 	s.consoleTokens = nil
 	s.nextMigrationID = 0

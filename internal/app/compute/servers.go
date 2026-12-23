@@ -454,6 +454,8 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			server.LaunchedAt = now
 			applyImageConfigDrive(&server)
 		}
+		s.compute.lastID++
+		server.InstanceSequence = s.compute.lastID
 		record := &serverRecord{server: server, console: []byte{}, retained: build.retained}
 		s.compute.servers[build.id] = record
 		s.compute.joinGroup(projectID, spec.GroupID, build.id)
@@ -935,7 +937,7 @@ func (s *Servers) describeNetworks(detail ServerDetail, hideAddresses bool) Serv
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1310-L1368
 func deletedServer(server domain.Server, now time.Time) domain.Server {
 	deleted := cloneServer(server)
-	deleted.State, deleted.TaskState, deleted.Fault = domain.StatusDeleted, "", nil
+	deleted.State, deleted.TaskState = domain.StatusDeleted, ""
 	deleted.UpdatedAt, deleted.TerminatedAt = now, now
 	deleted.Metadata, deleted.Tags, deleted.LockedReason = nil, nil, ""
 	deleted.Ports, deleted.BootVolume, deleted.AttachedVolumes = nil, nil, nil

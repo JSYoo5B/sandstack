@@ -2,6 +2,7 @@ package compute
 
 import (
 	"errors"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"sync"
 	"time"
 )
@@ -228,6 +229,21 @@ func (s *Service) DeleteComputeService(id int) error {
 	}
 	s.computeHost.remove(id)
 	return nil
+}
+
+// HostStatus is the server's host_status.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6277-L6294
+func (s *Service) HostStatus(server domain.Server) string {
+	switch {
+	case !server.Placed || s.computeHost.gone():
+		return ""
+	case s.computeHost.down():
+		return "DOWN"
+	case !s.computeHost.enabled():
+		return "MAINTENANCE"
+	}
+	return "UP"
 }
 
 // UpdateComputeHostService changes the nova-compute record and returns it.

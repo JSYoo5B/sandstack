@@ -65,11 +65,6 @@ type serverCore struct {
 	Addresses  map[string][]serverAddress `json:"addresses"`
 }
 
-type extendedServerBody struct {
-	serverBody
-	Host *string `json:"OS-EXT-SRV-ATTR:host"`
-}
-
 type securityGroupName struct {
 	Name string `json:"name"`
 }
@@ -199,25 +194,20 @@ func (h handler) detailedServer(
 		}
 	}
 	var fields []viewField
+	if view.extended {
+		fields = hostFields(server)
+	}
 	if view.extended && view.version.atLeast(3) {
-		fields = extendedFields(server, view)
+		fields = append(fields, extendedFields(server, view)...)
 	} else if view.version.atLeast(hostnameMicroversion) {
 		fields = append(fields, viewField{key: "OS-EXT-SRV-ATTR:hostname", value: appcompute.Hostname(server.Server)})
 	}
 	fields = append(fields, mutationFields(server, view)...)
 	if view.hostStatus && view.version.atLeast(16) {
-		fields = append(fields, viewField{key: "host_status", value: hostStatus(server)})
+		fields = append(fields, viewField{key: "host_status", value: h.service.HostStatus(server.Server)})
 	}
 	fields = append(fields, extra...)
-	if !view.extended {
-		return versionedView(body, fields)
-	}
-	extended := extendedServerBody{serverBody: body}
-	if server.Placed {
-		host := appcompute.ComputeHost
-		extended.Host = &host
-	}
-	return versionedView(extended, fields)
+	return versionedView(body, fields)
 }
 
 func (h handler) serverBody(
@@ -244,7 +234,9 @@ func (h handler) serverBody(
 		terminatedAt := server.TerminatedAt.UTC().Format(usageLayout)
 		body.TerminatedAt = &terminatedAt
 	}
-	body.Addresses = serverAddresses(server.Networks, true)
+	if server.Status() != domaincompute.StatusBuild {
+		body.Addresses = serverAddresses(server.Networks, true)
+	}
 	if server.ConfigDrive {
 		body.ConfigDrive = "True"
 	}
@@ -267,6 +259,15 @@ func serverStatus(status domaincompute.Status, taskState string) string {
 		}
 	}
 	return strings.ToUpper(string(status))
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L50-L57
+func showsProgress(status string) bool {
+	switch status {
+	case "ACTIVE", "BUILD", "REBUILD", "RESIZE", "VERIFY_RESIZE", "MIGRATING":
+		return true
+	}
+	return false
 }
 
 func (h handler) serverCore(
@@ -300,7 +301,10 @@ func (h handler) serverCore(
 		},
 		Image:     "",
 		Metadata:  metadata,
-		Addresses: serverAddresses(server.Networks, false),
+		Addresses: map[string][]serverAddress{},
+	}
+	if status != domaincompute.StatusBuild {
+		body.Addresses = serverAddresses(server.Networks, false)
 	}
 	if view.version.atLeast(embeddedFlavorVersion) {
 		body.Flavor = describeEmbeddedFlavor(server.Flavor, view.flavorExtraSpecs)
@@ -317,7 +321,7 @@ func (h handler) serverCore(
 			body.Image = serverImage{resourceRef: image, Properties: embeddedImageProperties(server.ImageMeta)}
 		}
 	}
-	if status == domaincompute.StatusError && server.Fault != nil {
+	if (status == domaincompute.StatusError || status == domaincompute.StatusDeleted) && server.Fault != nil {
 		body.Fault = &instanceFault{
 			Code:    server.Fault.Code,
 			Message: server.Fault.Message,
@@ -327,7 +331,7 @@ func (h handler) serverCore(
 	if server.AutoDiskConfig {
 		body.DiskConfig = "AUTO"
 	}
-	if appcompute.ShowsProgress(status) {
+	if showsProgress(body.Status) {
 		progress := 0
 		body.Progress = &progress
 	}
