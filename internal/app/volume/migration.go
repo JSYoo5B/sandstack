@@ -57,6 +57,9 @@ func (s *Service) StartMigration(projectID, volumeID string, request MigrationRe
 		state = domain.StateMaintenance
 	}
 	s.updateState(volume, state)
+	if s.completesOperations {
+		return s.finishMigrationLocked(volumeID, false)
+	}
 	return nil
 }
 
@@ -64,6 +67,10 @@ func (s *Service) StartMigration(projectID, volumeID string, request MigrationRe
 func (s *Service) FinishMigration(volumeID string, failed bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.finishMigrationLocked(volumeID, failed)
+}
+
+func (s *Service) finishMigrationLocked(volumeID string, failed bool) error {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
 		return ErrVolumeNotFound

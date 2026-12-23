@@ -32,7 +32,7 @@ func (s *Service) createBlank(
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.createVolume(creator, name, description, size, metadata, volumeSource{typeID: typeID})
+	return s.acceptCreationLocked(s.createVolume(creator, name, description, size, metadata, volumeSource{typeID: typeID}))
 }
 
 // CreateFromSnapshot uses the snapshot's size when size is omitted (zero).
@@ -82,7 +82,8 @@ func (s *Service) createFromSnapshot(
 	if typeID == "" {
 		typeID = s.volumes[snapshot.VolumeID].TypeID
 	}
-	return s.createVolume(creator, name, description, size, metadata, volumeSource{snapshotID: snapshotID, typeID: typeID})
+	source := volumeSource{snapshotID: snapshotID, typeID: typeID}
+	return s.acceptCreationLocked(s.createVolume(creator, name, description, size, metadata, source))
 }
 
 type owner struct {

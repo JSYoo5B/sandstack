@@ -51,6 +51,10 @@ double-escaped or unknown ID returns `404`. Missing, incorrect, or
 repeated admin token headers receive `401`. Rejected controls preserve
 the snapshot and its source volume.
 
+With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`, a snapshot
+[finishes without a control](../../README.md#held-states): the create response
+says `creating` and the next read says `available`.
+
 Use `snapshots.Delete` for `DELETE /snapshots/{snapshot_id}` once the
 snapshot reaches `available` or `error`. The response is `202` and the
 snapshot disappears from both reads. Deleting a snapshot in `creating`

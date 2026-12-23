@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -25,14 +27,11 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	handler, err := server.New(server.Config{
-		Username:      os.Getenv("SANDSTACK_USERNAME"),
-		Password:      os.Getenv("SANDSTACK_PASSWORD"),
-		ProjectName:   os.Getenv("SANDSTACK_PROJECT"),
-		AdminToken:    os.Getenv("SANDSTACK_ADMIN_TOKEN"),
-		AdminPassword: os.Getenv("SANDSTACK_ADMIN_PASSWORD"),
-		PublicURL:     os.Getenv("SANDSTACK_PUBLIC_URL"),
-	})
+	config, err := loadConfig(os.Getenv)
+	if err != nil {
+		return err
+	}
+	handler, err := server.New(config)
 	if err != nil {
 		return err
 	}
@@ -68,4 +67,24 @@ func run(ctx context.Context) error {
 		defer cancel()
 		return httpServer.Shutdown(shutdown)
 	}
+}
+
+func loadConfig(getenv func(string) string) (server.Config, error) {
+	config := server.Config{
+		Username:      getenv("SANDSTACK_USERNAME"),
+		Password:      getenv("SANDSTACK_PASSWORD"),
+		ProjectName:   getenv("SANDSTACK_PROJECT"),
+		AdminToken:    getenv("SANDSTACK_ADMIN_TOKEN"),
+		AdminPassword: getenv("SANDSTACK_ADMIN_PASSWORD"),
+		PublicURL:     getenv("SANDSTACK_PUBLIC_URL"),
+	}
+	const completeVariable = "SANDSTACK_COMPLETE_VOLUME_OPERATIONS"
+	if value := getenv(completeVariable); value != "" {
+		complete, err := strconv.ParseBool(value)
+		if err != nil {
+			return server.Config{}, fmt.Errorf("%s must be a boolean such as true or false, not %q", completeVariable, value)
+		}
+		config.CompleteVolumeOperations = complete
+	}
+	return config, nil
 }

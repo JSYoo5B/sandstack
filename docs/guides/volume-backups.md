@@ -64,6 +64,11 @@ of the same outcome. Requesting the other outcome afterwards returns
 `409`. See the [Cinder backup completion] and [Cinder backup failure
 handling].
 
+With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`, backups and restores
+[finish without a control](../../README.md#held-states). The create response
+still reports the accepted backup, and the next read shows the backup, its
+source and a restore target in their final status.
+
 The creation and restore outcome control URLs decode the backup ID once.
 Escaped unreserved characters select the same backup; a double-escaped
 or unknown ID returns `404`. Missing, incorrect, or repeated admin token

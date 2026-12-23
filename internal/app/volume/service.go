@@ -60,6 +60,7 @@ type Service struct {
 	groups                     []domain.Group
 	groupSnapshots             []domain.GroupSnapshot
 	groupTypes                 []domain.GroupType
+	completesOperations        bool
 }
 
 // New takes a seeded volume and a non-nil clock. The generator supplies
@@ -232,7 +233,10 @@ func compareSnapshotAge(a, b domain.Snapshot) int {
 func (s *Service) CompleteCreation(volumeID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.completeCreationLocked(volumeID)
+}
 
+func (s *Service) completeCreationLocked(volumeID string) error {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
 		return ErrVolumeNotFound

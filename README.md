@@ -45,6 +45,7 @@ starts from the fixtures.
 | --- | --- |
 | `SANDSTACK_LISTEN_ADDR` | Listen address instead of `127.0.0.1:8080`. |
 | `SANDSTACK_PUBLIC_URL` | HTTP or HTTPS origin that clients use to reach SandStack. |
+| `SANDSTACK_COMPLETE_VOLUME_OPERATIONS` | `true` [finishes volume operations](#held-states) at once. Unset or empty means `false`; any value that is not a boolean stops startup. |
 
 The token's catalog lists the service endpoints: `/identity/v3`,
 `/compute/v2.1/{project_id}`, `/network`, `/image` and
@@ -60,6 +61,14 @@ them: [volume creation](docs/guides/volume.md) and other volume operations,
 stays `creating`. Server [builds](docs/guides/compute-servers.md#wait-for-the-server)
 and [images](docs/guides/compute-snapshots.md) finish at once unless a test
 holds them.
+
+Clients that do not call the controls, such as the `openstack` CLI, can run
+with `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`. Volume creation and
+extension, snapshot and backup creation, restore, migration and re-imaging
+then succeed as if their completion control ran at once. The response still
+reports the transitional status; the next read shows the outcome. Requests
+that fail, including a volume type no backend can host, still fail, and
+injected faults still apply.
 
 ## Not served
 

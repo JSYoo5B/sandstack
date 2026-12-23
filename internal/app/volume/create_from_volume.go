@@ -56,5 +56,5 @@ func (s *Service) createFromVolume(
 	if source.Bootable {
 		provenance.imageMetadata = maps.Clone(source.ImageMetadata)
 	}
-	return s.createVolume(creator, name, description, size, metadata, provenance)
+	return s.acceptCreationLocked(s.createVolume(creator, name, description, size, metadata, provenance))
 }

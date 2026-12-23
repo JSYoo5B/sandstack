@@ -408,6 +408,10 @@ The control returns `204` and moves the volume to `available`. Repeating
 it for an available volume keeps its update timestamp. To exercise a
 failed create, inject the volume fault instead to move it to `error`.
 
+With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`, creation, extension,
+migration and re-imaging [finish without a control](../../README.md#held-states):
+the create response still says `creating` and the next read shows the outcome.
+
 Creation completion and volume fault control URLs decode the volume ID
 once. Escaped unreserved characters select the same volume; a
 double-escaped or unknown ID returns `404`. Missing, incorrect, or

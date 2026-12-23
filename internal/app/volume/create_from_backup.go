@@ -52,5 +52,8 @@ func (s *Service) createFromBackup(
 	backup.RestoreVolumeID = volume.ID
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
+	if s.completesOperations {
+		return volume, s.finishBackupRestoreLocked(backupID, false)
+	}
 	return volume, nil
 }

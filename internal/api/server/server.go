@@ -138,6 +138,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	}, now, randomUUID, imageService).
 		WithTransferKeys(randomTransferKey).
 		WithImageUploads(imageService)
+	if config.CompleteVolumeOperations {
+		volumeService.WithCompletedOperations()
+	}
 	serverFixture := compute.Server{
 		ID:               "d8ba25c2-8224-4e09-88ef-fab16c654770",
 		Name:             "fixture-server",

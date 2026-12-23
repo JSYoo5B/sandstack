@@ -78,6 +78,9 @@ func (s *Service) startExtension(
 		s.updateState(volume, domain.StateExtending)
 		s.extensions[volumeID] = newSize
 		s.origins[volumeID] = messageOrigin{projectID, strings.Join(requestID, "")}
+		if s.completesOperations {
+			return s.finishExtensionLocked(volumeID, false)
+		}
 	}
 	return nil
 }
@@ -86,6 +89,10 @@ func (s *Service) startExtension(
 func (s *Service) FinishExtension(volumeID string, failed bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.finishExtensionLocked(volumeID, failed)
+}
+
+func (s *Service) finishExtensionLocked(volumeID string, failed bool) error {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
 		return ErrVolumeNotFound

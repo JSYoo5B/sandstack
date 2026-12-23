@@ -106,6 +106,9 @@ func (s *Service) StartReimage(projectID, volumeID string, request ReimageReques
 	volume.PreviousState = volume.State
 	s.updateState(volume, domain.StateDownloading)
 	s.reimages[volumeID] = imageSourceOf(image)
+	if s.completesOperations {
+		return s.finishReimageLocked(volumeID, false)
+	}
 	return nil
 }
 
@@ -113,6 +116,10 @@ func (s *Service) StartReimage(projectID, volumeID string, request ReimageReques
 func (s *Service) FinishReimage(volumeID string, failed bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.finishReimageLocked(volumeID, failed)
+}
+
+func (s *Service) finishReimageLocked(volumeID string, failed bool) error {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
 		return ErrVolumeNotFound

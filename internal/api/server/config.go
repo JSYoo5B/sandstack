@@ -17,6 +17,8 @@ type Config struct {
 	AdminToken    string
 	AdminPassword string
 	PublicURL     string
+
+	CompleteVolumeOperations bool
 }
 
 func (c Config) validate() error {

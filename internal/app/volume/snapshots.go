@@ -90,6 +90,8 @@ func (s *Service) CreateSnapshot(
 		snapshot.State, snapshot.Unscheduled = domain.StateError, true
 		snapshot.UpdatedAt = snapshot.CreatedAt
 		s.snapshots[id] = snapshot
+	} else if s.completesOperations {
+		return accepted, s.finishSnapshotCreationLocked(id, false)
 	}
 	return accepted, nil
 }
@@ -296,12 +298,16 @@ func (s *Service) deleteSnapshot(projectID, snapshotID string, unmanage bool) er
 
 // FinishSnapshotCreation applies a terminal outcome once.
 func (s *Service) FinishSnapshotCreation(snapshotID string, failed bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.finishSnapshotCreationLocked(snapshotID, failed)
+}
+
+func (s *Service) finishSnapshotCreationLocked(snapshotID string, failed bool) error {
 	state := domain.StateAvailable
 	if failed {
 		state = domain.StateError
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	snapshot, ok := s.snapshots[snapshotID]
 	if !ok {
 		return ErrSnapshotNotFound

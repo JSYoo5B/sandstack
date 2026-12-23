@@ -162,7 +162,11 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		}
 	}
 	s.backups[id] = backup
-	return cloneBackup(backup), nil
+	accepted := cloneBackup(backup)
+	if s.completesOperations && backup.State == domain.StateCreating {
+		return accepted, s.finishBackupCreationLocked(id, false)
+	}
+	return accepted, nil
 }
 
 // incrementalParent runs with the service's write lock held.
@@ -281,12 +285,16 @@ func (s *Service) DeleteBackup(projectID, backupID string) error {
 
 // FinishBackupCreation applies a terminal outcome once and releases the source.
 func (s *Service) FinishBackupCreation(backupID string, failed bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.finishBackupCreationLocked(backupID, failed)
+}
+
+func (s *Service) finishBackupCreationLocked(backupID string, failed bool) error {
 	state := domain.StateAvailable
 	if failed {
 		state = domain.StateError
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	backup, ok := s.backups[backupID]
 	if !ok {
 		return ErrBackupNotFound
@@ -403,13 +411,21 @@ func (s *Service) RestoreBackup(
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
 	s.updateState(volume, domain.StateRestoringBackup)
-	return domain.Restore{BackupID: backupID, VolumeID: volume.ID, VolumeName: volume.Name}, nil
+	restore := domain.Restore{BackupID: backupID, VolumeID: volume.ID, VolumeName: volume.Name}
+	if s.completesOperations {
+		return restore, s.finishBackupRestoreLocked(backupID, false)
+	}
+	return restore, nil
 }
 
 // FinishBackupRestore applies the pending restore outcome to the target volume.
 func (s *Service) FinishBackupRestore(backupID string, failed bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.finishBackupRestoreLocked(backupID, failed)
+}
+
+func (s *Service) finishBackupRestoreLocked(backupID string, failed bool) error {
 	backup, ok := s.backups[backupID]
 	if !ok {
 		return ErrBackupNotFound
