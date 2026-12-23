@@ -138,8 +138,16 @@ func (e *Env) session(credentials Credentials, who identity) *Session {
 		require.NoError(e.t, err)
 		e.normalizer.Catalog(catalog.Entries, string(credentials.Endpoint.Availability), credentials.Endpoint.Region)
 	}
-	e.normalizer.Endpoint("identity", provider.IdentityEndpoint)
+	e.normalizer.Endpoint("identity", versionedIdentityEndpoint(provider.IdentityEndpoint))
 	return session
+}
+
+func versionedIdentityEndpoint(endpoint string) string {
+	endpoint = strings.TrimRight(endpoint, "/")
+	if strings.HasSuffix(endpoint, "/v3") {
+		return endpoint
+	}
+	return endpoint + "/v3"
 }
 
 func (e *Env) Ctx() context.Context {

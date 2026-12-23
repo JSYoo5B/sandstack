@@ -15,6 +15,13 @@
   },
   {
     "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*catalog[type=identity].endpoints[*].url",
+    "kind": "value",
+    "reason": "Deployment catalog: DevStack registers the unversioned Keystone endpoint; SandStack registers its v3 endpoint"
+  },
+  {
+    "scenario": "*",
     "exchange": "POST identity /ec2tokens",
     "field": "*catalog[type=placement]",
     "kind": "missing-field",
@@ -133,6 +140,55 @@
     "reason": "Database sequence: Neutron standard attribute IDs are deployment-wide auto-increment integers"
   },
   {
+    "scenario": "*",
+    "exchange": "* network /v2.0/*",
+    "field": "*.l2_adjacency",
+    "kind": "extra-field",
+    "reason": "Deployment configuration: DevStack does not load Neutron's segments service plugin; SandStack serves its attributes"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* network /v2.0/*",
+    "field": "*.ip_allocation",
+    "kind": "extra-field",
+    "reason": "Deployment configuration: DevStack does not load Neutron's segments service plugin; SandStack serves its attributes"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* network /v2.0/*",
+    "field": "*.segment_id",
+    "kind": "extra-field",
+    "reason": "Deployment configuration: DevStack does not load Neutron's segments service plugin; SandStack serves its attributes"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* network /v2.0/*",
+    "field": "*.qos_policy_id",
+    "kind": "extra-field",
+    "reason": "Deployment configuration: DevStack does not load Neutron's qos service plugin; SandStack serves its attributes"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* network /v2.0/*",
+    "field": "*.port_forwardings",
+    "kind": "extra-field",
+    "reason": "Deployment configuration: DevStack does not load Neutron's port_forwarding service plugin; SandStack serves its attributes"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* network /v2.0/*",
+    "field": "*.dns_publish_fixed_ip",
+    "kind": "extra-field",
+    "reason": "Deployment configuration: DevStack does not load Neutron's subnet_dns_publish_fixed_ip extension driver; SandStack serves its attributes"
+  },
+  {
+    "scenario": "compute-server-networking",
+    "exchange": "* compute /servers/*/os-interface*",
+    "field": "*.port_state",
+    "kind": "value",
+    "reason": "Virt driver: DevStack's fake driver plugs no interface, so its ports stay DOWN; SandStack reports a bound port as ACTIVE"
+  },
+  {
     "scenario": "network-*",
     "exchange": "* network /v2.0/routers*",
     "field": "*external_fixed_ips[1]",
@@ -235,13 +291,6 @@
     "field": "response.body.networks[*].provider:segmentation_id",
     "kind": "value",
     "reason": "Random allocation: Neutron picks a free Geneve VNI at random; SandStack allocates the lowest free VNI"
-  },
-  {
-    "scenario": "network-admin-lists",
-    "exchange": "GET network /v2.0/ports?*",
-    "field": "response.body.ports[*].binding:*",
-    "kind": "missing-field",
-    "reason": "Extension outside the implementation scope: Neutron shows port binding host, profile, and VIF attributes to administrators; SandStack does not implement the binding extension"
   },
   {
     "scenario": "network-admin-quotas",
