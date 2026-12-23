@@ -251,8 +251,12 @@ func checkSubnetCIDR(_ string, value json.RawMessage) error {
 		return nil
 	}
 	text := pythonText(value)
-	if _, err := netip.ParsePrefix(text); err != nil {
+	_, err := parseSubnetCIDR(text)
+	if err != nil {
 		return invalidResourceInput("%s is not in a CIDR format", text)
+	}
+	if !strings.Contains(text, "/") {
+		return nil
 	}
 	if _, ok := parseSubnetText(value); !ok {
 		return invalidAttribute("cidr", fmt.Sprintf("'%s' is not a valid IP subnet", text))

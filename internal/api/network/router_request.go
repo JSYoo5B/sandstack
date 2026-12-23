@@ -272,6 +272,22 @@ func (e routerRouteFieldError) Error() string {
 	return "Invalid input for routes. Reason: " + e.reason + "."
 }
 
+func routerRouteActionUnreadable(data []byte) bool {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return true
+	}
+	body, err := readObject(data)
+	if err != nil {
+		return false
+	}
+	raw, found := body["router"]
+	if !found {
+		return true
+	}
+	router, err := readObject(raw)
+	return err == nil && router != nil && len(router) == 0
+}
+
 func parseRouterRouteAction(data []byte) ([]domain.RouterRoute, error) {
 	fields, err := readCreateFields(data, "router")
 	if err != nil || len(fields) != 1 || bytes.Equal(fields["routes"], []byte("null")) {

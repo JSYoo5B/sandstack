@@ -13,8 +13,9 @@ func (h handler) changeRouterRoutes(action string, change func(string, string, [
 		if !ok {
 			return
 		}
+		unreadable := routerRouteActionUnreadable(data)
 		routes, err := parseRouterRouteAction(data)
-		if err != nil {
+		if err != nil && !unreadable {
 			writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 			return
 		}
@@ -25,6 +26,11 @@ func (h handler) changeRouterRoutes(action string, change func(string, string, [
 		routerID := pathParam(r, "routerID")
 		acting, ok := h.authorizeRouterAction(w, r, projectID, routerID, action)
 		if !ok {
+			return
+		}
+		if unreadable {
+			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+				"Request Failed: internal server error while processing your request.")
 			return
 		}
 		router, err := change(acting, routerID, routes, ifMatch)

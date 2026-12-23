@@ -149,7 +149,6 @@ func TestRouterRouteActionsWire(t *testing.T) {
 		requireJSON(t, headers)
 		checkRouter(want, body)
 		for _, bad := range []string{
-			`{"router":{}}`,
 			`{"router":{"routes":null}}`,
 			`{"router":{"routes":{"destination":"192.0.2.0/24"}}}`,
 			`{"router":{"routes":[{"destination":"192.0.2.0/24"}]}}`,

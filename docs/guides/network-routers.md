@@ -189,7 +189,9 @@ Use `PUT /network/v2.0/routers/{router_id}/add_extraroutes` with Gophercloud's
 `extraroutes.Add` or `PUT /network/v2.0/routers/{router_id}/remove_extraroutes`
 with `extraroutes.Remove`. Supply a pointer to a `[]routers.Route` in
 `extraroutes.Opts.Routes`. Both requests require a `routes` array inside the
-`router` object. An empty array is a no-op. Each response returns `200` with
+`router` object. As Neutron does, an empty body, a body without `router`, or
+an empty `router` object returns `500` `HTTPInternalServerError`; see the
+[Neutron extra route member actions]. An empty array is a no-op. Each response returns `200` with
 a `router` object containing the resulting routes. See the
 [add extra routes reference] and [remove extra routes reference].
 

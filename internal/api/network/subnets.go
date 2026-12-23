@@ -135,6 +135,14 @@ type subnetCreatePlan struct {
 	parentVisible bool
 }
 
+func parseSubnetCIDR(value string) (netip.Prefix, error) {
+	address, err := netip.ParseAddr(value)
+	if err == nil && address.Zone() == "" {
+		return netip.PrefixFrom(address, address.BitLen()), nil
+	}
+	return netip.ParsePrefix(value)
+}
+
 func (h handler) planSubnetCreate(
 	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
 ) (subnetCreatePlan, bool) {
@@ -159,7 +167,7 @@ func (h handler) planSubnetCreate(
 	}
 	var prefix netip.Prefix
 	if params.cidr != "" {
-		prefix, err = netip.ParsePrefix(params.cidr)
+		prefix, err = parseSubnetCIDR(params.cidr)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "InvalidInput",
 				fmt.Sprintf("Invalid input for operation: %s is not in a CIDR format.", params.cidr))

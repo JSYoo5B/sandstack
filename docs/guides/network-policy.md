@@ -53,6 +53,7 @@ policy engine does:
 | `*_router:external_gateway_info`, `*_router:external_gateway_info:network_id` | `member` of the owner |
 | `*_router:external_gateway_info:enable_snat` | none |
 | `create_floatingip:floating_ip_address` | `manager` of the owner |
+| `create_floatingip:router_id` | `member` of the owner |
 | `update_floatingip:router_id` | `member` of the owner |
 | `create_rbac_policy:target_tenant`, `update_rbac_policy:target_tenant` | any target other than `*` |
 | `create_rbac_policy:action` | any action other than `access_as_external` |

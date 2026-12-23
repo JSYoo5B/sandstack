@@ -22,8 +22,9 @@ The optional name defaults to an empty string and `enable_dhcp` defaults to
 `true`. Prefixes `/31` and `/32` require DHCP to be disabled; see the
 [narrow-prefix scenario](#allocate-ports-on-31-and-32-subnets). SandStack
 normalizes the prefix. For `/1` through `/30`, the default gateway is the
-first usable address. A `cidr` that is not an address and prefix
-returns `400` `InvalidInput` with
+first usable address. An address without a prefix length is a single host,
+`/32` or `/128`, as in [Neutron CIDR conversion]. Any other `cidr` that is
+not an address and prefix returns `400` `InvalidInput` with
 `Invalid input for operation: 192.0.2.0/33 is not in a CIDR format.`
 Overlapping subnets on one network receive `400` `InvalidInput` with
 `Invalid input for operation: Requested subnet with cidr: {cidr} for network: {network_id} overlaps with another subnet.`
@@ -611,3 +612,4 @@ reference OpenStack deployment.
 [port address errors]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L309-L332
 
 [Neutron's user filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51
+[Neutron CIDR conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py#L229-L244

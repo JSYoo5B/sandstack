@@ -264,6 +264,9 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 			if plan.request.FloatingAddress.IsValid() {
 				attributes = append(attributes, app.PolicyAttribute{Name: "floating_ip_address"})
 			}
+			if plan.request.RouterID != "" {
+				attributes = append(attributes, app.PolicyAttribute{Name: "router_id"})
+			}
 			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
 			return caller.authorizeCreate(w, "create_floatingip", attributes, target)
 		},
