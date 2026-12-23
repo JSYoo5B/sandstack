@@ -124,7 +124,9 @@ defaults to `back-end` when it is missing or `null`. Any other consumer
 value, including an empty string, returns `400` `Invalid qos specs: Valid
 consumer of QoS specs are: QoSConsumerValues(...)`, with the field
 representation Cinder prints. A spec value must be a string or `null`. It
-may have up to 255 characters, and its key must have 1 to 255. Otherwise
+may have up to 255 characters, and its key must have 1 to 255. An empty
+name returns `400` `An invalid 'name' value was provided. The 'name' can not
+be None.`, as Cinder's [name check][QoS name check] does. Otherwise
 the request returns `400`, for example with `Invalid input received:
 Value for key "<key>" is not a string or unicode`. A name in use returns
 `409` `QoS Specs <name> already exists.` The response is `200`:
@@ -579,3 +581,4 @@ without a reference OpenStack deployment.
 [Cinder unmanage policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/manageable_volumes.py#L52-L61
 
 [Cinder action peek]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L565-L579
+[QoS name check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L150-L163

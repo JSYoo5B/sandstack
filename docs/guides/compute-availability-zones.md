@@ -32,15 +32,20 @@ availability zones].
 
 `availabilityzones.ListDetail` sends `GET /os-availability-zone/detail`.
 Nova's default rule for `os_compute_api:os-availability-zone:detail`
-requires the admin role. SandStack does not implement the detailed
-listing, so every token, including an administrator token, gets `403`
-with:
+requires the admin role. Other tokens get `403` with:
 
 ```json
 {"forbidden":{"code":403,"message":"Policy doesn't allow os_compute_api:os-availability-zone:detail to be performed."}}
 ```
 
-See the [Nova availability zone policies].
+An administrator gets every zone, including `internal`. A zone with an
+enabled service is available and lists each host's enabled services with
+`available`, `active`, and `updated_at`. `internal` holds `nova-scheduler`
+and `nova-conductor`, and the compute host's zone holds `nova-compute`. A
+zone without an enabled service is unavailable and reports `"hosts": null`.
+See the [detailed view] and the [Nova availability zone policies].
+
+[detailed view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/availability_zone.py#L63-L113
 
 ## Boot in an availability zone
 

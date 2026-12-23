@@ -33,7 +33,7 @@ const (
 
 var (
 	qosSpecsCreateSchema = envelopeSchema("qos_specs", schemaOf(typeIs("object"), properties(
-		property("name", schemaOf(typeIs("string"), formatIs("name_skip_leading_trailing_spaces", trimmedName))),
+		property("name", schemaOf(typeIs("string"), formatIs("name_skip_leading_trailing_spaces", qosSpecsName))),
 	), required("name")))
 	qosSpecsUpdateSchema = envelopeSchema("qos_specs", typeCreateExtraSpecsSchema)
 	qosSpecsUnsetSchema  = envelopeSchema("keys", schemaOf(typeIs("array"),

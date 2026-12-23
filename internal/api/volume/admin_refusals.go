@@ -38,32 +38,45 @@ var (
 )
 
 func (h handler) registerAdminRefusalRoutes(router chi.Router) {
-	router.Get(clustersPath, h.withProject(fromVersion(3, 7, refusePolicy("clusters:get_all"))))
-	router.Get(clustersPath+"/detail", h.withProject(fromVersion(3, 7, refusePolicy("clusters:get_all"))))
-	router.Get(clustersPath+"/{clusterName}", h.withProject(fromVersion(3, 7, refusePolicy("clusters:get"))))
+	router.Get(clustersPath, h.withProject(fromVersion(3, 7, h.listClusters)))
+	router.Get(clustersPath+"/detail", h.withProject(fromVersion(3, 7, h.listClusters)))
+	router.Get(clustersPath+"/{clusterName}", h.withProject(fromVersion(3, 7, h.showCluster)))
 	router.Put(clustersPath+"/enable", h.withProject(refuseValidBody(7, enableClusterSchema, "clusters:update")))
 	router.Put(clustersPath+"/disable", h.withProject(refuseValidBody(7, disableClusterSchema, "clusters:update")))
 
-	listVolumes := fromVersion(3, 8, refusePolicy("volume_extension:list_manageable"))
+	listVolumes := fromVersion(3, 8, h.listManageable("volume_extension:list_manageable", "manageable-volumes"))
 	router.Get(manageableVolumesPath, h.withProject(listVolumes))
 	router.Get(manageableVolumesPath+"/detail", h.withProject(listVolumes))
 	router.Post(manageableVolumesPath, h.withProject(manageVolume))
-	listSnapshots := fromVersion(3, 8, refusePolicy("snapshot_extension:list_manageable"))
+	listSnapshots := fromVersion(3, 8,
+		h.listManageable("snapshot_extension:list_manageable", "manageable-snapshots"))
 	router.Get(manageableSnapshotsPath, h.withProject(listSnapshots))
 	router.Get(manageableSnapshotsPath+"/detail", h.withProject(listSnapshots))
 	router.Post(manageableSnapshotsPath, h.withProject(h.manageSnapshot))
 
 	router.Post(projectPath+"/workers/cleanup",
 		h.withProject(refuseValidBody(24, workerCleanupSchema, "workers:cleanup")))
+	h.registerMissingWorkerActions(router)
 	router.Put(servicesPath+"/set-log",
 		h.withProject(refuseValidBody(32, setLogSchema, "volume_extension:services:update")))
 	router.Put(servicesPath+"/get-log",
 		h.withProject(refuseValidBody(32, getLogSchema, "volume_extension:services:update")))
 }
 
-func refusePolicy(rule string) projectHandler {
-	return func(w http.ResponseWriter, _ *http.Request, _ string) {
-		writePolicyRefusal(w, rule)
+// Cinder maps the standard resource routes of workers to a controller that has
+// only cleanup, so they answer the API's own 404 rather than the router's.
+//
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/router.py#L314-L317
+func (h handler) registerMissingWorkerActions(router chi.Router) {
+	missing := h.withProject(func(w http.ResponseWriter, _ *http.Request, _ string) {
+		writeFault(w, http.StatusNotFound, "itemNotFound", resourceNotFoundMessage)
+	})
+	router.Get(projectPath+"/workers", missing)
+	router.Post(projectPath+"/workers", missing)
+	for _, path := range []string{projectPath + "/workers/cleanup", projectPath + "/workers/{workerID}"} {
+		router.Get(path, missing)
+		router.Put(path, missing)
+		router.Delete(path, missing)
 	}
 }
 

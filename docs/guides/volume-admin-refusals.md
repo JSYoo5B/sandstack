@@ -7,7 +7,8 @@ default policy is `rule:admin_api`, so a project member token can only reach
 the refusal. SandStack serves these routes for clients that need to see the
 same status codes and fault messages a member receives from Cinder. It
 stores no clusters, workers, or log levels, and it never manages backend
-storage objects. An admin token receives the same refusal on these routes.
+storage objects. An admin token receives the same refusal on these routes,
+except the [lists](#administrator-lists).
 Volume type management, quota set changes, admin actions, and
 `all_tenants` lists are served for admin tokens instead; see [Administer the Block Storage
 sandbox](volume-administration.md). See [Block Storage policy](volume-policy.md).
@@ -33,7 +34,7 @@ order shown. A refused request returns `403` `forbidden` with the message
 | `PUT /os-services/set-log`, `PUT /os-services/get-log` | 3.32 | version, schema, policy | `volume_extension:services:update` |
 
 The list and show routes check the policy before query parameters or the
-cluster name, so filters and unknown names still return `403`.
+cluster name, so a member's filters and unknown names still return `403`.
 
 The two manage routes validate the body before the version check. An
 invalid body returns `400` at any microversion, and a valid body below 3.8
@@ -41,6 +42,37 @@ returns `404`. The volume manage schema accepts `cluster` only from 3.16.
 Snapshot manage then looks up `volume_id` in the token's project. An
 unknown or foreign volume returns `404` with `Volume <id> could not be
 found.` before the policy refusal.
+
+## Administrator lists
+
+- `GET /clusters` and `/clusters/detail` return `{"clusters": []}`. An
+  unknown filter returns `400` `Invalid input received: Invalid filter keys:
+  <keys>`, and `is_up` or `disabled` must be a boolean. The replication
+  filters are accepted from 3.26.
+- `GET /clusters/{name}` returns `404` `Cluster {'binary': 'cinder-volume',
+  'name': '<name>'} could not be found.`
+- `GET /manageable_volumes`, `/manageable_snapshots`, and their `/detail`
+  forms need `host`, or `cluster` from 3.17. Without exactly one, they return
+  `400` `Invalid input received: One and only one of cluster and host must be
+  set.`, or `Host field is missing.` below 3.17. Invalid `limit`, `offset`,
+  and sort parameters return `400`; the sort keys are `reference` and `size`.
+  An unknown host returns `404` `Service cinder-volume could not be found on
+  host <host>.`, a cluster `404` `Service cinder-volume could not be found.`,
+  and a disabled service `400`. Otherwise the list is empty, because the
+  backend holds nothing that Block Storage does not manage.
+
+For `/workers`, only `POST /workers/cleanup` does anything. `GET` and `POST
+/workers` and `GET`, `PUT`, and `DELETE /workers/{id}`, including
+`/workers/cleanup`, return `404` `itemNotFound` with `The resource could not
+be found.`
+
+See the [cluster list], [manageable list], [service lookup], and [worker
+routes].
+
+[cluster list]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/clusters.py#L35-L108
+[manageable list]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/resource_common_manage.py#L44-L76
+[service lookup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2044
+[worker routes]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/router.py#L314-L317
 
 ## Request bodies
 

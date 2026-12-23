@@ -256,10 +256,8 @@ See the [Nova server view].
   project's limits and usage. See [Limits](compute-limits.md).
 - Quota set changes and deletions, and quota class reads and changes.
   See [Compute quotas](compute-quotas.md).
-- `GET /os-availability-zone/detail` is not implemented. SandStack
-  returns the `os_compute_api:os-availability-zone:detail` refusal to
-  every token, including administrators. See [Availability
-  zones](compute-availability-zones.md#list-zones-with-hosts).
+- `GET /os-availability-zone/detail` lists zones with their hosts. See
+  [Availability zones](compute-availability-zones.md#list-zones-with-hosts).
 - Flavor create, description update, delete, access lists and changes,
   and extra spec writes by an administrator. See [Flavor
   management](compute-flavors.md).

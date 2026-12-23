@@ -191,6 +191,25 @@ func trimmedName(node schemaNode) (bool, *schemaFault) {
 	return node.value.text != "" && length > 0 && length <= maxVolumeTextLength, nil
 }
 
+// qosSpecsName answers an invalid name as Cinder's format check does. Its
+// exception replaces the schema message.
+//
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L150-L163
+func qosSpecsName(node schemaNode) (bool, *schemaFault) {
+	valid, _ := trimmedName(node)
+	if valid {
+		return true, nil
+	}
+	reason := "be greater than 255 characters"
+	switch {
+	case node.value.text == "":
+		reason = "be None"
+	case pythontext.TrimSpace(node.value.text) == "":
+		reason = "be empty"
+	}
+	return false, directFault("An invalid 'name' value was provided. The 'name' can not " + reason + ".")
+}
+
 func checkRequestSchema(w http.ResponseWriter, data []byte, schema jsonSchema) bool {
 	value, ok := decodeJSONValue(data)
 	if !ok {
