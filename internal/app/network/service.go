@@ -348,6 +348,7 @@ type NetworkUpdate struct {
 	Provider            ProviderRequest
 	MTU                 *int
 	QoS                 *QoSAttachment
+	Shared              *bool
 }
 
 func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifMatch ...*RevisionMatch) (domain.Network, error) {
@@ -359,6 +360,11 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 		return domain.Network{}, err
 	}
 	original := snapshot(network)
+	if changes.Shared != nil && !*changes.Shared {
+		if err := s.checkUnshareNetworkLocked(network); err != nil {
+			return domain.Network{}, err
+		}
+	}
 	segments, err := s.updateProviderSegmentsLocked(network, changes.Provider)
 	if err != nil {
 		return domain.Network{}, err
@@ -407,7 +413,15 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 		network.PortSecurityDisabled = !*changes.PortSecurityEnabled
 	}
 	network.QoSPolicyID = changes.QoS.apply(network.QoSPolicyID)
-	s.reviseIfChanged(original, network, &network.StandardAttributes)
+	sharingChanged, err := s.setNetworkSharedLocked(network, changes.Shared)
+	if err != nil {
+		return domain.Network{}, err
+	}
+	if sharingChanged {
+		s.revise(&network.StandardAttributes)
+	} else {
+		s.reviseIfChanged(original, network, &network.StandardAttributes)
+	}
 	s.networks[networkID] = network
 	return snapshot(network), nil
 }

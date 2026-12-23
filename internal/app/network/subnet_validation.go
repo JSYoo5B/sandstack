@@ -7,6 +7,24 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
+const (
+	maxSubnetNameservers = 5
+	maxSubnetHostRoutes  = 20
+)
+
+// SubnetLimitError reports more DNS nameservers or host routes than one subnet holds.
+type SubnetLimitError struct {
+	Type     string
+	SubnetID string
+	Subject  string
+	Limit    int
+}
+
+func (e *SubnetLimitError) Error() string {
+	return fmt.Sprintf("Unable to complete operation for %s. The number of %s exceeds the limit %d.",
+		e.SubnetID, e.Subject, e.Limit)
+}
+
 // SubnetInputError is a subnet specification that the plugin rejects as invalid input.
 type SubnetInputError struct {
 	Message string
@@ -36,8 +54,13 @@ func validateSubnetCreate(version int, prefix netip.Prefix, options SubnetCreate
 		if err := checkSubnetAddressVersion(version, *options.Gateway, "gateway_ip"); err != nil {
 			return err
 		}
+		if prefix.IsValid() {
+			if _, err := subnetGateway(prefix, options.Gateway); err != nil {
+				return err
+			}
+		}
 	}
-	if err := checkSubnetAddresses(version, options.DNSNameservers, options.HostRoutes); err != nil {
+	if err := checkSubnetAddresses("new subnet", version, options.DNSNameservers, options.HostRoutes); err != nil {
 		return err
 	}
 	if version == 4 {
@@ -69,19 +92,21 @@ func validateIPv6Modes(prefix netip.Prefix, options SubnetCreate) error {
 	return nil
 }
 
-func validateSubnetUpdate(subnet domain.Subnet, changes SubnetUpdate) error {
-	version := prefixIPVersion(subnet.CIDR)
+func validateSubnetUpdatePrefix(subnet domain.Subnet, changes SubnetUpdate) error {
 	if changes.EnableDHCP != nil && *changes.EnableDHCP && !subnet.EnableDHCP {
 		if err := checkSubnetDHCPPrefix(subnet.CIDR); err != nil {
 			return err
 		}
 	}
 	if changes.Gateway != nil && changes.Gateway.IsValid() {
-		if err := checkSubnetAddressVersion(version, *changes.Gateway, "gateway_ip"); err != nil {
-			return err
-		}
+		return checkSubnetAddressVersion(prefixIPVersion(subnet.CIDR), *changes.Gateway, "gateway_ip")
 	}
-	if err := checkSubnetAddresses(version, changes.DNSNameservers, changes.HostRoutes); err != nil {
+	return nil
+}
+
+func validateSubnetUpdateAttributes(subnet domain.Subnet, changes SubnetUpdate) error {
+	version := prefixIPVersion(subnet.CIDR)
+	if err := checkSubnetAddresses(subnet.ID, version, changes.DNSNameservers, changes.HostRoutes); err != nil {
 		return err
 	}
 	if changes.EnableDHCP != nil && !*changes.EnableDHCP &&
@@ -105,10 +130,22 @@ func checkSubnetDHCPPrefix(prefix netip.Prefix) error {
 	return nil
 }
 
-func checkSubnetAddresses(version int, nameservers []netip.Addr, routes []domain.SubnetHostRoute) error {
+func checkSubnetAddresses(
+	subnetID string, version int, nameservers []netip.Addr, routes []domain.SubnetHostRoute,
+) error {
+	if len(nameservers) > maxSubnetNameservers {
+		return &SubnetLimitError{
+			Type: "DNSNameServersExhausted", SubnetID: subnetID, Subject: "DNS nameservers", Limit: maxSubnetNameservers,
+		}
+	}
 	for _, address := range nameservers {
 		if err := checkSubnetAddressVersion(version, address, "dns_nameserver"); err != nil {
 			return err
+		}
+	}
+	if len(routes) > maxSubnetHostRoutes {
+		return &SubnetLimitError{
+			Type: "HostRoutesExhausted", SubnetID: subnetID, Subject: "host routes", Limit: maxSubnetHostRoutes,
 		}
 	}
 	for _, route := range routes {

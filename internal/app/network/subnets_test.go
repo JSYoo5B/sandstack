@@ -122,14 +122,11 @@ func TestSubnetOwnershipAndNetworkScopedOverlap(t *testing.T) {
 		})
 		assert.ErrorIs(t, err, app.ErrSubnetOverlap)
 	}
-	for _, invalid := range []string{"0.0.0.0/0", "::/0"} {
-		_, err = service.CreateSubnet(seed.ProjectID, seed.ID, app.SubnetCreate{
-			Name:       "invalid",
-			CIDR:       netip.MustParsePrefix(invalid),
-			EnableDHCP: true,
-		})
-		assert.ErrorIs(t, err, app.ErrSubnetCIDR)
-	}
+	_, err = service.CreateSubnet(seed.ProjectID, seed.ID, app.SubnetCreate{
+		Name: "invalid",
+		CIDR: netip.MustParsePrefix("0.0.0.0/0"),
+	})
+	assert.ErrorIs(t, err, app.ErrSubnetCIDR)
 	for _, incompatible := range []string{"10.0.0.0/31", "10.0.0.1/32"} {
 		_, err = service.CreateSubnet(seed.ProjectID, seed.ID, app.SubnetCreate{
 			Name:       "incompatible DHCP",

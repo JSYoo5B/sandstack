@@ -554,6 +554,22 @@ Becoming external adds an `access_as_external` RBAC policy for `*`, and
 becoming internal removes the network's `access_as_external` policies. See
 [external access](network-rbac.md#grant-external-access).
 
+## Subnet and sharing errors
+
+A subnet create is refused in Neutron's order: the version and DHCP rules of
+the CIDR, the gateway, the DNS nameserver and host route limits, the IPv6 modes,
+the network, the
+[allocation pools](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py),
+and last a `/0` prefix or an overlap with another subnet on the network. Pool
+errors name the pools and the CIDR as Neutron prints them. Changing a gateway
+that a router interface holds answers `GatewayIpInUse` with that port's ID.
+
+An administrator may change `shared` on an existing network. Sharing adds the
+wildcard `access_as_shared` RBAC policy and unsharing removes it.
+[Unsharing is refused](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L362-L390)
+with `InvalidSharedSetting` while a subnet, or a port that is not owned by a
+network service, belongs to a project without its own access to the network.
+
 ## Update network metadata
 
 Send `PUT /network/v2.0/networks/{network_id}` with a `network` object

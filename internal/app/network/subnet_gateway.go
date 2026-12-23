@@ -12,6 +12,17 @@ var ErrSubnetGateway = errors.New("the gateway must be an address other than the
 var ErrSubnetGatewayOverflow = errors.New("default gateway exceeds the address range")
 var ErrSubnetGatewayAttached = errors.New("the existing gateway IP is assigned to a router interface")
 
+type SubnetGatewayAttachedError struct {
+	Gateway netip.Addr
+	PortID  string
+}
+
+func (e *SubnetGatewayAttachedError) Error() string {
+	return "Current gateway ip " + e.Gateway.String() + " already in use by port " + e.PortID + ". Unable to update."
+}
+
+func (e *SubnetGatewayAttachedError) Unwrap() error { return ErrSubnetGatewayAttached }
+
 type SubnetGatewayError struct {
 	Gateway netip.Addr
 	CIDR    netip.Prefix
@@ -68,7 +79,7 @@ func (s *Service) validateSubnetGatewayChange(subnet domain.Subnet, requested *n
 			if port.RouterID != "" && slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
 				return fixedIP.SubnetID == subnet.ID && fixedIP.Address == subnet.Gateway
 			}) {
-				return netip.Addr{}, ErrSubnetGatewayAttached
+				return netip.Addr{}, &SubnetGatewayAttachedError{Gateway: subnet.Gateway, PortID: port.ID}
 			}
 		}
 	}

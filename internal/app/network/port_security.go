@@ -9,8 +9,8 @@ import (
 )
 
 var (
-	ErrPortHasSecurityGroup            = errors.New("port has security groups and port security cannot be disabled")
-	ErrAddressPairRequiresPortSecurity = errors.New("port security must be enabled to have allowed address pairs")
+	ErrPortHasSecurityGroup            = errors.New("Port has security group associated. Cannot disable port security or IP address until security group is removed.")
+	ErrAddressPairRequiresPortSecurity = errors.New("Port Security must be enabled in order to have allowed address pairs on a port.")
 	ErrDuplicateAddressPair            = errors.New("request contains a duplicate address pair")
 )
 

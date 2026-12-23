@@ -8,10 +8,7 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-const maxSubnetHostRoutes = 20
-
 var errInvalidHostRoutes = errors.New("expected unique host routes with a network CIDR and a next-hop IP address")
-var errHostRouteLimit = errors.New("the number of subnet host routes exceeds the limit 20")
 
 func parseSubnetHostRoutes(data json.RawMessage) ([]domain.SubnetHostRoute, error) {
 	var entries []json.RawMessage
@@ -41,9 +38,6 @@ func parseSubnetHostRoutes(data json.RawMessage) ([]domain.SubnetHostRoute, erro
 		}
 		seen[route] = struct{}{}
 		routes = append(routes, route)
-	}
-	if len(routes) > maxSubnetHostRoutes {
-		return nil, errHostRouteLimit
 	}
 	return routes, nil
 }

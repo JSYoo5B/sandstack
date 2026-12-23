@@ -58,14 +58,17 @@ func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 			}
 			changes.Description = description
 			continue
-		case "admin_state_up", "port_security_enabled":
+		case "admin_state_up", "port_security_enabled", "shared":
 			enabled, err := parseBooleanAttribute(value)
 			if err != nil {
 				return app.NetworkUpdate{}, err
 			}
-			if field == "admin_state_up" {
+			switch field {
+			case "admin_state_up":
 				changes.AdminStateUp = enabled
-			} else {
+			case "shared":
+				changes.Shared = enabled
+			default:
 				changes.PortSecurityEnabled = enabled
 			}
 			continue

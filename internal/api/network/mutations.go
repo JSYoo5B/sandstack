@@ -178,6 +178,9 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if changes.PortSecurityEnabled != nil {
 		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
 	}
+	if changes.Shared != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: "shared"})
+	}
 	if !caller.authorizeChange(w, "update_network", "get_network", attributes, target) {
 		return
 	}
@@ -191,6 +194,11 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	}
 	if errors.Is(err, app.ErrNetworkForbidden) {
 		writePolicyRefusal(w, &app.PolicyError{Rule: "rule:update_network"})
+		return
+	}
+	var sharing *app.NetworkSharingInUseError
+	if errors.As(err, &sharing) {
+		writeError(w, http.StatusConflict, "InvalidSharedSetting", sharing.Error())
 		return
 	}
 	if writeProviderSegmentError(w, err) || writeExternalNetworkError(w, err) || writeMTUError(w, err) ||

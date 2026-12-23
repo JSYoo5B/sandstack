@@ -11,7 +11,7 @@ import (
 var (
 	ErrSubnetNotFound         = errors.New("subnet not found")
 	ErrSubnetDHCPIncompatible = errors.New("subnet has a prefix length that is incompatible with DHCP service enabled")
-	ErrSubnetCIDR             = errors.New("subnet requires an IP prefix of at least /1")
+	ErrSubnetCIDR             = errors.New("Invalid input for operation: 0 is not allowed as CIDR prefix length.")
 	ErrSubnetOverlap          = errors.New("subnet CIDR overlaps another subnet on the network")
 	ErrSubnetInUse            = errors.New("subnet has allocated port addresses")
 )
@@ -83,9 +83,6 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	prefix := options.CIDR
 	version := options.IPVersion
 	if prefix.IsValid() {
-		if prefix.Bits() < 1 {
-			return domain.Subnet{}, ErrSubnetCIDR
-		}
 		prefix = prefix.Masked()
 		if version == 0 {
 			version = prefixIPVersion(prefix)
@@ -106,21 +103,23 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 			return domain.Subnet{}, err
 		}
 	}
-	for _, subnetID := range network.SubnetIDs {
-		if s.subnets[subnetID].CIDR.Overlaps(prefix) {
-			return domain.Subnet{}, &SubnetOverlapError{CIDR: prefix, NetworkID: networkID}
-		}
-	}
-	if err := s.checkNetworkSubnetPoolsLocked(network, prefixIPVersion(prefix), poolID); err != nil {
-		return domain.Subnet{}, err
-	}
-
 	gateway, err := subnetGateway(prefix, options.Gateway)
 	if err != nil {
 		return domain.Subnet{}, err
 	}
 	pools, err := subnetAllocationPools(prefix, gateway, options.AllocationPools)
 	if err != nil {
+		return domain.Subnet{}, err
+	}
+	if prefix.Bits() < 1 {
+		return domain.Subnet{}, ErrSubnetCIDR
+	}
+	for _, subnetID := range network.SubnetIDs {
+		if s.subnets[subnetID].CIDR.Overlaps(prefix) {
+			return domain.Subnet{}, &SubnetOverlapError{CIDR: prefix, NetworkID: networkID}
+		}
+	}
+	if err := s.checkNetworkSubnetPoolsLocked(network, prefixIPVersion(prefix), poolID); err != nil {
 		return domain.Subnet{}, err
 	}
 	if err := s.checkNewSubnetSegmentLocked(network, options.SegmentID, options.ServiceTypes); err != nil {
@@ -232,7 +231,7 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate,
 	if err != nil {
 		return domain.Subnet{}, err
 	}
-	if err := validateSubnetUpdate(subnet, changes); err != nil {
+	if err := validateSubnetUpdatePrefix(subnet, changes); err != nil {
 		return domain.Subnet{}, err
 	}
 	original := subnet
@@ -244,6 +243,9 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate,
 		}
 		subnet.Gateway = gateway
 	}
+	if err := validateSubnetUpdateAttributes(original, changes); err != nil {
+		return domain.Subnet{}, err
+	}
 	if changes.AllocationPools != nil {
 		pools, err := validateAllocationPools(subnet.CIDR, changes.AllocationPools)
 		if err != nil {
@@ -252,7 +254,11 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate,
 		subnet.AllocationPools = pools
 	}
 	if subnet.Gateway != originalGateway || changes.AllocationPools != nil {
-		if err := validateGatewayOutsidePools(subnet.Gateway, subnet.AllocationPools); err != nil {
+		pools := subnet.AllocationPools
+		if changes.AllocationPools != nil {
+			pools = changes.AllocationPools
+		}
+		if err := validateGatewayOutsidePools(subnet.Gateway, pools); err != nil {
 			return domain.Subnet{}, err
 		}
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	ErrPortSecurityRequired         = errors.New("port security is required to assign security groups")
+	ErrPortSecurityRequired         = errors.New("Port security must be enabled and port must have an IP address in order to use security groups.")
 	ErrPortFixedIPUpdateWithoutKeys = errors.New("a fixed_ips update entry has neither subnet_id nor ip_address")
 )
 

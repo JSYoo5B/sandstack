@@ -14,7 +14,6 @@ import (
 var errInvalidSubnetRequest = errors.New("expected one subnet object with valid fields")
 var errInvalidSubnetName = errors.New("subnet name must be printable and contain at most 255 characters")
 var errInvalidNameservers = errors.New("expected a list of unique DNS nameserver IP addresses")
-var errNameserverLimit = errors.New("the number of DNS nameservers exceeds the limit 5")
 
 type createSubnetParams struct {
 	networkID       string
@@ -280,9 +279,6 @@ func parseDNSNameservers(value json.RawMessage) ([]netip.Addr, error) {
 		}
 		seen[ip] = struct{}{}
 		addresses = append(addresses, ip)
-	}
-	if len(addresses) > 5 {
-		return nil, errNameserverLimit
 	}
 	return addresses, nil
 }

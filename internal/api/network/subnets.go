@@ -337,10 +337,6 @@ func writeSubnetRequestError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
 	case errors.Is(err, app.ErrSubnetGateway):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
-	case errors.Is(err, errNameserverLimit):
-		writeError(w, http.StatusBadRequest, "DNSNameServersExhausted", err.Error())
-	case errors.Is(err, errHostRouteLimit):
-		writeError(w, http.StatusBadRequest, "HostRoutesExhausted", err.Error())
 	default:
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 	}
@@ -388,6 +384,9 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	var gateway *app.SubnetGatewayError
 	var gatewayIPAM *app.SubnetGatewayIPAMError
 	var input *app.SubnetInputError
+	var limit *app.SubnetLimitError
+	var pool *app.AllocationPoolError
+	var attached *app.SubnetGatewayAttachedError
 	if writeSubnetAllocationError(w, err) {
 		return
 	}
@@ -397,6 +396,12 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	switch {
 	case errors.As(err, &input):
 		writeError(w, http.StatusBadRequest, "InvalidInput", input.Error())
+	case errors.As(err, &limit):
+		writeError(w, http.StatusBadRequest, limit.Type, limit.Error())
+	case errors.As(err, &pool):
+		writeAllocationPoolError(w, pool)
+	case errors.As(err, &attached):
+		writeError(w, http.StatusConflict, "GatewayIpInUse", attached.Error())
 	case errors.Is(err, app.ErrSubnetNotFound):
 		writeError(w, http.StatusNotFound, "SubnetNotFound", fmt.Sprintf("Subnet %s could not be found.", subnetID))
 	case errors.Is(err, app.ErrSubnetForbidden):
@@ -422,16 +427,6 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 			"Request Failed: internal server error while processing your request.")
 	case errors.Is(err, app.ErrSubnetCIDR), errors.Is(err, app.ErrSubnetGateway):
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
-	case errors.Is(err, app.ErrSubnetAllocationPool):
-		writeError(w, http.StatusBadRequest, "InvalidAllocationPool", err.Error())
-	case errors.Is(err, app.ErrSubnetAllocationPoolBounds):
-		writeError(w, http.StatusBadRequest, "OutOfBoundsAllocationPool", err.Error())
-	case errors.Is(err, app.ErrSubnetAllocationPoolOverlap):
-		writeError(w, http.StatusConflict, "OverlappingAllocationPools", err.Error())
-	case errors.Is(err, app.ErrSubnetGatewayAttached):
-		writeError(w, http.StatusConflict, "GatewayIpInUse", err.Error())
-	case errors.Is(err, app.ErrSubnetAllocationPoolGateway):
-		writeError(w, http.StatusConflict, "GatewayConflictWithAllocationPools", err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to process the subnet request.")
 	}
@@ -471,4 +466,17 @@ func writeSubnetAllocationError(w http.ResponseWriter, err error) bool {
 		return false
 	}
 	return true
+}
+
+func writeAllocationPoolError(w http.ResponseWriter, err *app.AllocationPoolError) {
+	switch err.Kind {
+	case app.ErrSubnetAllocationPoolBounds:
+		writeError(w, http.StatusBadRequest, "OutOfBoundsAllocationPool", err.Error())
+	case app.ErrSubnetAllocationPoolOverlap:
+		writeError(w, http.StatusConflict, "OverlappingAllocationPools", err.Error())
+	case app.ErrSubnetAllocationPoolGateway:
+		writeError(w, http.StatusConflict, "GatewayConflictWithAllocationPools", err.Error())
+	default:
+		writeError(w, http.StatusBadRequest, "InvalidAllocationPool", err.Error())
+	}
 }
