@@ -378,6 +378,13 @@ backup, imageRef, snapshot, source volume`. See the [Cinder exclusive
 sources](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/flows/api/create_volume.py#L448-L451). See the [Cinder request schemas]
 and [Cinder validators].
 
+Volume and snapshot creation store a name or description after trimming it.
+An empty or whitespace string is kept as `""`, while `null` or an omitted
+field stays `null`. `display_name` and `display_description` apply only when
+the field they alias is absent. See the [Cinder create name handling].
+
+[Cinder create name handling]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volumes.py#L378-L388
+
 The create and update responses omit `os-vol-tenant-attr:tenant_id`.
 Volume detail and the detailed list add it for project readers, because
 Cinder's tenant attribute extension extends only those views. `replication_status` is

@@ -90,6 +90,9 @@ type owner struct {
 	userID    string
 	requestID string
 	groupID   string
+
+	emptyName        bool
+	emptyDescription bool
 }
 
 type volumeSource struct {
@@ -121,8 +124,8 @@ func (s *Service) createVolume(
 	}
 	volume := domain.Volume{
 		ID:                   id,
-		Name:                 domain.NullableText{Value: name, Valid: name != ""},
-		Description:          domain.NullableText{Value: description, Valid: description != ""},
+		Name:                 domain.NullableText{Value: name, Valid: name != "" || creator.emptyName},
+		Description:          domain.NullableText{Value: description, Valid: description != "" || creator.emptyDescription},
 		ProjectID:            creator.projectID,
 		UserID:               creator.userID,
 		SnapshotID:           source.snapshotID,
@@ -157,14 +160,18 @@ type CreateRequest struct {
 	SourceVolumeID string
 	Name           string
 	Description    string
-	Size           int
-	Metadata       map[string]string
-	BackupID       string
-	RequestID      string
-	GroupID        *string
-	Admin          bool
-	ImageSnapshots bool
-	Authorize      func(fromImage bool) error
+	// EmptyName and EmptyDescription keep an empty string the request gave
+	// apart from an omitted field.
+	EmptyName        bool
+	EmptyDescription bool
+	Size             int
+	Metadata         map[string]string
+	BackupID         string
+	RequestID        string
+	GroupID          *string
+	Admin            bool
+	ImageSnapshots   bool
+	Authorize        func(fromImage bool) error
 }
 
 var ErrVolumeSizeRequired = errors.New("volume size is required")
@@ -177,7 +184,10 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	if err != nil {
 		return domain.Volume{}, err
 	}
-	creator := owner{projectID: projectID, userID: userID, requestID: request.RequestID}
+	creator := owner{
+		projectID: projectID, userID: userID, requestID: request.RequestID,
+		emptyName: request.EmptyName, emptyDescription: request.EmptyDescription,
+	}
 	if request.GroupID != nil {
 		if err := s.checkGroupedVolume(projectID, typeID, request); err != nil {
 			return domain.Volume{}, err

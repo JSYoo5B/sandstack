@@ -129,11 +129,13 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 	}
 
 	snapshot, err := h.service.CreateSnapshot(projectID, params.volumeID, app.SnapshotCreateOptions{
-		UserID:      userID,
-		Name:        params.name,
-		Description: params.description,
-		Force:       params.force || inUseAllowed,
-		Metadata:    params.metadata,
+		UserID:           userID,
+		Name:             params.name,
+		Description:      params.description,
+		EmptyName:        params.named && params.name == "",
+		EmptyDescription: params.described && params.description == "",
+		Force:            params.force || inUseAllowed,
+		Metadata:         params.metadata,
 	})
 	switch {
 	case errors.Is(err, app.ErrBackendFrozen):

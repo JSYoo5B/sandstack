@@ -64,20 +64,22 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	volume, err := h.service.CreateVolume(projectID, userID, app.CreateRequest{
-		VolumeType:     params.volumeType,
-		ImageID:        params.imageID,
-		SnapshotID:     params.snapshotID,
-		SourceVolumeID: params.sourceVolumeID,
-		BackupID:       params.backupID,
-		RequestID:      w.Header().Get("X-Openstack-Request-Id"),
-		Name:           params.name,
-		Description:    params.description,
-		Size:           params.size,
-		Metadata:       params.metadata,
-		GroupID:        params.groupID,
-		Admin:          h.isAdmin(r),
-		ImageSnapshots: volumeVersion(r).AtLeast(3, 46),
-		Authorize:      h.volumeCreateAuthorizer(r, projectID, params),
+		VolumeType:       params.volumeType,
+		ImageID:          params.imageID,
+		SnapshotID:       params.snapshotID,
+		SourceVolumeID:   params.sourceVolumeID,
+		BackupID:         params.backupID,
+		RequestID:        w.Header().Get("X-Openstack-Request-Id"),
+		Name:             params.name,
+		Description:      params.description,
+		EmptyName:        params.named && params.name == "",
+		EmptyDescription: params.described && params.description == "",
+		Size:             params.size,
+		Metadata:         params.metadata,
+		GroupID:          params.groupID,
+		Admin:            h.isAdmin(r),
+		ImageSnapshots:   volumeVersion(r).AtLeast(3, 46),
+		Authorize:        h.volumeCreateAuthorizer(r, projectID, params),
 	})
 	var refusal app.PolicyError
 	var imageSnapshot app.ImageSnapshotNotFoundError

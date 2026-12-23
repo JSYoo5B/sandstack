@@ -21,6 +21,9 @@ type SnapshotCreateOptions struct {
 	Description string
 	Force       bool
 	Metadata    map[string]string
+
+	EmptyName        bool
+	EmptyDescription bool
 }
 
 // SnapshotSourceStateError reports a source volume whose state does not
@@ -64,16 +67,18 @@ func (s *Service) CreateSnapshot(
 		return domain.Snapshot{}, err
 	}
 	snapshot := domain.Snapshot{
-		ID:          id,
-		ProjectID:   projectID,
-		UserID:      options.UserID,
-		VolumeID:    volumeID,
-		Name:        domain.NullableText{Value: options.Name, Valid: options.Name != ""},
-		Description: domain.NullableText{Value: options.Description, Valid: options.Description != ""},
-		Size:        volume.Size,
-		CreatedAt:   s.now().UTC(),
-		State:       domain.StateCreating,
-		Metadata:    copyMetadata(options.Metadata),
+		ID:        id,
+		ProjectID: projectID,
+		UserID:    options.UserID,
+		VolumeID:  volumeID,
+		Name:      domain.NullableText{Value: options.Name, Valid: options.Name != "" || options.EmptyName},
+		Description: domain.NullableText{
+			Value: options.Description, Valid: options.Description != "" || options.EmptyDescription,
+		},
+		Size:      volume.Size,
+		CreatedAt: s.now().UTC(),
+		State:     domain.StateCreating,
+		Metadata:  copyMetadata(options.Metadata),
 	}
 	schedulable := volume.Unscheduled ||
 		s.volumeBackendActive() && hasCapacity(s.poolCapabilitiesLocked(), volume.Size)

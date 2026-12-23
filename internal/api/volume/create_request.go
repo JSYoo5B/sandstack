@@ -28,6 +28,8 @@ var (
 type createVolumeParams struct {
 	name           string
 	description    string
+	named          bool
+	described      bool
 	snapshotID     string
 	imageID        string
 	sourceVolumeID string
@@ -119,6 +121,8 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 	if fields["description"] == nil && displayDescription != nil {
 		params.description = *displayDescription
 	}
+	params.named = givesText(fields, "name", "display_name")
+	params.described = givesText(fields, "description", "display_description")
 	complete := func(params createVolumeParams) (createVolumeParams, error) {
 		if fields["image_id"] != nil {
 			imageRef = imageID
@@ -190,4 +194,14 @@ func readLastValueObject(data []byte) (map[string]json.RawMessage, error) {
 		return nil, errInvalidVolumeObject
 	}
 	return fields, nil
+}
+
+// givesText reports whether the request's effective field holds a string. The
+// alias applies only when the field itself is absent.
+func givesText(fields map[string]json.RawMessage, key, alias string) bool {
+	value, present := fields[key]
+	if !present {
+		value, present = fields[alias]
+	}
+	return present && !bytes.Equal(value, []byte("null"))
 }

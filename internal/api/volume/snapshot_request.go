@@ -14,6 +14,8 @@ type createSnapshotParams struct {
 	volumeID    string
 	name        string
 	description string
+	named       bool
+	described   bool
 	force       bool
 	forceSet    bool
 	metadata    map[string]string
@@ -72,6 +74,8 @@ func parseCreateSnapshot(data []byte) (createSnapshotParams, error) {
 	if fields["name"] == nil {
 		params.name = displayName
 	}
+	params.named = givesText(fields, "name", "display_name")
+	params.described = givesText(fields, "description", "description")
 	params.name = strings.TrimSpace(params.name)
 	params.description = strings.TrimSpace(params.description)
 	return params, nil
