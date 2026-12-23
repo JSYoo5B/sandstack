@@ -164,7 +164,11 @@ snapshot and its snapshots are `available` at once. Detail views add
 `project_id` for administrators from 3.58.
 
 Create checks the schema, the group, the reserved type, the policy, and
-then the following:
+then the following. Each member volume must also pass
+`volume:create_snapshot` for its own project before its state is checked.
+A volume transferred to another project stays in its group, so a caller
+without access to that project gets `403` and no group snapshot or
+snapshot is recorded. Delete checks no per-snapshot policy.
 
 | Condition | Status | Message |
 | --- | --- | --- |

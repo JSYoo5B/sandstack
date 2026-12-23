@@ -23,6 +23,7 @@ type NewGroupSnapshot struct {
 	GroupID     string
 	Name        domain.NullableText
 	Description domain.NullableText
+	Authorize   func(volumeProjectID string) error
 }
 
 // CreateGroupSnapshot snapshots every volume of a group, in use or not. The
@@ -43,6 +44,11 @@ func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSna
 		return domain.GroupSnapshot{}, GroupRefusalError{Message: emptyGroupSnapshotMessage}
 	}
 	for _, volume := range volumes {
+		if request.Authorize != nil {
+			if err := request.Authorize(volume.ProjectID); err != nil {
+				return domain.GroupSnapshot{}, err
+			}
+		}
 		if err := checkGroupSnapshotSource(volume); err != nil {
 			return domain.GroupSnapshot{}, err
 		}
