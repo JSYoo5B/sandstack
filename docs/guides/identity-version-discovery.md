@@ -56,10 +56,10 @@ JSON Home wins only with a higher quality or a more specific match, for
 example `application/json-home, application/json;q=0.5`.
 
 The document lists the relations in Keystone's [expected JSON Home
-resources][json-home] that SandStack serves. It omits relations for routes
-that SandStack does not serve: the SAML2 and WebSSO authentication routes
-and the federated `identity_providers/{idp_id}/protocols/{protocol_id}/auth`
-route. Resource
+resources][json-home] that SandStack serves. It omits relations for the
+SAML2 and WebSSO authentication routes, which only refuse requests, and for
+the federated `identity_providers/{idp_id}/protocols/{protocol_id}/auth`
+route, which SandStack does not serve. Resource
 order is not part of the contract.
 
 ## Verification

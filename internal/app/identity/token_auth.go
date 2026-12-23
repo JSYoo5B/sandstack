@@ -78,13 +78,6 @@ func (s *Service) AuthenticateApplicationCredential(auth domain.ApplicationCrede
 	})
 }
 
-// authenticateApplicationCredentialLocked requires the service mutex.
-func (s *Service) authenticateApplicationCredentialLocked(auth domain.ApplicationCredentialAuth) (domain.Token, error) {
-	return s.authenticateMethodsLocked(AuthenticationRequest{
-		Methods: []string{"application_credential"}, ApplicationCredential: &auth,
-	})
-}
-
 func (s *Service) lookupAuthenticationCredential(auth domain.ApplicationCredentialAuth) (
 	domain.ApplicationCredential, domain.UserRecord, error,
 ) {

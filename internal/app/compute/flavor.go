@@ -1,13 +1,11 @@
 package compute
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
 	"regexp"
 	"slices"
-	"strings"
 	"sync"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -333,12 +331,6 @@ func (c *flavorCatalog) visible(access FlavorAccess, flavorID string) (*flavorRe
 		return nil, flavorNotFound(flavorID)
 	}
 	return record, nil
-}
-
-func (c *flavorCatalog) sorted() []*flavorRecord {
-	return slices.SortedFunc(slices.Values(c.records), func(a, b *flavorRecord) int {
-		return cmp.Or(strings.Compare(a.flavor.ID, b.flavor.ID), cmp.Compare(a.internalID, b.internalID))
-	})
 }
 
 func cloneFlavor(flavor domain.Flavor) domain.Flavor {

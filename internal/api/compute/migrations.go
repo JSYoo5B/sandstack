@@ -214,7 +214,7 @@ func (h handler) migrationListLinks(r *http.Request, pathProject, marker string)
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L120-L148
 func (h handler) listServerMigrations(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	scope, ok := h.serverMigrationScope(w, r, scope, "os_compute_api:servers:migrations:index")
+	_, ok := h.serverMigrationScope(w, r, scope, "os_compute_api:servers:migrations:index")
 	if !ok {
 		return
 	}
@@ -225,7 +225,7 @@ func (h handler) listServerMigrations(w http.ResponseWriter, r *http.Request, sc
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L150-L191
 func (h handler) showServerMigration(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	scope, ok := h.serverMigrationScope(w, r, scope, "os_compute_api:servers:migrations:show")
+	_, ok := h.serverMigrationScope(w, r, scope, "os_compute_api:servers:migrations:show")
 	if !ok {
 		return
 	}

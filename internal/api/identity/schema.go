@@ -25,8 +25,6 @@ const (
 		"otherwise incorrect. The client is assumed to be in error."
 )
 
-var errEmptyBody = errors.New("request body is empty")
-
 type object struct {
 	keys   []string
 	values map[string]any

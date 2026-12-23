@@ -84,34 +84,29 @@ microversion history] and applies to the routes SandStack implements.
 | 2.103 | `/os-volumes_boot` returns `404` | [Volume boot path](compute-volume-proxy.md#volume-boot-path) |
 | 2.104 | `pinned_availability_zone` in `PUT /servers/{id}` | [Pin a server to its zone](#pin-a-server-to-its-zone) |
 
-Microversions 2.4, 2.12, and 2.14 change fixed IPs,
-virtual interfaces, and evacuation, which
-SandStack does not serve. 2.6 and 2.8 add and extend
+Microversions 2.4 and 2.12 change `os-fixed-ips` and
+`os-virtual-interfaces`, which are [removed APIs](compute-removed.md), and
+2.14 changes [`evacuate`](compute-migrations.md#move-a-server).
+2.6 and 2.8 add and extend
 [remote consoles](compute-console.md#open-a-remote-console). 2.18 makes the project ID in the URL optional;
 SandStack serves both URL forms at every microversion. 2.27 adds the
 `OpenStack-API-Version` header, which SandStack accepts at every
 microversion.
 
-The remaining microversions up to 2.84 change routes or resources
-SandStack does not serve or model, so they change nothing here: the server
-migration `force_complete` and abort actions (2.22, 2.24), live migration (2.25, 2.30, 2.34), evacuation
-(2.29), simple tenant usage
-(2.40), aggregates (2.41), `os-hosts` (2.43), server diagnostics
-(2.48), the `host` of the `migrate`
-action (2.56), aborting queued live
-migrations (2.65), forced live migration and evacuation (2.68), and aggregate image caching
-(2.81). 2.69
+Other changes up to 2.84 are described with their resources:
+[migrations and evacuation](compute-migrations.md#move-a-server) (2.22, 2.24,
+2.25, 2.29, 2.30, 2.34, 2.56, 2.65, 2.68),
+[tenant usage](compute-usage.md) (2.40),
+[aggregates](compute-aggregates.md) (2.41, 2.81),
+[hosts](compute-hosts.md) (2.43),
+[server diagnostics](compute.md#passwords-and-diagnostics) (2.48), and
+[action events](compute-actions.md#action-events) (2.51, 2.62, 2.84). 2.69
 returns partial server views from unavailable cells, and SandStack has a
 single cell that is always available. 2.72 allows creating servers with
 Neutron ports that carry a resource request, such as a QoS minimum
-bandwidth rule, and SandStack's Network sandbox models no QoS policies or
-resource requests. 2.84 adds `details` to failed instance action events, and
-SandStack records no action events. 2.51 adds the
+bandwidth rule, and SandStack computes no port resource requests. 2.51 adds the
 `volume-extended` external event and 2.76 the `power-update` event; see
-[Server external events](compute-external-events.md). 2.51 also returns instance
-action `events` to the server's project,
-and SandStack records no action events. 2.62 adds `host` and `hostId` to
-those events, so it changes nothing either. 2.60 allows attaching a
+[Server external events](compute-external-events.md). 2.60 allows attaching a
 `multiattach` volume to more than one server, and no Block Storage volume
 in SandStack is `multiattach`. 2.82 adds the `accelerator-request-bound`
 external event, which Cyborg sends; SandStack answers it as Nova's API

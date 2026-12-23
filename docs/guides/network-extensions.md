@@ -60,6 +60,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
 | `l3-port-ip-change-not-allowed` | Prevent L3 router ports IP address change extension | `2018-10-09T10:00:00-00:00` | [definition][l3-port-ip-change-not-allowed] |
 | `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |
+| `network-ip-availability` | Network IP Availability | `2015-09-24T00:00:00-00:00` | [definition][network-ip-availability] |
 | `net-mtu` | Network MTU | `2015-03-25T10:00:00-00:00` | [definition][net-mtu] |
 | `net-mtu-writable` | Network MTU (writable) | `2017-07-12T00:00:00-00:00` | [definition][net-mtu-writable] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
@@ -100,12 +101,15 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `segment` | Segment | `2016-02-24T17:00:00-00:00` | [routed networks](network-segments.md) |
 | `segments-peer-subnet-host-routes` | Segments peer-subnet host routes | `2018-06-12T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
+| `security-groups-default-rules` | Default rules for security groups | `2022-12-19T10:00:00-00:00` | [extension][security-groups-default-rules] |
 | `sorting` | Sorting support | `2016-06-12T00:00:00-00:00` | [definition][sorting] |
 | `standard-attr-segment` | Standard Attribute Segment Extension | `2018-04-09T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
 | `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
+| `subnet-dns-publish-fixed-ip` | Subnet DNS publish fixed IP | `2019-05-24T10:00:00-00:00` | [definition][subnet-dns-publish-fixed-ip] |
 | `subnet-segmentid-writable` | Subnet SegmentID (writable) | `2018-03-12T00:00:00-00:00` | [routed networks](network-segments.md) |
+| `subnet-service-types` | Subnet service types | `2016-03-15T18:00:00-00:00` | [definition][subnet-service-types] |
 | `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |
 | `tag-ports-during-bulk-creation` | Tag Ports During Bulk Creation | `2019-12-29T19:00:00-00:00` | [definition][tag-ports-during-bulk-creation] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |
@@ -365,3 +369,7 @@ reference OpenStack deployment.
 [router-availability-zone-hints-writable]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_availability_zone_hints_writable.py
 [pagination]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/pagination.py
 [sorting]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/sorting.py
+[network-ip-availability]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/network_ip_availability.py
+[security-groups-default-rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/security_groups_default_rules.py
+[subnet-dns-publish-fixed-ip]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnet_dns_publish_fixed_ip.py
+[subnet-service-types]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnet_service_types.py

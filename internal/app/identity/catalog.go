@@ -144,13 +144,3 @@ func requireMatchingID(body map[string]any, pathID string) error {
 	}
 	return nil
 }
-
-func splitExtra(body map[string]any, columns ...string) domain.Attributes {
-	extra := domain.Attributes{}
-	for key, value := range body {
-		if !slices.Contains(columns, key) {
-			extra[key] = value
-		}
-	}
-	return extra
-}

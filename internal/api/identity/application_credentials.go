@@ -54,10 +54,6 @@ type credentialLinks struct {
 	Self string `json:"self"`
 }
 
-func (h handler) applicationCredentialsPath(userID string) string {
-	return identityPath + "/users/" + userID + "/application_credentials"
-}
-
 func (h handler) createApplicationCredential(w http.ResponseWriter, r *http.Request) {
 	token, ok := h.requireToken(w, r)
 	if !ok {

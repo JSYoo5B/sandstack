@@ -30,10 +30,6 @@ type SegmentRequest struct {
 	SegmentationID  *int
 }
 
-func (r ProviderRequest) set() bool {
-	return r.NetworkType != nil || r.PhysicalNetwork != nil || r.SegmentationID != nil
-}
-
 type ProviderInputError struct{ Message string }
 
 func (e *ProviderInputError) Error() string { return e.Message }

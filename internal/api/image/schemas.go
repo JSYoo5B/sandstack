@@ -21,7 +21,6 @@ var (
 
 	imageSchema          = decodeSchema(imageSchemaDocument)
 	memberSchema         = decodeSchema(memberSchemaDocument)
-	imageCoreProperties  = coreProperties(imageSchema)
 	imageListSchema      = listSchema("images", imageSchema, "first", "next")
 	memberListSchema     = listSchema("members", memberSchema)
 	schemaStringProperty = map[string]any{"type": "string"}
@@ -33,16 +32,6 @@ func decodeSchema(document []byte) map[string]any {
 		panic(err)
 	}
 	return schema
-}
-
-func coreProperties(schema map[string]any) map[string]bool {
-	core := map[string]bool{}
-	for name, property := range schema["properties"].(map[string]any) {
-		if base, ok := property.(map[string]any)["is_base"].(bool); !ok || base {
-			core[name] = true
-		}
-	}
-	return core
 }
 
 func listSchema(name string, item map[string]any, links ...string) map[string]any {

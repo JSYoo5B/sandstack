@@ -130,19 +130,6 @@ func parseServerUpdate(data []byte, version microversion) (appcompute.ServerUpda
 	return update, nil
 }
 
-func validServerName(name string) bool {
-	if name == "" || utf8.RuneCountInString(name) > 255 || strings.TrimSpace(name) != name {
-		return false
-	}
-	// Nova builds its printable name character ranges from code points below U+FFFF.
-	for _, char := range name {
-		if char >= 0xFFFF || !unicode.IsGraphic(char) {
-			return false
-		}
-	}
-	return true
-}
-
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L336-L341
 func parseDescription(value json.RawMessage) (*string, bool) {
 	if string(value) == "null" {
