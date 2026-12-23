@@ -22,6 +22,10 @@ func TestNetworkResourceIndex(t *testing.T) {
 	require.NoError(t, err)
 	resources, err := apiversions.ExtractVersionResources(pages)
 	require.NoError(t, err)
+	versionPages, err := apiversions.ListVersions(client).AllPages(t.Context())
+	require.NoError(t, err)
+	versions, err := apiversions.ExtractAPIVersions(versionPages)
+	require.NoError(t, err)
 	anonymous, _, _ := request(t, instance, http.MethodGet, "/network/v2.0/", "", nil)
 	refused, _, _ := request(t, instance, http.MethodPost, "/network/v2.0/", "{}", token)
 	_, _, body := request(t, instance, http.MethodGet, "/network/v2.0/", "", token)
@@ -32,6 +36,7 @@ func TestNetworkResourceIndex(t *testing.T) {
 		{Name: "subnetpool", Collection: "subnetpools"},
 		{Name: "port", Collection: "ports"},
 	}, resources)
+	assert.Equal(t, []apiversions.APIVersion{{ID: "v2.0", Status: "CURRENT"}}, versions)
 	assert.Equal(t, http.StatusUnauthorized, anonymous)
 	assert.Equal(t, http.StatusMethodNotAllowed, refused)
 	assert.Contains(t, string(body), `"links":[{"href":"`+instance.URL+`/network/v2.0/networks","rel":"self"}]`)
