@@ -5,11 +5,14 @@ import (
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/external"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/routers"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/policies"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/rules"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/qos/ruletypes"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/ports"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/subnets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -127,6 +130,35 @@ func TestGophercloudBindsQoSPolicies(t *testing.T) {
 	assert.Empty(t, network.QoSPolicyID)
 }
 
+// https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/layer3/routers/results.go
+func TestGophercloudBindsQoSPoliciesToRouterGateways(t *testing.T) {
+	instance := startServer(t, "")
+	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	ctx := t.Context()
+	policy, err := policies.Create(ctx, client, policies.CreateOpts{Name: "gateway"}).Extract()
+	require.NoError(t, err)
+	isExternal := true
+	network, err := networks.Create(ctx, client, external.CreateOptsExt{
+		CreateOptsBuilder: networks.CreateOpts{Name: "public"}, External: &isExternal,
+	}).Extract()
+	require.NoError(t, err)
+	_, err = subnets.Create(ctx, client, subnets.CreateOpts{
+		NetworkID: network.ID, IPVersion: gophercloud.IPv4, CIDR: "203.0.113.0/24",
+	}).Extract()
+	require.NoError(t, err)
+
+	router, err := routers.Create(ctx, client, routers.CreateOpts{
+		GatewayInfo: &routers.GatewayInfo{NetworkID: network.ID, QoSPolicyID: policy.ID},
+	}).Extract()
+	require.NoError(t, err)
+	used := policies.Delete(ctx, client, policy.ID).ExtractErr()
+	require.NoError(t, routers.Delete(ctx, client, router.ID).ExtractErr())
+	require.NoError(t, policies.Delete(ctx, client, policy.ID).ExtractErr())
+
+	assert.Equal(t, policy.ID, router.GatewayInfo.QoSPolicyID)
+	assert.True(t, gophercloud.ResponseCodeIs(used, http.StatusConflict), "%v", used)
+}
+
 // https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/qos/rules/requests.go
 func TestGophercloudManagesQoSMarkingAndMinimumRules(t *testing.T) {
 	instance := startServer(t, "")
@@ -155,6 +187,12 @@ func TestGophercloudManagesQoSMarkingAndMinimumRules(t *testing.T) {
 	require.NoError(t, err)
 	listed, err := rules.ExtractMinimumBandwidthRules(pages)
 	require.NoError(t, err)
+	gotMinimum, err := rules.GetMinimumBandwidthRule(ctx, client, policy.ID, minimum.ID).ExtractMinimumBandwidthRule()
+	require.NoError(t, err)
+	markingPages, err := rules.ListDSCPMarkingRules(client, policy.ID, rules.DSCPMarkingRulesListOpts{}).AllPages(ctx)
+	require.NoError(t, err)
+	markings, err := rules.ExtractDSCPMarkingRules(markingPages)
+	require.NoError(t, err)
 	shownType, err := ruletypes.GetRuleType(ctx, client, "dscp_marking").Extract()
 	require.NoError(t, err)
 	shown, err := policies.Get(ctx, client, policy.ID).Extract()
@@ -164,6 +202,8 @@ func TestGophercloudManagesQoSMarkingAndMinimumRules(t *testing.T) {
 
 	assert.Equal(t, 0, marked.DSCPMark)
 	assert.Equal(t, marked, gotMarking)
+	assert.Equal(t, []rules.DSCPMarkingRule{*marked}, markings)
+	assert.Equal(t, raised, gotMinimum)
 	assert.Equal(t, "egress", raised.Direction)
 	assert.Equal(t, []rules.MinimumBandwidthRule{*raised}, listed)
 	assert.Equal(t, "dscp_marking", shownType.Type)
