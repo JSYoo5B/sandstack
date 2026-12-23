@@ -34,7 +34,7 @@ func (e *SecurityGroupNotFoundError) Error() string {
 func (e *SecurityGroupNotFoundError) Unwrap() error { return ErrSecurityGroupNotFound }
 
 // portSecurityGroups resolves a port's visible groups while the write lock is held.
-func (s *Service) portSecurityGroups(projectID string, requested *[]string) ([]string, error) {
+func (s *Service) portSecurityGroups(projectID string, requested *[]string, anyProject bool) ([]string, error) {
 	defaultID, err := s.ensureDefaultSecurityGroup(projectID)
 	if err != nil {
 		return nil, err
@@ -45,7 +45,7 @@ func (s *Service) portSecurityGroups(projectID string, requested *[]string) ([]s
 	var hasStateful, hasStateless bool
 	for _, id := range *requested {
 		group, found := s.securityGroups[id]
-		if !found || !s.visibleSecurityGroup(group, projectID) {
+		if !found || !anyProject && !s.visibleSecurityGroup(group, projectID) {
 			return nil, &SecurityGroupNotFoundError{ID: id}
 		}
 		hasStateful = hasStateful || group.Stateful

@@ -135,6 +135,10 @@ func (c policyCaller) admin() bool {
 	return !c.unscoped && app.IsAdmin(c.credentials)
 }
 
+func (c policyCaller) floatingIPAccess() app.FloatingIPAccess {
+	return app.FloatingIPAccess{Admin: c.admin(), AllProjects: c.global}
+}
+
 func (c policyCaller) appCaller() app.Caller {
 	return app.Caller{ProjectID: c.credentials.ProjectID, Admin: c.admin()}
 }

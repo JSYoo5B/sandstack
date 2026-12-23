@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 	"net/netip"
 	"slices"
@@ -210,7 +211,7 @@ func securityGroupRuleSignature(rule domain.SecurityGroupRule) securityGroupRule
 
 func (s *Service) describeSecurityGroupRule(group domain.SecurityGroup, rule domain.SecurityGroupRule) SecurityGroupRuleDetail {
 	return SecurityGroupRuleDetail{
-		Rule: cloneSecurityGroupRule(rule), GroupID: group.ID, ProjectID: group.ProjectID,
+		Rule: cloneSecurityGroupRule(rule), GroupID: group.ID, ProjectID: cmp.Or(rule.ProjectID, group.ProjectID),
 		BelongsToDefault: s.defaultSecurityGroups[group.ProjectID] == group.ID,
 	}
 }

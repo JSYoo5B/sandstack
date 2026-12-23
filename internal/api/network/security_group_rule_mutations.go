@@ -33,6 +33,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		writeResourceRequestError(w, ownership)
 		return
 	}
+	ruleProject := projectID
 	projectID, ok = h.authorizeSecurityGroupRuleCreate(w, r, projectID, params.groupID, 1)
 	if !ok {
 		return
@@ -41,6 +42,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
 		return
 	}
+	params.rule.ProjectID = ruleProject
 	details, err := h.service.CreateSecurityGroupRulesAs(h.policyCaller(r).appCaller(), projectID, params.groupID,
 		[]domain.SecurityGroupRule{params.rule})
 	if writeSecurityGroupRuleQuotaError(w, err) {
@@ -100,6 +102,7 @@ func (h handler) authorizeSecurityGroupRuleCreate(
 	w http.ResponseWriter, r *http.Request, projectID, groupID string, count int,
 ) (string, bool) {
 	caller := h.policyCaller(r)
+	ruleProject := projectID
 	target, found := h.service.SecurityGroupParentTarget(projectID, groupID)
 	if !found {
 		// The owner check loads the parent group for a member, so a missing
@@ -119,7 +122,7 @@ func (h handler) authorizeSecurityGroupRuleCreate(
 		target = withTarget(target, policy.Target{"project_id": projectID, "tenant_id": projectID})
 	}
 	if _, err := h.service.GetSecurityGroup(projectID, groupID); err != nil ||
-		!h.service.WithinQuota("security_group_rule", projectID, count) {
+		!h.service.WithinQuota("security_group_rule", ruleProject, count) {
 		return projectID, true
 	}
 	if !caller.authorizeCreate(w, "create_security_group_rule", nil, target) {

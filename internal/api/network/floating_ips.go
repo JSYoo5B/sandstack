@@ -245,7 +245,7 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 			}
 			request := app.FloatingIPCreate{
 				NetworkID: *fields.networkID, SubnetID: fields.subnetID, FixedIP: fields.fixedIP,
-				FloatingAddress: fields.floatingAddress,
+				FloatingAddress: fields.floatingAddress, Access: caller.floatingIPAccess(),
 			}
 			request.QoS = caller.qosAttachment(projectID, fields.qosPolicyID)
 			if fields.routerID != nil {
@@ -392,6 +392,7 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		Description: fields.description, PortID: fields.portID, FixedIP: fields.fixedIP,
 		RouterID: fields.routerID,
 		QoS:      h.policyCaller(r).qosAttachment(callerProject, fields.qosPolicyID),
+		Access:   h.policyCaller(r).floatingIPAccess(),
 	}, ifMatch)
 	if err != nil {
 		if fields.routerID != nil && writeFloatingIPRouterError(w, *fields.routerID, err) {

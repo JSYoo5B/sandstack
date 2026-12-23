@@ -33,4 +33,5 @@ type SecurityGroupRule struct {
 	RemoteIPPrefix  netip.Prefix
 
 	RemoteAddressGroupID string
+	ProjectID            string
 }

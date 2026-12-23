@@ -22,7 +22,7 @@ func (s *Service) portSubnet(network domain.Network, requested *string) (domain.
 		return domain.Subnet{}, nil
 	}
 	subnet, ok := s.subnets[*requested]
-	if !ok || subnet.NetworkID != network.ID || subnet.ProjectID != network.ProjectID {
+	if !ok || subnet.NetworkID != network.ID {
 		return domain.Subnet{}, ErrPortInvalidSubnet
 	}
 	return subnet, nil

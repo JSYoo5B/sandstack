@@ -59,6 +59,12 @@ type FloatingIPCreate struct {
 	RouterID        string
 	FixedIP         netip.Addr
 	QoS             *QoSAttachment
+	Access          FloatingIPAccess
+}
+
+type FloatingIPAccess struct {
+	Admin       bool
+	AllProjects bool
 }
 
 type FloatingIPUpdate struct {
@@ -67,6 +73,7 @@ type FloatingIPUpdate struct {
 	PortID      *string
 	RouterID    *string
 	FixedIP     netip.Addr
+	Access      FloatingIPAccess
 }
 
 func (s *Service) CreateFloatingIP(projectID string, request FloatingIPCreate) (domain.FloatingIP, error) {
@@ -82,7 +89,7 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	}
 
 	network, ok := s.networks[request.NetworkID]
-	if !ok || !s.visibleNetwork(network, projectID) {
+	if !ok || !request.Access.AllProjects && !s.visibleNetwork(network, projectID) {
 		return domain.FloatingIP{}, &NetworkNotFoundError{ID: request.NetworkID}
 	}
 	if !network.External {
@@ -143,7 +150,7 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	}
 	floatingIP.ID = id
 	portID := request.PortID
-	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP, request.RouterID); err != nil {
+	if err := s.associateFloatingIP(&floatingIP, &portID, request.FixedIP, request.RouterID, request.Access); err != nil {
 		return domain.FloatingIP{}, err
 	}
 	s.floatingIPs[id] = floatingIP
@@ -255,7 +262,7 @@ func (s *Service) UpdateFloatingIP(
 	if changes.RouterID != nil {
 		requestedRouterID = *changes.RouterID
 	}
-	if err := s.associateFloatingIP(&floatingIP, changes.PortID, changes.FixedIP, requestedRouterID); err != nil {
+	if err := s.associateFloatingIP(&floatingIP, changes.PortID, changes.FixedIP, requestedRouterID, changes.Access); err != nil {
 		return domain.FloatingIP{}, err
 	}
 	if s.floatingIPForwarded(floatingIPID) {
@@ -365,6 +372,7 @@ func (s *Service) associateFloatingIP(
 	portID *string,
 	fixedIP netip.Addr,
 	requestedRouterID string,
+	access FloatingIPAccess,
 ) error {
 	if fixedIP.IsValid() && (portID == nil || *portID == "") {
 		return badFloatingIP(ErrFloatingIPFixedIPWithoutPort, "fixed_ip_address cannot be specified without a port_id")
@@ -375,7 +383,7 @@ func (s *Service) associateFloatingIP(
 	}
 	if target == "" {
 		if requestedRouterID != "" {
-			if err := s.validateFloatingIPRouter(floatingIP.ProjectID, floatingIP.FloatingNetworkID, requestedRouterID); err != nil {
+			if err := s.validateFloatingIPRouter(*floatingIP, requestedRouterID, access); err != nil {
 				return err
 			}
 			floatingIP.RouterID = requestedRouterID
@@ -387,7 +395,7 @@ func (s *Service) associateFloatingIP(
 	}
 
 	port, ok := s.ports[target]
-	if !ok || port.ProjectID != floatingIP.ProjectID {
+	if !ok || !access.Admin && port.ProjectID != floatingIP.ProjectID {
 		return ErrPortNotFound
 	}
 	if port.DeviceOwner == deviceOwnerDHCP {
@@ -399,7 +407,7 @@ func (s *Service) associateFloatingIP(
 	}
 	routerID := requestedRouterID
 	if routerID != "" {
-		if err := s.validateFloatingIPRouter(floatingIP.ProjectID, floatingIP.FloatingNetworkID, routerID); err != nil {
+		if err := s.validateFloatingIPRouter(*floatingIP, routerID, access); err != nil {
 			return err
 		}
 	} else {
@@ -434,12 +442,14 @@ func (s *Service) associateFloatingIP(
 	return nil
 }
 
-func (s *Service) validateFloatingIPRouter(projectID, networkID, routerID string) error {
+func (s *Service) validateFloatingIPRouter(
+	floatingIP domain.FloatingIP, routerID string, access FloatingIPAccess,
+) error {
 	router, ok := s.routers[routerID]
-	if !ok || router.ProjectID != projectID {
+	if !ok || !access.AllProjects && router.ProjectID != floatingIP.ProjectID {
 		return ErrRouterNotFound
 	}
-	if router.Gateway == nil || router.Gateway.NetworkID != networkID {
+	if router.Gateway == nil || router.Gateway.NetworkID != floatingIP.FloatingNetworkID {
 		return ErrFloatingIPRouterGatewayMismatch
 	}
 	return nil

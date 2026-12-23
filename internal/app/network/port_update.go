@@ -30,6 +30,7 @@ type PortUpdate struct {
 	DeviceID    *string
 	DeviceOwner *string
 	Admin       bool
+	AnyProject  bool
 }
 
 // UpdatePort is the internal update path and does not consume client faults.
@@ -139,7 +140,7 @@ func (s *Service) updatePort(
 		port.AllowedAddressPairs = pairs
 	}
 	if changes.SecurityGroups != nil {
-		groupIDs, err := s.portSecurityGroups(port.ProjectID, changes.SecurityGroups)
+		groupIDs, err := s.portSecurityGroups(port.ProjectID, changes.SecurityGroups, changes.AnyProject)
 		if err != nil {
 			return domain.Port{}, err
 		}

@@ -129,6 +129,8 @@ type portCreatePlan struct {
 	params createPortParams
 	owner  string
 	qos    *app.QoSAttachment
+
+	anyProject bool
 }
 
 func (p portCreatePlan) request() app.PortCreate {
@@ -143,6 +145,7 @@ func (p portCreatePlan) request() app.PortCreate {
 		DeviceID:         params.deviceID,
 		DeviceOwner:      params.deviceOwner,
 		Admin:            params.admin,
+		AnyNetwork:       p.anyProject,
 		QoS:              p.qos,
 	}
 }
@@ -165,7 +168,7 @@ func (h handler) planPortCreate(
 	}
 	params.admin = app.IsAdmin(h.policyCaller(r).credentials)
 	qos := h.policyCaller(r).qosAttachment(projectID, params.qosPolicyID)
-	return portCreatePlan{params: params, owner: owner, qos: qos}, true
+	return portCreatePlan{params: params, owner: owner, qos: qos, anyProject: h.policyCaller(r).global}, true
 }
 
 func (h handler) authorizePortCreate(w http.ResponseWriter, r *http.Request, plan portCreatePlan) bool {
@@ -438,6 +441,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 	params.changes.Admin = app.IsAdmin(h.policyCaller(r).credentials)
+	params.changes.AnyProject = h.policyCaller(r).global
 	var access app.PortMACUpdateAccess
 	if params.changes.MACAddress != nil {
 		context, err := h.tokenContext(r.Header.Get("X-Auth-Token"))

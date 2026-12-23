@@ -168,10 +168,6 @@ func (h handler) planSubnetCreate(
 	}
 
 	target, found := h.service.NetworkParentTarget(owner, params.networkID)
-	if found && caller.global {
-		owner = target["network:project_id"].(string)
-		target = withTarget(target, policy.Target{"project_id": owner, "tenant_id": owner})
-	}
 	return subnetCreatePlan{
 		params: params, owner: owner, target: target,
 		parentIsOwned: found && target["network:project_id"] == owner,

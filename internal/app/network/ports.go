@@ -106,7 +106,7 @@ func (s *Service) createPortLocked(
 	if !ok || (!request.AnyNetwork && network.ProjectID != projectID && !s.networkSharedWith(networkID, projectID)) {
 		return domain.Port{}, ErrNetworkNotFound
 	}
-	if request.MACAddress != nil && network.ProjectID != projectID {
+	if request.MACAddress != nil && !request.AnyNetwork && network.ProjectID != projectID {
 		return domain.Port{}, ErrPortMACAddressForbidden
 	}
 	if request.DeviceOwner != "" {
@@ -147,7 +147,7 @@ func (s *Service) createPortLocked(
 	if !enabled && securityGroups == nil {
 		securityGroups = &[]string{}
 	}
-	groupIDs, err := s.portSecurityGroups(projectID, securityGroups)
+	groupIDs, err := s.portSecurityGroups(projectID, securityGroups, request.AnyNetwork)
 	if err != nil {
 		return domain.Port{}, err
 	}

@@ -93,7 +93,7 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	}
 
 	network, ok := s.networks[networkID]
-	if !ok || network.ProjectID != projectID {
+	if !ok || !options.Caller.Admin && network.ProjectID != projectID {
 		return domain.Subnet{}, ErrNetworkNotFound
 	}
 	if poolID != "" {
@@ -132,7 +132,7 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	subnet := domain.Subnet{
 		ID:                 id,
 		NetworkID:          networkID,
-		ProjectID:          network.ProjectID,
+		ProjectID:          projectID,
 		External:           network.External,
 		Name:               options.Name,
 		Description:        options.Description,

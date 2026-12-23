@@ -104,6 +104,18 @@ IPs, and security groups, and may create a network with `shared: true`,
 which shares it with every project. A floating IP created for another
 project belongs to that project and counts toward its quota.
 
+An `admin` token also refers to any project's resources in a request: it
+creates subnets and ports on an unshared network, assigns another
+project's security groups to a port, names them as `remote_group_id`, and
+associates a floating IP with another project's port through a router of
+any project. The new resource belongs to the requested project, which is
+the token's project by default, not to the owner of the resource it refers
+to. A security group rule added to another project's group therefore counts
+against the adding project's quota, while the group owner still reads and
+deletes it. The `service` role creates ports on any network and assigns any
+security group. See the [Neutron subnet creation], the [Neutron floating IP
+association], and the [Neutron project population].
+
 List calls for networks, subnets, ports, routers, floating IPs, security
 groups, security group rules, and RBAC policies return every project's
 resources to `admin` and `service` tokens without an `all_tenants`
@@ -153,3 +165,6 @@ quotas and default quotas; quota details of another project require
 [Neutron model query]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/model_query.py#L134-L173
 [Neutron query scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/utils.py#L172-L191
 [Neutron controller]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
+[Neutron subnet creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L953-L1010
+[Neutron floating IP association]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1361-L1375
+[Neutron project population]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L244-L268

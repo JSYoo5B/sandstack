@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -30,13 +31,14 @@ func (s *Service) CreateSecurityGroupRulesAs(
 	if len(rules) == 0 {
 		return nil, ErrEmptySecurityGroupRules
 	}
-	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, len(rules)); err != nil {
+	owner := cmp.Or(rules[0].ProjectID, projectID)
+	if err := s.checkSecurityGroupRuleQuotaLocked(owner, len(rules)); err != nil {
 		return nil, err
 	}
 	for _, rule := range rules {
 		if rule.RemoteGroupID != "" {
 			remote, found := s.securityGroups[rule.RemoteGroupID]
-			if !found || !s.visibleSecurityGroup(remote, projectID) {
+			if !found || !caller.Admin && !s.visibleSecurityGroup(remote, projectID) {
 				return nil, &SecurityGroupNotFoundError{ID: rule.RemoteGroupID}
 			}
 		}

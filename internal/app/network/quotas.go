@@ -1,6 +1,7 @@
 package network
 
 import (
+	"cmp"
 	"errors"
 	"math"
 )
@@ -342,8 +343,10 @@ func (s *Service) checkRBACPolicyQuotaLocked(projectID string) error {
 func (s *Service) securityGroupRuleUsageLocked(projectID string) int {
 	used := 0
 	for _, group := range s.securityGroups {
-		if group.ProjectID == projectID {
-			used += len(group.Rules)
+		for _, rule := range group.Rules {
+			if cmp.Or(rule.ProjectID, group.ProjectID) == projectID {
+				used++
+			}
 		}
 	}
 	return used
