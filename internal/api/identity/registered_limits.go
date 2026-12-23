@@ -138,16 +138,16 @@ func (h handler) writeRegisteredLimitCollection(w http.ResponseWriter, r *http.R
 }
 
 // The pinned API reads the first limit, caps Python integers, and surfaces invalid
-// integer conversion as an unexpected error after policy enforcement. Negative
-// values are a documented local unsupported bound and share that error path.
+// integer conversion as an unexpected error after policy enforcement. Only -1
+// among negative values has a result; the others share that error path.
 func registeredLimitRequestLimit(query url.Values) *int {
 	value := query.Get("limit")
 	if value == "" {
 		return nil
 	}
 	canonical, valid := integers.Parse(value)
-	if !valid || strings.HasPrefix(canonical, "-") {
-		invalid := -1
+	if !valid || strings.HasPrefix(canonical, "-") && canonical != "-1" {
+		invalid := -2
 		return &invalid
 	}
 	if len(canonical) > 4 || (len(canonical) == 4 && canonical > "1000") {

@@ -15,7 +15,7 @@ func (s *Service) ListPolicies(
 	if err := s.enforceToken(token, PolicyRequest{Action: "identity:list_policies", Filters: filters.Policy}); err != nil {
 		return nil, ListPage{}, err
 	}
-	return limitPage(filterRecords(s.resources.ListPolicies(), filters, catalogColumns{}, PolicyTarget), limit)
+	return controllerLimitPage(filterRecords(s.resources.ListPolicies(), filters, catalogColumns{}, PolicyTarget), limit)
 }
 
 func (s *Service) GetPolicy(token, policyID string) (domain.Policy, error) {

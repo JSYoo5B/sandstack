@@ -136,7 +136,24 @@ do. A list cut to `limit` adds `"truncated": true` and a `links.next` with
 `marker` and `limit`. Because the marker is ignored, following that link returns
 the same page again, so a client that follows `next` links must not send a
 `limit` smaller than the collection. A cut page with no entries has no
-`links.next`. A `limit` that is not an integer, or is negative, returns `500`.
+`links.next`. A `limit` that is not an integer returns `500`.
+
+### Negative limits
+
+Keystone accepts any integer and passes a negative one on, so the result
+depends on who applies it. See [Keystone limit hints], [Keystone SQL
+limits], and [Keystone list limits].
+
+| Lists | Result |
+| --- | --- |
+| Users and groups without filters, `limit=-1` | All but the last entry, marked truncated, with a `links.next` |
+| Services, endpoints, credentials, registered limits, and limits without filters, `limit=-1` | An empty list marked truncated |
+| Policies and a user's projects, any negative `limit` | That many entries dropped from the end, marked truncated |
+| Other limited lists, filtered lists above, and other negative values | `500` |
+
+The `500` cases are the ones where Keystone sends a negative `LIMIT` to the
+database, which MySQL and PostgreSQL refuse. A domain token filters the user
+list, and a project token filters the limit list, so both return `500` there.
 
 Lists are cut after their filters, except `GET /credentials`: it cuts the
 stored rows matching `user_id` and `type` and then drops those the caller may
@@ -162,3 +179,5 @@ group and region lists reject `limit` with `400`.
 [Keystone endpoint policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/endpoint.py
 [Keystone catalog builder]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/catalog/backends/sql.py
 [Keystone URL formatter]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/utils.py#L418-L481
+[Keystone limit hints]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/driver_hints.py#L40-L69
+[Keystone SQL limits]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/sql/core.py#L474-L493

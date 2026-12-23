@@ -46,7 +46,7 @@ func (s *Service) ListUserProjects(
 	}); err != nil {
 		return nil, ListPage{}, err
 	}
-	return limitPage(slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
+	return controllerLimitPage(slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
 		return !filters.matchAttributes(ProjectTarget(project))
 	}), limitText)
 }

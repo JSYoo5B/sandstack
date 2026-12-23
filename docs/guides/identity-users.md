@@ -174,9 +174,9 @@ by default.
 
 - MySQL's case-insensitive collation for exact `name` filters; SandStack
   compares exactly.
-- Inexact comparators on `enabled`, `limit` values of zero or below (treated
-  as no limit), and non-integer `limit` values (`500`, as Keystone fails to
-  parse them).
+- Inexact comparators on `enabled`, a `limit` of zero (treated as no limit),
+  and non-integer `limit` values (`500`, as Keystone fails to parse them). See
+  [Negative limits](identity-catalog.md#negative-limits).
 - Non-default `[security_compliance]` settings such as lockout, password
   expiry, history, and change on first use.
 

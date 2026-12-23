@@ -22,7 +22,7 @@ func (s *Service) ListServices(
 	if err := s.enforceToken(token, PolicyRequest{Action: "identity:list_services", Filters: filters.Policy}); err != nil {
 		return nil, ListPage{}, err
 	}
-	return limitPage(filterRecords(s.resources.ListServices(), filters, serviceColumns, ServiceTarget), limit)
+	return sqlLimitPage(filterRecords(s.resources.ListServices(), filters, serviceColumns, ServiceTarget), limit, len(filters.Filters) > 0)
 }
 
 func (s *Service) GetService(token, serviceID string) (domain.Service, error) {

@@ -94,8 +94,9 @@ The collection `links.self` is the request URL with its query string, and
   cut. A page can therefore be short or empty while marked truncated. An empty
   page has no `links.next`.
 
-An empty `limit` or `marker` is ignored. A `limit` that is not an integer, or
-is negative, returns `500`.
+An empty `limit` or `marker` is ignored. A `limit` that is not an integer
+returns `500`, and so does a negative one on the project and domain lists.
+See [Negative limits](identity-catalog.md#negative-limits).
 
 `GET /users/{user_id}/projects` applies only `limit`, after its filters: a cut
 list is marked `truncated` and links the [next page][Keystone collection links],

@@ -63,6 +63,10 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 	}) {
 		filters = append(filters, ListFilter{Name: "domain_id", Value: current.domain.ID, Comparator: "equals"})
 	}
+	if request.Limit != nil && *request.Limit < 0 &&
+		(*request.Limit != -1 || len(filters) > 0) {
+		return UserPage{}, ErrUnexpected
+	}
 	if branch := userFederatedListBranch(filters); branch != "" {
 		domainID := ""
 		if current.domain != nil {
@@ -102,7 +106,11 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 	if current.domain != nil {
 		users = slices.DeleteFunc(users, func(user domain.UserRecord) bool { return user.DomainID != current.domain.ID })
 	}
-	if request.Limit != nil {
+	if request.Limit != nil && *request.Limit < 0 {
+		users = users[:min(len(users), MaxListLimit)]
+		users = users[:max(len(users)-1, 0)]
+		page.Truncated = true
+	} else if request.Limit != nil {
 		limit := *request.Limit
 		if len(filters) == 0 {
 			page.Truncated = len(users) > limit

@@ -29,7 +29,7 @@ func (s *Service) ListEndpoints(
 	}); err != nil {
 		return nil, ListPage{}, err
 	}
-	return limitPage(filterRecords(s.resources.ListEndpoints(), filters, endpointColumns, EndpointTarget), limit)
+	return sqlLimitPage(filterRecords(s.resources.ListEndpoints(), filters, endpointColumns, EndpointTarget), limit, len(filters.Filters) > 0)
 }
 
 func (s *Service) GetEndpoint(token, endpointID string) (domain.Endpoint, error) {

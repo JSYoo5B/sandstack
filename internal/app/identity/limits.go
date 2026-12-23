@@ -147,9 +147,6 @@ func (s *Service) ListLimitsPage(token string, filters ListFilters, limit *int) 
 	if err := s.enforce(current, PolicyRequest{Action: "identity:list_limits", Filters: filters.Policy}); err != nil {
 		return LimitPage{}, err
 	}
-	if limit != nil && *limit < 0 {
-		return LimitPage{}, ErrUnexpected
-	}
 	superuser := current.record.System || current.hasRole("admin") || current.hasRole("service")
 	if !superuser && current.domain == nil {
 		if current.project == nil {
@@ -161,7 +158,12 @@ func (s *Service) ListLimitsPage(token string, filters ListFilters, limit *int) 
 	}
 	records := filterRecords(s.resources.ListLimits(), filters, limitColumns, LimitTarget)
 	page := LimitPage{Limits: records}
-	if limit != nil && len(records) > *limit {
+	if limit != nil && *limit < 0 {
+		if *limit != -1 || len(filters.Filters) > 0 {
+			return LimitPage{}, ErrUnexpected
+		}
+		page.Limits, page.Truncated = []domain.Limit{}, true
+	} else if limit != nil && len(records) > *limit {
 		page.Limits = records[:*limit]
 		page.Truncated = true
 	}

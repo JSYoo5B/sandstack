@@ -34,7 +34,7 @@ func TestRegisteredLimitRequestLimitKeepsFirstAndCapsPythonIntegers(t *testing.T
 		input string
 		want  int
 	}{
-		{"0", 0}, {"-0", 0}, {" +１_０ ", 10}, {"1001", 1000}, {"999999999999999999999999", 1000}, {"bad", -1}, {"-1", -1},
+		{"0", 0}, {"-0", 0}, {" +１_０ ", 10}, {"1001", 1000}, {"999999999999999999999999", 1000}, {"bad", -2}, {"-1", -1}, {"-2", -2},
 	} {
 		limit := registeredLimitRequestLimit(url.Values{"limit": {tc.input, "2"}})
 		require.NotNil(t, limit)

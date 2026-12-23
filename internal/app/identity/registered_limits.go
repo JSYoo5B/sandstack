@@ -65,12 +65,14 @@ func (s *Service) ListRegisteredLimitsPage(token string, filters ListFilters, li
 	if err := s.enforceToken(token, PolicyRequest{Action: "identity:list_registered_limits", Filters: filters.Policy}); err != nil {
 		return RegisteredLimitPage{}, err
 	}
-	if limit != nil && *limit < 0 {
+	if limit != nil && *limit < 0 && (*limit != -1 || len(filters.Filters) > 0) {
 		return RegisteredLimitPage{}, ErrUnexpected
 	}
 	records := filterRecords(s.resources.ListRegisteredLimits(), filters, registeredLimitColumns, RegisteredLimitTarget)
 	page := RegisteredLimitPage{RegisteredLimits: records}
-	if limit != nil && len(records) > *limit {
+	if limit != nil && *limit < 0 {
+		page.RegisteredLimits, page.Truncated = []domain.RegisteredLimit{}, true
+	} else if limit != nil && len(records) > *limit {
 		page.RegisteredLimits = records[:*limit]
 		page.Truncated = true
 	}

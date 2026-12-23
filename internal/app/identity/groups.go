@@ -16,6 +16,10 @@ type GroupFilter struct {
 	Inexact   []ListFilter
 }
 
+func (f GroupFilter) unfiltered() bool {
+	return len(f.DomainIDs)+len(f.Names)+len(f.Inexact) == 0
+}
+
 type GroupUserFilter struct {
 	DomainIDs         []string
 	Enabled           []string
@@ -61,7 +65,7 @@ func (s *Service) ListGroups(
 	if err := s.enforce(current, request); err != nil {
 		return nil, ListPage{}, err
 	}
-	limit, err := parseListLimit(paging.Limit)
+	limit, err := parseDriverListLimit(paging.Limit, !filter.unfiltered())
 	if err != nil {
 		return nil, ListPage{}, err
 	}

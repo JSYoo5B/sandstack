@@ -79,8 +79,8 @@ next link can return the same first records again. Use an unbounded SDK
 list or stop after one limited response instead of treating it as working
 cursor traversal. A zero-record truncated response has no next link.
 Invalid integer conversion produces the local generic `500` after policy
-enforcement. Negative limit behavior varies by SQL backend; SandStack
-returns `500` and makes no cross-backend equivalence claim for it.
+enforcement. An unfiltered `limit=-1` returns an empty truncated list; see
+[Negative limits](identity-catalog.md#negative-limits).
 Configured default list limits are not exposed by the sandbox.
 
 ## Contract sources

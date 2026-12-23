@@ -36,7 +36,7 @@ func (s *Service) ListCredentials(
 			!matchStoredFilters(inexact, credentialAttributes(record), credentialColumnLengths)
 	})
 	// The driver cuts the stored rows before the per-credential policy check.
-	stored, page, err := limitPage(stored, limit)
+	stored, page, err := sqlLimitPage(stored, limit, len(filter.UserIDs)+len(filter.Types)+len(inexact) > 0)
 	if err != nil {
 		return nil, ListPage{}, err
 	}

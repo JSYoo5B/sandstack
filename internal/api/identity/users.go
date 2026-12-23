@@ -120,7 +120,7 @@ func (h handler) listUsers(w http.ResponseWriter, r *http.Request) {
 			h.writeError(w, r, http.StatusInternalServerError, unexpectedMessage)
 			return
 		}
-		if limit = min(limit, appidentity.MaxListLimit); limit > 0 {
+		if limit = min(limit, appidentity.MaxListLimit); limit != 0 {
 			request.Limit = &limit
 		}
 	}
