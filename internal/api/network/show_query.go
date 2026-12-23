@@ -79,7 +79,7 @@ func convertNetworkFilters(query url.Values) error {
 	if _, err := parseProviderFilter(query); err != nil {
 		return err
 	}
-	_, err := parseMTUFilter(query["mtu"])
+	_, err := parseIntegerFilter(query["mtu"])
 	return err
 }
 

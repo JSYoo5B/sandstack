@@ -237,6 +237,19 @@ or `desc` return `400 HTTPBadRequest` with Neutron's message. Strings
 compare byte by byte, so no database collation is reproduced. See the
 [Neutron sort parser].
 
+## Empty filter values
+
+A filter given without a value, such as `?name=`, [keeps the empty
+string][empty-filter]. It matches resources whose attribute is the empty
+string and never an attribute that is null, such as an unset `subnetpool_id`,
+`address_scope_id`, `port_id`, or `ipv6_ra_mode`. An empty `revision_number`
+matches nothing. An attribute with a converter refuses the empty string the way
+it refuses any other bad value, for example booleans, integers, port numbers,
+and protocols. The segment list likewise refuses a `segmentation_id` that is
+not an integer.
+
+[empty-filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L72-L123
+
 ## Refused list filters
 
 Every list above also refuses a query key that is not one of its filters

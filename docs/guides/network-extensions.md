@@ -44,6 +44,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `extra_dhcp_opt` | Neutron Extra DHCP options | `2013-03-17T12:00:00-00:00` | [definition][extra_dhcp_opt] |
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
+| `empty-string-filtering` | Empty String Filtering Extension | `2018-05-01T10:00:00-00:00` | [empty filter values](network.md#empty-filter-values) |
 | `filter-validation` | Filter parameters validation | `2018-07-04T10:00:00-00:00` | [refused list filters](network.md#refused-list-filters) |
 | `floating-ip-port-forwarding` | Floating IP Port Forwarding | `2018-01-19T10:00:00-00:00` | [definition][floating-ip-port-forwarding] |
 | `floatingip-pools` | Floating IP Pools Extension | `2018-03-21T10:00:00-00:00` | [definition][floatingip-pools] |
@@ -231,7 +232,6 @@ so SandStack does not either.
 | --- | --- |
 | `pagination` | Rule pagination is bounded to explicit owned-group selection; native cross-project policy filtering is not modeled. |
 | `sorting` | [List sorting](network.md#sort-a-list) covers the served attributes; keys on attributes that are not modeled are refused. |
-| `empty-string-filtering` | Empty filter values are not matched the same way on every list. |
 | `dns-integration` | SandStack does not model these attributes. |
 
 Neutron refuses to start, or drops a default extension, when an

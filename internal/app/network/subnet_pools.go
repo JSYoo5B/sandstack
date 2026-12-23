@@ -102,7 +102,8 @@ func (f SubnetPoolListFilter) matches(pool domain.SubnetPool) bool {
 		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, pool.IPVersion)) &&
 		(len(f.Shared) == 0 || slices.Contains(f.Shared, pool.Shared)) &&
 		(len(f.IsDefault) == 0 || slices.Contains(f.IsDefault, pool.IsDefault)) &&
-		(len(f.AddressScopeIDs) == 0 || slices.Contains(f.AddressScopeIDs, pool.AddressScopeID)) &&
+		(len(f.AddressScopeIDs) == 0 ||
+			pool.AddressScopeID != "" && slices.Contains(f.AddressScopeIDs, pool.AddressScopeID)) &&
 		(len(f.DefaultQuotas) == 0 || pool.DefaultQuota != nil && slices.Contains(f.DefaultQuotas, *pool.DefaultQuota)) &&
 		(len(f.DefaultLengths) == 0 || slices.Contains(f.DefaultLengths, pool.DefaultPrefixLen)) &&
 		(len(f.MinLengths) == 0 || slices.Contains(f.MinLengths, pool.MinPrefixLen)) &&

@@ -10,9 +10,6 @@ import (
 func parseRevisionFilter(query url.Values) app.RevisionFilter {
 	var filter app.RevisionFilter
 	for _, value := range query["revision_number"] {
-		if value == "" {
-			continue
-		}
 		if canonical, ok := integers.Parse(value); ok {
 			value = canonical
 		}

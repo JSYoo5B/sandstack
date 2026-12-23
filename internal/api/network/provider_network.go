@@ -216,16 +216,16 @@ func providerString(field string, raw json.RawMessage, maxLength int) (string, e
 	return value, nil
 }
 
-func parseMTUFilter(values []string) ([]string, error) {
-	var mtus []string
+func parseIntegerFilter(values []string) ([]string, error) {
+	var converted []string
 	for _, value := range values {
 		parsed, ok := integers.Parse(value)
 		if !ok {
 			return nil, invalidResourceInput("'%s' is not an integer", value)
 		}
-		mtus = append(mtus, parsed)
+		converted = append(converted, parsed)
 	}
-	return mtus, nil
+	return converted, nil
 }
 
 func parseProviderFilter(query url.Values) (app.ProviderFilter, error) {

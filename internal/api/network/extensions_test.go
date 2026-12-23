@@ -41,7 +41,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"availability_zone",
 		"availability_zone_filter",
 		"default-subnetpools",
-		"expose-port-forwarding-in-fip",
+		"empty-string-filtering", "expose-port-forwarding-in-fip",
 		"external-net",
 		"extra_dhcp_opt",
 		"extraroute",

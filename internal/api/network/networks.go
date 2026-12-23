@@ -112,7 +112,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	if writeRequestError(w, err) {
 		return
 	}
-	mtus, err := parseMTUFilter(query["mtu"])
+	mtus, err := parseIntegerFilter(query["mtu"])
 	if writeRequestError(w, err) {
 		return
 	}

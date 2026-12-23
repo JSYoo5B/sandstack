@@ -205,13 +205,17 @@ func (h handler) listSegments(w http.ResponseWriter, r *http.Request, _ string) 
 		"segmentation_id", "name", "description", "revision_number") {
 		return
 	}
+	segmentationIDs, err := parseIntegerFilter(query["segmentation_id"])
+	if writeRequestError(w, err) {
+		return
+	}
 	options, ok := parseLegacyListOptions(w, query, segmentSortKeys...)
 	if !ok {
 		return
 	}
 	page := h.service.ListSegmentsPage(app.SegmentListFilter{
 		IDs: query["id"], NetworkIDs: query["network_id"], NetworkTypes: query["network_type"],
-		PhysicalNetworks: query["physical_network"], SegmentationIDs: query["segmentation_id"],
+		PhysicalNetworks: query["physical_network"], SegmentationIDs: segmentationIDs,
 		Names: query["name"], Descriptions: query["description"],
 		Revisions: parseRevisionFilter(query),
 	}, options)

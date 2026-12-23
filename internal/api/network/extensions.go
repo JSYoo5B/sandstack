@@ -81,6 +81,12 @@ var implementedExtensions = []extension{
 		updated:     "2016-02-18T18:00:00-00:00",
 	},
 	{
+		name:        "Empty String Filtering Extension",
+		alias:       "empty-string-filtering",
+		description: "Allow filtering by attributes with empty string value",
+		updated:     "2018-05-01T10:00:00-00:00",
+	},
+	{
 		name:        "Expose Floating IP port forwardings",
 		alias:       "expose-port-forwarding-in-fip",
 		description: "Expose port forwarding fields in floating IP response",
