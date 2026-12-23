@@ -127,7 +127,11 @@ Nova checks the lock, server state, and volume state before it records an
 action, so a request that returns `400`, `404`, or `409` adds no record.
 Interface attachment is the exception: Nova records `attach_interface`
 after the lock and state checks but before it looks up the port or
-network, so those later rejections keep the record.
+network, so those later rejections keep the record. Its
+`compute_attach_interface` event reports `Error` with the refusal in
+`details`, and the action's `message` is `Error`. A port that the request
+names but that does not exist is read by Nova's API service first, so
+that record has no events. See the [Nova interface attach].
 Locking a server that the owner already locked returns `202` without a
 record. Unlock records every accepted request. Rename, metadata writes, and
 [security group changes](compute-servers.md#change-a-servers-security-groups)
@@ -135,6 +139,8 @@ do not record actions. The start time comes from the sandbox clock when
 the action is accepted. See the [Nova action recording], [Nova power
 action recording], [Nova lock recording], [Nova attach recording], and
 [Nova detach recording].
+
+[Nova interface attach]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5619-L5657
 
 ## Fixture history
 

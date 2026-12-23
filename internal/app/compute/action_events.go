@@ -8,24 +8,25 @@ import (
 )
 
 const (
-	eventBuild          = "compute__do_build_and_run_instance"
-	eventScheduleBuild  = "conductor_schedule_and_build_instances"
-	eventPowerUpdate    = "compute_power_update"
-	eventImageInfo      = "get_image_info"
-	eventScheduling     = "schedule_instances"
-	eventUnshelve       = "compute_unshelve_instance"
-	eventRebuildServer  = "rebuild_server"
-	eventRebuild        = "compute_rebuild_instance"
-	eventRescue         = "compute_rescue_instance"
-	eventMigrateServer  = "conductor_migrate_server"
-	eventColdMigrate    = "cold_migrate"
-	eventLiveMigrate    = "conductor_live_migrate_instance"
-	eventShelveOffload  = "compute_shelve_offload_instance"
-	eventShelveInstance = "compute_shelve_instance"
-	eventStart          = "compute_start_instance"
-	eventReboot         = "compute_reboot_instance"
-	eventAllowShare     = "compute_allow_share"
-	eventDenyShare      = "compute_deny_share"
+	eventBuild           = "compute__do_build_and_run_instance"
+	eventScheduleBuild   = "conductor_schedule_and_build_instances"
+	eventPowerUpdate     = "compute_power_update"
+	eventImageInfo       = "get_image_info"
+	eventScheduling      = "schedule_instances"
+	eventUnshelve        = "compute_unshelve_instance"
+	eventRebuildServer   = "rebuild_server"
+	eventRebuild         = "compute_rebuild_instance"
+	eventRescue          = "compute_rescue_instance"
+	eventMigrateServer   = "conductor_migrate_server"
+	eventColdMigrate     = "cold_migrate"
+	eventLiveMigrate     = "conductor_live_migrate_instance"
+	eventShelveOffload   = "compute_shelve_offload_instance"
+	eventShelveInstance  = "compute_shelve_instance"
+	eventStart           = "compute_start_instance"
+	eventReboot          = "compute_reboot_instance"
+	eventAllowShare      = "compute_allow_share"
+	eventDenyShare       = "compute_deny_share"
+	eventAttachInterface = "compute_attach_interface"
 )
 
 var actionEventNames = map[string][]string{
@@ -39,7 +40,7 @@ var actionEventNames = map[string][]string{
 	domain.ActionResume:           {"compute_resume_instance"},
 	domain.ActionAttachVolume:     {"compute_attach_volume"},
 	domain.ActionDetachVolume:     {"compute_detach_volume"},
-	domain.ActionAttachInterface:  {"compute_attach_interface"},
+	domain.ActionAttachInterface:  {eventAttachInterface},
 	domain.ActionDetachInterface:  {"compute_detach_interface"},
 	domain.ActionRescue:           {eventRescue},
 	domain.ActionUnrescue:         {"compute_unrescue_instance"},

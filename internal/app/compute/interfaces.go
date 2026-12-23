@@ -113,7 +113,7 @@ func (s *Servers) portTags(projectID, serverID string) (map[string]*string, erro
 
 func (s *Servers) AttachInterface(
 	request ActionRequest, serverID string, spec InterfaceAttach,
-) (ServerInterface, error) {
+) (_ ServerInterface, attachErr error) {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
@@ -138,6 +138,7 @@ func (s *Servers) AttachInterface(
 		return ServerInterface{}, err
 	}
 	s.compute.recordAction(record, request, domain.ActionAttachInterface)
+	defer func() { finishInterfaceAttach(record, attachErr) }()
 
 	networkID, err := s.interfaceNetwork(request, serverID, spec)
 	if err != nil {
@@ -167,6 +168,20 @@ func (s *Servers) AttachInterface(
 	described := describeInterface(port)
 	described.Tag = spec.Tag
 	return described, nil
+}
+
+// finishInterfaceAttach records where a recorded attach failed. Nova's API
+// reads a given port itself, before the compute host runs any event.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5619-L5657
+func finishInterfaceAttach(record *serverRecord, err error) {
+	switch {
+	case err == nil || !record.server.Placed:
+	case errors.Is(err, ErrPortNotFound):
+		record.actions[len(record.actions)-1].Events = nil
+	default:
+		setEvents(record, err.Error(), eventAttachInterface)
+	}
 }
 
 func (s *Servers) interfaceNetwork(request ActionRequest, serverID string, spec InterfaceAttach) (string, error) {
