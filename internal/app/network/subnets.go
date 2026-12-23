@@ -153,6 +153,9 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	}
 	if subnet.SegmentID != "" && subnet.Gateway.IsValid() {
 		subnet.HostRoutes = s.peerHostRoutesLocked(subnet, subnet.HostRoutes, netip.Addr{})
+		if len(subnet.HostRoutes) > maxPeerHostRoutes {
+			return domain.Subnet{}, &HostRoutesExhaustedError{SubnetID: "new subnet"}
+		}
 	}
 	s.subnets[id] = subnet
 	network.SubnetIDs = append(network.SubnetIDs, id)
@@ -288,6 +291,9 @@ func (s *Service) UpdateSubnet(projectID, subnetID string, changes SubnetUpdate,
 		}
 		routes := s.peerHostRoutesLocked(subnet, subnet.HostRoutes, oldGateway)
 		if !sameRoutes(subnet.HostRoutes, routes) {
+			if len(routes) > maxPeerHostRoutes {
+				return domain.Subnet{}, &HostRoutesExhaustedError{SubnetID: subnet.ID}
+			}
 			subnet.HostRoutes = routes
 		}
 	}
@@ -401,6 +407,10 @@ func (s *Service) DeleteSubnet(projectID, subnetID string, ifMatch ...*RevisionM
 	for _, port := range s.ports {
 		if port.UsesSubnet(subnetID) &&
 			(!isAutoAddressSubnet(subnet) || port.DeviceOwner == domain.DeviceOwnerRouterInterface) {
+			return ErrSubnetInUse
+		}
+		if port.UsesSubnet(subnetID) && subnet.SegmentID != "" &&
+			!slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool { return fixedIP.SubnetID != subnetID }) {
 			return ErrSubnetInUse
 		}
 	}

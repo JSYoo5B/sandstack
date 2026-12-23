@@ -177,7 +177,11 @@ func (s *Service) createPortLocked(
 	}
 	prepared.SetFixedIPs(fixedIPs)
 	prepared.DeviceOwner = cmp.Or(request.AllocationOwner, request.DeviceOwner)
-	port, err := s.preparePort(prepared, usedMACs)
+	var requests []FixedIPRequest
+	if request.FixedIPs != nil {
+		requests = *request.FixedIPs
+	}
+	port, err := s.preparePort(prepared, usedMACs, requests...)
 	if err != nil {
 		return domain.Port{}, err
 	}
@@ -256,7 +260,9 @@ func (s *Service) createPort(port domain.Port, usedMACs map[string]bool) (domain
 
 // preparePort reserves the opaque ID and resolves the final MAC and address
 // pairs without publishing a port, lease or standard attributes.
-func (s *Service) preparePort(port domain.Port, usedMACs map[string]bool) (domain.Port, error) {
+func (s *Service) preparePort(
+	port domain.Port, usedMACs map[string]bool, requests ...FixedIPRequest,
+) (domain.Port, error) {
 	id, err := s.allocateID(func(id string) bool { return port.MACAddress != "" || !usedMACs[portMAC(id)] })
 	if err != nil {
 		return domain.Port{}, err
@@ -265,7 +271,7 @@ func (s *Service) preparePort(port domain.Port, usedMACs map[string]bool) (domai
 	if port.MACAddress == "" {
 		port.MACAddress = portMAC(id)
 	}
-	automatic, err := s.automaticAddresses(port)
+	automatic, err := s.automaticAddresses(port, requests...)
 	if err != nil {
 		return domain.Port{}, err
 	}

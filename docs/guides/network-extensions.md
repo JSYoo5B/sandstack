@@ -51,6 +51,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `floating-ip-port-forwarding-port-ranges` | Floating IP Port Forwarding support port ranges | `2020-07-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-port-ranges] |
 | `fip-port-details` | Floating IP Port Details Extension | `2018-04-09T10:00:00-00:00` | [definition][fip-port-details] |
 | `floating-ip-router-writable` | Floating IP Router (writable) | `2026-08-05T00:00:00-00:00` | [definition][floating-ip-router-writable] |
+| `ip_allocation` | IP Allocation | `2016-06-10T23:00:00-00:00` | [routed networks](network-segments.md) |
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `l3_agent_scheduler` | L3 Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][l3_agent_scheduler] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
@@ -83,10 +84,14 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `security-groups-remote-address-group` | Remote address group id field for security group rules | `2020-08-25T10:00:00-00:00` | [definition][security-groups-remote-address-group] |
 | `security-groups-rules-belongs-to-default-sg` | Security group rule belongs to the project's default security group | `2023-05-23T10:00:00-00:00` | [definition][security-groups-rules-belongs-to-default-sg] |
 | `security-groups-shared-filtering` | Security group filtering on the shared field | `2021-10-05T09:00:00-00:00` | [definition][security-groups-shared-filtering] |
+| `segment` | Segment | `2016-02-24T17:00:00-00:00` | [routed networks](network-segments.md) |
+| `segments-peer-subnet-host-routes` | Segments peer-subnet host routes | `2018-06-12T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
+| `standard-attr-segment` | Standard Attribute Segment Extension | `2018-04-09T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
 | `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
+| `subnet-segmentid-writable` | Subnet SegmentID (writable) | `2018-03-12T00:00:00-00:00` | [routed networks](network-segments.md) |
 | `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |
 | `tag-ports-during-bulk-creation` | Tag Ports During Bulk Creation | `2019-12-29T19:00:00-00:00` | [definition][tag-ports-during-bulk-creation] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |

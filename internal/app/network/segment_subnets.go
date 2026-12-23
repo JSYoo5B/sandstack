@@ -5,12 +5,23 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-const routedServiceType = "network:routed"
+const (
+	routedServiceType = "network:routed"
+	maxPeerHostRoutes = 20
+)
+
+type HostRoutesExhaustedError struct{ SubnetID string }
+
+func (e *HostRoutesExhaustedError) Error() string {
+	return "Unable to complete operation for " + e.SubnetID +
+		". The number of host routes exceeds the limit " + strconv.Itoa(maxPeerHostRoutes) + "."
+}
 
 // ErrSubnetSegmentMissing is the unhandled failure Neutron raises when an
 // update names a segment that does not exist.
@@ -192,9 +203,17 @@ func (s *Service) refreshPeerHostRoutesLocked(networkID string, deleted netip.Pr
 			}
 		}
 		routes = s.peerHostRoutesLocked(subnet, routes, netip.Addr{})
-		if !sameRoutes(subnet.HostRoutes, routes) {
-			subnet.HostRoutes = routes
-			s.subnets[id] = subnet
+		if sameRoutes(subnet.HostRoutes, routes) {
+			continue
 		}
+		if len(routes) > maxPeerHostRoutes {
+			return
+		}
+		subnet.HostRoutes = routes
+		s.revise(&subnet.StandardAttributes)
+		s.subnets[id] = subnet
+		network := s.networks[networkID]
+		s.revise(&network.StandardAttributes)
+		s.networks[networkID] = network
 	}
 }

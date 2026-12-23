@@ -41,7 +41,10 @@ func (h handler) presentSubnet(r *http.Request, subnet domain.Subnet) subnetBody
 
 func writeSubnetSegmentError(w http.ResponseWriter, err error) bool {
 	var refused *app.SubnetSegmentError
+	var exhausted *app.HostRoutesExhaustedError
 	switch {
+	case errors.As(err, &exhausted):
+		writeError(w, http.StatusBadRequest, "HostRoutesExhausted", err.Error())
 	case errors.As(err, &refused):
 		writeSubnetSegmentRefusal(w, refused)
 	case errors.Is(err, app.ErrSubnetSegmentMissing):

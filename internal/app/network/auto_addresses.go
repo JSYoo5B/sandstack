@@ -44,12 +44,14 @@ func eui64Address(prefix netip.Prefix, macAddress string) (netip.Addr, error) {
 
 // automaticAddresses returns the port's EUI-64 addresses keyed by subnet ID.
 // Router interfaces take none.
-func (s *Service) automaticAddresses(port domain.Port) (map[string]netip.Addr, error) {
+func (s *Service) automaticAddresses(
+	port domain.Port, requests ...FixedIPRequest,
+) (map[string]netip.Addr, error) {
 	addresses := map[string]netip.Addr{}
 	if port.DeviceOwner == domain.DeviceOwnerRouterInterface {
 		return addresses, nil
 	}
-	network, err := s.portSubnetsLocked(port)
+	network, err := s.portSubnetsLocked(port, requests...)
 	if err != nil {
 		return addresses, nil
 	}

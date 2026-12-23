@@ -155,6 +155,12 @@ var implementedExtensions = []extension{
 		updated:     "2026-08-05T00:00:00-00:00",
 	},
 	{
+		name:        "IP Allocation",
+		alias:       "ip_allocation",
+		description: "IP allocation extension.",
+		updated:     "2016-06-10T23:00:00-00:00",
+	},
+	{
 		name:        "IP address substring filtering",
 		alias:       "ip-substring-filtering",
 		description: "Provides IP address substring filtering when listing ports",
@@ -347,6 +353,18 @@ var implementedExtensions = []extension{
 		updated:     "2021-10-05T09:00:00-00:00",
 	},
 	{
+		name:        "Segment",
+		alias:       "segment",
+		description: "Segments extension.",
+		updated:     "2016-02-24T17:00:00-00:00",
+	},
+	{
+		name:        "Segments peer-subnet host routes",
+		alias:       "segments-peer-subnet-host-routes",
+		description: "Add host routes to subnets on a routed network (segments)",
+		updated:     "2018-06-12T10:00:00-00:00",
+	},
+	{
 		name:        "security-group",
 		alias:       "security-group",
 		description: "The security groups extension.",
@@ -357,6 +375,12 @@ var implementedExtensions = []extension{
 		alias:       "security-groups-default-rules",
 		description: "Configure set of security group rules used as default rules for every new security group",
 		updated:     "2022-12-19T10:00:00-00:00",
+	},
+	{
+		name:        "Standard Attribute Segment Extension",
+		alias:       "standard-attr-segment",
+		description: "Add standard attributes to Segment resource",
+		updated:     "2018-04-09T10:00:00-00:00",
 	},
 	{
 		name:        "standard-attr-description",
@@ -381,6 +405,12 @@ var implementedExtensions = []extension{
 		alias:       "subnet-dns-publish-fixed-ip",
 		description: "Support choosing to publish DNS records for IPs from a subnet",
 		updated:     "2019-05-24T10:00:00-00:00",
+	},
+	{
+		name:        "Subnet SegmentID (writable)",
+		alias:       "subnet-segmentid-writable",
+		description: "Provides a writable segment_id attribute for a subnet resource.",
+		updated:     "2018-03-12T00:00:00-00:00",
 	},
 	{
 		name:        "Subnet service types",

@@ -36,7 +36,11 @@ cannot be deleted and answers `SegmentInUse`.
 
 Subnets on a segment get [host routes to the subnets of the other
 segments][routes] of the same IP version through their own gateway. The routes
-follow subnet creation, deletion, gateway changes, and host route updates.
+follow subnet creation, deletion, gateway changes, and host route updates, and
+raise the revision of a changed subnet. A request whose routes would exceed 20
+answers `400 HostRoutesExhausted`; an update of the other subnets stops at the
+first one over the limit. An automatic-address subnet on a segment cannot be
+deleted while it holds the only address of a port.
 
 ## Addresses on routed networks
 
@@ -65,12 +69,17 @@ binds it to the host, which allocates a deferred port's addresses. A server
 whose port cannot work on the host goes to `ERROR`, and an interface attachment
 of such a port answers `400`.
 
+## Extensions
+
+The extension list includes `segment`, `standard-attr-segment`,
+`subnet-segmentid-writable`, `segments-peer-subnet-host-routes`, and
+`ip_allocation`.
+
 ## Differences
 
 Router gateway, router interface, floating IP, and DHCP ports do not choose
-subnets by segment. The extension list omits `segment`,
-`standard-attr-segment`, `subnet-segmentid-writable`,
-`segments-peer-subnet-host-routes`, and `ip_allocation`.
+subnets by segment. Networks do not report `l2_adjacency`, and SandStack does
+not publish segment inventories to Nova or Placement.
 
 [db]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/segments/db.py
 [ipam]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_backend_mixin.py#L361-L408

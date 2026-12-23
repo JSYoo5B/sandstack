@@ -116,8 +116,10 @@ func (s *Service) requestedSegmentLocked(subnetIDs []string, requests []FixedIPR
 	return segments[0], false, nil
 }
 
-func (s *Service) portSubnetsLocked(port domain.Port) (domain.Network, error) {
-	var requests []FixedIPRequest
+// portSubnetsLocked lists the candidate subnets of a port from its host, its
+// addresses, and the fixed IPs a request names.
+func (s *Service) portSubnetsLocked(port domain.Port, requests ...FixedIPRequest) (domain.Network, error) {
+	requests = slices.Clone(requests)
 	for _, fixedIP := range port.FixedIPs() {
 		requests = append(requests, FixedIPRequest{SubnetID: fixedIP.SubnetID, Address: fixedIP.Address})
 	}
