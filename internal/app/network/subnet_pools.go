@@ -205,7 +205,7 @@ func (s *Service) validateAddressScopeAssociationLocked(caller Caller, pool doma
 			SubnetPoolID: pool.ID, AddressScopeID: scope.ID, IPVersion: scope.IPVersion,
 		}
 	}
-	if err := s.checkPoolNetworkAffinityLocked(pool); err != nil {
+	if err := s.checkPoolNetworkAffinityLocked(caller, pool); err != nil {
 		return err
 	}
 	for _, other := range s.subnetPools {
@@ -218,16 +218,20 @@ func (s *Service) validateAddressScopeAssociationLocked(caller Caller, pool doma
 	return nil
 }
 
-func (s *Service) checkPoolNetworkAffinityLocked(pool domain.SubnetPool) error {
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1299-L1335
+func (s *Service) checkPoolNetworkAffinityLocked(caller Caller, pool domain.SubnetPool) error {
+	visible := func(subnet domain.Subnet) bool {
+		return caller.Admin || s.subnetInScope(subnet, caller.ProjectID)
+	}
 	networks := map[string]bool{}
 	for _, subnet := range s.subnets {
-		if subnet.SubnetPoolID == pool.ID {
+		if subnet.SubnetPoolID == pool.ID && visible(subnet) {
 			networks[subnet.NetworkID] = true
 		}
 	}
 	for _, subnet := range s.subnets {
 		if networks[subnet.NetworkID] && subnet.SubnetPoolID != pool.ID &&
-			prefixIPVersion(subnet.CIDR) == pool.IPVersion {
+			prefixIPVersion(subnet.CIDR) == pool.IPVersion && visible(subnet) {
 			return ErrNetworkAddressScopeAffinity
 		}
 	}

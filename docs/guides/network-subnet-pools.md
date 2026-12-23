@@ -107,6 +107,12 @@ version returns `400 NetworkAddressScopeAffinityError`, and so does
 creating a subnet whose pool is in a different scope than the network's
 other pool-backed subnets of that version.
 
+The [scope change check](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1299-L1335)
+reads only the subnets the caller can see, so a non-admin pool owner can
+move a pool to another scope when the conflict exists only on another
+project's private network. The check on subnet creation reads every subnet
+of the network.
+
 ## Change prefixes
 
 An update of `prefixes` must keep every existing prefix, otherwise the
