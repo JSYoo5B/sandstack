@@ -81,7 +81,8 @@ Without `rescue_image_ref`, Nova looks for the `base_image_ref` image of the
 server, which a volume-backed server normally lacks, and then the empty image
 reference of the server, which Glance does not find. The request still returns
 `200`, but the server does not change and its `rescue` action has the message
-`Error`. Pass `rescue_image_ref` to rescue a volume-backed server. See the
+`Error`, and a `404` [fault](compute-faults.md#fault-fields-and-history) is
+recorded. Pass `rescue_image_ref` to rescue a volume-backed server. See the
 [Nova rescue image lookup], the [Glance image routes], and the [Nova action
 result].
 

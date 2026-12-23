@@ -1,7 +1,6 @@
 package compute
 
 import (
-	"fmt"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -117,8 +116,4 @@ func finishHeldBuild(record *serverRecord, rejection string) {
 		return
 	}
 	action.Events = []domain.ActionEvent{{Name: eventBuild}}
-}
-
-func rescueImageFailure(serverID, imageID string) string {
-	return fmt.Sprintf("Instance %s cannot be rescued: Driver Error: Image %s could not be found.", serverID, imageID)
 }

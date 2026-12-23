@@ -26,11 +26,19 @@ shows `ERROR` and then `SHUTOFF`.
 ## Fault fields and history
 
 A fault appears only while the status is `ERROR` or `DELETED`, and shows the
-latest recorded one. A failed [interface attach](compute.md) records a fault
-on the server without changing its status, so it appears after a later state
-reset to `error` ([`wrap_instance_fault`]). Resetting, rebooting, rebuilding
-or rescuing a server hides its fault and keeps it recorded. Deleting the
-injected fault control removes that fault.
+latest recorded one. Some failed operations record a fault without changing
+the status, so it appears after a later state reset to `error` or after the
+server is deleted:
+
+| Failed operation | Fault code and message |
+| --- | --- |
+| [Resize or cold migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. ` |
+| [Live migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` for no valid host; `400` with the refusal for the current or a down host |
+| [Rescue](compute-rescue.md) without a usable base image ([`wrap_instance_fault`]) | `404` `Image {image_id} could not be found.` |
+| [Interface attach](compute.md) ([`wrap_instance_fault`]) | The attach error; `413` `Maximum number of ports exceeded` over the port quota; `500` `Conflict` when the host reaches no segment |
+
+Resetting, rebooting, rebuilding or rescuing a server hides its fault and
+keeps it recorded. Deleting the injected fault control removes that fault.
 
 Faults with code `500` also carry `details` for administrators
 ([fault view]). Nova puts a Python traceback there; SandStack returns a
@@ -97,6 +105,7 @@ The raw HTTP checks use the [Compute list reference],
 for the OpenStack response shapes.
 
 [`wrap_instance_fault`]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L192-L217
+[conductor fault]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/utils.py#L957-L997
 [fault view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L701-L725
 [Compute list reference]: https://docs.openstack.org/api-ref/compute/#list-servers-detailed
 [Compute detail reference]: https://docs.openstack.org/api-ref/compute/#show-server-details

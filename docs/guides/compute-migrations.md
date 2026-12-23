@@ -26,7 +26,8 @@ status], [Nova reverted status], and [Nova confirm on delete].
 
 SandStack has one compute host, so no request moves a server; its state
 stays as it was. Accepted requests add a migration with status `error` and
-record an instance action.
+record an instance action. A failed `migrate` or `os-migrateLive` also
+records a [server fault](compute-faults.md#fault-fields-and-history).
 
 | Action | Migration type and instance action | Result |
 | --- | --- | --- |

@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/netip"
 	"slices"
 
@@ -184,8 +185,7 @@ func (s *Service) finishInterfaceAttach(record *serverRecord, portID string, err
 	default:
 		setEvents(record, err.Error(), eventAttachInterface)
 		if fault := interfaceFault(portID, err); fault != nil {
-			fault.CreatedAt = s.now().UTC()
-			record.server.PastFault = fault
+			s.recordFault(record, *fault)
 		}
 	}
 }
@@ -195,6 +195,13 @@ func interfaceFault(portID string, err error) *domain.Fault {
 	if errors.Is(err, ErrPortBindingFailed) {
 		return &domain.Fault{Code: 400, Message: fmt.Sprintf(
 			"Binding failed for port %s, please check neutron logs for more information.", portID)}
+	}
+	if errors.Is(err, appnetwork.ErrPortOverQuota) {
+		return &domain.Fault{Code: http.StatusRequestEntityTooLarge, Message: "Maximum number of ports exceeded"}
+	}
+	var unconnected *appnetwork.HostNotConnectedError
+	if errors.As(err, &unconnected) {
+		return &domain.Fault{Code: http.StatusInternalServerError, Message: "Conflict"}
 	}
 	var refused *InterfaceError
 	if !errors.As(err, &refused) {

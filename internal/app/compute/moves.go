@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"net/http"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -68,6 +69,7 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 		OldFlavorInternalID: server.Flavor.InternalID, NewFlavorInternalID: server.Flavor.InternalID,
 	})
 	setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
+	s.compute.recordFault(record, moveFault(ErrNoValidHost))
 	return nil
 }
 
@@ -120,6 +122,7 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 		event = eventLiveMigrate
 	}
 	setEvents(record, failure.Error(), event)
+	s.compute.recordFault(record, moveFault(failure))
 	return failure, nil
 }
 
@@ -213,6 +216,23 @@ func (s *Service) refuseMigrationControl(
 	}
 	// Nova also requires the migrating task state, which no server here has.
 	return &UnqualifiedStateError{ServerID: serverID}
+}
+
+// moveFault is the fault Nova's conductor records when no host takes a server.
+//
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/utils.py#L957-L997
+func moveFault(failure error) domain.Fault {
+	fault := domain.Fault{Code: http.StatusBadRequest, Message: failure.Error()}
+	if errors.Is(failure, ErrNoValidHost) {
+		fault.Code, fault.Exception = http.StatusInternalServerError, "NoValidHost"
+	}
+	return fault
+}
+
+// recordFault keeps a failed operation's fault without changing the status.
+func (s *Service) recordFault(record *serverRecord, fault domain.Fault) {
+	fault.CreatedAt = s.now().UTC()
+	record.server.PastFault = &fault
 }
 
 func (r ActionRequest) checkMove(method string, server domain.Server, allowed ...domain.Status) error {

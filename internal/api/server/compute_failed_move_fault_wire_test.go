@@ -1,0 +1,89 @@
+package server_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/quotas"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/utils.py#L957-L997
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L80-L154
+func TestNovaFailedMoveFaultWire(t *testing.T) {
+	for _, test := range []struct {
+		name, body, message string
+		code                int
+		details             string
+	}{
+		{
+			name: "cold migration", body: `{"migrate":null}`, code: http.StatusInternalServerError,
+			message: "No valid host was found. ",
+			details: "Traceback (most recent call last):\nnova.exception.NoValidHost: No valid host was found. \n",
+		},
+		{
+			name: "forced live migration", code: http.StatusBadRequest,
+			body:    `{"os-migrateLive":{"host":"sandstack","block_migration":false,"disk_over_commit":false}}`,
+			message: "Unable to migrate instance (" + fixtureServerID + ") to current host (sandstack).",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			instance := startServer(t, "")
+			_, projectID := primaryComputeToken(t, instance)
+			admin := computeRoleToken(t, instance, projectID, "admin")
+			path := "/servers/" + fixtureServerID
+			computeVersionCall(t, instance, admin, "2.1", http.MethodPost, path+"/action", test.body)
+			status, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodGet, path, "")
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			assert.Contains(t, string(body), `"status":"ACTIVE"`)
+			assert.NotContains(t, string(body), `"fault"`)
+
+			computeVersionCall(t, instance, admin, "2.1", http.MethodPost, path+"/action",
+				`{"os-resetState":{"state":"error"}}`)
+
+			_, _, body = computeVersionCall(t, instance, admin, "2.1", http.MethodGet, path, "")
+			var shown struct {
+				Server struct {
+					Fault map[string]any `json:"fault"`
+				} `json:"server"`
+			}
+			require.NoError(t, json.Unmarshal(body, &shown))
+			assert.EqualValues(t, test.code, shown.Server.Fault["code"])
+			assert.Equal(t, test.message, shown.Server.Fault["message"])
+			if test.details == "" {
+				assert.NotContains(t, shown.Server.Fault, "details")
+				return
+			}
+			assert.Equal(t, test.details, shown.Server.Fault["details"])
+		})
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L549-L553
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L192-L217
+func TestNovaInterfaceAttachOverPortQuotaFaultWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	serverID := bootImageServer(t, clients.compute, "web", fixtureImageID)
+	_, projectID := primaryComputeToken(t, instance)
+	admin := issueAdminToken(t, instance, "")
+	limit := 1
+	_, err := quotas.Update(t.Context(), adminNetworkClient(t, instance.URL, admin.ID), projectID,
+		quotas.UpdateOpts{Port: &limit}).Extract()
+	require.NoError(t, err)
+	member := clients.compute.ProviderClient.Token()
+	computeVersionCall(t, instance, member, "2.1", http.MethodPost, "/servers/"+serverID+"/os-interface",
+		`{"interfaceAttachment":{"net_id":"`+fixtureNetworkID+`"}}`)
+
+	require.NoError(t, servers.ResetState(t.Context(),
+		adminComputeClient(t, instance, ""), serverID, servers.StateError).ExtractErr())
+
+	got, err := servers.Get(t.Context(), clients.compute, serverID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, got.Fault.Code)
+	assert.Equal(t, "Maximum number of ports exceeded", got.Fault.Message)
+}

@@ -1,6 +1,8 @@
 package compute_test
 
 import (
+	"net/http"
+
 	app "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -20,9 +22,10 @@ func (s *ServersSuite) TestRescueVolumeBackedServerWithoutRescueImage() {
 		image   string
 		status  domain.Status
 		message string
+		fault   string
 	}{
-		{rootImage, domain.StatusActive, "Error"},
-		{basedImage, domain.StatusRescued, ""},
+		{rootImage, domain.StatusActive, "Error", "Image  could not be found."},
+		{basedImage, domain.StatusRescued, "", ""},
 	} {
 		created, err := s.servers.Create(s.request("req-create"), volumeBoot("web", app.BlockDevice{
 			SourceType: app.BlockDeviceSourceImage, UUID: test.image, BootIndex: bootIndex(0), VolumeSize: 2,
@@ -40,6 +43,13 @@ func (s *ServersSuite) TestRescueVolumeBackedServerWithoutRescueImage() {
 		s.Require().NoError(err)
 		s.Equal(domain.ActionRescue, action.Name)
 		s.Equal(test.message, action.Message)
+		if test.fault == "" {
+			s.Nil(server.LatestFault())
+			continue
+		}
+		s.Require().NotNil(server.LatestFault())
+		s.Equal(http.StatusNotFound, server.LatestFault().Code)
+		s.Equal(test.fault, server.LatestFault().Message)
 	}
 }
 

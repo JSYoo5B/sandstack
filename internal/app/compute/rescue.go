@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"net/http"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -84,7 +85,9 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 			if _, err := s.images.Get(projectID, properties[baseImageRefProperty]); err != nil {
 				server.UpdatedAt = s.compute.now().UTC()
 				s.compute.recordAction(record, request, domain.ActionRescue)
-				setEvents(record, rescueImageFailure(server.ID, properties[baseImageRefProperty]), eventRescue)
+				failure := fmt.Sprintf("Image %s could not be found.", properties[baseImageRefProperty])
+				setEvents(record, failure, eventRescue)
+				s.compute.recordFault(record, domain.Fault{Code: http.StatusNotFound, Message: failure})
 				return nil
 			}
 		}

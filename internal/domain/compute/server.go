@@ -168,7 +168,7 @@ type Fault struct {
 // ClearFault stops the fault from setting the status and keeps it recorded.
 func (s *Server) ClearFault() {
 	if s.Fault != nil {
-		s.PastFault, s.Fault = s.Fault, nil
+		s.PastFault, s.Fault = s.LatestFault(), nil
 	}
 }
 

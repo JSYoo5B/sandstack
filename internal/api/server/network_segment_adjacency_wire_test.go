@@ -117,6 +117,15 @@ func TestNovaRefusesUnconnectedSegmentsWire(t *testing.T) {
 
 	assert.Equal(t, "ERROR", unconnected)
 	assert.Equal(t, http.StatusBadRequest, code, "%s", attached)
+
+	computeCall(t, n.instance, n.token, http.MethodPost, "/servers/"+server+"/os-interface",
+		`{"interfaceAttachment":{"net_id":"`+unreachable+`"}}`)
+	_, projectID := primaryComputeToken(t, n.instance)
+	admin := computeRoleToken(t, n.instance, projectID, "admin")
+	computeCall(t, n.instance, admin, http.MethodPost, "/servers/"+server+"/action",
+		`{"os-resetState":{"state":"error"}}`)
+	_, _, shown := computeCall(t, n.instance, n.token, http.MethodGet, "/servers/"+server, "")
+	assert.Contains(t, string(shown), `"message":"Conflict"`)
 }
 
 func TestSegmentSubnetCreateStopsAtHostRouteLimitWire(t *testing.T) {
