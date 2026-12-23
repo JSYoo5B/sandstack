@@ -79,6 +79,9 @@ backend list limit, so a limited response can contain fewer visible rows
 than requested. List limits, truncation and links follow the
 [registered-limit behavior](identity-registered-limits.md#filtering-and-list-limits),
 including ignored markers. Avoid following limited next links repeatedly.
+On every Identity collection, a next link
+[keeps the query keys in request order](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L736-L757)
+and appends `marker` and `limit` when the request lacks them.
 
 ## Contract sources
 

@@ -85,6 +85,26 @@ func TestKeystoneListLimitOverHTTP(t *testing.T) {
 	})
 }
 
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L736-L757
+func TestKeystoneNextLinksKeepTheQueryOrder(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	for _, id := range []string{"first", "second"} {
+		status, data := keystoneRequest(t, instance, admin, http.MethodPut,
+			"/OS-FEDERATION/identity_providers/"+id, `{"identity_provider":{}}`)
+		require.Equal(t, http.StatusCreated, status, "%s", data)
+	}
+
+	status, data := keystoneRequest(t, instance, admin, http.MethodGet,
+		"/OS-FEDERATION/identity_providers?unused=a+b&limit=1", "")
+
+	require.Equal(t, http.StatusOK, status, "%s", data)
+	page := readLimitedCollection(t, data, "identity_providers")
+	require.NotNil(t, page.next)
+	assert.Equal(t, instance.URL+identityPath+
+		"/OS-FEDERATION/identity_providers?unused=a+b&limit=1&marker=first", *page.next)
+}
+
 func TestGophercloudSeesTruncatedRoleList(t *testing.T) {
 	instance := startServer(t, "")
 	client := adminIdentityClient(t, instance)

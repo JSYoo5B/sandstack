@@ -2,8 +2,6 @@ package identity
 
 import (
 	"net/http"
-	"net/url"
-	"strconv"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
@@ -173,18 +171,5 @@ func (h handler) writeLimitCollection(w http.ResponseWriter, r *http.Request, st
 }
 
 func (h handler) limitCollectionLinks(r *http.Request, truncated bool, lastID string, limit *int) projectListLinks {
-	links := projectListLinks{Self: h.requestURL(r)}
-	if truncated && lastID != "" && limit != nil {
-		query := make(url.Values)
-		for key, values := range r.URL.Query() {
-			if len(values) > 0 {
-				query.Set(key, values[0])
-			}
-		}
-		query.Set("marker", lastID)
-		query.Set("limit", strconv.Itoa(*limit))
-		next := h.endpointURL(r, r.URL.Path) + "?" + query.Encode()
-		links.Next = &next
-	}
-	return links
+	return h.pageLinks(r, lastID, appidentity.ListPage{Limit: limit, Truncated: truncated && limit != nil})
 }
