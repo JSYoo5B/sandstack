@@ -70,6 +70,14 @@ data. Gophercloud v2.15.0 returns both hash keys in `Image.Properties`.
 See the [Glance create reference], [Glance image defaults], [Glance image
 serializer], and [Gophercloud image create options].
 
+Create reads a JSON body whatever its `Content-Type`. An array body returns
+`403` when it names a read-only attribute such as `self`, and `500`
+otherwise. `min_disk` and `min_ram` accept integral numbers such as `2.0`. A
+fractional value fails the image schema with `400`. A negative value returns
+`400` with `Invalid value '-1' for parameter 'min_disk': Cannot be a negative
+value`, after the policy check. See the [Glance create deserializer] and the
+[Glance image minimums].
+
 Read the new image through `images.Get` and find it in `images.List`.
 Images that Nova creates from [server snapshots](compute-snapshots.md)
 also carry additional properties, which appear as top-level string fields
@@ -796,3 +804,5 @@ against SandStack without a reference OpenStack deployment.
 [image schema]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L2115-L2390
 [create controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L225-L332
 [Glance JSON deserializer]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L411-L426
+[Glance create deserializer]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py
+[Glance image minimums]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/domain/__init__.py#L227-L247

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"mime"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,17 +17,11 @@ const maxImageCreateBody = 64 * 1024
 
 var (
 	errImageCreate  = errors.New("expected an image object with supported attributes")
+	errImageServer  = errors.New("The server has either erred or is incapable of performing the requested operation.")
 	errImageMinimum = errors.New("image capacity minimums must be nonnegative integers")
 )
 
 func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	if contentType := r.Header.Get("Content-Type"); contentType != "" {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		if err != nil || mediaType != "application/json" {
-			writeError(w, r, "Image creation requires application/json.", http.StatusUnsupportedMediaType)
-			return
-		}
-	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxImageCreateBody))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
@@ -42,6 +36,9 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 	var permission *imagePatchPermissionError
 	var reserved *reservedPropertyError
 	switch {
+	case errors.Is(err, errImageServer):
+		writeError(w, r, err.Error(), http.StatusInternalServerError)
+		return
 	case errors.As(err, &permission):
 		writeError(w, r, err.Error(), http.StatusForbidden)
 		return
@@ -59,6 +56,8 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 	var tagLimit *app.TagLimitError
 	var exists *app.ImageExistsError
 	switch {
+	case options.MinimumRefusal != nil && errors.Is(err, options.MinimumRefusal):
+		writeError(w, r, err.Error(), http.StatusBadRequest)
 	case errors.As(err, &quota), errors.As(err, &tagLimit):
 		writeError(w, r, err.Error(), http.StatusRequestEntityTooLarge)
 	case errors.As(err, &exists):
@@ -77,8 +76,17 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 }
 
 func parseImageCreate(data []byte) (app.CreateOptions, error) {
-	if _, err := decodeImageBody(data); err != nil {
+	body, err := decodeImageBody(data)
+	if err != nil {
 		return app.CreateOptions{}, err
+	}
+	if items, ok := body.([]any); ok {
+		for _, name := range disallowedCreateAttributes {
+			if slices.Contains(items, any(name)) {
+				return app.CreateOptions{}, &imagePatchPermissionError{name: name, reason: "read-only"}
+			}
+		}
+		return app.CreateOptions{}, errImageServer
 	}
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(data, &fields) != nil {
@@ -109,15 +117,6 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 			}
 			continue
 		case "min_disk", "min_ram":
-			var minimum *int
-			if json.Unmarshal(raw, &minimum) != nil || minimum == nil || *minimum < 0 {
-				return app.CreateOptions{}, errImageMinimum
-			}
-			if field == "min_disk" {
-				options.MinDiskGiB = *minimum
-			} else {
-				options.MinRAMMiB = *minimum
-			}
 			continue
 		case "owner":
 			owner, err := parseImageOwner(raw)
@@ -146,6 +145,9 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 			continue
 		}
 	}
+	if err := parseCreateMinimums(fields, &options); err != nil {
+		return app.CreateOptions{}, err
+	}
 	properties, err := parseCreateProperties(custom, fields)
 	if err != nil {
 		return app.CreateOptions{}, err
@@ -173,6 +175,41 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 	return options, nil
 }
 
+func parseCreateMinimums(fields map[string]json.RawMessage, options *app.CreateOptions) error {
+	for _, field := range []string{"min_disk", "min_ram"} {
+		raw, found := fields[field]
+		if !found {
+			continue
+		}
+		value, err := decodeImageValue(raw)
+		if err != nil {
+			return errImageCreate
+		}
+		minimum, err := parseImageMinimumUpdate(raw, field)
+		switch {
+		case errors.Is(err, errImageMinimum):
+			return err
+		case err != nil:
+			if number, ok := value.(json.Number); !ok || !integralNumber(number) {
+				return errImageMinimum
+			}
+			if options.MinimumRefusal == nil {
+				options.MinimumRefusal = err
+			}
+		case field == "min_disk":
+			options.MinDiskGiB = *minimum
+		default:
+			options.MinRAMMiB = *minimum
+		}
+	}
+	return nil
+}
+
+func integralNumber(number json.Number) bool {
+	value, err := number.Float64()
+	return err == nil && math.Trunc(value) == value
+}
+
 // schemaCheckedAttributes are the base attributes whose type and limits the
 // image schema decides on create.
 var schemaCheckedAttributes = []string{
@@ -190,7 +227,7 @@ func checkCreateAttribute(name string, raw json.RawMessage, options *app.CreateO
 		options.Tags, err = imageTagList(value)
 		return err
 	case "min_disk", "min_ram":
-		if _, number := value.(json.Number); number {
+		if number, ok := value.(json.Number); ok && integralNumber(number) {
 			return nil
 		}
 	}

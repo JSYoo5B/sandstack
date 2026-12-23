@@ -83,6 +83,10 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, caller app.
 		return
 	}
 	request, err := parseImportRequest(data)
+	if errors.Is(err, errImageServer) {
+		writeError(w, r, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	if err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
@@ -128,13 +132,16 @@ func parseImportRequest(data []byte) (importRequest, error) {
 		if _, list := body.([]any); !list {
 			return importRequest{}, errors.New("Unexpected body type. Expected list/dict.")
 		}
-		return importRequest{}, errors.New("Import request requires a 'method' field.")
+		return importRequest{}, errImageServer
 	}
 	rawMethod, ok := fields["method"]
 	if !ok {
 		return importRequest{}, errors.New("Import request requires a 'method' field.")
 	}
-	method, _ := rawMethod.(map[string]any)
+	method, ok := rawMethod.(map[string]any)
+	if !ok {
+		return importRequest{}, errImageServer
+	}
 	name, ok := method["name"]
 	if !ok {
 		return importRequest{}, errors.New("Import request requires a 'name' field.")

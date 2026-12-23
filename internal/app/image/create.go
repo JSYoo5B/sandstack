@@ -24,6 +24,7 @@ type CreateOptions struct {
 	DiskFormat      string
 	MinDiskGiB      int
 	MinRAMMiB       int
+	MinimumRefusal  error
 	Protected       bool
 	Hidden          bool
 	Visibility      string
@@ -69,6 +70,9 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 	}
 	if len(options.Tags) > MaxImageTags {
 		return domain.Image{}, &TagLimitError{Attempted: len(options.Tags), Maximum: MaxImageTags}
+	}
+	if options.MinimumRefusal != nil {
+		return domain.Image{}, options.MinimumRefusal
 	}
 	if attempted := countedProperties(options.Properties); attempted > MaxImageProperties {
 		return domain.Image{}, &PropertyQuotaError{Attempted: attempted, Maximum: MaxImageProperties}

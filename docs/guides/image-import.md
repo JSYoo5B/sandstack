@@ -46,6 +46,9 @@ leaves the image unchanged.
 
 ## Import the staged image
 
+An import body that is an array, or whose `method` is not an object, returns
+`500` as the [Glance import deserializer] fails on it.
+
 Use `imageimport.Create` with `imageimport.CreateOpts{Name:
 imageimport.GlanceDirectMethod}`. It sends
 `POST /image/v2/images/{image_id}/import` with
@@ -194,3 +197,4 @@ verification](image.md#verification). Its other enabled import methods,
 [Glance versions document]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/versions.py#L79-L128
 [Glance v2 router]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/router.py#L243-L250
 [Glance version history]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/api-ref/source/versions/index.rst
+[Glance import deserializer]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py

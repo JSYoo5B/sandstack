@@ -1,6 +1,7 @@
 package image
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -73,22 +74,38 @@ func (h handler) addMember(w http.ResponseWriter, r *http.Request, caller app.Ca
 		writeError(w, r, "Member can't be empty", http.StatusBadRequest)
 		return
 	}
-	memberID, isText := value.(string)
-	if !isText {
-		writeError(w, r, errMemberBody.Error(), http.StatusBadRequest)
-		return
+	imageID := pathParam(r, "imageID")
+	var member domain.Member
+	var err error
+	var name string
+	switch typed := value.(type) {
+	case []any, map[string]any:
+		if err = h.service.CheckMemberAdd(caller, imageID); err == nil {
+			writeError(w, r, errImageServer.Error(), http.StatusInternalServerError)
+			return
+		}
+	case string:
+		name = typed
+		member, err = h.service.AddMember(caller, imageID, typed)
+	case bool:
+		name = pythonString(typed)
+		member, err = h.service.AddMember(caller, imageID, "1")
+	default:
+		name = string(bytes.TrimSpace(raw))
+		member, err = h.service.AddMember(caller, imageID, name)
 	}
-
-	member, err := h.service.AddMember(caller, pathParam(r, "imageID"), memberID)
 	if errors.Is(err, app.ErrMemberVisibility) {
-		writeError(w, r, "Not allowed to create members for image "+pathParam(r, "imageID")+".", http.StatusForbidden)
+		writeError(w, r, "Not allowed to create members for image "+imageID+".", http.StatusForbidden)
 		return
 	}
 	if err != nil {
-		writeMemberError(w, r, err, memberID)
+		writeMemberError(w, r, err, name)
 		return
 	}
-	writeJSON(w, http.StatusOK, describeMember(member))
+	writeJSON(w, http.StatusOK, struct {
+		memberBody
+		MemberID any `json:"member_id"`
+	}{describeMember(member), json.RawMessage(raw)})
 }
 
 func (h handler) showMember(w http.ResponseWriter, r *http.Request, caller app.Caller) {

@@ -25,17 +25,10 @@ func (s *Service) AddMember(caller Caller, imageID, memberID string) (domain.Mem
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	image, err := s.sharedImage(access.viewer(), imageID)
-	if err != nil {
-		return domain.Member{}, err
-	}
-	if err := access.enforceMember("add_member", image); err != nil {
+	if err := s.checkMemberAdd(access, imageID); err != nil {
 		return domain.Member{}, err
 	}
 	members := s.members[imageID]
-	if len(members) >= MaxImageMembers {
-		return domain.Member{}, ErrMemberLimit
-	}
 	if _, exists := members[memberID]; exists {
 		return domain.Member{}, ErrMemberExists
 	}
@@ -53,6 +46,28 @@ func (s *Service) AddMember(caller Caller, imageID, memberID string) (domain.Mem
 	}
 	members[memberID] = member
 	return member, nil
+}
+
+// CheckMemberAdd applies the refusals that precede storing a new member.
+func (s *Service) CheckMemberAdd(caller Caller, imageID string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.checkMemberAdd(authorize(caller), imageID)
+}
+
+func (s *Service) checkMemberAdd(access access, imageID string) error {
+	image, err := s.sharedImage(access.viewer(), imageID)
+	if err != nil {
+		return err
+	}
+	if err := access.enforceMember("add_member", image); err != nil {
+		return err
+	}
+	if len(s.members[imageID]) >= MaxImageMembers {
+		return ErrMemberLimit
+	}
+	return nil
 }
 
 func (s *Service) ListMembers(caller Caller, imageID string) ([]domain.Member, error) {

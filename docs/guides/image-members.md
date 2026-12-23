@@ -47,13 +47,18 @@ The add and status requests return `400` for these bodies:
 | None | `Body expected in request.` |
 | Not JSON | `Malformed JSON in request body.` |
 | Not an object or array | `Unexpected body type. Expected list/dict.` |
-| Array on add, or a non-string `member` | `Expected a member in the form: {"member": "image_id"}` |
+| Array on add | `Expected a member in the form: {"member": "image_id"}` |
 | No `member` | `Member to be added not specified` |
 | `member` is `null`, `""`, `0`, `false`, `[]`, or `{}` | `Member can't be empty` |
 | Array on status change | `Expected a status in the form: {"status": "status"}` |
 | No `status` | `Status not specified` |
 
 The body checks follow the [Glance JSON deserializer].
+
+A number or `true` as `member` is accepted and echoed unchanged in the `200`
+response. The stored member ID is its text, or `1` for `true`. A non-empty
+array or object returns `500` once the image and policy checks pass. See the
+[Glance member controller].
 
 An image the project cannot see returns `404`. An image that is not
 `shared` returns `403`, including the `private` startup image. A member
@@ -153,3 +158,4 @@ reference OpenStack deployment was run for this scenario.
 [Glance member status]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L319-L339
 [Glance member quota]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/quota/__init__.py#L184-L210
 [Gophercloud member operations]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/image/v2/members/requests.go#L28-L87
+[Glance member controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/image_members.py
