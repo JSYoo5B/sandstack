@@ -320,9 +320,15 @@ reference checks as request entries, and unknown fields or a missing
 `source_type` return `Block Device Mapping is Invalid: ...`. Without
 `bdm_v2` the entries use the [legacy form](#legacy-block_device_mapping),
 and the root entry is the one on the image's root device. Image entries
-follow the same destination rules. SandStack refuses a volume, snapshot, or
-image entry without a source. See the [Nova image block devices] and [Nova
-image mappings].
+follow the same destination rules.
+
+Image entries need no source. A server with such an entry on a volume goes to
+`ERROR` when it is built, except that a `source_type` `image` entry with a
+`volume_size` gets an empty volume. An entry without `destination_type`
+attaches nothing. A request volume on the device that the image's
+`root_device_name` names without `/dev/` (`vda` when the image has none) is
+refused. See the [Nova image block devices], [Nova image mappings], and [Nova
+block device build].
 
 The image that `createImage` makes records the flavor disk as `min_disk`,
 so a mapped root snapshot smaller than it is rejected, as in Nova.
@@ -1089,6 +1095,7 @@ OpenStack deployment.
 [Nova create block device faults]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L858-L900
 [Nova root device name check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1008-L1025
 [Nova libvirt device names]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L13548-L13567
+[Nova block device build]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L875-L908
 [Nova image block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L954-L1067
 [Nova legacy mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L305-L344
 [Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930

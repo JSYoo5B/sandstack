@@ -25,7 +25,6 @@ const (
 var (
 	ErrImageMetadataQuota = errors.New("Image metadata limit exceeded")
 	ErrSnapshotNotPending = errors.New("the server has no pending snapshot")
-	ErrImageBlockDevices  = errors.New("booting from an image with a block device mapping is not supported")
 )
 
 var (

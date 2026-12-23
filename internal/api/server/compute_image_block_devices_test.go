@@ -165,6 +165,23 @@ func TestNovaImageBlockDevicePropertiesWire(t *testing.T) {
 			properties: map[string]string{"bdm_v2": "True", "block_device_mapping": `[{"boot_index":0}]`},
 			status:     http.StatusBadRequest, message: "Block Device Mapping is Invalid: Some required fields are missing",
 		},
+		"invalid legacy device name": {
+			properties: map[string]string{
+				"block_device_mapping": `[{"volume_id":"missing","device_name":"v da"}]`,
+			},
+			status: http.StatusBadRequest, message: "Block Device Mapping is Invalid: Device name contains spaces.",
+		},
+		"invalid destination type": {
+			properties: map[string]string{"bdm_v2": "True", "block_device_mapping": `[{"source_type":"volume",` +
+				`"destination_type":"tape","boot_index":-1}]`},
+			status: http.StatusInternalServerError,
+		},
+		"unmapped entry without a source": {
+			properties: map[string]string{
+				"bdm_v2": "True", "block_device_mapping": `[{"source_type":"volume","boot_index":-1}]`,
+			},
+			status: http.StatusAccepted,
+		},
 		"unknown snapshot": {
 			properties: map[string]string{"bdm_v2": "True", "block_device_mapping": `[{"source_type":"snapshot",` +
 				`"destination_type":"volume","snapshot_id":"missing","boot_index":0}]`},
@@ -193,4 +210,88 @@ func TestNovaImageBlockDevicePropertiesWire(t *testing.T) {
 			assert.Contains(t, string(body), test.message)
 		})
 	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L875-L908
+func TestNovaImageBlockDevicesWithoutSourceWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	provider := authenticate(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	imageClient, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
+		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
+	})
+	require.NoError(t, err)
+	prepareBootNetwork(t, clients.network)
+
+	for name, test := range map[string]struct {
+		entry  string
+		status string
+		disks  int
+	}{
+		"volume": {
+			entry:  `{"source_type":"volume","destination_type":"volume","boot_index":-1}`,
+			status: "ERROR",
+		},
+		"snapshot root": {
+			entry:  `{"source_type":"snapshot","destination_type":"volume","boot_index":0,"volume_size":1}`,
+			status: "ERROR",
+		},
+		"image without a size": {
+			entry:  `{"source_type":"image","destination_type":"volume","boot_index":-1}`,
+			status: "ERROR",
+		},
+		"image with a size": {
+			entry:  `{"source_type":"image","destination_type":"volume","boot_index":-1,"volume_size":1}`,
+			status: "ACTIVE", disks: 1,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			image, err := images.Create(t.Context(), imageClient, images.CreateOpts{
+				Name: name, ContainerFormat: "bare", DiskFormat: "raw",
+				Properties: map[string]string{"bdm_v2": "True", "block_device_mapping": "[" + test.entry + "]"},
+			}).Extract()
+			require.NoError(t, err)
+			require.NoError(t, imagedata.Upload(t.Context(), imageClient, image.ID, strings.NewReader("x")).ExtractErr())
+
+			status, _, body := request(t, instance, http.MethodPost, computePath+"/servers",
+				`{"server":{"name":"web","flavorRef":"1","imageRef":"`+image.ID+`"}}`, auth)
+
+			require.Equal(t, http.StatusAccepted, status, "%s", body)
+			var created struct {
+				Server struct {
+					ID string `json:"id"`
+				} `json:"server"`
+			}
+			require.NoError(t, json.Unmarshal(body, &created))
+			waitForServer(t, clients.compute, created.Server.ID, test.status)
+			assert.Len(t, serverDevices(t, clients.compute, created.Server.ID), test.disks)
+		})
+	}
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1018-L1028
+func TestNovaRootDeviceNameOfImageWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	provider := authenticate(t, instance)
+	auth := map[string]string{"X-Auth-Token": provider.Token()}
+	imageClient, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
+		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
+	})
+	require.NoError(t, err)
+	prepareBootNetwork(t, clients.network)
+	image, err := images.Create(t.Context(), imageClient, images.CreateOpts{
+		Name: "rooted", ContainerFormat: "bare", DiskFormat: "raw",
+		Properties: map[string]string{"root_device_name": "vdb"},
+	}).Extract()
+	require.NoError(t, err)
+	require.NoError(t, imagedata.Upload(t.Context(), imageClient, image.ID, strings.NewReader("x")).ExtractErr())
+
+	status, _, body := request(t, instance, http.MethodPost, computePath+"/servers",
+		`{"server":{"name":"web","flavorRef":"1","imageRef":"`+image.ID+`","block_device_mapping_v2":[`+
+			`{"source_type":"blank","destination_type":"volume","volume_size":1,"device_name":"vdb"}]}}`, auth)
+
+	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
+	assert.Contains(t, string(body), "The volume cannot be assigned the same device name as the root device vdb")
 }

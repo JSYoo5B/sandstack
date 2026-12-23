@@ -125,6 +125,7 @@ type VolumeMapping struct {
 	BootIndex           *int
 	Hints               DeviceHints
 	AnyImage            bool
+	Unbuildable         bool
 }
 
 // LocalDisk is a swap or ephemeral disk on the host. Size is in MiB for swap

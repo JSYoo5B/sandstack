@@ -228,12 +228,9 @@ func imageBlockDevice(entry map[string]any) (BlockDevice, error) {
 	if tag, ok := entry["tag"].(string); ok {
 		device.Tag = &tag
 	}
-	if name, ok := entry["device_name"].(string); ok && !device.NoDevice {
-		switch {
-		case name == "" || utf8.RuneCountInString(name) > 255:
-			return BlockDevice{}, invalidImageBlockDevice("Device name empty or too long.")
-		case strings.Contains(name, " "):
-			return BlockDevice{}, invalidImageBlockDevice("Device name contains spaces.")
+	if !device.NoDevice {
+		if err := checkImageDeviceName(entry); err != nil {
+			return BlockDevice{}, err
 		}
 	}
 	device.DeviceName = prependDev(device.DeviceName)
@@ -256,6 +253,9 @@ func imageBlockDevice(entry map[string]any) (BlockDevice, error) {
 	}
 
 	destination := textValue(entry["destination_type"])
+	if entry["destination_type"] != nil && destination != "local" && destination != "volume" {
+		return BlockDevice{}, errImageBlockDeviceData
+	}
 	switch device.SourceType {
 	case BlockDeviceSourceVolume:
 		device.UUID = textValue(entry["volume_id"])
@@ -270,11 +270,20 @@ func imageBlockDevice(entry map[string]any) (BlockDevice, error) {
 		return BlockDevice{}, errImageBlockDeviceData
 	}
 	device.Unmapped = !device.Local && destination != "volume"
-	if device.SourceType != BlockDeviceSourceBlank && device.UUID == "" {
-		return BlockDevice{}, createError(ErrImageBlockDevices,
-			"SandStack requires image block devices to name their source.")
-	}
 	return device, nil
+}
+
+func checkImageDeviceName(entry map[string]any) error {
+	name, ok := entry["device_name"].(string)
+	switch {
+	case !ok:
+		return nil
+	case name == "" || utf8.RuneCountInString(name) > 255:
+		return invalidImageBlockDevice("Device name empty or too long.")
+	case strings.Contains(name, " "):
+		return invalidImageBlockDevice("Device name contains spaces.")
+	}
+	return nil
 }
 
 func textValue(value any) string {

@@ -111,6 +111,11 @@ func imageLegacyBlockDevices(entries []map[string]any) ([]LegacyBlockDevice, err
 			DeleteOnTermination: boolFromString(fmt.Sprint(entry["delete_on_termination"])),
 			NoDevice:            truthy(entry["no_device"]),
 		}
+		if !device.NoDevice {
+			if err := checkImageDeviceName(entry); err != nil {
+				return nil, err
+			}
+		}
 		if value := entry["volume_size"]; truthy(value) {
 			size, ok := integerValue(value)
 			if !ok || size < 0 {
