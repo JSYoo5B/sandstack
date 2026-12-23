@@ -247,7 +247,7 @@ func checkCreateSchema(keys []string, fields map[string]json.RawMessage) error {
 				locations = value
 				continue
 			}
-		case "min_disk", "min_ram":
+		case "min_disk", "min_ram", "size", "virtual_size":
 			if number, ok := value.(json.Number); ok && integralNumber(number) {
 				continue
 			}
