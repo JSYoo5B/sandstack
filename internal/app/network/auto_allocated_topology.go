@@ -149,6 +149,9 @@ func (s *Service) createAutoTopologyResources(
 		})
 		if err != nil {
 			discard()
+			if errors.Is(err, ErrSubnetPoolQuotaExceeded) {
+				return "", nil, "", err
+			}
 			return "", nil, "", &AutoAllocationError{Reason: noProjectNetwork}
 		}
 		subnetIDs = append(subnetIDs, subnet.ID)

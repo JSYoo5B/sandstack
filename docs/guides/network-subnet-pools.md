@@ -138,8 +138,7 @@ allocates a free block of `default_prefixlen`, or of `prefixlen` when
 given, taking it from the smallest free range that fits, and returns the pool ID as the subnet's
 `subnetpool_id`. Set `use_default_subnetpool: true` with `ip_version` to
 use the default pool. A `cidr` within the pool requests that specific
-block. Subnets only allocate IPv4 CIDRs; IPv6 pools can be created and
-managed but not allocated from. See [Neutron subnet creation] and the
+block. IPv4 and IPv6 pools are both allocated from. See [Neutron subnet creation] and the
 [Neutron subnet allocator].
 
 | Condition | Response |

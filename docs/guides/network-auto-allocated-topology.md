@@ -49,6 +49,11 @@ followed by one of:
 | `Unable to provide project private network.` | There is no default pool, or a subnet cannot be allocated |
 | `Unable to provide external connectivity.` | A subnet cannot be attached to the router |
 
+A default pool's exhausted `default_quota` is the exception: Neutron passes
+it through as `409 SubnetPoolQuotaExceeded` rather than as a deployment error,
+and SandStack does the same. An IPv6 default pool gives the network a subnet
+without IPv6 address modes.
+
 `DELETE` removes the router interfaces, router, and network, and returns
 `204`. A port still on the network returns `409 NetworkInUse`. Neutron reads
 the topology before deleting it, so deleting from a project without one

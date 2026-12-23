@@ -117,6 +117,8 @@ func writeAutoAllocationError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "NetworkInUse", fmt.Sprintf(
 			"Unable to complete operation on network %s. There are one or more ports still in use on the network, "+
 				"id for these ports is: %s.", inUse.NetworkID, strings.Join(inUse.PortIDs, ",")))
+	case errors.Is(err, app.ErrSubnetPoolQuotaExceeded):
+		writeError(w, http.StatusConflict, "SubnetPoolQuotaExceeded", "Per-project subnet pool prefix quota exceeded.")
 	case errors.Is(err, app.ErrRouterInUse):
 		writeError(w, http.StatusConflict, "RouterInUse", err.Error())
 	case errors.Is(err, app.ErrRouterInterfaceInUseByFloatingIP):
