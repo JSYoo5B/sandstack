@@ -46,6 +46,8 @@ var networkAttributeSpecs = slices.Concat(
 		{name: providerSegmentationIDField, post: true, put: true, check: checkProviderAttribute},
 		{name: qosPolicyIDField, post: true, put: true, check: checkConvertedUUIDOrNone},
 		{name: "description", post: true, put: true, check: checkDescriptionAttribute},
+		{name: vlanTransparentField, post: true, check: checkConvertedBoolean},
+		{name: qinqField, post: true, check: checkConvertedBoolean},
 	},
 	readOnlyAttributes("revision_number", "created_at", "updated_at", "tags"),
 	[]attributeSpec{{name: "project_id", post: true}},

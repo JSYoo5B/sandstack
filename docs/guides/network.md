@@ -528,6 +528,16 @@ segment.` SandStack rejects a `segments` value that is not a list of
 objects, or a type or physical network that is not a string or `null`,
 with `400`; Neutron fails these with an internal error.
 
+## VLAN transparency and QinQ
+
+`vlan_transparent` and `qinq` are set on network create only, default to
+`false` and filter lists. They cannot both be `true`. As the [OVN driver]
+does, SandStack allows transparency on `local`, `geneve`, `vxlan` and `vlan`
+networks and QinQ on `vlan` networks only; other requests answer `400`. No
+data plane applies either flag.
+
+[OVN driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L219-L236
+
 ## Make a network external
 
 An administrator can send `router:external` on network create or update.

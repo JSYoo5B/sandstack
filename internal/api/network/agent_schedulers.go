@@ -151,7 +151,7 @@ func (h handler) listL3AgentRouters(w http.ResponseWriter, r *http.Request, _ st
 	}
 	bodies := []routerBody{}
 	for _, router := range routers {
-		bodies = append(bodies, h.describeRouter(router))
+		bodies = append(bodies, h.describeRouter(router, h.policyCaller(r)))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"routers": bodies})
 }

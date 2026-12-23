@@ -74,6 +74,8 @@ func (h handler) describeNetwork(
 		AvailabilityZones:      h.service.NetworkAvailabilityZones(network),
 		IsDefault:              isDefault,
 		MTU:                    network.MTU(),
+		QinQ:                   network.QinQ,
+		VLANTransparent:        network.VLANTransparent,
 		QoSPolicyID:            optionalString(network.QoSPolicyID),
 		providerNetworkBody:    describeProviderNetwork(network.Segments, caller, target),
 		standardAttributesBody: describeStandardAttributes(network.StandardAttributes),
@@ -100,6 +102,16 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	external, err := parseNativeBooleanFilters(query["router:external"])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
+	}
+	transparent, err := parseNativeBooleanFilters(query[vlanTransparentField])
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		return
+	}
+	qinq, err := parseNativeBooleanFilters(query[qinqField])
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
@@ -138,8 +150,12 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		Shared:       shared,
 		External:     external,
 		MTUs:         mtus,
-		Tags:         parseTagFilter(query),
-		Provider:     provider,
+
+		VLANTransparent: transparent,
+		QinQ:            qinq,
+
+		Tags:     parseTagFilter(query),
+		Provider: provider,
 	}
 	fields := requestedFields(query)
 	caller := h.policyCaller(r)

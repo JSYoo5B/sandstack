@@ -65,7 +65,7 @@ func (p networkCreatePlan) request() app.NetworkCreate {
 		Name: params.name, Description: params.description, AdminDown: !params.adminStateUp,
 		PortSecurityDisabled: !params.portSecurity, AvailabilityZoneHints: params.availabilityZoneHints,
 		Shared: params.shared, External: params.external, IsDefault: params.isDefault, Provider: params.provider, MTU: params.mtu,
-		QoS: p.qos,
+		QoS: p.qos, VLANTransparent: params.vlanTransparent, QinQ: params.qinq,
 	}
 }
 
@@ -132,7 +132,8 @@ func writeNetworkCreateError(w http.ResponseWriter, err error) {
 		return
 	}
 	if writeProviderSegmentError(w, err) || writeAvailabilityZoneError(w, err) || writeMTUError(w, err) ||
-		writeQoSAttachmentError(w, err) || writeDefaultExternalNetworkError(w, err) {
+		writeQoSAttachmentError(w, err) || writeDefaultExternalNetworkError(w, err) ||
+		writeVLANAttributeError(w, err) {
 		return
 	}
 	writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to create the network.")

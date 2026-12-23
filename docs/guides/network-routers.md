@@ -352,6 +352,15 @@ them; no data plane applies them.
 
 [gateway actions]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_extra_gws_db.py
 
+## High availability flag
+
+The OVN provider makes every router highly available, so `l3-ha` reports
+`ha` as `true` to administrators. `ha: true` is accepted and `ha: false`
+answers `400 InvalidInput`; both require an administrator. The behavior
+follows the [OVN router driver].
+
+[OVN router driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/l3_router/service_providers/driver_controller.py
+
 ## Attach and remove a router interface
 
 Use the router's project token or an administrator token for both actions.

@@ -17,6 +17,8 @@ type Network struct {
 	Segments              []Segment
 	ConfiguredMTU         int
 	QoSPolicyID           string
+	VLANTransparent       bool
+	QinQ                  bool
 }
 
 const (

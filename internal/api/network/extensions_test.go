@@ -59,7 +59,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"ip-substring-filtering",
 		"router",
 		"enable-default-route-bfd", "enable-default-route-ecmp", "ext-gw-mode",
-		"external-gateway-multihoming", "l3-flavors", "l3-port-ip-change-not-allowed",
+		"l3-ha", "external-gateway-multihoming", "l3-flavors", "l3-port-ip-change-not-allowed",
 		"multi-provider",
 		"network-ip-availability",
 		"net-mtu",
@@ -71,7 +71,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"port-security",
 		"project-id",
 		"provider",
-		"qos",
+		"qinq", "qos",
 		"qos-bw-limit-direction", "qos-bw-minimum-ingress", "qos-default", "qos-fip", "qos-gateway-ip",
 		"qos-rule-type-details", "qos-rule-type-filter", "qos-rules-alias",
 		"quota-check-limit",
@@ -109,7 +109,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"standard-attr-tag",
 		"standard-attr-timestamp",
 		"trunk",
-		"trunk-details",
+		"trunk-details", "vlan-transparent",
 	}, aliases)
 }
 

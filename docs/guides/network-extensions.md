@@ -61,6 +61,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `enable-default-route-bfd` | Enable Default Route BFD | `2023-02-27T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `enable-default-route-ecmp` | Enable Default Route ECMP | `2023-02-27T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |
+| `l3-ha` | HA Router extension | `2014-04-26T00:00:00-00:00` | [router HA](network-routers.md#high-availability-flag) |
 | `external-gateway-multihoming` | Neutron L3 External Gateway Multihoming | `2023-01-18T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `l3-flavors` | Router Flavor Extension | `2016-05-17T00:00:00-00:00` | [router flavors](network-flavors.md#create-a-flavored-router) |
 | `l3-port-ip-change-not-allowed` | Prevent L3 router ports IP address change extension | `2018-10-09T10:00:00-00:00` | [definition][l3-port-ip-change-not-allowed] |
@@ -75,6 +76,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
+| `qinq` | QinQ networks | `2024-12-02T10:00:00-00:00` | [VLAN attributes](network.md#vlan-transparency-and-qinq) |
 | `qos` | Quality of Service | `2015-06-08T10:00:00-00:00` | [definition][qos] |
 | `qos-bw-limit-direction` | Direction for QoS bandwidth limit rule | `2017-04-10T10:00:00-00:00` | [definition][qos-bw-limit-direction] |
 | `qos-bw-minimum-ingress` | Ingress direction for QoS minimum bandwidth rule | `2018-07-09T10:00:00-00:00` | [definition][qos-bw-minimum-ingress] |
@@ -125,6 +127,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `standard-attr-timestamp` | Resource timestamps | `2016-09-12T10:00:00-00:00` | [extension][standard-attr-timestamp] |
 | `trunk` | Trunk Extension | `2016-01-01T10:00:00-00:00` | [definition][trunk] |
 | `trunk-details` | Trunk port details | `2016-01-01T10:00:00-00:00` | [definition][trunk-details] |
+| `vlan-transparent` | Vlantransparent | `2015-03-23T09:00:00-00:00` | [VLAN attributes](network.md#vlan-transparency-and-qinq) |
 
 Descriptions are copied from the same sources.
 The IP substring shim advertises the [supported IPv4 query subset](network-port-ip-substring.md),

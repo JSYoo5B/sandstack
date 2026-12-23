@@ -220,6 +220,20 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 				create.options.DefaultRouteECMP = enabled
 			}
 			continue
+		case "ha":
+			var enabled *bool
+			if !isNull(value) {
+				var err error
+				if enabled, err = parseBooleanAttribute(value); err != nil {
+					return err
+				}
+			}
+			if create == nil {
+				changes.HA = enabled
+			} else {
+				create.options.HA = enabled
+			}
+			continue
 		case "flavor_id":
 			if create == nil {
 				return errInvalidRouterRequest

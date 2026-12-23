@@ -76,20 +76,22 @@ type Service struct {
 }
 
 type ListFilter struct {
-	IDs          []string
-	Names        []string
-	Descriptions []string
-	Revisions    RevisionFilter
-	ProjectIDs   []string
-	TenantIDs    []string
-	Shared       *bool
-	Statuses     []string
-	AdminStates  []bool
-	External     []bool
-	MTUs         []string
-	Tags         TagFilter
-	Provider     ProviderFilter
-	AllProjects  bool
+	IDs             []string
+	Names           []string
+	Descriptions    []string
+	Revisions       RevisionFilter
+	ProjectIDs      []string
+	TenantIDs       []string
+	Shared          *bool
+	Statuses        []string
+	AdminStates     []bool
+	External        []bool
+	VLANTransparent []bool
+	QinQ            []bool
+	MTUs            []string
+	Tags            TagFilter
+	Provider        ProviderFilter
+	AllProjects     bool
 }
 
 // New starts a service with one private network and its default security group.
@@ -210,6 +212,8 @@ func (s *Service) ListNetworksPage(
 			(filter.Shared != nil && *filter.Shared != s.networkSharedWith(network.ID, projectID)) ||
 			(len(filter.IDs) > 0 && !slices.Contains(filter.IDs, network.ID)) ||
 			(len(filter.External) > 0 && !slices.Contains(filter.External, network.External)) ||
+			(len(filter.VLANTransparent) > 0 && !slices.Contains(filter.VLANTransparent, network.VLANTransparent)) ||
+			(len(filter.QinQ) > 0 && !slices.Contains(filter.QinQ, network.QinQ)) ||
 			(len(filter.Names) > 0 && !slices.Contains(filter.Names, network.Name)) ||
 			(len(filter.Descriptions) > 0 && !slices.Contains(filter.Descriptions, network.Description)) ||
 			!filter.Revisions.matches(network.StandardAttributes) ||
@@ -263,6 +267,8 @@ type NetworkCreate struct {
 	Provider              ProviderRequest
 	MTU                   int
 	QoS                   *QoSAttachment
+	VLANTransparent       bool
+	QinQ                  bool
 }
 
 func (s *Service) CreateNetworkWithRequest(projectID string, request NetworkCreate) (domain.Network, error) {
@@ -295,6 +301,9 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 	if err != nil {
 		return domain.Network{}, err
 	}
+	if err := checkVLANAttributes(request.VLANTransparent, request.QinQ, segments); err != nil {
+		return domain.Network{}, err
+	}
 	if err := checkMaximumMTU(domain.Network{Segments: segments, External: request.External}, request.MTU); err != nil {
 		return domain.Network{}, err
 	}
@@ -306,6 +315,8 @@ func (s *Service) createNetworkLocked(projectID string, request NetworkCreate) (
 		return domain.Network{}, err
 	}
 	network := domain.Network{
+		VLANTransparent:       request.VLANTransparent,
+		QinQ:                  request.QinQ,
 		QoSPolicyID:           cmp.Or(request.QoS.apply(""), s.defaultQoSPolicyID(projectID)),
 		Segments:              s.recordSegments(segments),
 		External:              request.External,

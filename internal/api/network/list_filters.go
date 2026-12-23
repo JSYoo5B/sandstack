@@ -9,7 +9,7 @@ import (
 var (
 	networkFilters = []string{
 		"id", "revision_number", "name", "description", "project_id", "tenant_id", "status",
-		"admin_state_up", "mtu", "shared", "router:external", "is_default", "tags", "tags-any", "not-tags",
+		"admin_state_up", "mtu", "shared", vlanTransparentField, qinqField, "router:external", "is_default", "tags", "tags-any", "not-tags",
 		"not-tags-any", providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField,
 	}
 	subnetFilters = []string{

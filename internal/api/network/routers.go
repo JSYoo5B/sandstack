@@ -13,6 +13,7 @@ import (
 )
 
 type routerBody struct {
+	HA                     *bool                `json:"ha,omitempty"`
 	ID                     string               `json:"id"`
 	Name                   string               `json:"name"`
 	Description            string               `json:"description"`
@@ -59,7 +60,7 @@ type routerResponse struct {
 	Router routerBody `json:"router"`
 }
 
-func (h handler) describeRouter(router domain.Router) routerBody {
+func (h handler) describeRouter(router domain.Router, caller policyCaller) routerBody {
 	routes := make([]routerRouteBody, len(router.Routes))
 	for i, route := range router.Routes {
 		routes[i] = routerRouteBody{Destination: route.Destination.String(), NextHop: route.NextHop.String()}
@@ -93,7 +94,14 @@ func (h handler) describeRouter(router domain.Router) routerBody {
 		}
 		externalGateways = append(externalGateways, item)
 	}
+	var ha *bool
+	target, _ := h.service.RouterTarget(router.ID)
+	if caller.allowed("get_router:ha", target) {
+		enabled := true
+		ha = &enabled
+	}
 	return routerBody{
+		HA:                     ha,
 		ID:                     router.ID,
 		Name:                   router.Name,
 		Description:            router.Description,
@@ -165,6 +173,9 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 			}
 			attributes = append(attributes, defaultRoutePolicyAttributes(
 				plan.params.options.DefaultRouteBFD, plan.params.options.DefaultRouteECMP)...)
+			if plan.params.options.HA != nil {
+				attributes = append(attributes, app.PolicyAttribute{Name: "ha"})
+			}
 			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
 			return caller.authorizeCreate(w, "create_router", attributes, target)
 		},
@@ -196,7 +207,7 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 			}
 		},
 		describe: func(_ routerCreatePlan, router domain.Router) routerBody {
-			return h.describeRouter(router)
+			return h.describeRouter(router, h.policyCaller(r))
 		},
 	})
 }
@@ -246,7 +257,7 @@ func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID s
 		target, _ := h.service.RouterTarget(router.ID)
 		if caller.allowed("get_router", target) {
 			shown = append(shown, router.ID)
-			response.Routers = append(response.Routers, selectFields(h.describeRouter(router), fields))
+			response.Routers = append(response.Routers, selectFields(h.describeRouter(router, caller), fields))
 		}
 	}
 	response.Links = h.shownLinks(r, Path+"/routers", shown)
@@ -267,7 +278,7 @@ func (h handler) showRouter(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Router any `json:"router"`
-	}{Router: selectFields(h.describeRouter(router), requestedFields(r.URL.Query()))})
+	}{Router: selectFields(h.describeRouter(router, h.policyCaller(r)), requestedFields(r.URL.Query()))})
 }
 
 func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -290,6 +301,9 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 		attributes = routerGatewayPolicyAttributes(changes.Gateway)
 	}
 	attributes = append(attributes, defaultRoutePolicyAttributes(changes.DefaultRouteBFD, changes.DefaultRouteECMP)...)
+	if changes.HA != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: "ha"})
+	}
 	if changes.Gateway != nil {
 		h.policyCaller(r).bindGatewayQoS(projectID, changes.Gateway)
 	}
@@ -305,7 +319,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 		writeRouterError(w, routerID, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
+	writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router, h.policyCaller(r))})
 }
 
 func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -418,6 +432,16 @@ func writeRouterError(w http.ResponseWriter, routerID string, err error) {
 	}
 	if errors.Is(err, app.ErrRouterRouteOverQuota) {
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router_route'].")
+		return
+	}
+	if errors.Is(err, app.ErrRouterHARequired) {
+		writeError(w, http.StatusBadRequest, "InvalidInput",
+			"Invalid input for operation: Provider ovn does not support ha=False.")
+		return
+	}
+	if errors.Is(err, app.ErrFlavoredRouterHA) {
+		writeError(w, http.StatusBadRequest, "InvalidInput", "Invalid input for operation: "+
+			"Changing the 'ha' and 'distributed' attributes on a router associated with a flavor is not supported.")
 		return
 	}
 	var gatewayRefusal *app.GatewayError

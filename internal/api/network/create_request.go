@@ -40,6 +40,8 @@ type createNetworkParams struct {
 	external              bool
 	isDefault             bool
 	mtu                   int
+	vlanTransparent       bool
+	qinq                  bool
 	qosPolicyID           *string
 	provider              app.ProviderRequest
 	providerAttributes    []app.PolicyAttribute
@@ -95,7 +97,7 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			}
 			continue
 		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField,
-			externalField, isDefaultField, qosPolicyIDField:
+			externalField, isDefaultField, qosPolicyIDField, vlanTransparentField, qinqField:
 			continue
 		default:
 			return createNetworkParams{}, errInvalidCreateRequest
@@ -113,6 +115,12 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 	}
 	params.qosPolicyID, err = parseQoSPolicyID(fields)
 	if err != nil {
+		return createNetworkParams{}, err
+	}
+	if params.vlanTransparent, err = parseCreateBoolean(fields, vlanTransparentField); err != nil {
+		return createNetworkParams{}, err
+	}
+	if params.qinq, err = parseCreateBoolean(fields, qinqField); err != nil {
 		return createNetworkParams{}, err
 	}
 	external, err := parseExternal(fields)

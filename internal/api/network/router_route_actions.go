@@ -32,6 +32,6 @@ func (h handler) changeRouterRoutes(action string, change func(string, string, [
 			writeRouterError(w, routerID, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router)})
+		writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router, h.policyCaller(r))})
 	}
 }

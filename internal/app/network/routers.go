@@ -41,6 +41,7 @@ type RouterOptions struct {
 	FlavorID         *string
 	DefaultRouteBFD  *bool
 	DefaultRouteECMP *bool
+	HA               *bool
 }
 
 func (s *Service) CreateRouterWithOptions(
@@ -68,6 +69,9 @@ func (s *Service) createRouterLocked(
 	}
 	hints, err := s.normalizeAvailabilityZoneHints(domain.AvailabilityZoneResourceRouter, availabilityZoneHints)
 	if err != nil {
+		return domain.Router{}, err
+	}
+	if err := checkRouterHA(domain.Router{}, options.HA); err != nil {
 		return domain.Router{}, err
 	}
 	if options.FlavorID != nil {
@@ -129,6 +133,7 @@ type RouterUpdate struct {
 	DefaultRouteECMP *bool
 	// AvailabilityZoneHints replaces the hints when non-nil.
 	AvailabilityZoneHints *[]string
+	HA                    *bool
 }
 
 func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate, ifMatch ...*RevisionMatch) (domain.Router, error) {
@@ -140,6 +145,9 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 	}
 	original := cloneRouter(router)
 	routes := router.Routes
+	if err := checkRouterHA(router, changes.HA); err != nil {
+		return domain.Router{}, err
+	}
 	if changes.Routes != nil {
 		routes = slices.Clone(changes.Routes)
 		if len(routes) == 0 {

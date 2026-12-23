@@ -215,6 +215,12 @@ var implementedExtensions = []extension{
 		updated:     "2013-03-28T10:00:00-00:00",
 	},
 	{
+		name:        "HA Router extension",
+		alias:       "l3-ha",
+		description: "Adds HA capability to routers.",
+		updated:     "2014-04-26T00:00:00-00:00",
+	},
+	{
 		name:        "Neutron L3 External Gateway Multihoming",
 		alias:       "external-gateway-multihoming",
 		description: "Allow multiple external gateway ports per router",
@@ -297,6 +303,12 @@ var implementedExtensions = []extension{
 		alias:       "provider",
 		description: "Expose mapping of virtual networks to physical networks",
 		updated:     "2012-09-07T10:00:00-00:00",
+	},
+	{
+		name:        "QinQ networks",
+		alias:       "qinq",
+		description: "Expose network 'qinq' attribute in the API. This allows to configure network to allow vlan in vlan configuration using 0x88a8 ethertype (QinQ).",
+		updated:     "2024-12-02T10:00:00-00:00",
 	},
 	{
 		name:        "Quality of Service",
@@ -601,6 +613,12 @@ var implementedExtensions = []extension{
 		alias:       "trunk-details",
 		description: "Expose trunk port details",
 		updated:     "2016-01-01T10:00:00-00:00",
+	},
+	{
+		name:        "Vlantransparent",
+		alias:       "vlan-transparent",
+		description: "Provides Vlan Transparent Networks",
+		updated:     "2015-03-23T09:00:00-00:00",
 	},
 }
 
