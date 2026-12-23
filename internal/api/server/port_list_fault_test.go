@@ -219,7 +219,7 @@ func TestPortListFaultControlsPreserveOwnerMarkerValidationAndReset(t *testing.T
 		{"", unscoped.Token(), http.StatusForbidden},
 		{"?name=%zz", secondary.Token(), http.StatusBadRequest},
 		{"?unknown_filter=x", secondary.Token(), http.StatusBadRequest},
-		{"?fixed_ips=unknown_key=bad", secondary.Token(), http.StatusBadRequest},
+		{"?fixed_ips=bad", secondary.Token(), http.StatusBadRequest},
 		{"?sort_key=subnets&sort_dir=asc", secondary.Token(), http.StatusBadRequest},
 		{"?admin_state_up=maybe", secondary.Token(), http.StatusBadRequest},
 		{"?limit=-1", secondary.Token(), http.StatusBadRequest},

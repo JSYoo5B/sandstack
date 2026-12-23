@@ -75,7 +75,7 @@ func serveCreate[P, T, B any](h handler, w http.ResponseWriter, r *http.Request,
 }
 
 func rejectUnsupportedBulk(w http.ResponseWriter, data []byte, collection, resource string) bool {
-	envelope, err := readUniqueObject(data)
+	envelope, err := readObject(data)
 	if err != nil {
 		return false
 	}

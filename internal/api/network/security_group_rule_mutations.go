@@ -37,6 +37,10 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	if !ok {
 		return
 	}
+	if fault := params.check(); fault != nil {
+		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+		return
+	}
 	details, err := h.service.CreateSecurityGroupRulesAs(h.policyCaller(r).appCaller(), projectID, params.groupID,
 		[]domain.SecurityGroupRule{params.rule})
 	if writeSecurityGroupRuleQuotaError(w, err) {
@@ -98,7 +102,17 @@ func (h handler) authorizeSecurityGroupRuleCreate(
 	caller := h.policyCaller(r)
 	target, found := h.service.SecurityGroupParentTarget(projectID, groupID)
 	if !found {
-		return projectID, true
+		// The owner check loads the parent group for a member, so a missing
+		// group is reported before the plugin checks the rule.
+		if caller.unscoped || app.IsAdmin(caller.credentials) ||
+			!h.service.WithinQuota("security_group_rule", projectID, count) {
+			return projectID, true
+		}
+		owned := policy.Target{"project_id": projectID, "tenant_id": projectID, "security_group:project_id": projectID}
+		if caller.authorizeCreate(w, "create_security_group_rule", nil, owned) {
+			writeSecurityGroupNotFound(w, groupID)
+		}
+		return "", false
 	}
 	if caller.global {
 		projectID = target["security_group:project_id"].(string)

@@ -346,7 +346,7 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 	filter, err := parsePortListQuery(query)
 	if err != nil {
 		kind := "BadRequest"
-		if errors.As(err, new(booleanFilterError)) {
+		if errors.As(err, new(booleanFilterError)) || errors.As(err, new(fixedIPsFilterError)) {
 			kind = "InvalidInput"
 		}
 		writeError(w, http.StatusBadRequest, kind, err.Error())

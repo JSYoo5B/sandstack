@@ -49,7 +49,7 @@ func readResourceAttributes(
 	if len(bytes.TrimSpace(data)) == 0 {
 		return resourceAttributes{}, badResourceRequest("Resource body required")
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readObject(data)
 	if err != nil {
 		return resourceAttributes{}, badResourceRequest("Body contains invalid data")
 	}
@@ -57,7 +57,7 @@ func readResourceAttributes(
 	if !found || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 		return resourceAttributes{}, badResourceRequest("Unable to find '%s' in request body", resource)
 	}
-	fields, err := readUniqueObject(value)
+	fields, err := readObject(value)
 	if err != nil {
 		return resourceAttributes{}, badResourceRequest("Object '%s' contains invalid data", resource)
 	}

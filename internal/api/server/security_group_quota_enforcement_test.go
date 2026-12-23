@@ -41,7 +41,7 @@ func assertSecurityGroupReservedNameConflict(t *testing.T, status int, headers h
 	require.Equal(t, http.StatusConflict, status, "%s", body)
 	requireJSON(t, headers)
 	assert.JSONEq(t, `{"NeutronError":{"type":"SecurityGroupDefaultAlreadyExists",`+
-		`"message":"The default security group already exists.","detail":""}}`, string(body))
+		`"message":"Default security group already exists.","detail":""}}`, string(body))
 }
 
 // The override URL is a SandStack control, while generated defaults follow the

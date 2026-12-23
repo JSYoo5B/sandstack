@@ -166,7 +166,7 @@ func writeSecurityGroupCreateError(w http.ResponseWriter, err error) {
 	}
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupDefaultName):
-		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "The default security group already exists.")
+		writeError(w, http.StatusConflict, "SecurityGroupDefaultAlreadyExists", "Default security group already exists.")
 	case errors.Is(err, app.ErrSecurityGroupOverQuota):
 		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['security_group'].")
 	default:

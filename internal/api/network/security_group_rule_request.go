@@ -30,6 +30,8 @@ var (
 type createSecurityGroupRuleParams struct {
 	groupID string
 	rule    domain.SecurityGroupRule
+	minimum *int
+	maximum *int
 	requestOwnership
 }
 
@@ -94,7 +96,14 @@ func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *
 	params.rule.RemoteAddressGroupID = optionalRuleText(attributes.fields["remote_address_group_id"])
 	params.rule.RemoteIPPrefix = prefix
 	params.rule.Protocol = canonicalRuleProtocol(protocol, params.rule.EtherType)
-	return params, checkSecurityGroupRule(&params.rule, minimum, maximum)
+	params.minimum, params.maximum = minimum, maximum
+	return params, nil
+}
+
+// check applies the rule checks Neutron leaves to the plugin, which run after
+// the policy check.
+func (p *createSecurityGroupRuleParams) check() *neutronError {
+	return checkSecurityGroupRule(&p.rule, p.minimum, p.maximum)
 }
 
 func ruleRequestError(fault *resourceRequestError) *neutronError {

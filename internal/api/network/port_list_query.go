@@ -34,27 +34,42 @@ func parsePortListQuery(query url.Values) (app.PortListFilter, error) {
 	for _, value := range query["mac_address"] {
 		filter.MACAddresses = append(filter.MACAddresses, normalizePortMACFilter(value))
 	}
-	for _, entry := range query["fixed_ips"] {
-		key, value, ok := strings.Cut(entry, "=")
-		if ok {
-			if pythontext.TrimSpace(key) == "ip_address_substr" {
-				substring := pythontext.TrimSpace(value)
-				if strings.Contains(substring, `\`) {
-					return app.PortListFilter{}, errors.New("Fixed IP substring filters do not support backslash escaping.")
-				}
-				filter.FixedAddressSubstrings = append(filter.FixedAddressSubstrings, substring)
-				continue
-			}
-			switch strings.TrimSpace(key) {
-			case "ip_address":
-				filter.FixedAddresses = append(filter.FixedAddresses, strings.TrimSpace(value))
-				continue
-			case "subnet_id":
-				filter.FixedSubnetIDs = append(filter.FixedSubnetIDs, strings.TrimSpace(value))
-				continue
-			}
-		}
-		return app.PortListFilter{}, errors.New("A fixed_ips filter requires ip_address=value, subnet_id=value, or ip_address_substr=value.")
+	if err := parseFixedIPsFilter(query["fixed_ips"], &filter); err != nil {
+		return app.PortListFilter{}, err
 	}
 	return filter, nil
+}
+
+// parseFixedIPsFilter converts entries as neutron-lib does and, like the port
+// query, ignores keys it does not filter by.
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py#L118-L148
+func parseFixedIPsFilter(entries []string, filter *app.PortListFilter) error {
+	if len(entries) == 1 && entries[0] == "True" {
+		return nil
+	}
+	for _, entry := range entries {
+		key, value, ok := strings.Cut(entry, "=")
+		key, value = pythontext.TrimSpace(key), pythontext.TrimSpace(value)
+		if !ok || key == "" {
+			return fixedIPsFilterError{entry: entry}
+		}
+		switch key {
+		case "ip_address_substr":
+			if strings.Contains(value, `\`) {
+				return errors.New("Fixed IP substring filters do not support backslash escaping.")
+			}
+			filter.FixedAddressSubstrings = append(filter.FixedAddressSubstrings, value)
+		case "ip_address":
+			filter.FixedAddresses = append(filter.FixedAddresses, value)
+		case "subnet_id":
+			filter.FixedSubnetIDs = append(filter.FixedSubnetIDs, value)
+		}
+	}
+	return nil
+}
+
+type fixedIPsFilterError struct{ entry string }
+
+func (e fixedIPsFilterError) Error() string {
+	return "Invalid input for operation: '" + e.entry + "' is not of the form <key>=[value]."
 }

@@ -121,8 +121,6 @@ func TestRouterRoutesWire(t *testing.T) {
 	}{
 		{"host bits in destination", `[{"destination":"192.0.2.1/24","nexthop":"10.66.0.2"}]`, "HTTPBadRequest"},
 		{"missing next hop", `[{"destination":"192.0.2.0/24"}]`, "HTTPBadRequest"},
-		{"duplicate next hop field", `[{"destination":"192.0.2.0/24","nexthop":"10.66.0.2","nexthop":"10.66.0.3"}]`,
-			"HTTPBadRequest"},
 		{"duplicate route", "[" + route + "," + route + "]", "HTTPBadRequest"},
 	} {
 		t.Run(invalid.name, func(t *testing.T) {

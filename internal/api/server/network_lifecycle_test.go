@@ -73,11 +73,6 @@ func TestNetworkCreateAndDeleteWire(t *testing.T) {
 			wantStatus: http.StatusBadRequest,
 		},
 		{
-			name:       "duplicate field",
-			body:       `{"network":{"name":"first","name":"second"}}`,
-			wantStatus: http.StatusBadRequest,
-		},
-		{
 			name:       "trailing document",
 			body:       `{"network":{"name":"first"}} {"network":{"name":"second"}}`,
 			wantStatus: http.StatusBadRequest,
@@ -108,7 +103,6 @@ func TestNetworkCreateAndDeleteWire(t *testing.T) {
 		status  string
 		adminUp bool
 	}{
-		{status: "ACTIVE", adminUp: true},
 		{body: `{"network":{}}`, status: "ACTIVE", adminUp: true},
 		{body: enabledBody, name: "wire-network", status: "ACTIVE", adminUp: true},
 		{

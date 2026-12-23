@@ -21,7 +21,7 @@ func parseFixedIPRequests(value json.RawMessage, invalid func(reason string) err
 	fixedIPs := make([]app.FixedIPRequest, 0, len(entries))
 	var seen []string
 	for _, entry := range entries {
-		fields, err := readUniqueObject(entry)
+		fields, err := readObject(entry)
 		if err != nil {
 			return nil, invalidFormat(entry)
 		}

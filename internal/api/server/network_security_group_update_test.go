@@ -127,7 +127,6 @@ func TestNeutronSecurityGroupUpdateWire(t *testing.T) {
 		`{"security_group":{"project_id":"00000000-0000-0000-0000-000000000000"}}`,
 		`{"security_group":{"tenant_id":"00000000-0000-0000-0000-000000000000"}}`,
 		`{"security_group":{"security_group_rules":[]}}`,
-		`{"security_group":{"name":"a","name":"b"}}`,
 		`{"group":{}}`,
 	} {
 		update(payload, http.StatusBadRequest)

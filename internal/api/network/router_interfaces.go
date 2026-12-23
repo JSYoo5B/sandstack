@@ -33,7 +33,7 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 		if !ok {
 			return
 		}
-		fields, err := readUniqueObject(data)
+		fields, err := readObject(data)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "BadRequest", "the router interface request must be one JSON object")
 			return

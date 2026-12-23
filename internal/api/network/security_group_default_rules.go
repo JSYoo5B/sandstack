@@ -130,7 +130,7 @@ func (h handler) createDefaultRule(w http.ResponseWriter, r *http.Request, _ str
 	if !ok {
 		return
 	}
-	if envelope, err := readUniqueObject(data); err == nil {
+	if envelope, err := readObject(data); err == nil {
 		if _, bulk := envelope[defaultRuleResource+"s"]; bulk {
 			writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Bulk operation not supported")
 			return

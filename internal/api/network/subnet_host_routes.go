@@ -21,7 +21,7 @@ func parseSubnetHostRoutes(data json.RawMessage) ([]domain.SubnetHostRoute, erro
 	routes := make([]domain.SubnetHostRoute, 0, len(entries))
 	seen := make(map[domain.SubnetHostRoute]struct{}, len(entries))
 	for _, entry := range entries {
-		fields, err := readUniqueObject(entry)
+		fields, err := readObject(entry)
 		var destination, nextHop string
 		if err != nil || len(fields) != 2 || !decodeCreateField(fields["destination"], &destination) ||
 			!decodeCreateField(fields["nexthop"], &nextHop) {

@@ -16,7 +16,7 @@ import (
 const maxResourceNameLength = 255
 
 var errInvalidCreateRequest = errors.New("expected one network object with valid fields")
-var errInvalidObject = errors.New("expected one JSON object without repeated fields")
+var errInvalidObject = errors.New("expected one JSON object")
 var errInvalidNetworkName = errors.New("network name must be printable and contain at most 255 characters")
 var resourceUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
@@ -48,9 +48,6 @@ type createNetworkParams struct {
 
 func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 	params := createNetworkParams{adminStateUp: true, portSecurity: true}
-	if len(bytes.Trim(data, " \t\r\n")) == 0 {
-		return params, nil
-	}
 	fields, err := readCreateFields(data, "network")
 	if err != nil {
 		return createNetworkParams{}, errInvalidCreateRequest
@@ -144,16 +141,15 @@ func readCreateFields(data []byte, resource string) (map[string]json.RawMessage,
 	if !utf8.Valid(data) {
 		return nil, errInvalidObject
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readObject(data)
 	if err != nil || len(envelope) != 1 {
 		return nil, errInvalidObject
 	}
-	return readUniqueObject(envelope[resource])
+	return readObject(envelope[resource])
 }
 
-// A regular JSON struct decode accepts repeated keys, allowing a later value
-// to hide a different ownership or configuration value in the same request.
-func readUniqueObject(data []byte) (map[string]json.RawMessage, error) {
+// readObject keeps the last value of a repeated key, as Neutron's decoder does.
+func readObject(data []byte) (map[string]json.RawMessage, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	start, err := decoder.Token()
 	if err != nil || start != json.Delim('{') {
@@ -164,9 +160,6 @@ func readUniqueObject(data []byte) (map[string]json.RawMessage, error) {
 		keyToken, err := decoder.Token()
 		key, ok := keyToken.(string)
 		if err != nil || !ok {
-			return nil, errInvalidObject
-		}
-		if _, exists := fields[key]; exists {
 			return nil, errInvalidObject
 		}
 		var value json.RawMessage

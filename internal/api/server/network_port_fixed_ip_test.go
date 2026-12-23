@@ -139,8 +139,6 @@ func TestFixedIPv4PortCreateWire(t *testing.T) {
 		{"missing selector", `[{}]`, http.StatusBadRequest, "InvalidInput"},
 		{"duplicate address", `[{"ip_address":"10.66.0.51"},{"ip_address":"10.66.0.51"}]`,
 			http.StatusBadRequest, "HTTPBadRequest"},
-		{"duplicate key", `[{"ip_address":"10.66.0.51","ip_address":"10.66.0.52"}]`,
-			http.StatusBadRequest, "HTTPBadRequest"},
 	} {
 		t.Run(rejected.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPost, portsPath, payload(rejected.fixedIPs), auth)

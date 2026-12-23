@@ -33,13 +33,6 @@ func (s *Service) CreateSecurityGroupRulesAs(
 	if err := s.checkSecurityGroupRuleQuotaLocked(projectID, len(rules)); err != nil {
 		return nil, err
 	}
-	group, found := s.securityGroups[groupID]
-	if !found {
-		return nil, ErrSecurityGroupNotFound
-	}
-	if group.ProjectID != projectID {
-		return nil, ErrSecurityGroupRuleForbidden
-	}
 	for _, rule := range rules {
 		if rule.RemoteGroupID != "" {
 			remote, found := s.securityGroups[rule.RemoteGroupID]
@@ -53,6 +46,13 @@ func (s *Service) CreateSecurityGroupRulesAs(
 				return nil, &AddressGroupLookupError{ID: rule.RemoteAddressGroupID}
 			}
 		}
+	}
+	group, found := s.securityGroups[groupID]
+	if !found {
+		return nil, ErrSecurityGroupNotFound
+	}
+	if group.ProjectID != projectID {
+		return nil, ErrSecurityGroupRuleForbidden
 	}
 
 	signatures := make(map[securityGroupRuleKey]struct{}, len(rules))

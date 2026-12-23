@@ -175,6 +175,10 @@ standalone reads also expose `belongs_to_default_sg`. A missing rule
 returns `404` `SecurityGroupRuleNotFound` with
 `Security group rule {rule_id} does not exist`, and a missing group returns
 `404` `SecurityGroupNotFound` with `Security group {group_id} does not exist`.
+For a project member, the [owner check][rule owner check] loads the parent
+group first, so creating a rule in a missing group returns this `404` even
+when the rule's ports or protocol are also invalid. An administrator receives
+the rule error.
 A duplicate rule returns `409` `SecurityGroupRuleExists` with
 `Security group rule already exists. Rule id is {rule_id}.`
 
@@ -653,3 +657,5 @@ listed above and run against SandStack without a reference deployment.
 [Neutron boolean filter matching]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L229-L250
 [Neutron boolean converter]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/converters.py#L29-L42
 [oslo.utils boolean conversion]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/strutils.py#L187-L224
+
+[rule owner check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/base.py#L42-L45

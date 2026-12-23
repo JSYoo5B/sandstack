@@ -118,7 +118,7 @@ func readSubPorts(raw json.RawMessage) ([]app.SubPortRequest, string) {
 	ports := map[string]bool{}
 	segmentations := map[string]bool{}
 	for i, item := range items {
-		entry, err := readUniqueObject(item)
+		entry, err := readObject(item)
 		if err != nil {
 			return nil, fmt.Sprintf("Invalid data format for subport: '%s' is not a dict", pythonText(item))
 		}
@@ -138,7 +138,7 @@ func readSubPorts(raw json.RawMessage) ([]app.SubPortRequest, string) {
 		segmentationType := entry["segmentation_type"]
 		if pythonText(segmentationType) == domain.SegmentationTypeInherit {
 			for j := i + 1; j < len(items); j++ {
-				if entries[j], err = readUniqueObject(items[j]); err != nil {
+				if entries[j], err = readObject(items[j]); err != nil {
 					return nil, fmt.Sprintf("Invalid data format for subport: '%s' is not a dict", pythonText(items[j]))
 				}
 			}
@@ -423,7 +423,7 @@ func (h handler) readSubPortAction(
 	var body map[string]json.RawMessage
 	if len(data) > 0 {
 		var err error
-		if body, err = readUniqueObject(data); err != nil {
+		if body, err = readObject(data); err != nil {
 			writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Body contains invalid data")
 			return refuse()
 		}

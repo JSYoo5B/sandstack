@@ -1,13 +1,12 @@
 package network
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
-	"strings"
+	"slices"
 
+	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
-	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 // showQuery holds what Neutron validates on a show of a resource it serves
@@ -33,7 +32,14 @@ func withShowQuery(accepted showQuery, next projectHandler) projectHandler {
 		if rejectInvalidFilters(w, r.URL.RawQuery, accepted.filters...) {
 			return
 		}
-		if err := accepted.convert(nonEmptyValues(query)); err != nil {
+		converted := nonEmptyValues(query)
+		if entries, found := query["fixed_ips"]; found && slices.Contains(accepted.filters, "fixed_ips") {
+			if err := parseFixedIPsFilter(entries, &app.PortListFilter{}); err != nil {
+				writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+				return
+			}
+		}
+		if err := accepted.convert(converted); err != nil {
 			if !writeRequestError(w, err) {
 				writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 			}
@@ -93,18 +99,5 @@ func convertSubnetFilters(query url.Values) error {
 }
 
 func convertPortFilters(query url.Values) error {
-	if err := convertBooleanFilters(query, "admin_state_up"); err != nil {
-		return err
-	}
-	entries := query["fixed_ips"]
-	if len(entries) == 1 && entries[0] == "True" {
-		return nil
-	}
-	for _, entry := range entries {
-		key, _, ok := strings.Cut(entry, "=")
-		if !ok || pythontext.TrimSpace(key) == "" {
-			return fmt.Errorf("Invalid input for operation: '%s' is not of the form <key>=[value].", entry)
-		}
-	}
-	return nil
+	return convertBooleanFilters(query, "admin_state_up")
 }

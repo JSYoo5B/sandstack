@@ -49,7 +49,7 @@ func readRBACPolicyFields(data []byte) (map[string]json.RawMessage, error) {
 	if !utf8.Valid(data) {
 		return nil, rbacBadRequest("Body contains invalid data")
 	}
-	envelope, err := readUniqueObject(data)
+	envelope, err := readObject(data)
 	if err != nil {
 		return nil, rbacBadRequest("Body contains invalid data")
 	}
@@ -60,7 +60,7 @@ func readRBACPolicyFields(data []byte) (map[string]json.RawMessage, error) {
 	if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return nil, rbacBadRequest("Unable to find 'rbac_policy' in request body")
 	}
-	fields, err := readUniqueObject(raw)
+	fields, err := readObject(raw)
 	if err != nil {
 		return nil, rbacBadRequest("Object 'rbac_policy' contains invalid data")
 	}

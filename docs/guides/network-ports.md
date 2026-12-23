@@ -16,9 +16,9 @@ references stay literal. See [URI equivalence], [URI decoding], the
 ### Select port attributes
 
 `fields` on the port list and detail keeps only the named attributes, as
-in [Neutron field selection]. Repeat the parameter to name several; empty
-values and names the port does not have are ignored, so a request with no
-matching name returns empty objects. Attributes the caller's policy hides
+in [Neutron's user filter]. Repeat the parameter to name several. Names the
+port does not have, including an empty value, match nothing, so `?fields=`
+returns empty objects. Attributes the caller's policy hides
 stay hidden even when named. `fields` is preserved in page links. Port
 detail validates other query parameters [as a show
 does](network.md#query-parameters-on-a-show).
@@ -314,8 +314,10 @@ its addresses matches, and a `subnet_id` condition when any of its
 addresses is on that subnet; the two conditions may match different
 addresses. Ports without a fixed IP are excluded when either fixed IP
 filter is present. Exact values are matched as strings, so an unmatched literal
-returns `200` with `ports: []`. Malformed entries and unsupported inner
-keys return `400`. Use [fixed-IP substring selection](network-port-ip-substring.md)
+returns `200` with `ports: []`. An entry without `=` or with an empty key,
+including an empty value, returns `400 InvalidInput`, `Invalid input for
+operation: 'x' is not of the form <key>=[value].` Other inner keys are
+ignored. Use [fixed-IP substring selection](network-port-ip-substring.md)
 with `IPAddressSubstr` to select part of an allocated address, including
 the supported `%` and `_` wildcard syntax. The `ip-substring-filtering`
 extension is advertised for that bounded query subset.
@@ -631,7 +633,6 @@ reference OpenStack deployment.
 [Neutron page links]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L126-L145
 [Neutron sorting reference]: https://docs.openstack.org/api-ref/network/v2/#sorting
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/master/neutron/api/api_common.py#L205-L236
-[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron marker query]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/db/model_query.py#L300-L316
 [port create reference]: https://docs.openstack.org/api-ref/network/v2/#create-port
 [Neutron port security group binding]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/db/securitygroups_db.py#L1207-L1302
@@ -690,3 +691,5 @@ reference OpenStack deployment.
 [Neutron port group filter schema]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/securitygroup.py#L287-L295
 [Neutron port group filtering]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/plugins/ml2/plugin.py#L2603-L2621
 [Neutron group binding query]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/securitygroups_db.py#L393-L398
+
+[Neutron's user filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51

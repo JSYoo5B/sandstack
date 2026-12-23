@@ -23,8 +23,9 @@ deployment with DHCP agents.
 
 The list filters on `network_id`, `network_name`, `tenant_id`, `project_id`,
 and `ip_version`, accepts `fields`, and
-[sorts](network.md#sort-a-list) by `network_id`. Pagination parameters are
-ignored. Unsorted entries are ordered by network ID.
+[sorts](network.md#sort-a-list) by `network_id`. An invalid `limit` returns
+`400`; a valid `limit`, `marker`, or `page_reverse` does not page the list.
+Unsorted entries are ordered by network ID.
 
 The default `get_network_ip_availability` rule allows administrators and the
 `service` role, which see the networks of all projects. Other callers receive

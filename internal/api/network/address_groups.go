@@ -273,7 +273,7 @@ func (h handler) changeGroupAddresses(
 			writeAddressGroupError(w, "", errMalformedAddresses)
 			return
 		}
-		body, err := readUniqueObject(data)
+		body, err := readObject(data)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Body contains invalid data")
 			return

@@ -49,7 +49,7 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
 		return nil, routerGatewayFieldError{reason: "'" + pythonText(data) + "' is not a dictionary"}
 	}
-	fields, err := readUniqueObject(data)
+	fields, err := readObject(data)
 	if err != nil {
 		return nil, errInvalidRouterRequest
 	}
@@ -266,7 +266,7 @@ func parseRouterRoutes(data json.RawMessage, unique bool) ([]domain.RouterRoute,
 }
 
 func parseRouterRoute(entry json.RawMessage) (domain.RouterRoute, error) {
-	fields, err := readUniqueObject(entry)
+	fields, err := readObject(entry)
 	if err != nil {
 		return domain.RouterRoute{}, routerRouteFieldError{reason: "Invalid input. '" + pythonText(entry) +
 			"' must be a dictionary with keys: ['destination', 'nexthop']"}

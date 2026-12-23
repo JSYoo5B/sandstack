@@ -12,7 +12,7 @@ import (
 // splitBulkCreate returns each item of a collection body wrapped as a single
 // create body. bulk is false when the body has no collection member.
 func splitBulkCreate(data []byte, collection, resource string) ([][]byte, bool, *neutronError) {
-	envelope, err := readUniqueObject(data)
+	envelope, err := readObject(data)
 	if err != nil {
 		return nil, false, nil
 	}
@@ -38,7 +38,7 @@ func splitBulkCreate(data []byte, collection, resource string) ([][]byte, bool, 
 	}
 	bodies := make([][]byte, len(items))
 	for i, item := range items {
-		fields, err := readUniqueObject(item)
+		fields, err := readObject(item)
 		if err != nil {
 			return nil, true, invalid
 		}

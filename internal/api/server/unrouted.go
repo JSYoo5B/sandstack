@@ -11,6 +11,7 @@ type unroutedService struct {
 	path        string
 	handler     http.Handler
 	ownsMethods bool
+	refuse      http.Handler
 }
 
 func registerUnrouted(router *chi.Mux, services ...unroutedService) {
@@ -32,6 +33,10 @@ func registerUnrouted(router *chi.Mux, services ...unroutedService) {
 	router.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		if service, ok := find(r.URL.Path); ok && service.ownsMethods {
 			service.handler.ServeHTTP(w, r)
+			return
+		}
+		if service, ok := find(r.URL.Path); ok && service.refuse != nil {
+			service.refuse.ServeHTTP(w, r)
 			return
 		}
 		path := r.URL.RawPath

@@ -61,9 +61,8 @@ func (h handler) listIPAvailabilities(w http.ResponseWriter, r *http.Request, _ 
 	if rejectInvalidFilters(w, r.URL.RawQuery, ipAvailabilityFilters...) {
 		return
 	}
-	sorts, err := parseSort(query, "network_id")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	options, ok := parseLegacyListOptions(w, query, "network_id")
+	if !ok {
 		return
 	}
 	availabilities := h.service.ListIPAvailabilities(app.IPAvailabilityFilter{
@@ -72,7 +71,7 @@ func (h handler) listIPAvailabilities(w http.ResponseWriter, r *http.Request, _ 
 	})
 
 	slices.SortStableFunc(availabilities, func(a, b app.IPAvailability) int {
-		for _, key := range sorts {
+		for _, key := range options.Sort {
 			if result := strings.Compare(a.NetworkID, b.NetworkID); result != 0 {
 				if key.Descending {
 					return -result

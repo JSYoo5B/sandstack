@@ -81,6 +81,33 @@ Networking resources follow the [extension rules](#extension-resource-requests).
 
 [Neutron's query parameter hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L44-L99
 
+## Network, subnet, and port request bodies
+
+A create or update of a network, subnet, or port reads its body as
+[Neutron's pecan hooks][core body validation] do:
+
+- A missing body, or an object without the resource member such as `{}`,
+  returns `400 HTTPBadRequest`, `Unable to find 'network' in request body`
+  (or `subnet`, `port`).
+- A body that is not a JSON object returns `400 HTTPBadRequest`,
+  `Body contains invalid data`.
+- A resource member that is not an object returns `400 HTTPBadRequest`,
+  `Object 'network' contains invalid data`.
+
+Every Networking body keeps the last value of a repeated key.
+
+[core body validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/body_validation.py#L30-L69
+
+## Unsupported methods
+
+A method that a Networking v2.0 path does not accept returns
+`405 HTTPMethodNotAllowed` with the message `The server could not comply with
+the request since it is either malformed or otherwise incorrect.` The
+extension list and detail return `404` instead. See
+[Neutron's method handling].
+
+[Neutron's method handling]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L47-L57
+
 ## Delete request bodies
 
 Standard resource `DELETE` requests require an empty body. A nonempty
@@ -622,9 +649,9 @@ Network detail validates its query [the same way](#query-parameters-on-a-show).
 ### Select attributes
 
 `fields` on the network list and detail keeps only the named attributes, as
-in [Neutron field selection]. Repeat the parameter to name several; empty
-values are ignored, and names the network does not have are ignored, so a
-request with no matching name returns empty objects. Attributes the caller's
+in [Neutron's user filter]. Repeat the parameter to name several. Names the
+network does not have, including an empty value, match nothing, so
+`?fields=` returns empty objects. Attributes the caller's
 policy hides stay hidden even when named. `fields` is preserved in page links.
 
 ## Select networks by name order
@@ -987,7 +1014,6 @@ deletion afterwards. These checks follow Neutron
 commit when added. They run against SandStack without a reference
 OpenStack deployment.
 
-[Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron DELETE body validation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/resource.py#L76-L85
 [Neutron DELETE body validation in WSGI]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/v2/base.py#L566-L570
 [Neutron DELETE error serialization]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L524-L536
@@ -1080,3 +1106,5 @@ unknown attributes, then read-only and missing required attributes, then values
 in attribute order. These failures answer 400 `HTTPBadRequest`; a value that is
 not a boolean answers 400 `InvalidInput`. A security group may be created
 without a `name`.
+
+[Neutron's user filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51

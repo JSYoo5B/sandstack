@@ -84,7 +84,7 @@ func parseAllowedAddressPairs(value json.RawMessage) (*[]domain.AddressPair, err
 }
 
 func parseAddressPair(entry json.RawMessage) (domain.AddressPair, error) {
-	fields, err := readUniqueObject(entry)
+	fields, err := readObject(entry)
 	if err != nil {
 		return domain.AddressPair{}, fmt.Errorf("%w: '%s' is not a dictionary", errInvalidAddressPairs, entry)
 	}

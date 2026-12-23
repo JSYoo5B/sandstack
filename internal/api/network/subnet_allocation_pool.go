@@ -17,7 +17,7 @@ func parseSubnetAllocationPools(value json.RawMessage) ([]domain.AllocationPool,
 	}
 	pools := make([]domain.AllocationPool, 0, len(entries))
 	for _, entry := range entries {
-		fields, err := readUniqueObject(entry)
+		fields, err := readObject(entry)
 		var start, end string
 		if err != nil || len(fields) != 2 || !decodeCreateField(fields["start"], &start) ||
 			!decodeCreateField(fields["end"], &end) {

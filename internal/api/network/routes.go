@@ -131,8 +131,17 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
-		if !checkLegacyBody(w, r) || !checkRevisionHeader(w, r) {
+		if !checkLegacyBody(w, r) {
 			return
+		}
+		route, core := corePattern(r)
+		if core && !checkCoreBody(w, r, route) || !checkRevisionHeader(w, r) {
+			return
+		}
+		if core {
+			var send func()
+			w, send = filterUserFields(w, r, route)
+			defer send()
 		}
 		next(w, r, projectID)
 	}

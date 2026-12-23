@@ -51,12 +51,18 @@ func (h handler) createSecurityGroupRules(
 				"Multiple project_ids in bulk security group rule create not allowed")
 			return
 		}
-		rules[i] = item.rule
 	}
 	projectID = owners[0]
 	projectID, ok := h.authorizeSecurityGroupRuleCreate(w, r, projectID, groupID, len(rules))
 	if !ok {
 		return
+	}
+	for i, item := range params {
+		if fault := item.check(); fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+			return
+		}
+		rules[i] = item.rule
 	}
 	details, err := h.service.CreateSecurityGroupRulesAs(h.policyCaller(r).appCaller(), projectID, groupID, rules)
 	if writeSecurityGroupRuleQuotaError(w, err) {
