@@ -20,6 +20,9 @@ it, after the image becomes `active`. Read its metadata through
 See the [Glance upload reference], [Glance upload tests], [Glance upload
 controller], and [Gophercloud image upload].
 
+SandStack receives the whole file before it starts the upload, so an image
+never reports `saving`, and an interrupted request leaves it `queued`.
+
 The active image records the following values.
 
 | Field | Value |
