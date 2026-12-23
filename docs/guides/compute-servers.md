@@ -473,6 +473,12 @@ While held, the server reports `BUILD` with `OS-EXT-STS:vm_state`
 `building`, `OS-EXT-STS:task_state` `scheduling`, and
 `OS-EXT-STS:power_state` `0`. Nova hides `addresses` while the server
 builds, so they read `{}`. Its ports already exist in Neutron.
+The server has no compute host yet, so `os-start`, `os-stop`,
+`os-getConsoleOutput`, and the remote consoles return `409` `Instance
+{server_id} is not ready`, as [Nova's host
+check](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L215-L236)
+does. Actions that require a `vm_state` return `409` for `vm_state
+building`. The server can be deleted.
 `complete-create` makes it `ACTIVE`. `fail-create` makes it `ERROR` with a
 code `500` fault and Nova's scheduler message `No valid host was found.
 There are not enough hosts available.` Each control returns `204`, also
@@ -804,7 +810,7 @@ could not be found.`, the message every server-scoped request uses.
 `os-start` and `os-stop` on an ID that no server ever had return `404`
 `Instance {server_id} has no mapping to a cell.` instead, because Nova
 looks up the instance mapping first and keeps the mappings of deleted
-servers. On a server with no host, such as one whose build failed,
+servers. On a server with no host, such as one whose build is held or failed,
 `os-start` and `os-stop` return `409` `Instance {server_id} is not ready`,
 as [Nova's host check](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L215-L236)
 does before the state check. Fault responses use `application/json; charset=UTF-8`, as

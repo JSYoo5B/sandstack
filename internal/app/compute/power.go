@@ -98,5 +98,5 @@ func (s *Service) transition(
 
 func lacksHost(server domain.Server) bool {
 	hostless := server.LaunchedAt.IsZero() || server.Status() == domain.StatusShelvedOffloaded
-	return hostless && !server.Placed && server.Status() != domain.StatusBuild
+	return hostless && !server.Placed
 }
