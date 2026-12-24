@@ -6,6 +6,7 @@ import (
 
 	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	apicompute "github.com/JSYoo5B/sandstack/internal/api/compute"
+	apidns "github.com/JSYoo5B/sandstack/internal/api/dns"
 	apiidentity "github.com/JSYoo5B/sandstack/internal/api/identity"
 	apiimage "github.com/JSYoo5B/sandstack/internal/api/image"
 	apikeymanager "github.com/JSYoo5B/sandstack/internal/api/keymanager"
@@ -53,6 +54,7 @@ func authTokenMiddleware(
 		identified("block-storage", apivolume.Path, "X-Openstack-Request-Id"),
 		identified("key-manager", apikeymanager.Path, "X-Openstack-Request-Id"),
 		service("load-balancer", apiloadbalancer.CatalogPath),
+		identified("dns", apidns.CatalogPath, "X-Openstack-Request-Id"),
 	)
 }
 

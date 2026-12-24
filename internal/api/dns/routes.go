@@ -1,0 +1,136 @@
+// Package dns serves the Designate v2 API.
+package dns
+
+import (
+	"net/http"
+	"slices"
+
+	"github.com/go-chi/chi/v5"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/dns"
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+)
+
+const (
+	// CatalogPath is the base URL to which Gophercloud adds its API version.
+	CatalogPath = "/dns"
+	// Path is the base path of the DNS v2 routes.
+	Path = CatalogPath + "/v2"
+)
+
+type handler struct {
+	service      *app.Service
+	tokenContext func(string) (appidentity.TokenContext, error)
+	endpointURL  func(*http.Request, string) string
+	newRequestID func() string
+}
+
+// Register installs the supported DNS operations on the root router.
+func Register(
+	router chi.Router,
+	service *app.Service,
+	tokenContext func(string) (appidentity.TokenContext, error),
+	endpointURL func(*http.Request, string) string,
+	newRequestID func() string,
+) {
+	h := handler{
+		service: service, tokenContext: tokenContext, endpointURL: endpointURL, newRequestID: newRequestID,
+	}
+	router.Get(CatalogPath, h.listVersions)
+	router.Get(CatalogPath+"/", h.listVersions)
+
+	const (
+		zones            = Path + "/zones"
+		zone             = zones + "/{zone_id}"
+		recordSets       = zone + "/recordsets"
+		recordSet        = recordSets + "/{recordset_id}"
+		transferRequests = zones + "/tasks/transfer_requests"
+		transferRequest  = transferRequests + "/{zone_transfer_request_id}"
+		transferAccepts  = zones + "/tasks/transfer_accepts"
+		transferAccept   = transferAccepts + "/{transfer_accept_id}"
+		quotas           = Path + "/quotas"
+		projectQuotas    = quotas + "/{project_id}"
+	)
+	for _, route := range []struct {
+		method  string
+		pattern string
+		handle  operation
+	}{
+		{http.MethodGet, zones, h.listZones},
+		{http.MethodPost, zones, h.createZone},
+		{http.MethodGet, zone, h.showZone},
+		{http.MethodPatch, zone, h.updateZone},
+		{http.MethodDelete, zone, h.deleteZone},
+		{http.MethodGet, zone + "/nameservers", h.listNameServers},
+		{http.MethodGet, Path + "/recordsets", h.listAllRecordSets},
+		{http.MethodGet, Path + "/recordsets/{recordset_id}", h.locateRecordSet},
+		{http.MethodGet, recordSets, h.listRecordSets},
+		{http.MethodPost, recordSets, h.createRecordSet},
+		{http.MethodGet, recordSet, h.showRecordSet},
+		{http.MethodPut, recordSet, h.updateRecordSet},
+		{http.MethodDelete, recordSet, h.deleteRecordSet},
+		{http.MethodPost, zone + "/tasks/transfer_requests", h.createTransferRequest},
+		{http.MethodGet, transferRequests, h.listTransferRequests},
+		{http.MethodGet, transferRequest, h.showTransferRequest},
+		{http.MethodPatch, transferRequest, h.updateTransferRequest},
+		{http.MethodDelete, transferRequest, h.deleteTransferRequest},
+		{http.MethodGet, transferAccepts, h.listTransferAccepts},
+		{http.MethodPost, transferAccepts, h.createTransferAccept},
+		{http.MethodGet, transferAccept, h.showTransferAccept},
+		{http.MethodGet, quotas, h.showOwnQuotas},
+		{http.MethodGet, projectQuotas, h.showQuotas},
+		{http.MethodPatch, projectQuotas, h.updateQuotas},
+		{http.MethodDelete, projectQuotas, h.resetQuotas},
+		{http.MethodGet, Path + "/limits", h.showLimits},
+	} {
+		serve := h.serve(route.handle, identifiersOf(route.pattern))
+		// Pecan ignores a trailing slash.
+		for _, pattern := range []string{route.pattern, route.pattern + "/"} {
+			router.Method(route.method, pattern, serve)
+		}
+	}
+
+	// Pecan looks these names up as controllers, not as zone IDs.
+	missing, refused := Unrouted(newRequestID), RefuseMethod(newRequestID)
+	for _, name := range []string{"/recordsets", "/nameservers"} {
+		router.Method(http.MethodGet, zones+name, missing)
+		router.Method(http.MethodPatch, zones+name, refused)
+		router.Method(http.MethodDelete, zones+name, refused)
+	}
+	router.Handle(zones+"/tasks", missing)
+	router.Method(http.MethodGet, zone+"/tasks/transfer_requests", missing)
+	router.Method(http.MethodGet, Path+"/limits/{name}", refused)
+}
+
+// identifiersOf lists the path parameters that have to be UUIDs. A project ID
+// is free text.
+func identifiersOf(pattern string) []string {
+	return slices.DeleteFunc(pathParameters(pattern), func(name string) bool { return name == "project_id" })
+}
+
+func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
+	type link struct {
+		Href string `json:"href"`
+		Rel  string `json:"rel"`
+	}
+	type version struct {
+		ID      string `json:"id"`
+		Status  string `json:"status"`
+		Updated string `json:"updated"`
+		Links   []link `json:"links"`
+	}
+	links := []link{
+		{Href: h.endpointURL(r, Path), Rel: "self"},
+		{Href: "https://docs.openstack.org/api-ref/dns", Rel: "help"},
+	}
+	// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/api/versions.py
+	versions := []version{
+		{ID: "v2", Status: "SUPPORTED", Updated: "2022-06-29T00:00:00Z", Links: links},
+		{ID: "v2.0", Status: "SUPPORTED", Updated: "2022-06-29T00:00:00Z", Links: links},
+		{ID: "v2.1", Status: "SUPPORTED", Updated: "2023-01-25T00:00:00Z", Links: links},
+		{ID: "v2.2", Status: "SUPPORTED", Updated: "2025-08-25T00:00:00Z", Links: links},
+		{ID: "v2.3", Status: "SUPPORTED", Updated: "2026-04-06T00:00:00Z", Links: links},
+		{ID: "v2.4", Status: "CURRENT", Updated: "2026-04-13T00:00:00Z", Links: links},
+	}
+	writeJSON(w, http.StatusOK, map[string][]version{"versions": versions})
+}

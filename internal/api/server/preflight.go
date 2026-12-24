@@ -35,6 +35,7 @@ func (r *preflightAnswer) Write(data []byte) (int, error) {
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/etc/cinder/api-paste.ini#L11-L16
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/core.py#L37-L44
 // https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/app.py#L88-L134
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/etc/designate/api-paste.ini
 func answerPreflight(identityPath string, next http.Handler, more ...string) http.Handler {
 	volumePath := mountPath(apivolume.Path)
 	mounts := append([]string{identityPath, mountPath(apicompute.Path), apinetwork.CatalogPath, volumePath}, more...)

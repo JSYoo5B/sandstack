@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	apicompute "github.com/JSYoo5B/sandstack/internal/api/compute"
+	apidns "github.com/JSYoo5B/sandstack/internal/api/dns"
 	"github.com/JSYoo5B/sandstack/internal/api/healthcheck"
 	apiidentity "github.com/JSYoo5B/sandstack/internal/api/identity"
 	apiimage "github.com/JSYoo5B/sandstack/internal/api/image"
@@ -23,6 +24,7 @@ import (
 	apinetwork "github.com/JSYoo5B/sandstack/internal/api/network"
 	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	appdns "github.com/JSYoo5B/sandstack/internal/app/dns"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	appimage "github.com/JSYoo5B/sandstack/internal/app/image"
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -92,7 +94,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			Name:          "cinder",
 			Path:          apivolume.Path,
 			ProjectScoped: true,
-		}}, slices.Concat(keys.catalog(), loadBalancerCatalog(config))...),
+		}}, slices.Concat(keys.catalog(), loadBalancerCatalog(config), dnsCatalog(config))...),
 	}, time.Hour, now, randomID, memoryidentity.NewResources(), memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader)
 	if err != nil {
@@ -182,11 +184,15 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	dnsService, err := appdns.New(now, randomUUID, randomIndex)
+	if err != nil {
+		return nil, err
+	}
 	journal := sandbox.NewRequestJournal(128)
 	state := sandbox.NewState(
 		identityService.Reset,
 		computeService.Reset, keyPairs.Reset, networkService.Reset, imageService.Reset, volumeService.Reset,
-		shareService.Reset, keys.service.Reset, loadBalancers.Reset, journal.Reset,
+		shareService.Reset, keys.service.Reset, loadBalancers.Reset, dnsService.Reset, journal.Reset,
 	)
 
 	router := chi.NewRouter()
@@ -244,6 +250,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		apiloadbalancer.Register(
 			services, loadBalancers, identityService.TokenContext, endpointURL, openstackRequestID)
 	}
+	if config.DNS {
+		apidns.Register(services, dnsService, identityService.TokenContext, endpointURL, openstackRequestID)
+	}
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
@@ -257,6 +266,11 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		func(r chi.Router) {
 			if config.LoadBalancer {
 				registerLoadBalancerControls(r, loadBalancers)
+			}
+		},
+		func(r chi.Router) {
+			if config.DNS {
+				registerDNSControls(r, dnsService)
 			}
 		},
 		func(r chi.Router) { registerRequestJournal(r, journal) },
@@ -281,6 +295,12 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			apiloadbalancer.CatalogPath, apiloadbalancer.Unrouted(openstackRequestID), true))
 		preflightMounts = append(preflightMounts, apiloadbalancer.CatalogPath)
 	}
+	if config.DNS {
+		dns := unrouted(apidns.CatalogPath, apidns.Unrouted(openstackRequestID), false)
+		dns.refuse = guardSandboxState(state)(authToken(apidns.RefuseMethod(openstackRequestID)))
+		extensions = append(extensions, dns)
+		preflightMounts = append(preflightMounts, apidns.CatalogPath)
+	}
 	registerUnrouted(router, append(extensions,
 		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),
 		choices,
@@ -298,7 +318,8 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			return
 		}
 		serviceRouter.ServeHTTP(w, r)
-	}), preflightMounts...), append(healthServices(identityPath), keys.healthServices()...)...), nil
+	}), preflightMounts...), slices.Concat(
+		healthServices(identityPath), keys.healthServices(), dnsHealthServices(config))...), nil
 }
 
 // reclaimDeletedServers stands in for Nova's periodic reclaim task. It runs

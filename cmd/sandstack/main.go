@@ -86,6 +86,14 @@ func loadConfig(getenv func(string) string) (server.Config, error) {
 		}
 		config.CompleteVolumeOperations = complete
 	}
+	const dnsVariable = "SANDSTACK_DNS"
+	if value := getenv(dnsVariable); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return server.Config{}, fmt.Errorf("%s must be a boolean such as true or false, not %q", dnsVariable, value)
+		}
+		config.DNS = enabled
+	}
 	const loadBalancerVariable = "SANDSTACK_LOAD_BALANCER"
 	if value := getenv(loadBalancerVariable); value != "" {
 		enabled, err := strconv.ParseBool(value)

@@ -1,0 +1,77 @@
+package dns
+
+import (
+	"errors"
+
+	"github.com/JSYoo5B/sandstack/internal/app/policy"
+)
+
+// Caller is the authenticated user together with the context options of the
+// request.
+type Caller struct {
+	Credentials policy.Credentials
+	// AllProjects lifts the restriction to the caller's own project.
+	AllProjects bool
+	// EditManagedRecords allows changes to records Designate manages.
+	EditManagedRecords bool
+}
+
+// Options are the context options a request asks for.
+type Options struct {
+	SudoProjectID      string
+	AllProjects        bool
+	EditManagedRecords bool
+}
+
+// Caller applies the options to the credentials in the order of Designate's
+// context middleware. Each option needs its own policy.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/api/middleware.py
+func (s *Service) Caller(credentials policy.Credentials, options Options) (Caller, error) {
+	caller := Caller{Credentials: credentials}
+	if options.SudoProjectID != "" {
+		if err := s.check(caller, "use_sudo", nil); err != nil {
+			return Caller{}, err
+		}
+		caller.Credentials.ProjectID = options.SudoProjectID
+	}
+	if options.AllProjects {
+		if err := s.check(caller, "all_tenants", nil); err != nil {
+			return Caller{}, err
+		}
+		caller.AllProjects = true
+	}
+	if options.EditManagedRecords {
+		if err := s.check(caller, "edit_managed_records", nil); err != nil {
+			return Caller{}, err
+		}
+		caller.EditManagedRecords = true
+	}
+	return caller, nil
+}
+
+func (c Caller) projectID() string { return c.Credentials.ProjectID }
+
+// sees reports whether the caller's queries include a project's resources.
+func (c Caller) sees(projectID string) bool {
+	return c.AllProjects || c.projectID() == projectID
+}
+
+func (s *Service) check(caller Caller, action string, target policy.Target) error {
+	if target == nil {
+		target = policy.Target{}
+	}
+	err := s.policy.Enforce(action, target, caller.Credentials.Values())
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, policy.ErrInvalidScope):
+		return &Error{Kind: KindInvalidTokenScope}
+	default:
+		return &Error{Kind: KindForbidden}
+	}
+}
+
+func ownedBy(projectID string) policy.Target {
+	return policy.Target{"project_id": projectID, "tenant_id": projectID}
+}
