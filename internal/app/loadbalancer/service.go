@@ -40,8 +40,10 @@ type Service struct {
 
 // operation is the work one load balancer waits for. Targets are the child
 // resources a failure leaves in ERROR; none means the load balancer itself.
+// A failover rebuilds everything, so it also clears the errors of children.
 type operation struct {
-	targets []*domain.Resource
+	targets  []*domain.Resource
+	failover bool
 }
 
 func New(networking Networking, policy *Policy, now func() time.Time, newID func() string) *Service {
@@ -110,11 +112,15 @@ func (s *Service) settle(balancerID string) {
 }
 
 func (s *Service) complete(balancerID string) {
+	work := s.pending[balancerID]
 	delete(s.pending, balancerID)
 	balancer := s.balancers[balancerID]
 	if balancer.ProvisioningStatus == domain.ProvisioningDelete {
 		s.removeBalancer(balancer)
 		return
+	}
+	if work.failover {
+		s.rebuildChildren(balancerID)
 	}
 	now := s.now().UTC()
 	for _, pool := range s.poolsOf(balancerID) {
@@ -149,6 +155,29 @@ func (s *Service) complete(balancerID string) {
 	}
 	activate(&balancer.Resource, now)
 	s.refreshOperatingStatuses(balancer)
+}
+
+// rebuildChildren gives children in ERROR another chance to become ACTIVE.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/tasks/database_tasks.py#L1043-L1053
+func (s *Service) rebuildChildren(balancerID string) {
+	children := []*domain.Resource{}
+	for _, listener := range s.listenersOf(balancerID) {
+		children = append(children, &listener.Resource)
+	}
+	for _, pool := range s.poolsOf(balancerID) {
+		children = append(children, &pool.Resource)
+		for _, member := range s.membersOf(pool.ID) {
+			children = append(children, &member.Resource)
+		}
+		if monitor := s.monitorOf(pool.ID); monitor != nil {
+			children = append(children, &monitor.Resource)
+		}
+	}
+	for _, child := range children {
+		if child.ProvisioningStatus == domain.ProvisioningError {
+			child.ProvisioningStatus = domain.ProvisioningUpdate
+		}
+	}
 }
 
 // fail leaves the resource being worked on in ERROR. A failed child frees the

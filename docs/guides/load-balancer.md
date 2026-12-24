@@ -33,7 +33,8 @@ and both roots without `lbaas` reach the same resources.
 A create names a `vip_port_id`, `vip_subnet_id`, or `vip_network_id`. Unless the
 request gives a port, SandStack creates one named `octavia-lb-<id>` with device
 owner `Octavia` and device ID `lb-<id>`. Deleting the load balancer deletes that
-port and keeps a port that the client supplied. An address in use returns `409`.
+port and keeps a port that the client supplied. `vip_sg_ids` replaces the
+security groups of either port. An address in use returns `409`.
 
 ## Create a whole tree
 
@@ -61,8 +62,10 @@ Hold operations to observe the pending states. The controls take
 The last two return `404` for an unknown load balancer and `409` for one without
 a pending operation. A failed operation on the load balancer itself leaves it in
 `ERROR`. A failed operation on a listener, pool, member, or health monitor
-leaves only that resource in `ERROR`. [Reset](reset.md) removes everything and
-stops holding.
+leaves only that resource in `ERROR`, except that a failed listener creation
+leaves every listener of the load balancer in `ERROR`. A finished failover
+returns all children to `ACTIVE`. [Reset](reset.md) removes everything and stops
+holding.
 
 ## Operating statuses
 

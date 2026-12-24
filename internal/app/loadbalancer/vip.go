@@ -243,6 +243,22 @@ func (s *Service) allocateVIP(balancer *domain.LoadBalancer) error {
 	return nil
 }
 
+// secureSuppliedPort puts the requested security groups on a port that the
+// client supplied. It runs last, so that a refused create leaves the port alone.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/load_balancer_flows.py#L80-L81
+func (s *Service) secureSuppliedPort(balancer *domain.LoadBalancer) error {
+	groups := balancer.VIP.SecurityGroupIDs
+	if balancer.VIP.OwnsPort || len(groups) == 0 {
+		return nil
+	}
+	err := s.networking.UpdateVIPPort(
+		balancer.ProjectID, balancer.VIP.PortID, VIPPortChange{SecurityGroupIDs: &groups})
+	if err != nil {
+		return refuse(KindDriver, "Provider '%s' reports error: %s", balancer.Provider, err)
+	}
+	return nil
+}
+
 func sameAddress(a, b string) bool {
 	first, firstErr := netip.ParseAddr(a)
 	second, secondErr := netip.ParseAddr(b)

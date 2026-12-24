@@ -162,7 +162,13 @@ func (s *Service) CreateListener(caller Credentials, request ListenerCreate) (do
 	if err := s.lockBalancer(balancer.ID); err != nil {
 		return domain.Listener{}, err
 	}
-	s.start(balancer.ID, &listener.Resource)
+	// Octavia rewrites every listener for a new one, so a failure breaks them all.
+	// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/listener_flows.py#L33-L35
+	targets := []*domain.Resource{}
+	for _, each := range s.listenersOf(balancer.ID) {
+		targets = append(targets, &each.Resource)
+	}
+	s.start(balancer.ID, targets...)
 	view := copyListener(listener)
 	s.settle(balancer.ID)
 	return view, nil

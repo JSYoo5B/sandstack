@@ -126,6 +126,9 @@ func (s *Service) CreateLoadBalancer(caller Credentials, request LoadBalancerCre
 	if err == nil {
 		err = s.populate(caller, balancer, request.Listeners, request.Pools)
 	}
+	if err == nil {
+		err = s.secureSuppliedPort(balancer)
+	}
 	if err != nil {
 		s.removeBalancer(balancer)
 		return LoadBalancerView{}, err
@@ -319,7 +322,7 @@ func (s *Service) DeleteLoadBalancer(caller Credentials, id string, cascade bool
 	if !cascade && len(s.listenersOf(id))+len(s.poolsOf(id)) > 0 {
 		return invalid("Cannot delete Load Balancer %s - it has children", id)
 	}
-	return s.replace(balancer, domain.ProvisioningDelete)
+	return s.replace(balancer, domain.ProvisioningDelete, operation{})
 }
 
 func (s *Service) FailoverLoadBalancer(caller Credentials, id string) error {
@@ -330,16 +333,18 @@ func (s *Service) FailoverLoadBalancer(caller Credentials, id string) error {
 	if err != nil {
 		return err
 	}
-	return s.replace(balancer, domain.ProvisioningUpdate)
+	return s.replace(balancer, domain.ProvisioningUpdate, operation{failover: true})
 }
 
 // replace starts work that is also allowed on a load balancer in ERROR.
-func (s *Service) replace(balancer *domain.LoadBalancer, status domain.ProvisioningStatus) error {
+func (s *Service) replace(
+	balancer *domain.LoadBalancer, status domain.ProvisioningStatus, work operation,
+) error {
 	if !balancer.ProvisioningStatus.Deletable() {
 		return invalidState(balancer)
 	}
 	balancer.ProvisioningStatus, balancer.UpdatedAt = status, s.now().UTC()
-	s.start(balancer.ID)
+	s.pending[balancer.ID] = work
 	s.settle(balancer.ID)
 	return nil
 }
