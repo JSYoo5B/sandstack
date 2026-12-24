@@ -76,6 +76,7 @@ type manageVolumeFields struct {
 	Description *string           `json:"description"`
 	Metadata    map[string]string `json:"metadata"`
 	Bootable    json.RawMessage   `json:"bootable"`
+	Zone        *string           `json:"availability_zone"`
 }
 
 func (h handler) acceptManagedVolume(
@@ -95,10 +96,14 @@ func (h handler) acceptManagedVolume(
 		}
 		return strings.TrimSpace(*text)
 	}
+	var zone domain.NullableText
+	if fields.Zone != nil {
+		zone = domain.NullableText{Value: *fields.Zone, Valid: true}
+	}
 	volume, err := h.service.ManageExistingVolume(app.ManageVolume{
 		ProjectID: projectID, UserID: credentialsOf(r).UserID, VolumeType: fields.VolumeType,
 		Name: trimmed(fields.Name), Description: trimmed(fields.Description),
-		Metadata: fields.Metadata, Bootable: bootable, SourceName: sourceName,
+		Metadata: fields.Metadata, Bootable: bootable, SourceName: sourceName, Zone: zone,
 	})
 	switch {
 	case writeQuotaFault(w, err):

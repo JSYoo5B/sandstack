@@ -215,12 +215,12 @@ type SnapshotFilter struct {
 	Invalid          bool
 }
 
-func (f SnapshotFilter) matches(snapshot domain.Snapshot) bool {
+func (f SnapshotFilter) matches(snapshot domain.Snapshot, zone string) bool {
 	return !f.MatchNothing && (f.ProjectID == nil || snapshot.ProjectID == *f.ProjectID) && ListFilter{Name: f.Name, Status: f.Status}.matches(snapshot.Name, snapshot.State) &&
 		(f.VolumeID == nil || snapshot.VolumeID == *f.VolumeID) &&
 		matchesUserMetadata(f.Metadata, snapshot.Metadata) &&
 		snapshotTextColumns.matches(snapshot, f.Columns) &&
-		(f.AvailabilityZone == nil || *f.AvailabilityZone == StandardAvailabilityZone) &&
+		(f.AvailabilityZone == nil || *f.AvailabilityZone == zone) &&
 		(f.ConsumesQuota == nil || *f.ConsumesQuota)
 }
 
@@ -259,7 +259,7 @@ func (s *Service) ListSnapshotsPage(
 	for _, snapshot := range s.snapshots {
 		if (options.AllProjects || snapshot.ProjectID == projectID) &&
 			(options.Marker == nil || snapshotSortColumns.compare(snapshot, anchor, options.Sort) > 0) &&
-			options.Filter.matches(snapshot) {
+			options.Filter.matches(snapshot, VolumeAvailabilityZone(s.volumes[snapshot.VolumeID])) {
 			snapshots = append(snapshots, snapshot)
 		}
 	}

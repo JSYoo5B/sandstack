@@ -86,6 +86,13 @@ manage controller flow] and [Cinder snapshot manage controller flow].
 
 [Cinder base snapshot view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/snapshots.py#L46-L74
 
+A volume keeps the `availability_zone` the request names, as Cinder does
+without checking it, or gets `nova`. Another volume cannot be made from one
+in an unknown zone, or from its snapshot: creation returns `400`
+`Availability zone '<zone>' is invalid.`, or `Invalid input received: Volume
+must be in the same availability zone as the source volume` (`as the
+snapshot`) when the request names `nova`. See the [Cinder zone selection].
+
 The request then waits for a control:
 
 - `/_sandstack/volume/volumes/{id}/complete-create` stands for a backend
@@ -115,6 +122,7 @@ the gigabytes quota ends in `error` and keeps the object. A volume and a
 snapshot name can each be managed as either kind. Reset forgets them.
 
 [Cinder list pagination]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_utils.py#L869-L926
+[Cinder zone selection]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L255-L353
 [Cinder volume manage checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2006-L2132
 [Cinder volume manage controller flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_manage.py#L46-L173
 [Cinder snapshot manage controller flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_manage.py#L44-L107

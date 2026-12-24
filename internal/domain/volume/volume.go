@@ -60,6 +60,8 @@ type Volume struct {
 	// Unscheduled marks a volume that no backend accepted, so it has no host.
 	Unscheduled  bool
 	ManageSource string
+	// ManagedZone is the zone a manage request named. Any other volume is in the backend's zone.
+	ManagedZone NullableText
 }
 
 // ImageSource is the Glance image metadata captured for volume provisioning.

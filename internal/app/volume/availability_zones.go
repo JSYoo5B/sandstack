@@ -5,6 +5,14 @@ import domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 // StandardAvailabilityZone is the zone used by the fixture's volumes.
 const StandardAvailabilityZone = "nova"
 
+// VolumeAvailabilityZone returns the zone recorded for a volume.
+func VolumeAvailabilityZone(volume domain.Volume) string {
+	if volume.ManagedZone.Valid {
+		return volume.ManagedZone.Value
+	}
+	return StandardAvailabilityZone
+}
+
 // ListAvailabilityZones returns the zone shared by every project.
 func (s *Service) ListAvailabilityZones() []domain.AvailabilityZone {
 	return []domain.AvailabilityZone{{Name: StandardAvailabilityZone, Available: true}}

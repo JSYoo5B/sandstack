@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -145,8 +146,8 @@ func (s *Service) createVolume(
 		!slices.Contains(zones, StandardAvailabilityZone) {
 		return domain.Volume{}, TypeAvailabilityZonesError{Zones: zones}
 	}
-	if creator.zone != "" && creator.groupID == "" && creator.zone != StandardAvailabilityZone {
-		return domain.Volume{}, UnknownVolumeZoneError{Zone: creator.zone}
+	if err := s.checkCreateZoneLocked(creator, source); err != nil {
+		return domain.Volume{}, err
 	}
 	keyID, err := s.newVolumeEncryptionKeyID(source.typeID)
 	if err != nil {
@@ -239,6 +240,29 @@ type UnknownVolumeZoneError struct {
 
 func (e UnknownVolumeZoneError) Error() string {
 	return "Availability zone '" + e.Zone + "' is invalid."
+}
+
+// A group sets the zone itself, and a source gives its zone when the request names none.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L255-L353
+func (s *Service) checkCreateZoneLocked(creator owner, source volumeSource) error {
+	parentID, kind := source.volumeID, "source volume"
+	if source.snapshotID != "" {
+		parentID, kind = s.snapshots[source.snapshotID].VolumeID, "snapshot"
+	}
+	parentZone := VolumeAvailabilityZone(s.volumes[parentID])
+	zone := StandardAvailabilityZone
+	if creator.groupID == "" {
+		zone = cmp.Or(creator.zone, parentZone, StandardAvailabilityZone)
+	}
+	if zone != StandardAvailabilityZone {
+		return UnknownVolumeZoneError{Zone: zone}
+	}
+	if parentZone != "" && parentZone != zone {
+		return GroupRefusalError{
+			Message: "Invalid input received: Volume must be in the same availability zone as the " + kind}
+	}
+	return nil
 }
 
 // CreateVolume resolves the requested type before selecting the volume source.

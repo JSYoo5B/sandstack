@@ -101,7 +101,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 		Status:           describeVolumeStatus(volume.State),
 		CreatedAt:        volume.CreatedAt.UTC().Format(timestampLayout),
 		UpdatedAt:        optionalTimestamp(volume.UpdatedAt),
-		AvailabilityZone: app.StandardAvailabilityZone,
+		AvailabilityZone: app.VolumeAvailabilityZone(volume),
 		VolumeType:       h.service.VolumeTypeName(volume.TypeID),
 		SnapshotID:       optionalText(volume.SnapshotID),
 		SourceVolumeID:   optionalText(volume.SourceVolumeID),

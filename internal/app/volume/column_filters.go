@@ -74,7 +74,7 @@ var volumeTextColumns = columnText[domain.Volume]{
 	"encryption_key_id":   textColumn(func(v domain.Volume) string { return v.EncryptionKeyID }),
 	"status":              textColumn(func(v domain.Volume) string { return string(v.State) }),
 	"migration_status":    textColumn(func(v domain.Volume) string { return v.MigrationStatus }),
-	"availability_zone":   textColumn(func(domain.Volume) string { return StandardAvailabilityZone }),
+	"availability_zone":   textColumn(VolumeAvailabilityZone),
 	"host": textColumn(func(v domain.Volume) string {
 		if v.Unscheduled {
 			return ""

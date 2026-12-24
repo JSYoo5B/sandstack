@@ -17,6 +17,7 @@ type ManageVolume struct {
 	Metadata    map[string]string
 	Bootable    bool
 	SourceName  string
+	Zone        domain.NullableText
 }
 
 const managedVolumeSize = 1
@@ -81,6 +82,7 @@ func (s *Service) ManageExistingVolume(request ManageVolume) (domain.Volume, err
 		Description: domain.NullableText{Value: request.Description, Valid: request.Description != ""},
 		TypeID:      typeID, Multiattach: s.multiattachType(typeID), Metadata: maps.Clone(request.Metadata),
 		Bootable: request.Bootable, CreatedAt: s.now().UTC(), State: domain.StateManaging,
+		ManagedZone: request.Zone,
 	}
 	_, known := s.unmanaged[request.SourceName]
 	if known {
