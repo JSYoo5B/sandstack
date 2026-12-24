@@ -32,6 +32,12 @@ func (o *Object) Set(name string, value any) {
 	o.values[name] = value
 }
 
+// Get finds a member. It reports false for one that is absent.
+func (o *Object) Get(name string) (any, bool) {
+	value, ok := o.values[name]
+	return value, ok
+}
+
 func (o *Object) take(name string) (any, bool) {
 	value, ok := o.values[name]
 	if ok {
@@ -226,6 +232,18 @@ func readText(field string, value any, maximum int) (*string, error) {
 		return nil, valueError("Value too long for %s", field)
 	}
 	return &text, nil
+}
+
+// requireText refuses null for a property that needs a value.
+func requireText(field string, value any, maximum int) (string, error) {
+	text, err := readText(field, value, maximum)
+	if err != nil {
+		return "", err
+	}
+	if text == nil {
+		return "", valueError("Field `%s' cannot be None", field)
+	}
+	return *text, nil
 }
 
 // readInteger coerces a value as Designate's IntegerFields do.

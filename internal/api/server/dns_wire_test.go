@@ -442,7 +442,7 @@ func TestDNSUnroutedRequestsAndResetWire(t *testing.T) {
 	w := newDNSWire(t)
 	id := w.createZone("example.com.")
 
-	unknown, _ := w.send(http.MethodGet, "/tsigkeys", "", http.StatusNotFound)
+	unknown, _ := w.send(http.MethodGet, "/pools", "", http.StatusNotFound)
 	method, _ := w.send(http.MethodPut, "/zones", `{}`, http.StatusMethodNotAllowed)
 	malformed, _ := w.send(http.MethodGet, "/zones/nope", "", http.StatusBadRequest)
 	status, _, _ := request(t, w.instance, http.MethodPost, resetControlPath, "", adminHeaders)

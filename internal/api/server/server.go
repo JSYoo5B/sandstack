@@ -251,7 +251,8 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			services, loadBalancers, identityService.TokenContext, endpointURL, openstackRequestID)
 	}
 	if config.DNS {
-		apidns.Register(services, dnsService, identityService.TokenContext, endpointURL, openstackRequestID)
+		apidns.Register(services, dnsService, identityService.TokenContext, endpointURL, openstackRequestID,
+			identityService.HasProject)
 	}
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },

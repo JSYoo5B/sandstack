@@ -46,6 +46,10 @@ func registerDNSControls(router chi.Router, service *appdns.Service) {
 			switch {
 			case errors.Is(err, appdns.ErrZoneNotFound):
 				http.Error(w, "Zone not found", http.StatusNotFound)
+			case errors.Is(err, appdns.ErrImportNotFound), errors.Is(err, appdns.ErrExportNotFound):
+				http.Error(w, "Task not found", http.StatusNotFound)
+			case errors.Is(err, appdns.ErrTaskFinished):
+				http.Error(w, "Task has already finished", http.StatusConflict)
 			case err != nil:
 				http.Error(w, "Zone has no change that can reach the requested outcome", http.StatusConflict)
 			default:
@@ -55,4 +59,6 @@ func registerDNSControls(router chi.Router, service *appdns.Service) {
 	}
 	router.Put("/dns/zones/{resourceID}/complete-change", finish(service.CompleteChange))
 	router.Put("/dns/zones/{resourceID}/fail-change", finish(service.FailChange))
+	router.Put("/dns/imports/{resourceID}/complete", finish(service.CompleteImport))
+	router.Put("/dns/exports/{resourceID}/complete", finish(service.CompleteExport))
 }

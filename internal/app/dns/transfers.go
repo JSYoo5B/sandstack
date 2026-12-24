@@ -130,7 +130,7 @@ func (s *Service) ListTransferRequests(caller Caller, query ListQuery) (Page[dom
 			}
 		}
 	}
-	return transferPage(s.requests, visible, len(visible), query, requestColumn)
+	return copyPage(s.requests, visible, len(visible), query, requestColumn)
 }
 
 func (s *Service) UpdateTransferRequest(
@@ -298,10 +298,11 @@ func (s *Service) ListTransferAccepts(caller Caller, query ListQuery) (Page[doma
 			visible = append(visible, accept)
 		}
 	}
-	return transferPage(s.accepts, visible, matching, query, acceptColumn)
+	return copyPage(s.accepts, visible, matching, query, acceptColumn)
 }
 
-func transferPage[T any](
+// copyPage cuts one page and copies it out of the storage.
+func copyPage[T any](
 	stored map[string]*T, visible []*T, total int, query ListQuery, read column[*T],
 ) (Page[T], error) {
 	page := Page[T]{Total: total}

@@ -10,6 +10,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/dns/v2/recordsets"
 	transferaccept "github.com/gophercloud/gophercloud/v2/openstack/dns/v2/transfer/accept"
 	transferrequest "github.com/gophercloud/gophercloud/v2/openstack/dns/v2/transfer/request"
+	"github.com/gophercloud/gophercloud/v2/openstack/dns/v2/tsigkeys"
 	"github.com/gophercloud/gophercloud/v2/openstack/dns/v2/zones"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -100,4 +101,56 @@ func TestGophercloudReadsDNSQuotas(t *testing.T) {
 
 	assert.Equal(t, 10, quota.Zones)
 	assert.Equal(t, 20, quota.RecordsetRecords)
+}
+
+func TestGophercloudSharesZones(t *testing.T) {
+	owner, other, otherID := newDNSPair(t)
+	client := dnsClient(t, authenticate(t, owner.instance))
+	receiver := dnsClient(t, authenticateSecond(t, other.instance))
+	zoneID := owner.createZone("example.com.")
+
+	share, err := zones.Share(t.Context(), client, zoneID, zones.ShareZoneOpts{TargetProjectID: otherID}).Extract()
+	require.NoError(t, err)
+	shown, err := zones.GetShare(t.Context(), client, zoneID, share.ID).Extract()
+	require.NoError(t, err)
+	page, err := zones.ListShares(client, zoneID, nil).AllPages(t.Context())
+	require.NoError(t, err)
+	shares, err := zones.ExtractZoneShares(page)
+	require.NoError(t, err)
+	received, err := zones.Get(t.Context(), receiver, zoneID).Extract()
+	require.NoError(t, err)
+	require.NoError(t, zones.Unshare(t.Context(), client, zoneID, share.ID).ExtractErr())
+	_, err = zones.Get(t.Context(), receiver, zoneID).Extract()
+
+	assert.Equal(t, otherID, shown.TargetProjectID)
+	assert.Equal(t, []zones.ZoneShare{*share}, shares)
+	assert.Equal(t, "example.com.", received.Name)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound))
+}
+
+func TestGophercloudManagesTSIGKeys(t *testing.T) {
+	w := newDNSWire(t)
+	provider := authenticate(t, w.instance)
+	provider.SetToken(w.admin().token)
+	client := dnsClient(t, provider)
+	const pool = "794ccc2c-d751-44fe-b57f-8894c9f5c842"
+
+	created, err := tsigkeys.Create(t.Context(), client, tsigkeys.CreateOpts{
+		Name: "transfers", Algorithm: "hmac-sha256", Secret: "c2VjcmV0", Scope: "POOL", ResourceID: pool,
+	}).Extract()
+	require.NoError(t, err)
+	updated, err := tsigkeys.Update(t.Context(), client, created.ID, tsigkeys.UpdateOpts{Name: "renamed"}).Extract()
+	require.NoError(t, err)
+	page, err := tsigkeys.List(client, tsigkeys.ListOpts{Scope: "POOL"}).AllPages(t.Context())
+	require.NoError(t, err)
+	keys, err := tsigkeys.ExtractTSIGKeys(page)
+	require.NoError(t, err)
+	require.NoError(t, tsigkeys.Delete(t.Context(), client, created.ID).ExtractErr())
+	_, err = tsigkeys.Get(t.Context(), client, created.ID).Extract()
+
+	assert.Equal(t, pool, created.ResourceID)
+	assert.Equal(t, "renamed", updated.Name)
+	assert.Equal(t, "c2VjcmV0", updated.Secret)
+	assert.Len(t, keys, 1)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound))
 }

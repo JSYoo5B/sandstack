@@ -43,36 +43,41 @@ func (s *Service) CreateRecordSet(caller Caller, zoneID string, body any) (domai
 		return domain.RecordSet{}, errDeletingZone
 	}
 	set := &draft.RecordSet
+	if err := s.check(caller, "create_recordset", s.recordSetTarget(caller, *zone, *set)); err != nil {
+		return domain.RecordSet{}, err
+	}
 	// The record set belongs to the caller, who may not own the zone.
 	// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/__init__.py#L985-L994
-	set.ZoneID, set.ZoneName, set.ProjectID = zone.ID, zone.Name, caller.projectID()
-	if err := s.check(caller, "create_recordset", recordSetTarget(*zone, *set)); err != nil {
+	if err := s.addRecordSet(*zone, set, caller.projectID()); err != nil {
 		return domain.RecordSet{}, err
 	}
-	if err := s.checkRecordSetQuota(*zone); err != nil {
-		return domain.RecordSet{}, err
-	}
-	if err := s.checkPlacement(*zone, *set); err != nil {
-		return domain.RecordSet{}, err
-	}
-	if err := s.checkRecordQuota(*zone, *set); err != nil {
-		return domain.RecordSet{}, err
-	}
-	for _, other := range s.zoneRecordSets(zone.ID) {
-		if sameName(other.Name, set.Name) && other.Type == set.Type {
-			return domain.RecordSet{}, &Error{Kind: KindDuplicateRecordSet, Message: "Duplicate RecordSet"}
-		}
-	}
-
-	now := s.timestamp()
-	set.ID, set.Version, set.CreatedAt = s.newID(), 1, now
-	set.Begin(domain.ActionCreate)
-	s.recordSets[set.ID] = set
 	created := set.Clone()
 	if len(set.Records) > 0 {
 		s.moveZone(zone)
 	}
 	return created, nil
+}
+
+func (s *Service) addRecordSet(zone domain.Zone, set *domain.RecordSet, projectID string) error {
+	set.ZoneID, set.ZoneName, set.ProjectID = zone.ID, zone.Name, projectID
+	if err := s.checkRecordSetQuota(zone); err != nil {
+		return err
+	}
+	if err := s.checkPlacement(zone, *set); err != nil {
+		return err
+	}
+	if err := s.checkRecordQuota(zone, *set); err != nil {
+		return err
+	}
+	for _, other := range s.zoneRecordSets(zone.ID) {
+		if sameName(other.Name, set.Name) && other.Type == set.Type {
+			return &Error{Kind: KindDuplicateRecordSet, Message: "Duplicate RecordSet"}
+		}
+	}
+	set.ID, set.Version, set.CreatedAt = s.newID(), 1, s.timestamp()
+	set.Begin(domain.ActionCreate)
+	s.recordSets[set.ID] = set
+	return nil
 }
 
 // moveZone records that the zone's records changed.
@@ -82,10 +87,9 @@ func (s *Service) moveZone(zone *domain.Zone) {
 	s.settleUnlessHeld(zone)
 }
 
-func recordSetTarget(zone domain.Zone, set domain.RecordSet) policy.Target {
-	target := ownedBy(zone.ProjectID)
+func (s *Service) recordSetTarget(caller Caller, zone domain.Zone, set domain.RecordSet) policy.Target {
+	target := s.zoneTarget(caller, zone)
 	target["zone_type"] = string(zone.Type)
-	target["zone_shared"] = false
 	target["recordset_project_id"] = set.ProjectID
 	return target
 }
@@ -168,9 +172,7 @@ func (s *Service) readableRecordSet(
 	if err != nil {
 		return nil, nil, err
 	}
-	target := ownedBy(zone.ProjectID)
-	target["zone_shared"] = false
-	if err := s.check(caller, "get_recordset", target); err != nil {
+	if err := s.check(caller, "get_recordset", s.zoneTarget(caller, *zone)); err != nil {
 		return nil, nil, err
 	}
 	return zone, set, nil
@@ -185,20 +187,21 @@ var (
 	}
 )
 
-// ListRecordSets lists one zone, or every zone when zoneID is empty. A zone's
-// owner also sees the record sets that other projects added to it.
+// ListRecordSets lists one zone, or every zone when zoneID is empty. The
+// zone's owner and the projects that share it see every record set in it.
 //
 // https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py#L1654-L1684
 func (s *Service) ListRecordSets(caller Caller, zoneID string, query ListQuery) (Page[domain.RecordSet], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ownsZone := false
+	wholeZone := false
 	if zoneID != "" {
 		zone, err := s.readableZone(caller, zoneID)
 		if err != nil {
 			return Page[domain.RecordSet]{}, err
 		}
-		zoneID, ownsZone = zone.ID, zone.ProjectID == caller.projectID()
+		zoneID = zone.ID
+		wholeZone = zone.ProjectID == caller.projectID() || s.sharedWith(zone.ID, caller)
 	}
 	if err := s.check(caller, "find_recordsets", ownedBy(caller.projectID())); err != nil {
 		return Page[domain.RecordSet]{}, err
@@ -211,7 +214,7 @@ func (s *Service) ListRecordSets(caller Caller, zoneID string, query ListQuery) 
 	}
 	var visible []*domain.RecordSet
 	for _, set := range s.recordSets {
-		if (zoneID == "" || set.ZoneID == zoneID) && (ownsZone || caller.sees(set.ProjectID)) &&
+		if (zoneID == "" || set.ZoneID == zoneID) && (wholeZone || caller.sees(set.ProjectID)) &&
 			matchesAll(set, columns, recordSetColumn) && matchesRecord(*set, query.Filters) {
 			visible = append(visible, set)
 		}
@@ -304,7 +307,7 @@ func (s *Service) UpdateRecordSet(
 		return domain.RecordSet{}, errDeletingZone
 	}
 	set := draft.RecordSet
-	if err := s.check(caller, "update_recordset", recordSetTarget(*zone, *stored)); err != nil {
+	if err := s.check(caller, "update_recordset", s.recordSetTarget(caller, *zone, *stored)); err != nil {
 		return domain.RecordSet{}, err
 	}
 	if err := s.checkPlacement(*zone, set); err != nil {
@@ -336,7 +339,7 @@ func (s *Service) DeleteRecordSet(caller Caller, zoneID, recordSetID string) (do
 	if zone.Deleting() {
 		return domain.RecordSet{}, errDeletingZone
 	}
-	if err := s.check(caller, "delete_recordset", recordSetTarget(*zone, *set)); err != nil {
+	if err := s.check(caller, "delete_recordset", s.recordSetTarget(caller, *zone, *set)); err != nil {
 		return domain.RecordSet{}, err
 	}
 	if set.Managed() && !caller.EditManagedRecords {

@@ -66,7 +66,7 @@ func parseZone(body *Object, zone *domain.Zone) (zoneChanges, error) {
 		"description":    {writable: true, set: func(value any) error { return setZoneDescription(zone, value, changes) }},
 		"ttl":            {writable: true, set: func(value any) error { return setZoneTTL(zone, value, changes) }},
 		"serial":         {current: current(zone.Serial)},
-		"shared":         {current: current(false)},
+		"shared":         {current: current(zone.Shared)},
 		"status":         {current: current(string(zone.Status))},
 		"action":         {current: current(string(zone.Action))},
 		"version":        {current: current(int64(zone.Version))},

@@ -38,6 +38,14 @@ type Service struct {
 	requests    map[string]*domain.TransferRequest
 	accepts     map[string]*domain.TransferAccept
 	quotas      map[string]domain.Quotas
+	shares      map[string]*domain.Share
+	imports     map[string]*domain.Task
+	exports     map[string]*domain.Task
+	// jobs holds the work of imports and exports that are still pending.
+	jobs       map[string]func()
+	tlds       map[string]*domain.TLD
+	blacklists map[string]*domain.Blacklist
+	tsigKeys   map[string]*domain.TSIGKey
 }
 
 func New(now func() time.Time, newID func() string, random func(int) int) (*Service, error) {
@@ -59,6 +67,13 @@ func (s *Service) Reset() {
 	s.requests = make(map[string]*domain.TransferRequest)
 	s.accepts = make(map[string]*domain.TransferAccept)
 	s.quotas = make(map[string]domain.Quotas)
+	s.shares = make(map[string]*domain.Share)
+	s.imports = make(map[string]*domain.Task)
+	s.exports = make(map[string]*domain.Task)
+	s.jobs = make(map[string]func())
+	s.tlds = make(map[string]*domain.TLD)
+	s.blacklists = make(map[string]*domain.Blacklist)
+	s.tsigKeys = make(map[string]*domain.TSIGKey)
 }
 
 // nameServers are the ns_records of the default pool. The hostname is a

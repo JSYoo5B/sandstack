@@ -37,12 +37,14 @@ func statusOf(kind app.Kind) int {
 	case app.KindForbidden, app.KindIllegalChild, app.KindIllegalParent, app.KindInvalidKey,
 		app.KindInvalidTokenScope:
 		return http.StatusForbidden
-	case app.KindRecordSetNotFound, app.KindTransferAcceptNotFound, app.KindTransferRequestNotFound,
-		app.KindZoneNotFound, "not_found":
+	case app.KindBlacklistNotFound, app.KindExportNotFound, app.KindImportNotFound, app.KindRecordSetNotFound,
+		app.KindShareNotFound, app.KindTLDNotFound, app.KindTransferAcceptNotFound,
+		app.KindTransferRequestNotFound, app.KindTSIGKeyNotFound, app.KindZoneNotFound, "not_found":
 		return http.StatusNotFound
 	case "method_not_allowed":
 		return http.StatusMethodNotAllowed
-	case app.KindDuplicateRecordSet, app.KindDuplicateTransferRequest, app.KindDuplicateZone:
+	case app.KindDuplicateBlacklist, app.KindDuplicateRecordSet, app.KindDuplicateShare, app.KindDuplicateTLD,
+		app.KindDuplicateTransferRequest, app.KindDuplicateTSIGKey, app.KindDuplicateZone:
 		return http.StatusConflict
 	case app.KindOverQuota:
 		return http.StatusRequestEntityTooLarge

@@ -26,14 +26,20 @@ func (h handler) writeRecordSets(c call, zoneID, path string, sortKeys []string)
 		return err
 	}
 	sets := viewAll(page, c.viewRecordSet)
+	var metadata any = listMetadata{TotalCount: page.Total}
+	// Designate skips only this count, and only for a page with items.
+	// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/base.py#L392-L415
+	if len(sets) > 0 && isTrue(c.request.Header.Get("OpenStack-DNS-Hide-Counts")) {
+		metadata = struct{}{}
+	}
 	writeJSON(c, http.StatusOK, struct {
 		RecordSets []recordSetView `json:"recordsets"`
 		Links      listLinks       `json:"links"`
-		Metadata   listMetadata    `json:"metadata"`
+		Metadata   any             `json:"metadata"`
 	}{
 		RecordSets: sets,
 		Links:      c.links(path, len(sets), query.Limit, func() string { return sets[len(sets)-1].ID }),
-		Metadata:   listMetadata{TotalCount: page.Total},
+		Metadata:   metadata,
 	})
 	return nil
 }

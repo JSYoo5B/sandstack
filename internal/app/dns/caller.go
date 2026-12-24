@@ -14,6 +14,8 @@ type Caller struct {
 	AllProjects bool
 	// EditManagedRecords allows changes to records Designate manages.
 	EditManagedRecords bool
+	// DeleteShares lets a deletion take the zone's shares along.
+	DeleteShares bool
 }
 
 // Options are the context options a request asks for.
@@ -21,6 +23,8 @@ type Options struct {
 	SudoProjectID      string
 	AllProjects        bool
 	EditManagedRecords bool
+	HardDelete         bool
+	DeleteShares       bool
 }
 
 // Caller applies the options to the credentials in the order of Designate's
@@ -47,6 +51,13 @@ func (s *Service) Caller(credentials policy.Credentials, options Options) (Calle
 		}
 		caller.EditManagedRecords = true
 	}
+	if options.HardDelete {
+		// Only a backend that keeps zone files acts on this option.
+		if err := s.check(caller, "hard_delete", nil); err != nil {
+			return Caller{}, err
+		}
+	}
+	caller.DeleteShares = options.DeleteShares
 	return caller, nil
 }
 
@@ -70,6 +81,16 @@ func (s *Service) check(caller Caller, action string, target policy.Target) erro
 	default:
 		return &Error{Kind: KindForbidden}
 	}
+}
+
+func requireProject(caller Caller) error {
+	if caller.projectID() == "" {
+		return &Error{
+			Kind:    KindMissingProjectID,
+			Message: "A project ID must be specified when not using a project scoped token.",
+		}
+	}
+	return nil
 }
 
 func ownedBy(projectID string) policy.Target {

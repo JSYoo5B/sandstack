@@ -3,7 +3,9 @@ package dns
 
 import (
 	"net/http"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -23,6 +25,7 @@ type handler struct {
 	tokenContext func(string) (appidentity.TokenContext, error)
 	endpointURL  func(*http.Request, string) string
 	newRequestID func() string
+	hasProject   func(string) bool
 }
 
 // Register installs the supported DNS operations on the root router.
@@ -32,9 +35,11 @@ func Register(
 	tokenContext func(string) (appidentity.TokenContext, error),
 	endpointURL func(*http.Request, string) string,
 	newRequestID func() string,
+	hasProject func(string) bool,
 ) {
 	h := handler{
 		service: service, tokenContext: tokenContext, endpointURL: endpointURL, newRequestID: newRequestID,
+		hasProject: hasProject,
 	}
 	router.Get(CatalogPath, h.listVersions)
 	router.Get(CatalogPath+"/", h.listVersions)
@@ -48,6 +53,16 @@ func Register(
 		transferRequest  = transferRequests + "/{zone_transfer_request_id}"
 		transferAccepts  = zones + "/tasks/transfer_accepts"
 		transferAccept   = transferAccepts + "/{transfer_accept_id}"
+		shares           = zone + "/shares"
+		share            = shares + "/{zone_share_id}"
+		imports          = zones + "/tasks/imports"
+		exports          = zones + "/tasks/exports"
+		tlds             = Path + "/tlds"
+		tld              = tlds + "/{tld_id}"
+		blacklists       = Path + "/blacklists"
+		blacklist        = blacklists + "/{blacklist_id}"
+		tsigKeys         = Path + "/tsigkeys"
+		tsigKey          = tsigKeys + "/{tsigkey_id}"
 		quotas           = Path + "/quotas"
 		projectQuotas    = quotas + "/{project_id}"
 	)
@@ -77,29 +92,87 @@ func Register(
 		{http.MethodGet, transferAccepts, h.listTransferAccepts},
 		{http.MethodPost, transferAccepts, h.createTransferAccept},
 		{http.MethodGet, transferAccept, h.showTransferAccept},
+		{http.MethodGet, shares, h.listShares},
+		{http.MethodPost, shares, h.createShare},
+		{http.MethodGet, share, h.showShare},
+		{http.MethodDelete, share, h.deleteShare},
+		{http.MethodGet, imports, h.listImports},
+		{http.MethodPost, imports, h.createImport},
+		{http.MethodGet, imports + "/{import_id}", h.showImport},
+		{http.MethodDelete, imports + "/{zone_import_id}", h.deleteImport},
+		{http.MethodPost, zone + "/tasks/export", h.createExport},
+		{http.MethodGet, exports, h.listExports},
+		{http.MethodGet, exports + "/{export_id}", h.showExport},
+		{http.MethodDelete, exports + "/{zone_export_id}", h.deleteExport},
+		{http.MethodGet, tlds, h.listTLDs},
+		{http.MethodPost, tlds, h.createTLD},
+		{http.MethodGet, tld, h.showTLD},
+		{http.MethodPatch, tld, h.updateTLD},
+		{http.MethodDelete, tld, h.deleteTLD},
+		{http.MethodGet, blacklists, h.listBlacklists},
+		{http.MethodPost, blacklists, h.createBlacklist},
+		{http.MethodGet, blacklist, h.showBlacklist},
+		{http.MethodPatch, blacklist, h.updateBlacklist},
+		{http.MethodDelete, blacklist, h.deleteBlacklist},
+		{http.MethodGet, tsigKeys, h.listTSIGKeys},
+		{http.MethodPost, tsigKeys, h.createTSIGKey},
+		{http.MethodGet, tsigKey, h.showTSIGKey},
+		{http.MethodPatch, tsigKey, h.updateTSIGKey},
+		{http.MethodDelete, tsigKey, h.deleteTSIGKey},
 		{http.MethodGet, quotas, h.showOwnQuotas},
 		{http.MethodGet, projectQuotas, h.showQuotas},
 		{http.MethodPatch, projectQuotas, h.updateQuotas},
 		{http.MethodDelete, projectQuotas, h.resetQuotas},
 		{http.MethodGet, Path + "/limits", h.showLimits},
 	} {
-		serve := h.serve(route.handle, identifiersOf(route.pattern))
+		serve := h.serve(route.handle, identifiersOf(route.pattern), "application/json")
 		// Pecan ignores a trailing slash.
 		for _, pattern := range []string{route.pattern, route.pattern + "/"} {
 			router.Method(route.method, pattern, serve)
 		}
 	}
+	router.Get(exports+"/{export_id}/export", h.serve(h.readExport, []string{"export_id"}, zoneFileType).ServeHTTP)
 
 	// Pecan looks these names up as controllers, not as zone IDs.
 	missing, refused := Unrouted(newRequestID), RefuseMethod(newRequestID)
-	for _, name := range []string{"/recordsets", "/nameservers"} {
+	for _, name := range []string{"/recordsets", "/nameservers", "/shares"} {
 		router.Method(http.MethodGet, zones+name, missing)
 		router.Method(http.MethodPatch, zones+name, refused)
 		router.Method(http.MethodDelete, zones+name, refused)
 	}
 	router.Handle(zones+"/tasks", missing)
-	router.Method(http.MethodGet, zone+"/tasks/transfer_requests", missing)
+	for _, name := range []string{"/tasks/transfer_requests", "/tasks/export"} {
+		router.Method(http.MethodGet, zone+name, missing)
+	}
+	router.Handle(zone+"/*", below(zoneControllers, missing, refused))
+	router.Handle(zones+"/tasks/*", below(taskControllers, missing, refused))
 	router.Method(http.MethodGet, Path+"/limits/{name}", refused)
+}
+
+// Known paths below a zone and below the tasks of all zones.
+var (
+	zoneControllers = regexp.MustCompile(
+		`^((recordsets|shares)(/[^/]+)?|nameservers|tasks/(transfer_requests|export))?/?$`)
+	taskControllers = regexp.MustCompile(
+		`^((transfer_requests|transfer_accepts|imports|exports)(/[^/]+)?|exports/[^/]+/export)/?$`)
+)
+
+// below answers what no operation took. A known path refuses the method.
+// Under an unknown name the zone controller refuses POST and PUT as well,
+// while the other methods find nothing. The tasks have no such controller.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/api/v2/controllers/rest.py
+func below(known *regexp.Regexp, missing, refused http.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rest := chi.URLParam(r, "*")
+		changes := r.Method == http.MethodPost || r.Method == http.MethodPut
+		inTasks := known == taskControllers || rest == "tasks" || strings.HasPrefix(rest, "tasks/")
+		if known.MatchString(rest) || changes && !inTasks {
+			refused.ServeHTTP(w, r)
+			return
+		}
+		missing.ServeHTTP(w, r)
+	}
 }
 
 // identifiersOf lists the path parameters that have to be UUIDs. A project ID

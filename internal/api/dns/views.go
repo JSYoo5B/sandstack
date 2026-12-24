@@ -13,6 +13,11 @@ type selfLink struct {
 	Self string `json:"self"`
 }
 
+type zoneLinks struct {
+	Self string `json:"self"`
+	Zone string `json:"zone"`
+}
+
 type listLinks struct {
 	Self string `json:"self"`
 	Next string `json:"next,omitempty"`
@@ -20,6 +25,11 @@ type listLinks struct {
 
 type listMetadata struct {
 	TotalCount int `json:"total_count"`
+}
+
+// page is the response of a list. Its items have a name of their own.
+func page[V any](name string, items []V, links listLinks) map[string]any {
+	return map[string]any{name: items, "links": links}
 }
 
 type zoneView struct {
@@ -55,7 +65,7 @@ func (c call) viewZone(zone domain.Zone) zoneView {
 	}
 	return zoneView{
 		ID: zone.ID, PoolID: zone.PoolID, ProjectID: zone.ProjectID, Name: zone.Name, Email: zone.Email,
-		Description: zone.Description, TTL: zone.TTL, Serial: zone.Serial, Status: zone.Status,
+		Description: zone.Description, TTL: zone.TTL, Serial: zone.Serial, Shared: zone.Shared, Status: zone.Status,
 		Action: zone.Action, Version: zone.Version, Attributes: attributes, Type: zone.Type, Masters: masters,
 		CreatedAt: zone.CreatedAt.Format(timeFormat), UpdatedAt: formatTime(zone.UpdatedAt),
 		TransferredAt: formatTime(zone.TransferredAt),
@@ -139,12 +149,7 @@ type transferAcceptView struct {
 	ZoneID    string        `json:"zone_id"`
 	CreatedAt string        `json:"created_at"`
 	UpdatedAt *string       `json:"updated_at"`
-	Links     acceptLinks   `json:"links"`
-}
-
-type acceptLinks struct {
-	Self string `json:"self"`
-	Zone string `json:"zone"`
+	Links     zoneLinks     `json:"links"`
 }
 
 func (c call) viewTransferAccept(accept domain.TransferAccept) transferAcceptView {
@@ -152,7 +157,7 @@ func (c call) viewTransferAccept(accept domain.TransferAccept) transferAcceptVie
 		ID: accept.ID, RequestID: accept.RequestID, ProjectID: accept.ProjectID, Key: accept.Key,
 		Status: accept.Status, ZoneID: accept.ZoneID,
 		CreatedAt: accept.CreatedAt.Format(timeFormat), UpdatedAt: formatTime(accept.UpdatedAt),
-		Links: acceptLinks{
+		Links: zoneLinks{
 			Self: c.url("/zones/tasks/transfer_accepts/" + accept.ID), Zone: c.url("/zones/" + accept.ZoneID),
 		},
 	}

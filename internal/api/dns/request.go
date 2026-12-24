@@ -51,7 +51,7 @@ func pathParameters(pattern string) []string {
 
 // serve builds the request context before the operation runs, as Designate's
 // middleware does ahead of its controllers.
-func (h handler) serve(operate operation, identifiers []string) http.Handler {
+func (h handler) serve(operate operation, identifiers []string, mediaType string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestID := h.newRequestID()
 		w.Header().Set(requestIDHeader, requestID)
@@ -78,7 +78,7 @@ func (h handler) serve(operate operation, identifiers []string) http.Handler {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		if accept := strings.Join(r.Header.Values("Accept"), ","); !webob.Accepts(accept, "application/json") {
+		if accept := strings.Join(r.Header.Values("Accept"), ","); !webob.Accepts(accept, mediaType) {
 			notAcceptable(accept).write(w, r)
 			return
 		}
@@ -118,6 +118,8 @@ func readOptions(header http.Header, query *parameters) app.Options {
 		SudoProjectID:      header.Get("X-Auth-Sudo-Project-ID"),
 		AllProjects:        isTrue(header.Get("X-Auth-All-Projects")),
 		EditManagedRecords: isTrue(header.Get("X-Designate-Edit-Managed-Records")),
+		HardDelete:         isTrue(header.Get("X-Designate-Hard-Delete")),
+		DeleteShares:       isTrue(header.Get("X-Designate-Delete-Shares")),
 	}
 	if options.SudoProjectID == "" {
 		options.SudoProjectID = header.Get("X-Auth-Sudo-Tenant-ID")
@@ -290,6 +292,14 @@ func (c call) body() (any, error) {
 			Kind: "unsupported_content_type", Message: "Content-type must be application/json",
 		}
 	}
+	data, err := c.readBody()
+	if err != nil {
+		return nil, err
+	}
+	return decodeBody(data)
+}
+
+func (c call) readBody() ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(c.request.Body, maxBody+1))
 	if err != nil {
 		return nil, &app.Error{Kind: app.KindUnknown}
@@ -297,6 +307,10 @@ func (c call) body() (any, error) {
 	if len(data) > maxBody {
 		return nil, bodyTooLarge()
 	}
+	return data, nil
+}
+
+func decodeBody(data []byte) (any, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	value, err := decodeValue(decoder)

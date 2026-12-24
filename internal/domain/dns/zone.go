@@ -77,6 +77,8 @@ type Zone struct {
 	CreatedAt     time.Time
 	UpdatedAt     *time.Time
 	TransferredAt *time.Time
+	// Shared reports that the zone has shares.
+	Shared bool
 
 	// SerialPending marks a change that moves the serial once it is applied.
 	SerialPending bool

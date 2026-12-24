@@ -3,7 +3,6 @@ package dns
 import (
 	"maps"
 	"slices"
-	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/dns"
 )
@@ -36,21 +35,30 @@ func (s *Service) CreateZone(caller Caller, body any) (domain.Zone, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	zone.Serial = s.timestamp().Unix()
+	if zone.Type == domain.ZoneSecondary {
+		zone.Email = secondaryEmail
+		zone.Serial = 1
+	}
+	zone.Retry, zone.Expire = 600, 86400
+	return s.addZone(caller, zone, nil)
+}
+
+// addZone stores a new zone together with the record sets of an import. A
+// refusal leaves nothing behind.
+func (s *Service) addZone(caller Caller, zone *domain.Zone, sets []*domain.RecordSet) (domain.Zone, error) {
 	zone.ProjectID = caller.projectID()
 	if err := s.check(caller, "create_zone", ownedBy(zone.ProjectID)); err != nil {
 		return domain.Zone{}, err
 	}
-	if zone.ProjectID == "" {
-		return domain.Zone{}, &Error{
-			Kind:    KindMissingProjectID,
-			Message: "A project ID must be specified when not using a project scoped token.",
-		}
+	if err := requireProject(caller); err != nil {
+		return domain.Zone{}, err
 	}
 	if err := s.checkZoneQuota(zone.ProjectID); err != nil {
 		return domain.Zone{}, err
 	}
-	if !strings.Contains(strings.Trim(zone.Name, "."), ".") {
-		return domain.Zone{}, &Error{Kind: KindInvalidZoneName, Message: "More than one label is required"}
+	if err := s.checkZoneName(caller, zone.Name); err != nil {
+		return domain.Zone{}, err
 	}
 	parent, subzones, err := s.placeZone(*zone)
 	if err != nil {
@@ -68,7 +76,13 @@ func (s *Service) CreateZone(caller Caller, body any) (domain.Zone, error) {
 		zone.ParentID = parent.ID
 	}
 	s.storeZone(zone)
-	created := zone.Clone()
+	for _, set := range sets {
+		if err := s.addRecordSet(*zone, set, zone.ProjectID); err != nil {
+			s.removeZone(zone.ID)
+			return domain.Zone{}, err
+		}
+	}
+	created := s.present(zone)
 
 	for _, subzone := range subzones {
 		subzone.ParentID = zone.ID
@@ -124,13 +138,8 @@ func (s *Service) storeZone(zone *domain.Zone) {
 	now := s.timestamp()
 	zone.ID = s.newID()
 	zone.PoolID = DefaultPoolID
-	zone.Serial = now.Unix()
-	if zone.Type == domain.ZoneSecondary {
-		zone.Email = secondaryEmail
-		zone.Serial = 1
-	}
 	zone.Refresh = int64(refreshMinimum + s.random(refreshSpread))
-	zone.Retry, zone.Expire, zone.Minimum = 600, 86400, 3600
+	zone.Minimum = 3600
 	zone.Version = 1
 	zone.CreatedAt = now
 	zone.Begin(domain.ActionCreate, false)
@@ -166,7 +175,7 @@ func (s *Service) GetZone(caller Caller, zoneID string) (domain.Zone, error) {
 	if err != nil {
 		return domain.Zone{}, err
 	}
-	return zone.Clone(), nil
+	return s.present(zone), nil
 }
 
 func (s *Service) ZoneNameServers(caller Caller, zoneID string) ([]domain.NameServer, error) {
@@ -185,8 +194,10 @@ func (s *Service) ZoneNameServers(caller Caller, zoneID string) ([]domain.NameSe
 // ZoneSortKeys are the sort keys of a zone list.
 var ZoneSortKeys = []string{"created_at", "id", "updated_at", "name", "tenant_id", "serial", "ttl", "status"}
 
-// ListZones ignores a type filter unless the caller is an administrator.
-// Designate replaces it with the one that hides catalog zones.
+// ListZones includes the zones shared with the caller's project, but counts
+// only the project's own, as Designate does. It ignores a type filter unless
+// the caller is an administrator. Designate replaces it with the one that
+// hides catalog zones.
 //
 // https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py#L1034-L1049
 func (s *Service) ListZones(caller Caller, query ListQuery) (Page[domain.Zone], error) {
@@ -201,15 +212,21 @@ func (s *Service) ListZones(caller Caller, query ListQuery) (Page[domain.Zone], 
 		delete(filters, "type")
 	}
 	var visible []*domain.Zone
+	var page Page[domain.Zone]
 	for _, zone := range s.zones {
-		if caller.sees(zone.ProjectID) && matchesAll(zone, filters, zoneColumn) {
+		if !matchesAll(zone, filters, zoneColumn) {
+			continue
+		}
+		if caller.sees(zone.ProjectID) {
+			page.Total++
+			visible = append(visible, zone)
+		} else if s.sharedWith(zone.ID, caller) {
 			visible = append(visible, zone)
 		}
 	}
-	page := Page[domain.Zone]{Total: len(visible)}
 	zones, err := paginate(s.zones, visible, query, zoneColumn)
 	for _, zone := range zones {
-		page.Items = append(page.Items, zone.Clone())
+		page.Items = append(page.Items, s.present(zone))
 	}
 	return page, err
 }
@@ -261,7 +278,7 @@ func (s *Service) UpdateZone(caller Caller, zoneID string, body any) (domain.Zon
 	if err != nil {
 		return domain.Zone{}, err
 	}
-	zone := stored.Clone()
+	zone := s.present(stored)
 	changes, err := parseZone(object, &zone)
 	if err != nil {
 		return domain.Zone{}, err
@@ -303,6 +320,14 @@ func (s *Service) DeleteZone(caller Caller, zoneID string) (domain.Zone, error) 
 	if err := s.check(caller, "delete_zone", ownedBy(zone.ProjectID)); err != nil {
 		return domain.Zone{}, err
 	}
+	shared := s.hasShares(zone.ID)
+	if shared && !caller.DeleteShares {
+		return domain.Zone{}, &Error{
+			Kind: KindZoneShared,
+			Message: "This zone is shared with other projects, please remove these shares before deletion " +
+				"or use the delete-shares modifier to override this warning.",
+		}
+	}
 	for _, other := range s.zones {
 		if other.ParentID == zone.ID {
 			return domain.Zone{}, &Error{
@@ -311,17 +336,20 @@ func (s *Service) DeleteZone(caller Caller, zoneID string) (domain.Zone, error) 
 			}
 		}
 	}
+	s.removeShares(zone.ID)
 	zone.Begin(domain.ActionDelete, false)
 	zone.Touch(s.timestamp())
 	deleted := zone.Clone()
+	deleted.Shared = shared
 	s.settleUnlessHeld(zone)
 	return deleted, nil
 }
 
-// visibleZone hides other projects' zones as if they did not exist.
+// visibleZone hides other projects' zones as if they did not exist, unless
+// they are shared with the caller's project.
 func (s *Service) visibleZone(caller Caller, zoneID string) (*domain.Zone, error) {
 	zone, ok := s.zones[canonicalID(zoneID)]
-	if !ok || !caller.sees(zone.ProjectID) {
+	if !ok || !caller.sees(zone.ProjectID) && !s.sharedWith(zone.ID, caller) {
 		return nil, ErrZoneNotFound
 	}
 	return zone, nil
@@ -332,8 +360,7 @@ func (s *Service) readableZone(caller Caller, zoneID string) (*domain.Zone, erro
 	if err != nil {
 		return nil, err
 	}
-	target := ownedBy(zone.ProjectID)
-	target["zone_shared"] = false
+	target := s.zoneTarget(caller, *zone)
 	if err := s.check(caller, "get_zone", target); err != nil {
 		return nil, err
 	}
