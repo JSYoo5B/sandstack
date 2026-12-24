@@ -171,8 +171,9 @@ func imageMetadataNumber(volume volumedomain.Volume, key string) int {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L786-L929
 func (s *Servers) checkBootImage(
 	request ActionRequest, imageID string, source bootSource, meta *domain.ImageMeta,
-	flavor domain.Flavor, volumeBacked bool,
+	flavor domain.InstanceFlavor, volumeBacked bool,
 ) error {
+	constraints := newGuestConstraints(flavor, meta)
 	var image imagedomain.Image
 	if imageID != "" {
 		found, err := s.images.Get(request.ProjectID, imageID)
@@ -195,7 +196,27 @@ func (s *Servers) checkBootImage(
 		if flavor.RAMMiB < meta.MinRAMMiB {
 			return createError(ErrFlavorTooSmall, "Flavor's memory is too small for requested image.")
 		}
+		if err := constraints.checkPackedRing(); err != nil {
+			return err
+		}
 	}
+	if err := checkBootDisk(request, image, source, flavor.Flavor, volumeBacked); err != nil || meta == nil {
+		return err
+	}
+	var imageName *string
+	if imageID != "" {
+		imageName = &image.Name
+	} else if source.metaImageID != "" {
+		if mapped, err := s.images.Get(request.ProjectID, source.metaImageID); err == nil {
+			imageName = &mapped.Name
+		}
+	}
+	return constraints.checkGuestDevices(imageName)
+}
+
+func checkBootDisk(
+	request ActionRequest, image imagedomain.Image, source bootSource, flavor domain.Flavor, volumeBacked bool,
+) error {
 	if volumeBacked {
 		return checkVolumeMinDisk(source)
 	}

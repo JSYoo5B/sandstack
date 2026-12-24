@@ -90,6 +90,7 @@ port when it rejects one.
 | Unknown image in the boot image's `kernel_id` or `ramdisk_id` | `400` |
 | Unknown key pair | `400` |
 | Unknown `hw_architecture` on the image or boot volume | `400` |
+| [CPU, memory, NUMA, or PCI settings](#flavor-and-image-guest-settings) that conflict | `400` |
 | Port quota below `min_count` servers | `403` |
 | More than 128 metadata items | `403` |
 | Image that is not `active`, including a [deactivated image](image.md) | `400` |
@@ -438,13 +439,51 @@ or the image metadata of a boot volume, against the flavor:
 | Image not `active` | `400` `Image {id} is not active.` |
 | `img_config_drive` other than `optional` or `mandatory` | `500` naming `nova.exception.InvalidImageConfigDrive` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
+| `hw:virtio_packed_ring` and `hw_virtio_packed_ring` with different values | `400` |
 | Image size above the flavor's root disk | `400` `Flavor's disk is too small for requested image.` with both sizes in bytes |
 | Image `min_disk` above the flavor's root disk | `400` `Flavor's disk is smaller than the minimum size specified in image metadata.` with both sizes in bytes |
 | Flavor without a root disk, for a member | `403` `Only volume-backed servers are allowed for flavors with zero disk.` |
+| Conflicting [device settings](#flavor-and-image-guest-settings) | `400` |
 
-The last three do not apply to a volume root disk, and the two size
-checks do not apply to a flavor without a root disk. See the [Nova
-flavor and image checks].
+The two size checks and the root disk check do not apply to a volume root
+disk, and the two size checks do not apply to a flavor without a root disk.
+See the [Nova flavor and image checks].
+
+### Flavor and image guest settings
+
+SandStack runs no guest, but it compares the flavor's extra specs with the
+image properties as Nova's API does, and answers `400` with Nova's message.
+The metadata of a boot volume counts as image properties. Below microversion
+2.86 a flavor can store [extra specs with invalid
+values](compute-flavors.md#extra-spec-validation), which are then refused here.
+
+These settings are checked after the key pair and the architecture, as [Nova's
+topology check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2387-L2600)
+does:
+
+| Extra specs, and their image properties | Refused when |
+| --- | --- |
+| `hw:cpu_policy`, `hw:cpu_thread_policy`, `hw:emulator_threads_policy` | The flavor's value is unknown, the image changes the flavor's policy, or a thread or `isolate` emulator policy is set without CPU pinning |
+| `hw:cpu_realtime`, `hw:cpu_realtime_mask`, `hw:cpu_dedicated_mask` | The mask does not fit the flavor's VCPUs or the CPU policy |
+| `resources:VCPU`, `resources:PCPU`, `trait:HW_CPU_HYPERTHREADING` | They are combined with the policy they replace, or the PCPU count does not match the flavor |
+| `hw:numa_nodes`, `hw:numa_cpus.N`, `hw:numa_mem.N` | Flavor and image both set one, the resources do not divide evenly, or the nodes do not cover the flavor's CPUs and memory exactly |
+| `hw:mem_page_size`, `hw:locked_memory` | The size is invalid, the image sets a size that the flavor does not leave open, or memory is locked without a page size |
+| `pci_passthrough:alias` | Always, with `PCI alias {name} is not defined`, because no alias is configured |
+
+After the disk checks, `hw:pmu`, `hw:serial_port_count`, `hw:cpu_sockets`,
+`hw:cpu_cores`, `hw:cpu_threads`, their `hw:cpu_max_` limits, and
+`hw:vif_multiqueue_enabled` are compared with the image, as [Nova's device
+checks](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L920-L952)
+do.
+
+Nova's create handler [lists the errors it
+expects](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L54-L92).
+The others keep their own status: a malformed CPU list answers `500` naming
+`nova.exception.Invalid`, a flavor `hw:numa_mem.N` that is not a number or an
+alias without a count `500` naming `ValueError`, an unknown
+`hw:pci_numa_affinity_policy` `500` naming
+`nova.exception.InvalidPCINUMAAffinity`, and an image that changes that policy
+`403`.
 
 ### Server volumes
 
@@ -960,7 +999,10 @@ do, the result depends on where the delete runs:
   [API runs the delete](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2738-L2764).
   It returns `500` naming `neutronclient.common.exceptions.Conflict`, keeps
   the server with task state `deleting`, and records no `delete` action. A
-  shelved server's image is already deleted.
+  shelved server's image is already deleted. Once the compute service is up
+  again, a server on its host [ignores further
+  deletes](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2602-L2622)
+  with `204` until its state is reset.
 
 SandStack leaves the fault's `details` out, which Nova shows to
 administrators as a traceback.
@@ -983,6 +1025,12 @@ placement, and a non-empty array of group IDs returns `400`.
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
 Soft deletion with `reclaim_instance_interval` is not modeled.
+
+Create ignores image properties whose own value is invalid, such as an unknown
+`hw_cpu_policy`, apart from `hw_architecture`, `hw_numa_cpus.N`, and
+`hw_numa_mem.N`. It does not check memory encryption settings, and it does not
+report `hw_pmu` or `hw_vif_multiqueue_enabled` conflicts for a boot volume.
+Resize does not compare the new flavor with the image's guest settings.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
 as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)

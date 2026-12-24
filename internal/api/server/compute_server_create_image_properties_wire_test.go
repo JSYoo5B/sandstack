@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
-	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/quotas"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -156,11 +155,13 @@ func TestNovaServerCreatePortQuotaOrderWire(t *testing.T) {
 	token, projectID := primaryComputeToken(t, instance)
 	bootImageServer(t, clients.compute, "first", fixtureImageID)
 	bootImageServer(t, clients.compute, "second", fixtureImageID)
-	network := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
+	admin := issueAdminToken(t, instance, "").ID
 	limitPorts := func(limit int) {
 		t.Helper()
-		_, err := quotas.Update(t.Context(), network, projectID, quotas.UpdateOpts{Port: &limit}).Extract()
-		require.NoError(t, err)
+		status, _, body := request(t, instance, http.MethodPut, "/network/v2.0/quotas/"+projectID,
+			fmt.Sprintf(`{"quota":{"port":%d,"force":true}}`, limit),
+			map[string]string{"X-Auth-Token": admin, "Content-Type": "application/json"})
+		require.Equal(t, http.StatusOK, status, "%s", body)
 	}
 	create := func(fields string) (int, http.Header, []byte) {
 		t.Helper()

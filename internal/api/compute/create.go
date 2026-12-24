@@ -155,12 +155,17 @@ func writeCreateError(w http.ResponseWriter, err error) {
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrServerMetadataQuota), errors.Is(err, appcompute.ErrServerGroupMemberQuota),
 		errors.Is(err, appcompute.ErrQuotaExceeded), errors.Is(err, appcompute.ErrZeroDiskFlavor),
-		errors.Is(err, appcompute.ErrPortLimitExceeded), errors.Is(err, appcompute.ErrPersonalityQuota):
+		errors.Is(err, appcompute.ErrPortLimitExceeded), errors.Is(err, appcompute.ErrPersonalityQuota),
+		errors.Is(err, appcompute.ErrPCINUMAAffinityImage):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrImageConfigDrive):
 		writeUnexpectedFault(w, "nova.exception.InvalidImageConfigDrive")
-	case errors.Is(err, appcompute.ErrSchedulerHintValue):
+	case errors.Is(err, appcompute.ErrSchedulerHintValue), errors.Is(err, appcompute.ErrExtraSpecNumber):
 		writeUnexpectedFault(w, "ValueError")
+	case errors.Is(err, appcompute.ErrCPUSetExpression):
+		writeUnexpectedFault(w, "nova.exception.Invalid")
+	case errors.Is(err, appcompute.ErrPCINUMAAffinity):
+		writeUnexpectedFault(w, "nova.exception.InvalidPCINUMAAffinity")
 	case errors.As(err, new(*appcompute.CreateError)):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:

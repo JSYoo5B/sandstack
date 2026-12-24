@@ -116,3 +116,36 @@ func TestNovaLocalDeleteFailsWhenPortCannotBeDeletedWire(t *testing.T) {
 		})
 	}
 }
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2602-L2622
+func TestNovaDeleteIgnoresServerLeftDeletingOnRunningHostWire(t *testing.T) {
+	held := bootServerHoldingForeignFloatingIP(t)
+	ctx := t.Context()
+	admin := issueAdminToken(t, held.instance, "").ID
+	forceDown := func(down string) {
+		t.Helper()
+		status, _, body := computeVersionCall(t, held.instance, admin, "2.11", http.MethodPut,
+			"/os-services/force-down", `{"host":"sandstack","binary":"nova-compute","forced_down":`+down+`}`)
+		require.Equal(t, http.StatusOK, status, "%s", body)
+	}
+	forceDown("true")
+	err := servers.Delete(ctx, held.clients.compute, held.serverID).ExtractErr()
+	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusInternalServerError), "%v", err)
+	require.NoError(t, floatingips.Delete(ctx, held.adminNetwork, held.floatingIPID).ExtractErr())
+	forceDown("false")
+
+	require.NoError(t, servers.Delete(ctx, held.clients.compute, held.serverID).ExtractErr())
+
+	server, err := servers.Get(ctx, held.clients.compute, held.serverID).Extract()
+	require.NoError(t, err)
+	assert.Equal(t, "deleting", server.TaskState)
+	status, _, body := computeVersionCall(t, held.instance, held.token, "2.1", http.MethodGet,
+		"/servers/"+held.serverID+"/os-instance-actions", "")
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	assert.NotContains(t, string(body), `"action":"delete"`)
+
+	forceDown("true")
+	require.NoError(t, servers.Delete(ctx, held.clients.compute, held.serverID).ExtractErr())
+	_, err = servers.Get(ctx, held.clients.compute, held.serverID).Extract()
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+}

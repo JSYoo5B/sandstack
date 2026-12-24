@@ -316,6 +316,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := checkImageArchitecture(bootMeta); err != nil {
 		return CreatedServer{}, err
 	}
+	guestFlavor := domain.InstanceFlavor{Flavor: flavor, ExtraSpecs: s.compute.instanceFlavor(flavor.ID).ExtraSpecs}
+	if err := newGuestConstraints(guestFlavor, bootMeta).checkGuestTopology(); err != nil {
+		return CreatedServer{}, err
+	}
 	if portLimitedCount < minCount {
 		return CreatedServer{}, createError(ErrPortLimitExceeded, "Maximum number of ports exceeded")
 	}
@@ -339,7 +343,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	}
 	imageMeta := s.bootImageMeta(projectID, spec, source, flavor.DiskGiB)
 	volumeBacked := slices.ContainsFunc(spec.BlockDevices, func(d BlockDevice) bool { return d.boots() && d.onVolume() })
-	if err := s.checkBootImage(request, spec.ImageID, source, imageMeta, flavor, volumeBacked); err != nil {
+	if err := s.checkBootImage(request, spec.ImageID, source, imageMeta, guestFlavor, volumeBacked); err != nil {
 		return CreatedServer{}, err
 	}
 	extraSpecs, err := s.compute.FlavorExtraSpecs(request.flavorAccess(), spec.FlavorID)
@@ -852,7 +856,7 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 	if err := request.checkLock(record.server); err != nil {
 		return err
 	}
-	if record.holds(domain.ActionDelete) && !s.compute.computeHost.down() {
+	if deleteInProgress(record) && !s.compute.computeHost.down() {
 		return nil
 	}
 	reverting := record.holds(domain.ActionRevertResize)
@@ -866,6 +870,14 @@ func (s *Servers) Delete(request ActionRequest, serverID string) error {
 		return remove()
 	}
 	return s.compute.perform(record, request, domain.ActionDelete, taskDeleting, remove, nil)
+}
+
+// deleteInProgress also covers a server that a refused local delete left in
+// the deleting task state on its host.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2612-L2618
+func deleteInProgress(record *serverRecord) bool {
+	return record.holds(domain.ActionDelete) || record.server.Placed && record.server.TaskState == taskDeleting
 }
 
 func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID string) error {
