@@ -35,7 +35,7 @@ func TestNovaFailedInterfaceAttachEventsWire(t *testing.T) {
 	require.Len(t, events, 1)
 	assert.Equal(t, "compute_attach_interface", events[0]["event"])
 	assert.Equal(t, "Error", events[0]["result"])
-	assert.Equal(t, "Network 40000000-0000-4000-8000-000000000009 could not be found.", events[0]["details"])
+	assert.Equal(t, "NetworkNotFoundClient", events[0]["details"])
 
 	action, events = actionEvents(t, instance, admin, "2.84", serverID, missingPort)
 
@@ -62,7 +62,7 @@ func TestNovaInterfaceAttachFaultWire(t *testing.T) {
 	call := func(token, method, target, body string) []byte {
 		t.Helper()
 		status, _, response := computeVersionCall(t, instance, token, "2.1", method, target, body)
-		require.Less(t, status, http.StatusInternalServerError, "%s", response)
+		require.LessOrEqual(t, status, http.StatusInternalServerError, "%s", response)
 		return response
 	}
 	shownFault := func(token string) map[string]any {
@@ -84,15 +84,15 @@ func TestNovaInterfaceAttachFaultWire(t *testing.T) {
 
 	for _, token := range []string{member, admin} {
 		fault := shownFault(token)
-		assert.EqualValues(t, http.StatusNotFound, fault["code"])
-		assert.Equal(t, "Network 40000000-0000-4000-8000-000000000009 could not be found.", fault["message"])
+		assert.EqualValues(t, http.StatusInternalServerError, fault["code"])
+		assert.Equal(t, "NetworkNotFoundClient", fault["message"])
 		assert.NotEmpty(t, fault["created"])
-		assert.NotContains(t, fault, "details")
+		assert.Equal(t, token == admin, fault["details"] != nil)
 	}
 	result := servers.Get(t.Context(), clients.compute, serverID)
 	got, err := result.Extract()
 	require.NoError(t, err)
-	assert.Equal(t, http.StatusNotFound, got.Fault.Code)
+	assert.Equal(t, http.StatusInternalServerError, got.Fault.Code)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L133-L154

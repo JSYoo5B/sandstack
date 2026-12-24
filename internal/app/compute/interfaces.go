@@ -17,6 +17,8 @@ var (
 	ErrInterfaceNotAttached    = errors.New("the port is not attached to the server")
 	ErrExternalNetworkAttach   = errors.New("attaching to an external network is forbidden")
 	ErrPortBindingFailed       = errors.New("port binding failed")
+	ErrInterfaceNetworkUnknown = errors.New("the requested network does not exist")
+	ErrInterfaceFixedIPInvalid = errors.New("the requested address is not usable on the network")
 )
 
 type InterfaceError struct {
@@ -150,7 +152,7 @@ func (s *Servers) AttachInterface(
 	caller := networkCaller(projectID, request.Admin)
 	network, err := s.networks.VisibleNetwork(caller, networkID)
 	if err != nil {
-		return ServerInterface{}, interfaceError(ErrNetworkNotFound, "Network %s could not be found.", networkID)
+		return ServerInterface{}, s.missingInterfaceNetwork(spec, networkID)
 	}
 	if s.externalAttachForbidden(request, network) {
 		return ServerInterface{}, interfaceError(ErrExternalNetworkAttach,
@@ -214,6 +216,16 @@ func interfaceFault(portID string, err error) *domain.Fault {
 		fault.Code = 403
 	}
 	return fault
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2177-L2218
+func (s *Servers) missingInterfaceNetwork(spec InterfaceAttach, networkID string) error {
+	_, err := s.networks.VisibleNetwork(appnetwork.Caller{Admin: true}, networkID)
+	if spec.NetworkID != "" && err != nil {
+		const exception = "NetworkNotFoundClient"
+		return &InterfaceError{Kind: ErrInterfaceNetworkUnknown, Message: exception, exception: exception}
+	}
+	return interfaceError(ErrNetworkNotFound, "Network %s could not be found.", networkID)
 }
 
 func (s *Servers) interfaceNetwork(request ActionRequest, serverID string, spec InterfaceAttach) (string, error) {
@@ -281,6 +293,9 @@ func (s *Servers) bindInterfacePort(
 	case errors.Is(err, networkdomain.ErrPortIPAlreadyAllocated):
 		return networkdomain.Port{}, &InterfaceError{Kind: ErrFixedIPInUse, exception: "FixedIpAlreadyInUse",
 			Message: fmt.Sprintf("Fixed IP %s is already in use.", spec.FixedIP)}
+	case errors.Is(err, appnetwork.ErrPortInvalidIPForNetwork):
+		return networkdomain.Port{}, interfaceError(ErrInterfaceFixedIPInvalid,
+			"Invalid input received: Fixed IP %s is not a valid ip address for network %s.", spec.FixedIP, networkID)
 	case errors.Is(err, networkdomain.ErrPortIPExhausted):
 		return networkdomain.Port{}, &InterfaceError{Kind: ErrInvalidInterfaceRequest, exception: "NoMoreFixedIps",
 			Message: "No fixed IP addresses available for network: " + networkID}

@@ -113,10 +113,6 @@ func (h handler) detachInterface(w http.ResponseWriter, r *http.Request, scope r
 	writeEmpty(w, http.StatusAccepted)
 }
 
-const portBindingFailedFault = "Unexpected API Error. Please report this at " +
-	"http://bugs.launchpad.net/nova/ and attach the Nova API log if possible.\n" +
-	"<class 'nova.exception.PortBindingFailed_Remote'>"
-
 func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 	action := "attach_interface"
 	if r.Method == http.MethodDelete {
@@ -133,7 +129,11 @@ func writeInterfaceError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appcompute.ErrPortBindingFailed):
-		writeFault(w, http.StatusInternalServerError, "computeFault", portBindingFailedFault)
+		writeUnexpectedFault(w, "nova.exception_Remote.PortBindingFailed_Remote")
+	case errors.Is(err, appcompute.ErrInterfaceNetworkUnknown):
+		writeUnexpectedFault(w, "oslo_messaging.rpc.client.RemoteError")
+	case errors.Is(err, appcompute.ErrInterfaceFixedIPInvalid):
+		writeUnexpectedFault(w, "nova.exception_Remote.InvalidInput_Remote")
 	case errors.Is(err, appcompute.ErrPortLimitExceeded):
 		writeFault(w, http.StatusForbidden, "forbidden", "Maximum number of ports exceeded")
 	case !errors.As(err, &interfaceErr):

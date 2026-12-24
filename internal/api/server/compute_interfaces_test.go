@@ -187,6 +187,8 @@ func TestNovaServerInterfaceWire(t *testing.T) {
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L588-L598
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L713-L789
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L914-L998
+	const unexpectedFault = "Unexpected API Error. Please report this at " +
+		"http://bugs.launchpad.net/nova/ and attach the Nova API log if possible.\n"
 	for _, rejected := range []struct {
 		body    string
 		status  int
@@ -201,8 +203,8 @@ func TestNovaServerInterfaceWire(t *testing.T) {
 			http.StatusNotFound, "itemNotFound", "Port id " + missing + " could not be found."},
 		{`{"interfaceAttachment":{"port_id":"` + bootPort.ID + `"}}`,
 			http.StatusConflict, "conflictingRequest", "Port " + bootPort.ID + " is still in use."},
-		{`{"interfaceAttachment":{"net_id":"` + missing + `"}}`,
-			http.StatusNotFound, "itemNotFound", "Network " + missing + " could not be found."},
+		{`{"interfaceAttachment":{"net_id":"` + missing + `"}}`, http.StatusInternalServerError, "computeFault",
+			unexpectedFault + "<class 'oslo_messaging.rpc.client.RemoteError'>"},
 		{`{"interfaceAttachment":{"net_id":"` + externalNetworkID + `"}}`,
 			http.StatusForbidden, "forbidden",
 			"It is not allowed to create an interface on external network " + externalNetworkID},
@@ -220,6 +222,8 @@ func TestNovaServerInterfaceWire(t *testing.T) {
 	status, headers, body = attach(serverID,
 		`{"interfaceAttachment":{"net_id":"`+fixtureNetworkID+`","fixed_ips":[{"ip_address":"192.0.2.10"}]}}`)
 	requireNovaFault(t, http.StatusInternalServerError, "computeFault", status, headers, body)
+	assert.Equal(t, unexpectedFault+"<class 'nova.exception_Remote.InvalidInput_Remote'>",
+		faultMessage("computeFault", body))
 
 	// https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L976-L996
 	status, headers, body = attach(serverID, `{}`)

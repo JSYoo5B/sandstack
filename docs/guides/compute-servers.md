@@ -827,14 +827,23 @@ Nova checks the request in this order:
 | Unknown or invisible port | `404` `Port id {port_id} could not be found.` |
 | Visible port of another project than the server's | `400` `Port {port_id} not usable for instance {server_id}.` |
 | Port bound to a device | `409` `Port {port_id} is still in use.` |
-| Unknown network | `404` `Network {network_id} could not be found.` |
+| `net_id` that names no network | `500`, ending in `<class 'oslo_messaging.rpc.client.RemoteError'>` ([Nova network lookup]) |
+| Network the caller cannot see | `404` `Network {network_id} could not be found.` |
 | No `net_id` or `port_id` and no project network | `400` `No specific network was requested and none are available for project '{project_id}'.` |
 | No `net_id` or `port_id` and more than one project network | `400` `Multiple possible networks found, use a Network ID to be more specific.` |
 | External network that is not shared, unless the caller is an administrator | `403` `It is not allowed to create an interface on external network {network_id}` |
 | Network with port security and no subnet | `400` `Network requires port_security_enabled and subnet associated in order to apply security groups.` |
+| Requested address outside the network's subnets | `500`, ending in `<class 'nova.exception_Remote.InvalidInput_Remote'>` |
 | Requested address already allocated | `409` `Fixed IP {address} is already in use.` |
 | No free address on the network | `400` `No fixed IP addresses available for network: {network_id}` |
 | No port quota left for a new port | `403` `Maximum number of ports exceeded` ([Nova interface errors]) |
+
+The `500` messages start `Unexpected API Error.`: the [Nova interface
+handler](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L144-L213)
+does not map these errors, and nova-api receives them from nova-compute as
+remote classes.
+
+[Nova network lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2177-L2218
 
 Detach checks only the server, the lock, and the state. See the [Nova
 interface exceptions] and [Nova invalid state conflict].
