@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	removedActionFault = "This resource is no longer available.  No forwarding address is given."
+	removedActionFault = "This resource is no longer available. No forwarding address is given."
 	missingHostFault   = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +
 		"and attach the Nova API log if possible.\n<class 'nova.exception.NovaException'>"
 	portDeallocationFault = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +

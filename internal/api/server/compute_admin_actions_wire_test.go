@@ -50,7 +50,7 @@ func TestComputeAdminServerActionsWire(t *testing.T) {
 	status, headers, body = act(member, `{"resetNetwork":{"any":1}}`)
 	require.Equal(t, http.StatusGone, status, "%s", body)
 	assert.JSONEq(t, `{"computeFault":{"code":410,
-		"message":"This resource is no longer available.  No forwarding address is given."}}`, string(body))
+		"message":"This resource is no longer available. No forwarding address is given."}}`, string(body))
 
 	status, headers, body = act(admin, `{"os-stop":null}`)
 	require.Equal(t, http.StatusAccepted, status, "%s", body)
