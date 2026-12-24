@@ -3,7 +3,6 @@ package image
 import (
 	"errors"
 	"net/url"
-	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
@@ -96,8 +95,14 @@ func composeImageSort(fields []app.SortField, descending []bool) app.SortOrder {
 	if len(descending) == 1 {
 		fallback = descending[0]
 	}
-	order := make(app.SortOrder, 0, len(fields)+2)
+	order := app.SortOrder{}
+	seen := make(map[app.SortField]bool)
 	for i, field := range fields {
+		// Only the first of repeated keys decides the order.
+		if seen[field] {
+			continue
+		}
+		seen[field] = true
 		desc := fallback
 		if len(descending) > 1 {
 			desc = descending[i]
@@ -105,7 +110,7 @@ func composeImageSort(fields []app.SortField, descending []bool) app.SortOrder {
 		order = append(order, app.SortKey{Field: field, Descending: desc})
 	}
 	for _, field := range []app.SortField{app.SortByCreatedAt, app.SortByID} {
-		if !slices.Contains(fields, field) {
+		if !seen[field] {
 			order = append(order, app.SortKey{Field: field, Descending: fallback})
 		}
 	}

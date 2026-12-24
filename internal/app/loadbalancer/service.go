@@ -36,6 +36,7 @@ type Service struct {
 	pools      map[string]*domain.Pool
 	members    map[string]*domain.Member
 	monitors   map[string]*domain.HealthMonitor
+	children   childIndex
 	flavors    *catalog
 	zones      *catalog
 	order      map[string]uint64
@@ -84,6 +85,7 @@ func (s *Service) clear() {
 	s.pools = make(map[string]*domain.Pool)
 	s.members = make(map[string]*domain.Member)
 	s.monitors = make(map[string]*domain.HealthMonitor)
+	s.children = newChildIndex()
 	s.flavors, s.zones = newCatalog(), newCatalog()
 	s.order = make(map[string]uint64)
 	s.sequence = 0
@@ -154,12 +156,10 @@ func (s *Service) complete(balancerID string) {
 			s.removePool(pool.ID)
 			continue
 		}
+		s.removeMembers(pool.ID, func(member *domain.Member) bool {
+			return member.ProvisioningStatus == domain.ProvisioningDelete
+		})
 		for _, member := range s.membersOf(pool.ID) {
-			if member.ProvisioningStatus == domain.ProvisioningDelete {
-				s.forget(member.ID)
-				delete(s.members, member.ID)
-				continue
-			}
 			activate(&member.Resource, now)
 		}
 		if monitor := s.monitorOf(pool.ID); monitor != nil {
@@ -313,26 +313,26 @@ func (s *Service) removeChildren(balancerID string) {
 
 func (s *Service) removeListener(listener *domain.Listener) {
 	for _, policy := range s.l7PoliciesOf(listener.ID) {
-		s.removeL7Policy(policy)
+		s.dropL7Policy(policy)
 	}
+	delete(s.children.l7Policies, listener.ID)
+	s.children.listeners.remove(listener.LoadBalancerID, func(l *domain.Listener) bool { return l == listener })
 	s.forget(listener.ID)
 	delete(s.listeners, listener.ID)
 }
 
 func (s *Service) removePool(poolID string) {
-	for _, member := range s.membersOf(poolID) {
-		s.forget(member.ID)
-		delete(s.members, member.ID)
-	}
+	pool := s.pools[poolID]
+	s.removeMembers(poolID, func(*domain.Member) bool { return true })
 	if monitor := s.monitorOf(poolID); monitor != nil {
-		s.forget(monitor.ID)
-		delete(s.monitors, monitor.ID)
+		s.dropMonitor(monitor)
 	}
-	for _, listener := range s.listeners {
+	for _, listener := range s.children.listeners[pool.LoadBalancerID] {
 		if listener.DefaultPoolID == poolID {
 			listener.DefaultPoolID = ""
 		}
 	}
+	s.children.pools.remove(pool.LoadBalancerID, func(p *domain.Pool) bool { return p == pool })
 	s.forget(poolID)
 	delete(s.pools, poolID)
 }
@@ -341,6 +341,11 @@ func (s *Service) removeMonitor(monitor *domain.HealthMonitor) {
 	for _, member := range s.membersOf(monitor.PoolID) {
 		member.OperatingStatus = domain.OperatingNoMonitor
 	}
+	s.dropMonitor(monitor)
+}
+
+func (s *Service) dropMonitor(monitor *domain.HealthMonitor) {
+	delete(s.children.monitors, monitor.PoolID)
 	s.forget(monitor.ID)
 	delete(s.monitors, monitor.ID)
 }
@@ -402,31 +407,38 @@ func inOrder[T any](s *Service, items map[string]*T, keep func(*T) bool) []*T {
 }
 
 func (s *Service) listenersOf(balancerID string) []*domain.Listener {
-	return inOrder(s, s.listeners, func(l *domain.Listener) bool { return l.LoadBalancerID == balancerID })
+	return s.children.listeners.of(balancerID)
 }
 
 func (s *Service) poolsOf(balancerID string) []*domain.Pool {
-	return inOrder(s, s.pools, func(p *domain.Pool) bool { return p.LoadBalancerID == balancerID })
+	return s.children.pools.of(balancerID)
 }
 
 func (s *Service) membersOf(poolID string) []*domain.Member {
-	return inOrder(s, s.members, func(m *domain.Member) bool { return m.PoolID == poolID })
+	return s.children.members.of(poolID)
 }
 
 // listenersUsing returns the listeners with the pool as their default, then
 // those that redirect requests to it.
 func (s *Service) listenersUsing(poolID string) []*domain.Listener {
-	using := inOrder(s, s.listeners, func(l *domain.Listener) bool { return l.DefaultPoolID == poolID })
-	return append(using, inOrder(s, s.listeners, func(l *domain.Listener) bool {
-		return l.DefaultPoolID != poolID && slices.Contains(s.poolsUsedBy(l), poolID)
-	})...)
+	using := []*domain.Listener{}
+	for _, listener := range s.children.listeners[s.pools[poolID].LoadBalancerID] {
+		if listener.DefaultPoolID == poolID {
+			using = append(using, listener)
+		}
+	}
+	redirecting := make(map[string]*domain.Listener)
+	for _, policy := range s.children.redirects[poolID] {
+		if listener := s.listeners[policy.ListenerID]; listener.DefaultPoolID != poolID && s.redirects(policy) {
+			redirecting[listener.ID] = listener
+		}
+	}
+	return append(using, inOrder(s, redirecting, func(*domain.Listener) bool { return true })...)
 }
 
 func (s *Service) monitorOf(poolID string) *domain.HealthMonitor {
-	for _, monitor := range s.monitors {
-		if monitor.PoolID == poolID {
-			return monitor
-		}
+	if monitors := s.children.monitors[poolID]; len(monitors) > 0 {
+		return monitors[0]
 	}
 	return nil
 }

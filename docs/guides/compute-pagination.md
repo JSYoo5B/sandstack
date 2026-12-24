@@ -104,7 +104,9 @@ With `ip` or `ip6`, a nonempty `uuid` adds that server to a nonempty set of
 address matches instead of narrowing it. An invalid `launch_index` expression
 matches nothing. An empty regular expression, including `name=`, returns
 `400` `Invalid input for query parameters name. Value: . '' is not a 'regex'`
-with the parameter's name.
+with the parameter's name. SandStack gives the same answer to an expression of
+more than 10,000 characters and operators, where `[ab]{1000}` counts as 1,000
+because repetitions are written out. Nova has no such limit.
 
 ## Deleted servers
 

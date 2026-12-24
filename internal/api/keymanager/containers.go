@@ -67,8 +67,9 @@ var listContainers = action{
 	serve: func(c *call) error {
 		query := c.r.URL.Query()
 		name, kind := query.Get("name"), query.Get("type")
+		pattern := []rune(name)
 		containers := slices.DeleteFunc(c.service.Containers(c.caller.ProjectID), func(container domain.Container) bool {
-			return (name != "" && !matchesLike(name, container.Name)) || (kind != "" && container.Type != kind)
+			return (name != "" && !matchesLike(pattern, container.Name)) || (kind != "" && container.Type != kind)
 		})
 		return writePage(c, "containers", "containers", containers, c.containerView)
 	},

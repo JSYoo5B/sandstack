@@ -1000,7 +1000,8 @@ is then zero.
 Both lists accept `name`, a regular expression matched anywhere in the flavor
 name. The last value of a repeated `name` applies, and a `next` link keeps it.
 SandStack matches case-sensitively with Go regular expression syntax, and an
-invalid expression matches nothing; Nova hands the expression to its
+invalid expression matches nothing, as does one over the [size
+limit](compute-pagination.md#query-parameters); Nova hands the expression to its
 database. Gophercloud v2.15.0 `flavors.ListOpts` has no field for it. See the
 [Nova 2.102 flavor view], [Nova 2.102 flavor schema], and [Nova flavor name
 filter].

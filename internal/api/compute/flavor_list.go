@@ -175,7 +175,7 @@ func (h handler) pagedFlavors(
 }
 
 func flavorNamePattern(value string) *regexp.Regexp {
-	pattern, err := regexp.Compile(value)
+	pattern, err := compileListPattern(value)
 	if err != nil {
 		return matchNothing
 	}

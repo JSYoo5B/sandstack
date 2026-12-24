@@ -168,6 +168,10 @@ func addImageListConditions(filter *app.ListFilter, params imageListParams) erro
 	for _, tag := range params.values["tag"] {
 		filter.Tags = append(filter.Tags, strings.TrimSpace(tag))
 	}
+	defer func() {
+		slices.Sort(filter.Tags)
+		filter.Tags = slices.Compact(filter.Tags)
+	}()
 	nothing := false
 	for _, key := range params.keys {
 		values := params.values[key]

@@ -78,7 +78,8 @@ func secretFilters(query url.Values) ([]func(domain.Secret) bool, bool) {
 			}
 		}
 		if pattern != "" {
-			filters = append(filters, func(secret domain.Secret) bool { return matchesLike(pattern, value(secret)) })
+			characters := []rune(pattern)
+			filters = append(filters, func(secret domain.Secret) bool { return matchesLike(characters, value(secret)) })
 		}
 	}
 	if bits := parseBits(query.Get("bits")); bits > 0 {
@@ -218,8 +219,8 @@ func parseSort(value string) ([]sortKey, bool) {
 
 // matchesLike is SQL LIKE without regard to case: % stands for any text and _
 // for one character. An absent value matches nothing.
-func matchesLike(pattern string, value *string) bool {
-	return value != nil && likeRunes([]rune(pattern), []rune(*value))
+func matchesLike(pattern []rune, value *string) bool {
+	return value != nil && likeRunes(pattern, []rune(*value))
 }
 
 func likeRunes(pattern, value []rune) bool {

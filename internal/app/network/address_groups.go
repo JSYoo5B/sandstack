@@ -182,7 +182,7 @@ func (s *Service) AddGroupAddresses(projectID, id string, addresses []string, if
 	}
 	var present []string
 	for _, address := range addresses {
-		if slices.Contains(group.Addresses, address) && !slices.Contains(present, address) {
+		if _, stored := slices.BinarySearch(group.Addresses, address); stored && !slices.Contains(present, address) {
 			present = append(present, address)
 		}
 	}
@@ -211,7 +211,7 @@ func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string,
 	}
 	var missing []string
 	for _, address := range addresses {
-		if !slices.Contains(group.Addresses, address) && !slices.Contains(missing, address) {
+		if _, stored := slices.BinarySearch(group.Addresses, address); !stored && !slices.Contains(missing, address) {
 			missing = append(missing, address)
 		}
 	}
@@ -223,8 +223,10 @@ func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string,
 			return domain.AddressGroup{}, err
 		}
 		count := len(group.Addresses)
+		removed := sortedAddresses(addresses)
 		group.Addresses = slices.DeleteFunc(group.Addresses, func(address string) bool {
-			return slices.Contains(addresses, address)
+			_, found := slices.BinarySearch(removed, address)
+			return found
 		})
 		s.revisePerAddress(&group, count-len(group.Addresses))
 		s.addressGroups[id] = group

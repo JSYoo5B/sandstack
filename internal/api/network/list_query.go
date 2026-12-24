@@ -2,7 +2,6 @@ package network
 
 import (
 	"net/url"
-	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -25,16 +24,12 @@ func parseBooleanFilters(values []string) ([]bool, bool) {
 }
 
 func parseTagFilter(query url.Values) app.TagFilter {
-	split := func(key string) []string {
+	split := func(key string) app.TagSet {
 		var tags []string
 		for _, value := range query[key] {
-			for _, tag := range strings.Split(value, ",") {
-				if !slices.Contains(tags, tag) {
-					tags = append(tags, tag)
-				}
-			}
+			tags = append(tags, strings.Split(value, ",")...)
 		}
-		return tags
+		return app.NewTagSet(tags...)
 	}
 	return app.TagFilter{
 		All:    split("tags"),

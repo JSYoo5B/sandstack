@@ -2,7 +2,6 @@ package dns
 
 import (
 	"cmp"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -137,22 +136,6 @@ func columnText(value any) string {
 	}
 	text, _ := value.(string)
 	return text
-}
-
-func like(text, pattern string) bool {
-	var expression strings.Builder
-	for _, r := range pattern {
-		switch r {
-		case '%':
-			expression.WriteString(".*")
-		case '_':
-			expression.WriteString(".")
-		default:
-			expression.WriteString(regexp.QuoteMeta(string(r)))
-		}
-	}
-	matched, err := regexp.MatchString(`(?is)^`+expression.String()+`$`, text)
-	return err == nil && matched
 }
 
 func optionalText(value *string) any {

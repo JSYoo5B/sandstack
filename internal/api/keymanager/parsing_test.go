@@ -87,9 +87,9 @@ func TestLikePattern(t *testing.T) {
 		"example-key": true, "example%": true, "%key": true, "e_ample%y": true, "%": true,
 		"example": false, "_": false, "%lock": false,
 	} {
-		assert.Equal(t, want, matchesLike(pattern, &name), pattern)
+		assert.Equal(t, want, matchesLike([]rune(pattern), &name), pattern)
 	}
-	assert.False(t, matchesLike("%", nil))
+	assert.False(t, matchesLike([]rune("%"), nil))
 }
 
 func TestPageBounds(t *testing.T) {

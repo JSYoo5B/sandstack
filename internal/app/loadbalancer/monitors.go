@@ -155,6 +155,7 @@ func (s *Service) addMonitor(pool *domain.Pool, request MonitorCreate) (*domain.
 		HTTPVersion: request.HTTPVersion, DomainName: request.DomainName,
 	}
 	s.monitors[monitor.ID] = monitor
+	s.children.monitors.add(pool.ID, monitor)
 	return monitor, nil
 }
 

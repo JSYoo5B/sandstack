@@ -132,14 +132,14 @@ func TestTagFiltersCombineAllAnyAndNegatedMatches(t *testing.T) {
 	}
 
 	// https://github.com/openstack/neutron-tempest-plugin/blob/fb16056011dd71d4d0e768e9f61fc7aa2f4317c0/neutron_tempest_plugin/api/admin/test_tag.py#L256-L295
-	assert.Equal(t, pick(0, 1, 2), listed(app.TagFilter{All: []string{"red"}}))
-	assert.Equal(t, pick(1, 2), listed(app.TagFilter{All: []string{"red", "blue"}}))
-	assert.Equal(t, pick(1, 2), listed(app.TagFilter{Any: []string{"blue"}}))
-	assert.Equal(t, pick(0, 1, 2), listed(app.TagFilter{Any: []string{"red", "blue"}}))
-	assert.Equal(t, pick(3, 4), listed(app.TagFilter{NotAll: []string{"red"}}))
-	assert.Equal(t, pick(0, 3, 4), listed(app.TagFilter{NotAll: []string{"red", "blue"}}))
-	assert.Equal(t, pick(0, 3, 4), listed(app.TagFilter{NotAny: []string{"blue"}}))
-	assert.Equal(t, pick(3, 4), listed(app.TagFilter{NotAny: []string{"red", "blue"}}))
-	assert.Equal(t, pick(2), listed(app.TagFilter{All: []string{"red"}, Any: []string{"green"}}))
-	assert.Equal(t, pick(3), listed(app.TagFilter{All: []string{"green"}, NotAny: []string{"blue"}}))
+	assert.Equal(t, pick(0, 1, 2), listed(app.TagFilter{All: app.NewTagSet("red")}))
+	assert.Equal(t, pick(1, 2), listed(app.TagFilter{All: app.NewTagSet("red", "blue")}))
+	assert.Equal(t, pick(1, 2), listed(app.TagFilter{Any: app.NewTagSet("blue")}))
+	assert.Equal(t, pick(0, 1, 2), listed(app.TagFilter{Any: app.NewTagSet("red", "blue")}))
+	assert.Equal(t, pick(3, 4), listed(app.TagFilter{NotAll: app.NewTagSet("red")}))
+	assert.Equal(t, pick(0, 3, 4), listed(app.TagFilter{NotAll: app.NewTagSet("red", "blue")}))
+	assert.Equal(t, pick(0, 3, 4), listed(app.TagFilter{NotAny: app.NewTagSet("blue")}))
+	assert.Equal(t, pick(3, 4), listed(app.TagFilter{NotAny: app.NewTagSet("red", "blue")}))
+	assert.Equal(t, pick(2), listed(app.TagFilter{All: app.NewTagSet("red"), Any: app.NewTagSet("green")}))
+	assert.Equal(t, pick(3), listed(app.TagFilter{All: app.NewTagSet("green"), NotAny: app.NewTagSet("blue")}))
 }

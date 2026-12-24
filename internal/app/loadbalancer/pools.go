@@ -174,6 +174,7 @@ func (s *Service) addPool(
 		CRLContainerRef: request.CRLContainerRef,
 	}
 	s.pools[pool.ID] = pool
+	s.children.pools.add(balancer.ID, pool)
 	return pool, nil
 }
 

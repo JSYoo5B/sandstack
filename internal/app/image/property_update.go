@@ -2,7 +2,6 @@ package image
 
 import (
 	"fmt"
-	"maps"
 	"strings"
 )
 
@@ -53,43 +52,34 @@ func (e *PropertyPresentError) Error() string {
 	return fmt.Sprintf("Property %s already present.", e.Name)
 }
 
-func applyPropertyChange(properties map[string]string, change PropertyChange) (map[string]string, error) {
+func applyPropertyChange(properties map[string]string, change PropertyChange) error {
 	_, exists := properties[change.Name]
 	switch change.Operation {
 	case PropertyAdd:
 	case PropertyCreate:
 		if exists {
-			return nil, &PropertyPresentError{Name: change.Name}
+			return &PropertyPresentError{Name: change.Name}
 		}
 	case PropertyReplace, PropertyRemove:
 		if !exists {
-			return nil, &PropertyNotFoundError{Name: change.Name}
+			return &PropertyNotFoundError{Name: change.Name}
 		}
 	default:
-		return nil, fmt.Errorf("invalid image property operation: %d", change.Operation)
+		return fmt.Errorf("invalid image property operation: %d", change.Operation)
 	}
-	updated := maps.Clone(properties)
 	if change.Operation == PropertyRemove {
-		delete(updated, change.Name)
+		delete(properties, change.Name)
 	} else {
-		if updated == nil {
-			updated = make(map[string]string)
-		}
-		updated[change.Name] = change.Value
+		properties[change.Name] = change.Value
 	}
-	return updated, nil
+	return nil
 }
 
-func markNull(nulls map[string]bool, change PropertyChange) map[string]bool {
-	updated := maps.Clone(nulls)
-	delete(updated, change.Name)
+func markNull(nulls map[string]bool, change PropertyChange) {
+	delete(nulls, change.Name)
 	if change.Null && change.Operation != PropertyRemove {
-		if updated == nil {
-			updated = make(map[string]bool)
-		}
-		updated[change.Name] = true
+		nulls[change.Name] = true
 	}
-	return updated
 }
 
 // checkAddedProperties counts the properties only when an update adds a key.

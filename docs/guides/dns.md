@@ -168,6 +168,8 @@ again.
 - `POST /v2/zones/tasks/transfer_requests` returns `405`, where Designate
   returns `500`.
 - The text of an `invalid_json` error differs.
+- In a filter with `*`, a part between two `*` that contains `_` matches nothing
+  when it is longer than 255 characters. Designate has no such limit.
 - `CATALOG` zones and the `BETWEEN` filter are not supported.
 - Networking does not create records from `dns_name` or `dns_domain`.
 - The pool is read-only. Its times are `null`, as after Designate's database

@@ -34,6 +34,7 @@ func checkDisallowedAttributes(fields map[string]json.RawMessage) error {
 func objectKeys(data []byte) []string {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	var keys []string
+	seen := make(map[string]bool)
 	if _, err := decoder.Token(); err != nil {
 		return nil
 	}
@@ -43,7 +44,8 @@ func objectKeys(data []byte) []string {
 		if err != nil || decoder.Decode(&value) != nil {
 			return keys
 		}
-		if key, ok := token.(string); ok && !slices.Contains(keys, key) {
+		if key, ok := token.(string); ok && !seen[key] {
+			seen[key] = true
 			keys = append(keys, key)
 		}
 	}

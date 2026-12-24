@@ -273,9 +273,10 @@ func (s *Service) populatePool(
 		if err := s.checkDirectMember(pool, member); err != nil {
 			return nil, err
 		}
-		if _, err := s.addMember(pool, member, domain.OperatingNoMonitor); err != nil {
+		if err := s.checkMemberUnique(pool.ID, member); err != nil {
 			return nil, err
 		}
+		s.addMember(pool, member, domain.OperatingNoMonitor)
 	}
 	return pool, nil
 }

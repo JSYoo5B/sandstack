@@ -231,6 +231,7 @@ func (s *Service) addListener(
 		HSTSPreload: request.HSTSPreload,
 	}
 	s.listeners[listener.ID] = listener
+	s.children.listeners.add(balancer.ID, listener)
 	return listener, nil
 }
 
@@ -281,7 +282,7 @@ func (s *Service) checkListener(
 	if err := tls.clientCA(request.ClientCAContainerRef, request.ClientCRLContainerRef); err != nil {
 		return err
 	}
-	for _, listener := range s.listenersOf(balancer.ID) {
+	for _, listener := range s.children.listeners[balancer.ID] {
 		if listener.ProtocolPort == request.ProtocolPort &&
 			domain.Transport(listener.Protocol) == domain.Transport(request.Protocol) {
 			return refuse(KindConflict, "Another Listener on this Load Balancer is already using "+

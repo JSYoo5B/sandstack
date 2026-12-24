@@ -30,27 +30,42 @@ const (
 	TagQoSPolicy
 )
 
+// TagFilter selects resources by their tags. An empty condition is ignored.
 type TagFilter struct {
-	All    []string
-	Any    []string
-	NotAll []string
-	NotAny []string
+	All    TagSet
+	Any    TagSet
+	NotAll TagSet
+	NotAny TagSet
+}
+
+// TagSet holds the tags of one condition. A list compares every resource with
+// it while the service is locked, and a request can name many tags.
+type TagSet map[string]struct{}
+
+func NewTagSet(tags ...string) TagSet {
+	set := make(TagSet, len(tags))
+	for _, tag := range tags {
+		set[tag] = struct{}{}
+	}
+	return set
+}
+
+// found counts the tags of the set that a resource has.
+func (t TagSet) found(tags []string) int {
+	found := make(TagSet)
+	for _, tag := range tags {
+		if _, wanted := t[tag]; wanted {
+			found[tag] = struct{}{}
+		}
+	}
+	return len(found)
 }
 
 func (f TagFilter) matches(tags []string) bool {
-	has := func(tag string) bool { return slices.Contains(tags, tag) }
-	all := func(wanted []string) bool {
-		for _, tag := range wanted {
-			if !has(tag) {
-				return false
-			}
-		}
-		return true
-	}
-	return (len(f.All) == 0 || all(f.All)) &&
-		(len(f.Any) == 0 || slices.ContainsFunc(f.Any, has)) &&
-		(len(f.NotAll) == 0 || !all(f.NotAll)) &&
-		(len(f.NotAny) == 0 || !slices.ContainsFunc(f.NotAny, has))
+	return (len(f.All) == 0 || f.All.found(tags) == len(f.All)) &&
+		(len(f.Any) == 0 || f.Any.found(tags) > 0) &&
+		(len(f.NotAll) == 0 || f.NotAll.found(tags) < len(f.NotAll)) &&
+		(len(f.NotAny) == 0 || f.NotAny.found(tags) == 0)
 }
 
 type TagResourceHiddenError struct{ ID string }

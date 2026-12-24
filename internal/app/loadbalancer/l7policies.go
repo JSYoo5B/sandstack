@@ -244,8 +244,9 @@ func (s *Service) addL7Policy(listener *domain.Listener, request L7PolicyCreate,
 	policy := &domain.L7Policy{
 		Resource: s.newResource(listener.ProjectID, request.Settings), ListenerID: listener.ID,
 	}
-	target.apply(policy)
+	s.retarget(policy, target)
 	s.l7Policies[policy.ID] = policy
+	s.children.l7Policies.add(listener.ID, policy)
 	s.placeL7Policy(policy, request.Position)
 	return policy
 }
@@ -325,7 +326,7 @@ func (s *Service) UpdateL7Policy(caller Credentials, id string, update L7PolicyU
 		target.prefix, target.code = &none, &noCode
 	}
 	update.apply(&policy.Resource)
-	target.apply(policy)
+	s.retarget(policy, target)
 	if update.Position.Value != nil {
 		s.placeL7Policy(policy, *update.Position.Value)
 	}
@@ -355,17 +356,24 @@ func (s *Service) DeleteL7Policy(caller Credentials, id string) error {
 }
 
 func (s *Service) removeL7Policy(policy *domain.L7Policy) {
+	s.dropL7Policy(policy)
+	s.children.l7Policies.remove(policy.ListenerID, func(p *domain.L7Policy) bool { return p == policy })
+	renumber(s.l7PoliciesOf(policy.ListenerID))
+}
+
+// dropL7Policy leaves the list of the listener's policies to the caller.
+func (s *Service) dropL7Policy(policy *domain.L7Policy) {
 	for _, rule := range s.l7RulesOf(policy.ID) {
 		s.removeL7Rule(rule)
 	}
+	s.untarget(policy)
 	s.forget(policy.ID)
 	delete(s.l7Policies, policy.ID)
-	renumber(s.l7PoliciesOf(policy.ListenerID))
 }
 
 // l7PoliciesOf returns the policies of a listener in the order they apply.
 func (s *Service) l7PoliciesOf(listenerID string) []*domain.L7Policy {
-	policies := inOrder(s, s.l7Policies, func(p *domain.L7Policy) bool { return p.ListenerID == listenerID })
+	policies := s.children.l7Policies.of(listenerID)
 	slices.SortStableFunc(policies, func(a, b *domain.L7Policy) int { return cmp.Compare(a.Position, b.Position) })
 	return policies
 }
@@ -374,7 +382,7 @@ func (s *Service) l7PoliciesOf(listenerID string) []*domain.L7Policy {
 // at least one rule.
 // https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/db/models.py#L633-L647
 func (s *Service) redirects(policy *domain.L7Policy) bool {
-	return policy.Enabled && policy.RedirectPoolID != "" && len(s.l7RulesOf(policy.ID)) > 0
+	return policy.Enabled && policy.RedirectPoolID != "" && len(s.children.l7Rules[policy.ID]) > 0
 }
 
 // poolsUsedBy returns the pools a listener sends requests to, its default pool

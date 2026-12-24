@@ -118,6 +118,7 @@ func (s *Service) addL7Rule(policy *domain.L7Policy, request L7RuleCreate) *doma
 	rule := request.definition()
 	rule.Resource, rule.PolicyID = s.newResource(policy.ProjectID, request.Settings), policy.ID
 	s.l7Rules[rule.ID] = &rule
+	s.children.l7Rules.add(policy.ID, &rule)
 	return &rule
 }
 
@@ -189,10 +190,11 @@ func (s *Service) DeleteL7Rule(caller Credentials, policyID, id string) error {
 }
 
 func (s *Service) removeL7Rule(rule *domain.L7Rule) {
+	s.children.l7Rules.remove(rule.PolicyID, func(r *domain.L7Rule) bool { return r == rule })
 	s.forget(rule.ID)
 	delete(s.l7Rules, rule.ID)
 }
 
 func (s *Service) l7RulesOf(policyID string) []*domain.L7Rule {
-	return inOrder(s, s.l7Rules, func(r *domain.L7Rule) bool { return r.PolicyID == policyID })
+	return s.children.l7Rules.of(policyID)
 }

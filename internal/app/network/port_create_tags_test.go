@@ -33,7 +33,7 @@ func TestCreatePortStoresTagsWithoutExposingSlices(t *testing.T) {
 	read.Tags[0] = "changed detail"
 
 	listed := service.ListPorts(seed.ProjectID, app.PortListFilter{
-		Tags: app.TagFilter{All: []string{"red", "blue"}},
+		Tags: app.TagFilter{All: app.NewTagSet("red", "blue")},
 	})
 	require.Len(t, listed, 1)
 	assert.Equal(t, created.ID, listed[0].ID)
@@ -43,7 +43,7 @@ func TestCreatePortStoresTagsWithoutExposingSlices(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"blue", "red"}, stored)
 	assert.Empty(t, service.ListPorts(seed.ProjectID, app.PortListFilter{
-		Tags: app.TagFilter{All: []string{"changed input"}},
+		Tags: app.TagFilter{All: app.NewTagSet("changed input")},
 	}))
 }
 

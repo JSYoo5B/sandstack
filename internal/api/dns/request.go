@@ -254,7 +254,11 @@ func readFilters(query parameters, accepted []string, filters map[string]string)
 		if seen[item.name]++; seen[item.name] == 1 {
 			names = append(names, item.name)
 		}
-		filters[item.name] = strings.ReplaceAll(item.value, "*", "%")
+		value := strings.ReplaceAll(item.value, "*", "%")
+		for strings.Contains(value, "%%") {
+			value = strings.ReplaceAll(value, "%%", "%")
+		}
+		filters[item.name] = value
 	}
 	for _, name := range names {
 		switch {

@@ -140,10 +140,7 @@ func (s *Service) CreateMember(caller Credentials, poolID string, request Member
 	if s.monitorOf(pool.ID) != nil {
 		status = domain.OperatingOffline
 	}
-	member, err := s.addMember(pool, request, status)
-	if err != nil {
-		return domain.Member{}, err
-	}
+	member := s.addMember(pool, request, status)
 	if err := s.lockPool(pool); err != nil {
 		return domain.Member{}, err
 	}
@@ -154,7 +151,7 @@ func (s *Service) CreateMember(caller Credentials, poolID string, request Member
 }
 
 func (s *Service) checkMemberUnique(poolID string, request MemberCreate) error {
-	for _, member := range s.membersOf(poolID) {
+	for _, member := range s.children.members[poolID] {
 		if member.Address == request.Address && member.ProtocolPort == request.ProtocolPort {
 			return refuse(KindConflict, "Another member on this pool is already using ip %s on protocol_port %d",
 				request.Address, request.ProtocolPort)
@@ -179,12 +176,11 @@ func (s *Service) checkMemberFamily(pool *domain.Pool, address string) error {
 		"for its VIP and members in " + pool.Protocol + " load balancers.")
 }
 
+// addMember expects that no member of the pool has the requested address and
+// port.
 func (s *Service) addMember(
 	pool *domain.Pool, request MemberCreate, status domain.OperatingStatus,
-) (*domain.Member, error) {
-	if err := s.checkMemberUnique(pool.ID, request); err != nil {
-		return nil, err
-	}
+) *domain.Member {
 	member := &domain.Member{
 		Resource: s.newResource(pool.ProjectID, request.Settings), PoolID: pool.ID,
 		Address: request.Address, ProtocolPort: request.ProtocolPort, Weight: request.Weight,
@@ -194,7 +190,8 @@ func (s *Service) addMember(
 	}
 	member.OperatingStatus = status
 	s.members[member.ID] = member
-	return member, nil
+	s.children.members.add(pool.ID, member)
+	return member
 }
 
 func (s *Service) UpdateMember(
@@ -321,10 +318,16 @@ func (s *Service) ReplaceMembers(
 			return err
 		}
 	}
+	checkedFamilies := make(map[bool]bool)
 	for _, request := range requests {
+		family := domain.IsIPv6(request.Address)
+		if checkedFamilies[family] {
+			continue
+		}
 		if err := s.checkMemberFamily(pool, request.Address); err != nil {
 			return err
 		}
+		checkedFamilies[family] = true
 	}
 	if err := s.lockPool(pool); err != nil {
 		return err
@@ -339,10 +342,7 @@ func (s *Service) ReplaceMembers(
 		}
 	}
 	for _, request := range added {
-		member, err := s.addMember(pool, request, domain.OperatingNoMonitor)
-		if err != nil {
-			return err
-		}
+		member := s.addMember(pool, request, domain.OperatingNoMonitor)
 		targets = append(targets, &member.Resource)
 	}
 	for _, member := range removed {

@@ -18,6 +18,7 @@ type sortFields[T any] map[string]func(T, T) int
 
 // compare applies the keys in turn and breaks ties by ascending ID.
 func (f sortFields[T]) compare(keys []SortKey, id func(T) string) func(T, T) int {
+	keys = firstSortKeys(keys)
 	return func(a, b T) int {
 		for _, key := range keys {
 			compare := f[key.Field]
@@ -36,6 +37,19 @@ func (f sortFields[T]) compare(keys []SortKey, id func(T) string) func(T, T) int
 		}
 		return strings.Compare(id(a), id(b))
 	}
+}
+
+// firstSortKeys drops repeated keys, since only the first decides the order.
+func firstSortKeys(keys []SortKey) []SortKey {
+	seen := make(map[string]bool)
+	var first []SortKey
+	for _, key := range keys {
+		if !seen[key.Field] {
+			seen[key.Field] = true
+			first = append(first, key)
+		}
+	}
+	return first
 }
 
 func byValue[T any, V cmp.Ordered](value func(T) V) func(T, T) int {

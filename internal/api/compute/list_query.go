@@ -2,7 +2,7 @@ package compute
 
 import (
 	"cmp"
-	"fmt"
+	"errors"
 	"net/url"
 	"regexp"
 	"slices"
@@ -96,13 +96,25 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		value := values[len(values)-1]
 		switch field {
 		case "name":
-			options.page.Filter.Name, options.aliasName = regexp.MustCompile(value), nil
+			pattern, err := compileListPattern(value)
+			if err != nil {
+				return serverListOptions{}, invalidListPattern(field, value)
+			}
+			options.page.Filter.Name, options.aliasName = pattern, nil
 		case "display_name":
-			options.aliasName = regexp.MustCompile(value)
+			pattern, err := compileListPattern(value)
+			if err != nil {
+				return serverListOptions{}, invalidListPattern(field, value)
+			}
+			options.aliasName = pattern
 		case "status":
 			options.setStatuses(values)
 		case "reservation_id":
-			options.page.Filter.ReservationID = regexp.MustCompile(value)
+			pattern, err := compileListPattern(value)
+			if err != nil {
+				return serverListOptions{}, invalidListPattern(field, value)
+			}
+			options.page.Filter.ReservationID = pattern
 		case "image":
 			options.page.Filter.Image, options.imageRef = &value, nil
 		case "image_ref":
@@ -153,8 +165,11 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 			"power_state", "progress", "hostname",
 			"node", "display_description", "locked_by", "root_device_name", "kernel_id", "ramdisk_id",
 			"access_ip_v4", "access_ip_v6", "auto_disk_config", "launch_index":
-			pattern, err := regexp.Compile(value)
-			if err != nil {
+			pattern, err := compileListPattern(value)
+			switch {
+			case errors.Is(err, errListPatternSize):
+				return serverListOptions{}, invalidListPattern(field, value)
+			case err != nil:
 				pattern = matchNothing
 			}
 			if options.attributes.Patterns == nil {
@@ -335,7 +350,7 @@ func setTagFilter(filter *app.ListFilter, field string, tags []string) {
 
 func checkRegexFilter(field, value string) string {
 	if _, err := regexp.Compile(value); value == "" || !utf8.ValidString(value) || err != nil {
-		return fmt.Sprintf("Invalid input for query parameters %s. Value: %s. '%s' is not a 'regex'", field, value, value)
+		return invalidListPattern(field, value)
 	}
 	return ""
 }

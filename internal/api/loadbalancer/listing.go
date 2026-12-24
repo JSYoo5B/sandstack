@@ -104,12 +104,17 @@ func readPage(query url.Values) (page, error) {
 
 func readSort(query url.Values) ([]sortKey, error) {
 	keys := []sortKey{}
+	seen := make(map[string]bool)
 	add := func(name, direction string) error {
 		direction = strings.ToLower(direction)
 		if direction != "asc" && direction != "desc" {
 			return &clientError{message: "Supplied sort direction '" + direction + "' is not valid."}
 		}
-		keys = append(keys, sortKey{name: name, descending: direction == "desc"})
+		// Only the first of repeated keys decides the order.
+		if !seen[name] {
+			seen[name] = true
+			keys = append(keys, sortKey{name: name, descending: direction == "desc"})
+		}
 		return nil
 	}
 	if given := query.Get("sort"); given != "" {
@@ -210,8 +215,14 @@ func (c collection) filter(filters url.Values, items []body) ([]body, error) {
 			continue
 		}
 		if slices.Contains(tagArguments, name) {
+			wanted := make(map[string]bool)
+			for _, value := range values {
+				for tag := range strings.SplitSeq(value, ",") {
+					wanted[tag] = true
+				}
+			}
 			kept = slices.DeleteFunc(kept, func(item body) bool {
-				return !matchesTags(name, values, item["tags"].([]string))
+				return !matchesTags(name, wanted, item["tags"].([]string))
 			})
 			continue
 		}
@@ -225,22 +236,23 @@ func (c collection) filter(filters url.Values, items []body) ([]body, error) {
 	return kept, nil
 }
 
-func matchesTags(argument string, values, tags []string) bool {
-	wanted := []string{}
-	for _, value := range values {
-		wanted = append(wanted, strings.Split(value, ",")...)
+func matchesTags(argument string, wanted map[string]bool, tags []string) bool {
+	found := make(map[string]bool)
+	for _, tag := range tags {
+		if wanted[tag] {
+			found[tag] = true
+		}
 	}
-	has := func(tag string) bool { return slices.Contains(tags, tag) }
-	missing := slices.ContainsFunc(wanted, func(tag string) bool { return !has(tag) })
+	missing := len(found) < len(wanted)
 	switch argument {
 	case "tags":
 		return !missing
 	case "tags-any":
-		return slices.ContainsFunc(wanted, has)
+		return len(found) > 0
 	case "not-tags":
 		return missing
 	default:
-		return !slices.ContainsFunc(wanted, has)
+		return len(found) == 0
 	}
 }
 
@@ -293,11 +305,15 @@ func selectFields(items []body, fields []string) []body {
 	if fields == nil {
 		return items
 	}
+	chosenFields := make(map[string]bool, len(fields))
+	for _, name := range fields {
+		chosenFields[name] = true
+	}
 	selected := []body{}
 	for _, item := range items {
 		chosen := body{}
 		for name, value := range item {
-			if slices.Contains(fields, name) {
+			if chosenFields[name] {
 				chosen[name] = value
 			}
 		}
@@ -317,7 +333,8 @@ func links(
 	if read.limit > 0 {
 		limit = strconv.Itoa(read.limit)
 	}
-	query := "limit=" + limit
+	var query strings.Builder
+	query.WriteString("limit=" + limit)
 	for part := range strings.SplitSeq(r.URL.RawQuery, "&") {
 		name, value, _ := strings.Cut(part, "=")
 		decodedName, nameErr := url.QueryUnescape(name)
@@ -325,9 +342,9 @@ func links(
 		if part == "" || nameErr != nil || valueErr != nil || slices.Contains(linkArguments, decodedName) {
 			continue
 		}
-		query += "&" + quoteArgument(decodedName) + "=" + quoteArgument(decodedValue)
+		query.WriteString("&" + quoteArgument(decodedName) + "=" + quoteArgument(decodedValue))
 	}
-	base := endpointURL(r, r.URL.Path) + "?" + query
+	base := endpointURL(r, r.URL.Path) + "?" + query.String()
 	if read.marker != "" {
 		pages = append(pages, body{
 			"rel": "previous", "href": fmt.Sprintf("%s&marker=%s&page_reverse=True", base, pythonString(items[0]["id"])),

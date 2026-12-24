@@ -114,7 +114,7 @@ func (s *Service) Update(caller Caller, imageID string, changes ...ImageUpdate) 
 	if err != nil {
 		return domain.Image{}, err
 	}
-	image := current
+	image := snapshot(current)
 	for _, change := range changes {
 		if image, err = applyImageUpdate(access, image, change); err != nil {
 			return domain.Image{}, err
@@ -143,6 +143,9 @@ func (s *Service) Update(caller Caller, imageID string, changes ...ImageUpdate) 
 }
 
 // https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L833-L904
+//
+// applyImageUpdate changes the property maps of the image in place, since a
+// patch may hold many operations.
 func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (domain.Image, error) {
 	if changes.Owner != nil && !access.admin {
 		return domain.Image{}, ErrOwnerUpdateForbidden
@@ -185,12 +188,16 @@ func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (d
 		return domain.Image{}, &TagLimitError{Attempted: len(changes.Tags), Maximum: MaxImageTags}
 	}
 	if changes.Property != nil {
-		properties, err := applyPropertyChange(image.Properties, *changes.Property)
-		if err != nil {
+		if image.Properties == nil {
+			image.Properties = make(map[string]string)
+		}
+		if image.NullProperties == nil {
+			image.NullProperties = make(map[string]bool)
+		}
+		if err := applyPropertyChange(image.Properties, *changes.Property); err != nil {
 			return domain.Image{}, err
 		}
-		image.Properties = properties
-		image.NullProperties = markNull(image.NullProperties, *changes.Property)
+		markNull(image.NullProperties, *changes.Property)
 	}
 	if changes.ContainerFormat != nil {
 		image.ContainerFormat = *changes.ContainerFormat
