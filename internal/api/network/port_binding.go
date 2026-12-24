@@ -44,8 +44,7 @@ func parsePortBinding(fields map[string]json.RawMessage) (portBindingChanges, er
 	if raw, found := fields[bindingVNICField]; found {
 		var vnic string
 		if !decodeCreateField(raw, &vnic) || !slices.Contains(vnicTypes, vnic) {
-			return invalid(bindingVNICField,
-				fmt.Sprintf("'%s' is not in %s", pythonText(raw), pythonStringList(vnicTypes)))
+			return invalid(bindingVNICField, pythonText(raw)+" is not in valid_values")
 		}
 		changes.vnic = &vnic
 	}

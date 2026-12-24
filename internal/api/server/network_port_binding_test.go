@@ -98,7 +98,8 @@ func TestNeutronPortBindingUpdates(t *testing.T) {
 	assert.JSONEq(t, `{"port":{"binding:host_id":"elsewhere","binding:vif_type":"binding_failed",`+
 		`"binding:vif_details":{}}}`, string(failed))
 	assert.Equal(t, http.StatusBadRequest, vnicStatus)
-	assert.Contains(t, string(vnicBody), "Invalid input for binding:vnic_type. Reason: 'wrong' is not in ['normal', ")
+	assert.JSONEq(t, neutronErrorBody("HTTPBadRequest",
+		"Invalid input for binding:vnic_type. Reason: wrong is not in valid_values."), string(vnicBody))
 	assert.Equal(t, http.StatusBadRequest, profileStatus)
 	assert.JSONEq(t, neutronErrorBody("HTTPBadRequest",
 		"Invalid input for binding:profile. Reason: 'text' is not a dictionary."), string(profileBody))
