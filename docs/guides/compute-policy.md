@@ -252,7 +252,8 @@ See the [Nova server view].
 ## Admin-only routes
 
 - `shelveOffload` by an administrator checks Nova's `SHELVED` state.
-  SandStack offloads shelved servers at once, so the request returns
+  SandStack offloads shelved servers at once, so unless Cinder [refused a
+  volume](compute-shelve.md#volumes-that-cinder-refuses) the request returns
   `409` with `Cannot 'shelveOffload' instance {id} while it is in
   vm_state {state}`. See [Shelve](compute-shelve.md#offload-a-shelved-server).
 - `GET /limits?tenant_id=` by an administrator returns the named

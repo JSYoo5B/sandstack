@@ -68,6 +68,25 @@ action](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fc
 so the server keeps the task state `shelving` and the `shelve` action until an
 administrator resets the server's state.
 
+### Volumes that Cinder refuses
+
+Offloading reserves each volume again, which Cinder refuses while a volume is,
+for example, `extending`. Nova has unbound the ports and destroyed the guest by
+then, and the accepted shelve [fails without an
+`ERROR` status](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7252-L7422):
+
+- An image-backed server stays `SHELVED` with its `-shelved` image. Its action
+  fails with the event `compute_shelve_instance`.
+- A volume-backed server keeps its state, such as `ACTIVE`. Its action fails
+  with the event `compute_shelve_offload_instance`.
+
+Both keep their host and have no task state. The ports are unbound. The
+[volumes before the refused one](compute-resize.md#volumes-of-a-resized-server)
+are `reserved`, and the others keep their attachments. Once the volume is
+`in-use` again, `shelveOffload` finishes the `SHELVED` server, and another
+`shelve` finishes the volume-backed one. Nova's power state follows at its next
+periodic check; SandStack keeps the last one.
+
 ## Offload a shelved server
 
 `servers.ShelveOffload` sends `{"shelveOffload":null}`. Nova's default
@@ -75,7 +94,8 @@ policy allows it only to administrators. For a `member` token, an
 existing server returns `403` `Policy doesn't allow
 os_compute_api:os-shelve:shelve_offload to be performed.`, and an unknown
 server returns `404`. An administrator token gets the `409` state
-conflict, because a `SHELVED` server is offloaded at once. See [Compute
+conflict unless a [refused volume](#volumes-that-cinder-refuses) left the
+server `SHELVED`. See [Compute
 policy](compute-policy.md), the [Nova shelveOffload handler], the [Nova
 shelveOffload API], and the [Nova shelve policies].
 
@@ -96,7 +116,11 @@ in vm_state {state}`. See the [Nova unshelve API].
 
 Naming an availability zone or a host for a `SHELVED` server returns `409`,
 because only a `SHELVED_OFFLOADED` server can move ([offloaded check]).
-SandStack's own shelve never leaves a server in `SHELVED`.
+A `SHELVED` server is [started on its
+host](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1063-L1066)
+without binding its ports. The ports that the failed offload unbound make that
+fail with `Unexpected vif_type=unbound`, and the server stays `SHELVED`, so
+offload it first.
 
 An accepted unshelve returns the server to `ACTIVE` with power state `1`,
 even if it was stopped before shelving. The `image` field keeps the
@@ -156,8 +180,8 @@ server. See the [Nova shelved image cleanup].
 ## Omissions
 
 SandStack has one compute host and does not model the scheduler beyond
-anti-affinity, so a positive or negative `shelved_offload_time`, the
-`SHELVED` state, accelerators, and vTPM are absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
+anti-affinity, so a positive or negative `shelved_offload_time`,
+accelerators, and vTPM are absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
 return `409` below microversion 2.20; see [Attach a volume to a shelved
 server](compute-microversion-changes.md#attach-a-volume-to-a-shelved-server).
 

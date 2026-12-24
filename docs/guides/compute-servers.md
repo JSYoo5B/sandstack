@@ -1041,7 +1041,9 @@ fixture server if it was deleted, and stops holding builds.
 [`reclaim_instance_interval`](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/compute.py#L1155-L1168)
 and is `0` by default, so servers are deleted at once as described above. With
 a positive number of seconds, `DELETE` makes a server `SOFT_DELETED` with
-`OS-EXT-STS:vm_state` `soft-delete`. The server keeps its power state, ports,
+`OS-EXT-STS:vm_state` `soft-delete`. Nova [powers the guest
+off](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3636-L3681),
+so the power state becomes `4`. The server keeps its ports,
 floating IPs, volumes and shares, and `GET /servers/{server_id}` still returns
 it. Its `delete` action has the event `compute_soft_delete_instance`. As in
 [Nova's delete](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2473-L2660):
@@ -1054,7 +1056,8 @@ it. Its `delete` action has the event `compute_soft_delete_instance`. As in
   the state `SOFT_DELETED` in lists of deleted servers.
 
 [`restore`](compute.md#force-delete-and-restore) returns the server to `ACTIVE`
-and `forceDelete` deletes it. Volumes can still be attached and detached; most
+with power state `1`, even if it was stopped, and `forceDelete` deletes it.
+Volumes can still be attached and detached; most
 other actions return `409`.
 
 A soft-deleted server counts toward neither the instance, core and RAM quotas

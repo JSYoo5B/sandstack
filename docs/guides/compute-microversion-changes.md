@@ -724,8 +724,9 @@ message, such as `Invalid input for field/attribute unshelve. Value: {}.
 accepted and ignored. After the lock and state checks, a zone other than
 `nova`, the only available zone, returns `400` `The requested
 availability zone is not available`. The server unshelves into `nova`.
-Shelving always offloads in SandStack, so the `409` for a zone on a
-`SHELVED` server does not occur. In Gophercloud, set
+A zone for a `SHELVED` server, which a [refused
+volume](compute-shelve.md#volumes-that-cinder-refuses) leaves behind, returns
+`409`. In Gophercloud, set
 `servers.UnshelveOpts.AvailabilityZone`. See the [Nova unshelve schema
 v2.77], [Nova unshelve controller], and [Nova unshelve zone validation].
 

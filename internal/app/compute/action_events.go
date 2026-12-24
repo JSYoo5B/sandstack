@@ -82,7 +82,7 @@ var actionEventNames = map[string][]string{
 func successEvents(server domain.Server, action string) []domain.ActionEvent {
 	var names []string
 	switch {
-	case action == domain.ActionShelve && server.BootVolume != nil:
+	case action == domain.ActionShelve && server.BootVolume != nil, action == domain.ActionShelveOffload:
 		names = []string{eventShelveOffload}
 	case action == domain.ActionShelve:
 		names = []string{eventShelveInstance}

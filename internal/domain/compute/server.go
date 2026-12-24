@@ -188,7 +188,7 @@ func guestPower(status Status) int {
 		return PowerRunning
 	case StatusPaused:
 		return PowerPaused
-	case StatusShutoff, StatusSuspended, StatusShelved, StatusShelvedOffloaded:
+	case StatusShutoff, StatusSuspended, StatusShelved, StatusShelvedOffloaded, StatusSoftDeleted:
 		return PowerShutdown
 	}
 	return PowerNoState

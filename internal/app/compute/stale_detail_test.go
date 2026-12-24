@@ -89,6 +89,4 @@ func (attachments seededAttachments) ListAttachments(_ string) []volumedomain.At
 
 func (seededAttachments) OrphanedAttachments(string) []volumedomain.Attachment { return nil }
 
-func (seededAttachments) ReplaceAttachments(string, bool) error { return nil }
-
-func (seededAttachments) ReconnectRefusal(string) error { return nil }
+func (seededAttachments) RenewAttachments(string, []volumedomain.Attachment, bool) error { return nil }

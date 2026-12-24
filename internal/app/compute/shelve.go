@@ -61,21 +61,33 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 			}
 			s.completeImage(server, imageID, containerFormat)
 			server.ShelvedImageID = imageID
+			server.SetGuestState(domain.StatusShelved)
 		}
-		if err := s.networks.RebindDevicePorts(projectID, serverID, ""); err != nil {
-			return err
-		}
-		if err := s.volumes.OffloadAttachments(serverID); err != nil {
-			return err
-		}
-		record.retained = record.attachments(s.volumes.ListAttachments(serverID))
-		server.SetGuestState(domain.StatusShelvedOffloaded)
-		server.Placed = false
-		server.AvailabilityZone = ""
-		server.UpdatedAt = s.compute.now().UTC()
-		s.compute.recordAction(record, request, domain.ActionShelve)
-		return nil
+		return s.offload(record, request, domain.ActionShelve)
 	}, nil)
+}
+
+// offload releases the server's host. Nova unbinds the ports and destroys the
+// guest before it renews the volume attachments. When Cinder refuses one, the
+// server keeps the state it had before: SHELVED once its image is uploaded.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7252-L7422
+func (s *Servers) offload(record *serverRecord, request ActionRequest, action string) error {
+	server := &record.server
+	if err := s.networks.RebindDevicePorts(server.ProjectID, server.ID, ""); err != nil {
+		return err
+	}
+	if err := s.compute.renewVolumes(record, false); err != nil {
+		s.compute.failAction(record, request, action, volumeRenewalFault(err))
+		return nil
+	}
+	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
+	server.SetGuestState(domain.StatusShelvedOffloaded)
+	server.Placed = false
+	server.AvailabilityZone = ""
+	server.UpdatedAt = s.compute.now().UTC()
+	s.compute.recordAction(record, request, action)
+	return nil
 }
 
 // shelvedImageGone is the fault of a shelve whose image was deleted before the
@@ -100,15 +112,26 @@ func (s *Service) strandShelve(record *serverRecord, request ActionRequest) {
 	record.actions[len(record.actions)-1].Events = nil
 }
 
-func (s *Service) ShelveOffload(request ActionRequest, serverID string) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+// ShelveOffload offloads a server that an earlier shelve left SHELVED.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4733-L4751
+func (s *Servers) ShelveOffload(request ActionRequest, serverID string) error {
+	s.compute.mu.Lock()
+	defer s.compute.mu.Unlock()
 
-	record, ok := s.find(request.ProjectID, serverID)
+	record, ok := s.compute.find(request.ProjectID, serverID)
 	if !ok {
 		return ErrServerNotFound
 	}
-	return checkInstanceState("shelveOffload", record.server, domain.StatusShelved)
+	if err := request.checkLock(record.server); err != nil {
+		return err
+	}
+	if err := checkInstanceState("shelveOffload", record.server, domain.StatusShelved); err != nil {
+		return err
+	}
+	return s.compute.perform(record, request, domain.ActionShelveOffload, taskOffloading, func() error {
+		return s.offload(record, request, domain.ActionShelveOffload)
+	}, nil)
 }
 
 var ErrUnshelveHostForbidden = errors.New("unshelving to a host is not allowed")
@@ -171,6 +194,10 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		now := s.compute.now().UTC()
 		server.UpdatedAt = now
 		s.compute.recordAction(record, request, domain.ActionUnshelve)
+		if server.Status() == domain.StatusShelved {
+			s.startShelved(record, request)
+			return nil
+		}
 		if server.ShelvedImageID != "" {
 			if _, err := s.images.Get(projectID, server.ShelvedImageID); err != nil {
 				server.State = domain.StatusError
@@ -235,6 +262,32 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 	}, nil)
 }
 
+// startShelved starts a server that kept its host, without scheduling it or
+// binding its ports. The failed offload left the ports unbound, and libvirt
+// refuses such a port.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1063-L1066
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/vif.py#L595-L638
+func (s *Servers) startShelved(record *serverRecord, request ActionRequest) {
+	server := &record.server
+	unbound := slices.ContainsFunc(s.networks.DevicePorts(server.ProjectID, server.ID),
+		func(port networkdomain.Port) bool { return port.Binding.VIFType() == networkdomain.VIFTypeUnbound })
+	if unbound {
+		const failure = "Unexpected vif_type=" + networkdomain.VIFTypeUnbound
+		s.compute.recordFault(record, domain.Fault{
+			Code: http.StatusInternalServerError, Message: failure, Exception: "InternalError",
+		})
+		setEvents(record, failure, eventStart)
+		return
+	}
+	setEvents(record, "", eventStart)
+	if server.ShelvedImageID != "" {
+		s.dropShelvedImage(request, server.ShelvedImageID)
+		server.ShelvedImageID = ""
+	}
+	server.SetGuestState(domain.StatusActive)
+}
+
 // failUnshelve leaves the server offloaded after Neutron refused to bind one of
 // its ports. Nova has connected the volumes by then, so it reserves them again,
 // and it keeps the ports that it bound before. It also saves the disk config that
@@ -244,7 +297,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 func (s *Servers) failUnshelve(record *serverRecord) error {
 	const failure = "PortNotFoundClient"
 	server := &record.server
-	if err := s.volumes.OffloadAttachments(server.ID); err != nil {
+	if err := s.volumes.ReplaceAttachments(server.ID, true); err != nil {
 		return err
 	}
 	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))

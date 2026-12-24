@@ -243,44 +243,18 @@ func (s *Service) ReplaceAttachments(serverID string, reserved bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.replaceAttachmentsLocked(serverID, reserved, func(domain.State) bool { return reserved })
-}
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L6461-L6480
-func (s *Service) OffloadAttachments(serverID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.replaceAttachmentsLocked(serverID, true, func(state domain.State) bool {
-		return state == domain.StateInUse || state == domain.StateAttaching
-	})
-}
-
-func (s *Service) replaceAttachmentsLocked(
-	serverID string, reserved bool, settles func(domain.State) bool,
-) error {
 	for _, attachment := range s.serverAttachmentsLocked(serverID) {
-		id, err := s.allocateID()
+		volume := s.volumes[attachment.VolumeID]
+		status := attachment.Status
+		if reserved {
+			status = domain.AttachStatusReserved
+		}
+		volume, err := s.replaceAttachmentLocked(volume, attachment, status)
 		if err != nil {
 			return err
 		}
-		volume := s.volumes[attachment.VolumeID]
-		delete(s.attachmentVolumes, attachment.ID)
-		volume.RemoveAttachment(attachment.ID)
-		if attachment.MappingID == "" {
-			attachment.MappingID = attachment.ID
-		}
-		attachment.ID = id
-		attachment.AttachedAt = s.now().UTC()
-		attachment.Rewritten, attachment.Unconnected, attachment.GuestDevice = false, false, ""
-		attachment.HostName, attachment.Mode, attachment.ConnectionInfo = "", "", nil
-		if reserved {
-			attachment.Status = domain.AttachStatusReserved
-		}
-		volume.PutAttachment(attachment)
-		s.attachmentVolumes[id] = volume.ID
 		state := volume.State
-		if settles(state) {
+		if reserved {
 			state = detachedState(volume)
 		}
 		s.updateState(volume, state)
@@ -288,22 +262,79 @@ func (s *Service) replaceAttachmentsLocked(
 	return nil
 }
 
-// ReconnectRefusal tells why Cinder would not reserve one of the server's
-// volumes for the same server again, which a move needs. The volume must be in
-// use or reserved.
-//
-// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2446-L2470
-func (s *Service) ReconnectRefusal(serverID string) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+func (s *Service) replaceAttachmentLocked(
+	volume domain.Volume, attachment domain.Attachment, status domain.AttachStatus,
+) (domain.Volume, error) {
+	id, err := s.allocateID()
+	if err != nil {
+		return domain.Volume{}, err
+	}
+	delete(s.attachmentVolumes, attachment.ID)
+	volume.RemoveAttachment(attachment.ID)
+	attachment.MappingID = cmp.Or(attachment.MappingID, attachment.ID)
+	attachment.ID = id
+	attachment.AttachedAt = s.now().UTC()
+	attachment.Rewritten, attachment.Unconnected, attachment.GuestDevice = false, false, ""
+	attachment.HostName, attachment.Mode, attachment.ConnectionInfo = "", "", nil
+	attachment.Status = status
+	volume.PutAttachment(attachment)
+	s.attachmentVolumes[id] = volume.ID
+	return volume, nil
+}
 
-	for _, attachment := range s.serverAttachmentsLocked(serverID) {
-		volume := s.volumes[attachment.VolumeID]
-		if volume.State != domain.StateInUse && volume.State != domain.StateReserved {
-			return AttachmentReserveError{
-				VolumeID: volume.ID, State: volume.State, Multiattach: volume.Multiattach,
-			}
+// MissingVolumeError reports a mapped volume that Cinder no longer has.
+type MissingVolumeError struct {
+	VolumeID string
+}
+
+func (e MissingVolumeError) Error() string { return "Volume " + e.VolumeID + " could not be found." }
+
+func (e MissingVolumeError) Unwrap() error { return ErrVolumeNotFound }
+
+// RenewAttachments reserves each mapped volume for the server again and then
+// deletes its old attachment, which may already be gone. It stops at the first
+// volume that Cinder refuses and keeps the renewed attachments of the volumes
+// before it. With reconnect, a server whose volumes were all renewed connects
+// them again.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6461-L6487
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2420-L2510
+func (s *Service) RenewAttachments(serverID string, mapped []domain.Attachment, reconnect bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, attachment := range mapped {
+		volume, ok := s.volumes[attachment.VolumeID]
+		if !ok {
+			return MissingVolumeError{VolumeID: attachment.VolumeID}
 		}
+		if err := reservationRefusal(volume, serverID); err != nil {
+			return err
+		}
+		_, live := volume.FindAttachment(attachment.ID)
+		state := reservedState(volume)
+		volume, err := s.replaceAttachmentLocked(volume, attachment, domain.AttachStatusReserved)
+		if err != nil {
+			return err
+		}
+		if live {
+			state = detachedState(volume)
+		} else {
+			s.orphaned = slices.DeleteFunc(s.orphaned, func(lost domain.Attachment) bool {
+				return lost.ServerID == serverID && lost.VolumeID == volume.ID
+			})
+		}
+		s.updateState(volume, state)
+	}
+	if !reconnect {
+		return nil
+	}
+	for _, attachment := range mapped {
+		volume := s.volumes[attachment.VolumeID]
+		connected, _ := volume.ServerAttachment(serverID)
+		connected.Status = domain.AttachStatusAttached
+		volume.PutAttachment(connected)
+		s.updateState(volume, domain.StateInUse)
 	}
 	return nil
 }

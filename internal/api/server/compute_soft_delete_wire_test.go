@@ -106,7 +106,7 @@ func (s *softDeleteSuite) TestRestoreReturnsTheServerWithItsPortAndVolume() {
 
 	s.Equal("SOFT_DELETED", deleted.Status)
 	s.Equal("soft-delete", deleted.VmState)
-	s.EqualValues(servers.RUNNING, deleted.PowerState)
+	s.EqualValues(servers.SHUTDOWN, deleted.PowerState)
 	s.Require().Len(deleted.AttachedVolumes, 1)
 	s.Equal(fixtureVolumeID, deleted.AttachedVolumes[0].ID)
 	s.Len(owned, 1)
@@ -120,6 +120,22 @@ func (s *softDeleteSuite) TestRestoreReturnsTheServerWithItsPortAndVolume() {
 	s.Equal(http.StatusConflict, status)
 	s.JSONEq(`{"conflictingRequest":{"code":409,"message":"Cannot 'restore' instance `+id+
 		` while it is in vm_state active"}}`, string(body))
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3662-L3681
+func (s *softDeleteSuite) TestRestorePowersOnAStoppedServer() {
+	id := s.boot()
+	status, body := s.call(s.token, http.MethodPost, "/servers/"+id+"/action", `{"os-stop":null}`)
+	s.Require().Equal(http.StatusAccepted, status, "%s", body)
+	s.remove(id)
+
+	status, body = s.call(s.admin, http.MethodPost, "/servers/"+id+"/action", `{"restore":null}`)
+
+	s.Require().Equal(http.StatusAccepted, status, "%s", body)
+	restored, err := servers.Get(s.T().Context(), s.clients.compute, id).Extract()
+	s.Require().NoError(err)
+	s.Equal("ACTIVE", restored.Status)
+	s.EqualValues(servers.RUNNING, restored.PowerState)
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L259-L283

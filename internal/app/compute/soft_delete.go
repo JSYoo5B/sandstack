@@ -67,7 +67,8 @@ func (s *Servers) QueueDelete(request ActionRequest, serverID string) error {
 		s.compute.recordAction(record, request, domain.ActionDelete)
 		setEvents(record, "", eventSoftDelete)
 		server.ClearFault()
-		server.State, server.TaskState, server.Resize = domain.StatusSoftDeleted, "", nil
+		server.SetGuestState(domain.StatusSoftDeleted)
+		server.TaskState, server.Resize = "", nil
 		server.UpdatedAt = s.compute.now().UTC()
 		return nil
 	}
@@ -126,7 +127,8 @@ func (s *Servers) Restore(request ActionRequest, serverID string) error {
 	record.softDeletedAt = time.Time{}
 	return s.compute.perform(record, request, domain.ActionRestore, taskRestoring, func() error {
 		s.compute.recordAction(record, request, domain.ActionRestore)
-		server.State, server.TaskState = domain.StatusActive, ""
+		server.SetGuestState(domain.StatusActive)
+		server.TaskState = ""
 		server.UpdatedAt = s.compute.now().UTC()
 		return nil
 	}, nil)

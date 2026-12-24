@@ -119,6 +119,13 @@ func TestNovaFloatingIPProxyWire(t *testing.T) {
 
 	status, _, data = call(token, "2.1", http.MethodPost, action, add)
 	require.Equal(t, http.StatusAccepted, status, "%s", data)
+	status, _, data = call(token, "2.1", http.MethodPost, action, `{"shelve":null}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", data)
+	fault(token, "2.1", http.MethodPost, action, add, 400, "badRequest", "Unable to associate floating IP "+
+		floating.IP+" to fixed IP "+*associated.FixedIP+" for instance "+fixtureServerID+
+		". Error: Fixed IP not found for address "+*associated.FixedIP+".")
+	status, _, data = call(token, "2.1", http.MethodPost, action, remove)
+	require.Equal(t, http.StatusAccepted, status, "%s", data)
 	status, _, data = call(token, "2.1", http.MethodDelete, "/os-floating-ips/"+floating.ID, "")
 	require.Equal(t, http.StatusAccepted, status, "%s", data)
 	fault(token, "2.1", http.MethodGet, "/os-floating-ips/"+floating.ID, "",

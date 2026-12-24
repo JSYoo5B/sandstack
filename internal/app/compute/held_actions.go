@@ -30,6 +30,7 @@ const (
 	taskRescuing        = "rescuing"
 	taskUnrescuing      = "unrescuing"
 	taskShelving        = "shelving"
+	taskOffloading      = "shelving_offloading"
 	taskUnshelving      = "unshelving"
 )
 

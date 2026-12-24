@@ -91,7 +91,7 @@ func (h handler) shelveServer(
 	case "shelve":
 		err = h.servers.Shelve(scope.actionRequest(), serverID)
 	case "shelveOffload":
-		err = h.service.ShelveOffload(scope.actionRequest(), serverID)
+		err = h.servers.ShelveOffload(scope.actionRequest(), serverID)
 	case "unshelve":
 		owner, _ := h.service.Owner(serverID)
 		target := policy.Target{"project_id": owner.ProjectID, "user_id": owner.UserID}

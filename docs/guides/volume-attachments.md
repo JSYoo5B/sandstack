@@ -93,7 +93,7 @@ Send `volume_uuid` and optionally `instance_uuid` and `connector`:
 The volume must be `available` or `downloading`, or `in-use` and
 [multiattach](#multiattach-volumes). An `instance_uuid` that already holds
 an attachment can reserve another while the volume is `in-use` or
-`reserved`, as a migration does. Cinder accepts any UUID-like
+`reserved`, as a migration does, and the volume keeps that status. Cinder accepts any UUID-like
 `instance_uuid` without checking Nova. Gophercloud's `CreateOpts`
 always sends `instance_uuid`, so leaving `InstanceUUID` empty sends `""`
 and returns `400`. Without a connector, or with `null` or `{}`, the

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
@@ -190,6 +191,14 @@ func (s *Servers) AddFloatingIP(
 		return floatingIPError(ErrFloatingIPRequest,
 			"Unable to associate floating IP %s to fixed IP %s for instance %s. Error: %s",
 			address, fixed[index], serverID, cause)
+	}
+	// Nova looks the port up by the server's availability zone, which an
+	// offloaded server has lost.
+	//
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L2725-L2741
+	if detail, err := s.compute.Get(projectID, serverID); err == nil &&
+		detail.Server.Status() == domain.StatusShelvedOffloaded {
+		return unable("Fixed IP not found for address " + fixed[index].String() + ".")
 	}
 
 	matches := s.floatingIPsByAddress(caller, address)

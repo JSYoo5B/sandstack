@@ -118,10 +118,8 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 			return domain.Attachment{}, err
 		}
 	}
-	if !reservable(volume, request.InstanceUUID) {
-		return domain.Attachment{}, AttachmentReserveError{
-			VolumeID: volume.ID, State: volume.State, Multiattach: volume.Multiattach,
-		}
+	if err := reservationRefusal(volume, request.InstanceUUID); err != nil {
+		return domain.Attachment{}, err
 	}
 	id, err := s.allocateID()
 	if err != nil {
@@ -140,7 +138,7 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 		UpdatedAt:      now,
 	}
 	response := attachment
-	volume.State = domain.StateReserved
+	volume.State = reservedState(volume)
 	if request.Connector != nil {
 		connected, err := s.connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
 		if err != nil {
@@ -338,6 +336,27 @@ func (s *Service) attachmentVolume(projectID, attachmentID string) (domain.Volum
 	volume, ok := s.volumes[s.attachmentVolumes[attachmentID]]
 	_, attached := volume.FindAttachment(attachmentID)
 	return volume, ok && volume.ProjectID == projectID && attached
+}
+
+func reservationRefusal(volume domain.Volume, serverID string) error {
+	if strings.Contains(string(volume.State), "error") {
+		return AttachmentErrorStateError{Operation: "created", VolumeID: volume.ID, State: volume.State}
+	}
+	if !reservable(volume, serverID) {
+		return AttachmentReserveError{VolumeID: volume.ID, State: volume.State, Multiattach: volume.Multiattach}
+	}
+	return nil
+}
+
+// reservedState is the volume status after a reservation. A volume that is
+// reserved again for the same server keeps its status.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2446-L2470
+func reservedState(volume domain.Volume) domain.State {
+	if volume.State == domain.StateInUse && !volume.Multiattach {
+		return domain.StateInUse
+	}
+	return domain.StateReserved
 }
 
 func reservable(volume domain.Volume, serverID string) bool {

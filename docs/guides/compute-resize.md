@@ -123,12 +123,19 @@ the same host, so `attachment_id` changes while `bdm_uuid`, the device, and the
 
 Cinder reserves a volume again only while it is `in-use` or `reserved`. With a
 volume in another status, such as `extending` or `backing-up`, the accepted
-resize or revert leaves the server in `ERROR` with fault code `400`, the
-migration in `error`, and the attachments as they were. See the [Cinder
-reservation].
+resize or revert leaves the server in `ERROR` with fault code `400` and the
+migration in `error`. Nova takes the volumes in the order they were mapped to
+the server: the refused volume and those after it keep their attachments, and
+those before it are left `reserved` with new ones. After a state reset, a
+resize that succeeds connects them all again. See the [Cinder reservation].
+
+A volume whose attachment an administrator [reset
+away](volume-attach-actions.md) is reserved and connected again too, because
+Nova ignores the attachment it cannot delete. If that volume was deleted, the
+fault code is `404`.
 
 [Cinder reservation]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2446-L2470
-[Nova volume reconnection]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6461-L6480
+[Nova volume reconnection]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6461-L6487
 
 ## Wait for the resize
 

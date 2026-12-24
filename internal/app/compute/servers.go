@@ -111,7 +111,7 @@ type serverVolumes interface {
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string, admin bool) error
-	OffloadAttachments(serverID string) error
+	ReplaceAttachments(serverID string, reserved bool) error
 	NameDevices(serverID string) error
 	Detach(serverID, volumeID string) error
 	ReleaseAttachment(serverID, volumeID string) error

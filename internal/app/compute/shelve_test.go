@@ -133,8 +133,8 @@ func (s *ServersSuite) TestShelveActionsRejectRequestsBeforeChangingState() {
 	lockedErr := s.servers.Shelve(s.request("req-locked"), lockedID)
 	pendingErr := s.servers.Shelve(s.request("req-pending"), pendingID)
 	unshelveActiveErr := s.servers.Unshelve(s.request("req-unshelve"), activeID)
-	offloadErr := s.compute.ShelveOffload(s.request("req-offload"), activeID)
-	offloadMissingErr := s.compute.ShelveOffload(s.request("req-offload-missing"), "missing")
+	offloadErr := s.servers.ShelveOffload(s.request("req-offload"), activeID)
+	offloadMissingErr := s.servers.ShelveOffload(s.request("req-offload-missing"), "missing")
 
 	s.ErrorIs(missingErr, app.ErrServerNotFound)
 	s.ErrorIs(otherErr, app.ErrServerNotFound)
