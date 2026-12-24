@@ -13,6 +13,10 @@ var (
 	ErrServiceUnavailable = errors.New("Service is unavailable at this time.")
 	ErrComputeServiceBusy = errors.New("Compute service of " + ComputeHost + " is still in use.")
 	ErrNoValidHost        = errors.New("No valid host was found. ")
+
+	// ErrMigrateVolumeNotInUse refuses a live migration of a server with a
+	// volume that Cinder no longer reports in use.
+	ErrMigrateVolumeNotInUse = errors.New("an attached volume is not in use")
 )
 
 // UnknownComputeHostError names a destination that has no compute service.
@@ -106,6 +110,9 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 	}
 	if spec.Host != "" && spec.Host != ComputeHost {
 		return nil, &UnknownComputeHostError{Host: spec.Host}
+	}
+	if s.volumeNotInUse(request.Admin, request.ProjectID, server) != "" {
+		return nil, ErrMigrateVolumeNotInUse
 	}
 	migration := domain.Migration{
 		UUID: s.newID(), Type: domain.MigrationTypeLive, SourceCompute: ComputeHost,

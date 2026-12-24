@@ -633,7 +633,8 @@ belongs to the project that creates the server, and `createImage` snapshots of
 a volume-backed server belong to the caller's project. Deleting the server as
 an administrator also deletes another project's volume marked
 `delete_on_termination`. A member sees such a volume among their server's
-attachments but cannot detach it: the request returns `404`. See [Cinder
+attachments but cannot detach it: the request returns `404` `Volume {volume_id}
+could not be found.`, attached or not. See [Cinder
 volume access] and [Cinder snapshot create].
 
 ### Attach a multiattach volume

@@ -46,6 +46,7 @@ Nova checks the request in this order:
 | Locked server | `409` `Instance {server_id} is locked` |
 | Server not `ACTIVE` or `SHUTOFF` | `409` `Cannot 'resize' instance {server_id} while it is in vm_state {state}` |
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
+| No compute host, such as a shelved server whose state was reset to `active` | `409` `Instance {server_id} is not ready`. See the [Nova host check]. |
 | `AUTO` disk config on an image with `auto_disk_config` `disabled` | `400` `Requested image {image_id} has automatic disk resize disabled.` |
 | Unknown flavor | `400` `Flavor {flavor_ref} could not be found.` |
 | Zero-disk flavor for a server with a local root disk | `400` `Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.`, for administrators too. See the [Nova zero disk resize check]. |
@@ -157,6 +158,7 @@ verified as the latest upstream commit when added. They run against
 SandStack without a reference OpenStack deployment.
 
 [Nova zero disk resize check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4492-L4501
+[Nova host check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L215-L236
 [Nova resize schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L467-L482
 [Nova resize handler]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/servers.py#L1149-L1216
 [Gophercloud resize]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L819-L882

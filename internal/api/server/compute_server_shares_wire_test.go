@@ -292,7 +292,7 @@ func (s *serverSharesSuite) TestActionsRefusedWhileSharesAreAttached() {
 	s.attach(id, nfsShareID)
 
 	for _, action := range []string{
-		`{"suspend":null}`, `{"shelve":null}`, `{"rebuild":{"imageRef":"` + fixtureImageID + `"}}`,
+		`{"suspend":null}`, `{"shelve":null}`,
 		`{"os-migrateLive":{"host":null,"block_migration":"auto"}}`, `{"evacuate":{}}`,
 	} {
 		status, headers, response := s.call(s.admin, http.MethodPost, "/servers/"+id+"/action", action)

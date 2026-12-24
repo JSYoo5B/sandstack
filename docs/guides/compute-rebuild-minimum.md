@@ -19,6 +19,10 @@ The rejected request leaves the server's fields, timestamps, and instance
 action list unchanged. A minimal rebuild body is enough to observe the check;
 changing name, metadata, or credentials is not required.
 
+The check uses the flavor the server was built or resized with. Deleting that
+flavor, or creating another one under its ID, does not change the result. See
+the [Nova rebuild flavor](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3876).
+
 Lower `min_ram` to zero or to the flavor's RAM and retry. Equality satisfies
 the RAM requirement. Subject to the other existing rebuild checks, the
 request returns `202` with a server response and `Location` header. SandStack

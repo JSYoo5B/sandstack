@@ -27,6 +27,10 @@ func (h handler) resizeServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(pathParam(r, "serverID"), "resize"))
 		return
 	}
+	if errors.As(err, new(*appcompute.NotReadyError)) {
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+		return
+	}
 	writeResizeResult(w, r, err, http.StatusAccepted)
 }
 

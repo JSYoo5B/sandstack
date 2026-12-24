@@ -66,7 +66,7 @@ func TestPauseAndUnpauseAcceptOnlySupportedStates(t *testing.T) {
 
 func TestPausedServerAllowsMetadataWritesAndRejectsStop(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
-	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start, LaunchedAt: start}
+	seed := domain.Server{ID: "server", ProjectID: "project", UpdatedAt: start, LaunchedAt: start, Placed: true}
 	service := app.New(seed, func() time.Time { return start.Add(time.Minute) }, nil)
 	require.NoError(t, service.Pause(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID))
 

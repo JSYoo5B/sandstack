@@ -81,7 +81,7 @@ func (s *Service) transition(
 		return err
 	}
 	needsHost := action == domain.ActionStart || action == domain.ActionStop
-	if needsHost && lacksHost(*server) {
+	if needsHost && !server.Placed {
 		return &NotReadyError{ServerID: serverID}
 	}
 	checked := *server
@@ -106,9 +106,4 @@ func (s *Service) transition(
 		}
 		return nil
 	}, nil)
-}
-
-func lacksHost(server domain.Server) bool {
-	hostless := server.LaunchedAt.IsZero() || server.Status() == domain.StatusShelvedOffloaded
-	return hostless && !server.Placed
 }

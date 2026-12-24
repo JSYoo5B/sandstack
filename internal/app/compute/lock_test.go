@@ -124,7 +124,7 @@ func TestLockedServerRejectsGuardedChanges(t *testing.T) {
 func TestAdminActsOnLockedServer(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
 	seed := domain.Server{
-		ID: "server", ProjectID: "project", Name: "fixture", UpdatedAt: start, LaunchedAt: start,
+		ID: "server", ProjectID: "project", Name: "fixture", UpdatedAt: start, LaunchedAt: start, Placed: true,
 		Metadata: map[string]string{"item": "value"},
 	}
 	volumes := &recordedAttachments{seededAttachments: seededAttachments{{VolumeID: "volume"}}}

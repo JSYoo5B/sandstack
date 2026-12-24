@@ -104,6 +104,11 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if !ok {
 		return ServerVolume{}, ErrServerNotFound
 	}
+	if !spec.ShelvedOffloaded {
+		if err := refuseShelvedOffloaded("attach_volume", record.server); err != nil {
+			return ServerVolume{}, err
+		}
+	}
 	if err := request.checkLock(record.server); err != nil {
 		return ServerVolume{}, err
 	}
@@ -237,15 +242,14 @@ func (a *Attachments) DetachVolume(
 		return ErrServerNotFound
 	}
 	server := record.server
-	owner := volumeAccess(a.volumes, request.Admin, projectID, volumeID)
-	if current, found := a.volumes.VolumeProject(volumeID); found && current != owner {
-		if _, err := a.volumes.GetAttachment(serverID, volumeID); err == nil {
-			return appvolume.ErrVolumeNotFound
+	if !shelvedOffloaded {
+		if err := refuseShelvedOffloaded("detach_volume", server); err != nil {
+			return err
 		}
 	}
-	if !shelvedOffloaded && server.Status() == computedomain.StatusShelvedOffloaded {
-		return &stateRefusal{sentinel: ErrServerAttachmentState, message: fmt.Sprintf(
-			"Cannot 'detach_volume' instance %s while it is in vm_state %s", server.ID, vmState(server.Status()))}
+	owner := volumeAccess(a.volumes, request.Admin, projectID, volumeID)
+	if current, found := a.volumes.VolumeProject(volumeID); found && current != owner {
+		return appvolume.ErrVolumeNotFound
 	}
 	if server.BootVolume != nil && server.BootVolume.VolumeID == volumeID {
 		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil {
@@ -292,6 +296,18 @@ func (a *Attachments) DetachVolume(
 		func(mapping computedomain.AttachedVolume) bool { return mapping.VolumeID == volumeID })
 	a.compute.recordAction(record, request, computedomain.ActionDetachVolume)
 	return nil
+}
+
+// refuseShelvedOffloaded is the refusal of old microversions, which comes
+// before the lock and the volume lookup.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/volume_attachments.py#L79-L89
+func refuseShelvedOffloaded(method string, server computedomain.Server) error {
+	if server.Status() != computedomain.StatusShelvedOffloaded {
+		return nil
+	}
+	return &stateRefusal{sentinel: ErrServerAttachmentState, message: fmt.Sprintf(
+		"Cannot '%s' instance %s while it is in vm_state %s", method, server.ID, vmState(server.Status()))}
 }
 
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L799-L816

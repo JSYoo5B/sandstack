@@ -129,10 +129,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if message != "" {
 		return ServerDetail{}, rebuildError(ErrPersonalityQuota, "%s", message)
 	}
-	flavor, err := s.compute.GetFlavor(server.FlavorID)
-	if err != nil {
-		return ServerDetail{}, err
-	}
+	flavor := server.Flavor.Flavor
 	if err := checkRebuildImage(request, image, flavor, server.BootVolume); err != nil {
 		return ServerDetail{}, err
 	}

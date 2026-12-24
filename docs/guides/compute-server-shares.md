@@ -64,7 +64,8 @@ be detached.
 | Rescue | `inactive`, and stays so after unrescue |
 | Pause, unpause, confirm or revert a resize | None |
 | Delete | Access is removed, with a `compute_deny_share` event per share |
-| Suspend, shelve, rebuild, evacuate, live migrate | `409` `Feature not supported with instances that have shares.` |
+| Suspend, shelve, evacuate, live migrate | `409` `Feature not supported with instances that have shares.` |
+| Rebuild | `400` with the same message, because the [Nova rebuild handler] leaves the refusal to the [Nova unsupported feature handler] |
 
 A CephFS share removed from the fixtures cannot be mounted. Starting,
 rescuing, or hard rebooting its server then puts the server in `ERROR` with a
@@ -76,4 +77,6 @@ so Nova's refusals for them do not occur. See the [Nova share manager].
 
 [Nova share controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_shares.py
 [Nova share manager]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/share_management.py
+[Nova rebuild handler]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L1338-L1370
+[Nova unsupported feature handler]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L788-L796
 [Nova share policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/server_shares.py

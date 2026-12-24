@@ -261,7 +261,8 @@ The server has no host to name the device, so the requested `device` is
 ignored and reads report `null` until unshelve assigns the next free name.
 Below 2.20 both attachment and detachment of a `SHELVED_OFFLOADED` server
 return `409` `Cannot '{action}' instance {server_id} while it is in vm_state
-shelved_offloaded`. See the [Nova attachment version check], [Nova attachment
+shelved_offloaded`, even when the server is locked or the volume does not
+exist. See the [Nova attachment version check], [Nova attachment
 create], and [Nova attach on a shelved server].
 
 ## Actions of deleted servers

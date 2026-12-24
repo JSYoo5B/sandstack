@@ -59,6 +59,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if err := checkLaunchedState("resize", *server, domain.StatusActive, domain.StatusShutoff); err != nil {
 		return err
 	}
+	if !server.Placed {
+		return &NotReadyError{ServerID: serverID}
+	}
 	if s.compute.computeHost.down() {
 		return ErrServiceUnavailable
 	}

@@ -51,6 +51,10 @@ the request forces `sandstack` (any host below 2.30, or `force`), and
 is forced down. Below 2.34 the request returns that text with `400`. See the
 [Nova live migration task].
 
+When Cinder does not report an attached volume `in-use`, `os-migrateLive`
+returns `500` naming `nova.exception.InvalidVolume` and records nothing. Nova's
+handler does not expect that refusal. See the [Nova live migration checks].
+
 `evacuate` is admin only and needs a forced-down compute service; otherwise it
 returns `400` `Compute service of sandstack is still in use.`. Naming
 `sandstack` returns `400` and another host `404`. Its migration has no
@@ -73,6 +77,7 @@ No live migration is ever in progress, so `force_complete` (from 2.22) and
 [Nova server destroy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1345-L1365
 [Nova migrate actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/migrate_server.py
 [Nova cold migration failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L408-L431
+[Nova live migration checks]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5732-L5748
 [Nova live migration task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/live_migrate.py#L81-L115
 [Nova evacuate action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/evacuate.py
 [Nova evacuation API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5935-L5966
