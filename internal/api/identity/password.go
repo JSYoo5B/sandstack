@@ -1,7 +1,7 @@
 package identity
 
 import (
-	"encoding/json"
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -11,45 +11,32 @@ import (
 
 const maxPasswordChangeBytes = 64 * 1024
 
-var errInvalidPasswordChange = errors.New("expected a user object with original_password and password strings")
-
-func readPasswordChange(w http.ResponseWriter, r *http.Request) (string, string, error) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPasswordChangeBytes))
-	var body map[string]json.RawMessage
-	if err := decoder.Decode(&body); err != nil {
-		return "", "", err
-	}
-	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
-		if err == nil {
-			err = errInvalidPasswordChange
-		}
-		return "", "", err
-	}
-	var user map[string]json.RawMessage
-	if err := json.Unmarshal(body["user"], &user); err != nil || len(user) != 2 {
-		return "", "", errInvalidPasswordChange
-	}
-	var originalPassword, newPassword *string
-	if err := json.Unmarshal(user["original_password"], &originalPassword); err != nil || originalPassword == nil {
-		return "", "", errInvalidPasswordChange
-	}
-	if err := json.Unmarshal(user["password"], &newPassword); err != nil || newPassword == nil {
-		return "", "", errInvalidPasswordChange
-	}
-	return *originalPassword, *newPassword, nil
+var passwordChangeSchema = pyDict{
+	{key: "type", value: "object"},
+	{key: "properties", value: pyDict{
+		{key: "original_password", value: stringSchema},
+		{key: "password", value: stringSchema},
+	}},
+	{key: "required", value: []any{"original_password", "password"}},
+	{key: "additionalProperties", value: false},
 }
 
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L367-L376
 func (h handler) changePassword(w http.ResponseWriter, r *http.Request) {
-	originalPassword, newPassword, err := readPasswordChange(w, r)
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPasswordChangeBytes))
 	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			h.writeError(w, r, http.StatusRequestEntityTooLarge, "The password change request is too large.")
-			return
-		}
-		h.writeError(w, r, http.StatusBadRequest, "Expected a user object with original_password and password strings.")
+		h.writeError(w, r, http.StatusRequestEntityTooLarge, "The password change request is too large.")
 		return
 	}
+	r.Body = io.NopCloser(bytes.NewReader(data))
+	member, _ := readLegacyMember(w, r, "user")
+	if err := legacyValidateObject(passwordChangeSchema, member); err != nil {
+		h.writeError(w, r, http.StatusBadRequest, err.Error())
+		return
+	}
+	user := member.(*object)
+	originalPassword, _ := user.values["original_password"].(string)
+	newPassword, _ := user.values["password"].(string)
 	err = h.service.ChangePassword(pathParam(r, "userID"), originalPassword, newPassword)
 	var disabled appidentity.UserDisabledError
 	var invalid appidentity.ValidationError

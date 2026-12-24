@@ -139,31 +139,46 @@ func TestKeystonePasswordChangeWireValidationAndProof(t *testing.T) {
 	userID := tokenUserID(t, provider)
 	path := identityPath + "/users/" + userID + "/password"
 	const candidate = "sensitive-new-value"
-	for _, tc := range []struct{ name, body string }{
-		{"missing body", ""},
-		{"malformed JSON", `{"user":`},
-		{"missing user", `{}`},
-		{"null user", `{"user":null}`},
-		{"missing original", `{"user":{"password":"` + candidate + `"}}`},
-		{"missing new", fmt.Sprintf(`{"user":{"original_password":%q}}`, password)},
-		{"null original", `{"user":{"original_password":null,"password":"` + candidate + `"}}`},
-		{"number new", fmt.Sprintf(`{"user":{"original_password":%q,"password":42}}`, password)},
-		{"extra inner field", fmt.Sprintf(`{"user":{"original_password":%q,"password":%q,"extra":true}}`, password, candidate)},
+	const schemaText = "{'type': 'object',\n" +
+		"     'properties': {'original_password': {'type': 'string'},\n" +
+		"                    'password': {'type': 'string'}},\n" +
+		"     'required': ['original_password', 'password'],\n" +
+		"     'additionalProperties': False}"
+	failure := func(message, keyword, instance string) string {
+		return message + "\n\nFailed validating '" + keyword + "' in schema:\n    " + schemaText +
+			"\n\nOn instance:\n    " + instance
+	}
+	wrongType := func(field, value string) string {
+		return "Invalid input for field '" + field + "': " + value + " is not of type 'string'\n\n" +
+			"Failed validating 'type' in schema['properties']['" + field + "']:\n    {'type': 'string'}\n\n" +
+			"On instance['" + field + "']:\n    " + value
+	}
+	missingOriginal := failure("'original_password' is a required property", "required", "{}")
+	for _, tc := range []struct{ name, body, message string }{
+		{"missing body", "", missingOriginal},
+		{"missing user", `{}`, missingOriginal},
+		{"empty user", `{"user":{}}`, missingOriginal},
+		{"null user", `{"user":null}`, failure("None is not of type 'object'", "type", "None")},
+		{"string user", `{"user":"x"}`, failure("'x' is not of type 'object'", "type", "'x'")},
+		{"missing original", `{"user":{"password":"x"}}`,
+			failure("'original_password' is a required property", "required", "{'password': 'x'}")},
+		{"missing new", `{"user":{"original_password":"x"}}`,
+			failure("'password' is a required property", "required", "{'original_password': 'x'}")},
+		{"null original", `{"user":{"original_password":null,"password":"x"}}`, wrongType("original_password", "None")},
+		{"number new", `{"user":{"password":42}}`, wrongType("password", "42")},
+		{"extra inner field", `{"user":{"original_password":"x","password":"y","extra":true}}`, failure(
+			"Additional properties are not allowed ('extra' was unexpected)", "additionalProperties",
+			"{'original_password': 'x', 'password': 'y', 'extra': True}")},
+		{"malformed JSON", `{"user":`, identityInvalidJSONMessage},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, http.MethodPost, path, tc.body, nil)
 
 			requireJSON(t, headers)
 			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-			message := "Expected a user object with original_password and password strings."
-			if tc.name == "malformed JSON" {
-				message = identityInvalidJSONMessage
-			}
 			assert.JSONEq(t, federationWireJSON(t, "error", map[string]any{
-				"code": 400, "title": "Bad Request", "message": message,
+				"code": 400, "title": "Bad Request", "message": tc.message,
 			}), string(body))
-			assert.NotContains(t, string(body), candidate)
-			assert.NotContains(t, string(body), password)
 		})
 	}
 	for _, tc := range []struct {

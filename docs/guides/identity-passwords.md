@@ -73,13 +73,14 @@ lost on reset or process restart.
 | Condition | Response |
 | --- | --- |
 | Wrong original password or unknown user ID | `401` with `The request you have made requires authentication.`, as Keystone renders its security errors without detail. |
-| Missing, null, or non-string password fields, or extra fields inside `user` | `400` with `Expected a user object with original_password and password strings.` |
+| `user` not an object, or missing, null, non-string or extra fields inside it | `400` with the first `jsonschema` error of Keystone's password change schema. A missing `user` is read as `{}`. |
 | Request body larger than 64 KiB | `413` with `The password change request is too large.` |
 | Disabled user or `lock_password` option | See [Users](identity-users.md#change-a-password). |
 
-Failures preserve the password and existing tokens. Field validation errors
-use SandStack's summary diagnostic in the standard Identity error wrapper. The
-upstream schema is pinned below. Unsupported methods return `405` on this path.
+Failures preserve the password and existing tokens. Validation errors quote the
+schema and the rejected value, which can include a submitted password, as
+[Keystone's validator](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/validation/validators.py#L103-L123)
+does. Unsupported methods return `405` on this path.
 `GET` and `HEAD` answer [as Keystone does](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L360-L364)
 with `Allow: POST`, as they do on the request-token, access-token and SAML
 assertion URLs.

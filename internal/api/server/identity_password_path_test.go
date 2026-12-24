@@ -72,7 +72,7 @@ func TestKeystonePasswordRouteDecodesUserIDOnce(t *testing.T) {
 		fmt.Sprintf(`{"user":{"original_password":%q,"password":42}}`, password), nil)
 	require.Equal(t, http.StatusBadRequest, status, "%s", body)
 	requireJSON(t, headers)
-	assert.JSONEq(t, `{"error":{"code":400,"title":"Bad Request","message":"Expected a user object with original_password and password strings."}}`, string(body))
+	assert.Contains(t, string(body), "Invalid input for field 'password': 42 is not of type 'string'")
 	for _, rejected := range []struct{ path, original string }{
 		{path, "incorrect original"},
 		{identityPath + "/users/unknown%2Duser/password", password},
