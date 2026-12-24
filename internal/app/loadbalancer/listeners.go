@@ -14,8 +14,8 @@ type ListenerCreate struct {
 	DefaultPoolID  string
 	// DefaultPool names or defines a pool of a fully populated create.
 	DefaultPool *PoolCreate
-	// L7Policies counts what the emulator does not serve yet.
-	L7Policies           []struct{}
+	// L7Policies are accepted in a fully populated create only.
+	L7Policies           []L7PolicyCreate
 	Protocol             string
 	ProtocolPort         int
 	ConnectionLimit      int
@@ -90,7 +90,7 @@ func (u TLSUpdate) check() error {
 	return nil
 }
 
-func (s *Service) ListListeners(caller Credentials, projectID string) ([]domain.Listener, error) {
+func (s *Service) ListListeners(caller Credentials, projectID string) ([]ListenerView, error) {
 	scope, err := s.policy.listScope(caller, listenerPolicy, projectID)
 	if err != nil {
 		return nil, err
@@ -98,16 +98,16 @@ func (s *Service) ListListeners(caller Credentials, projectID string) ([]domain.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	views := []domain.Listener{}
+	views := []ListenerView{}
 	for _, listener := range inOrder(s, s.listeners, func(l *domain.Listener) bool {
 		return scope == "" || l.ProjectID == scope
 	}) {
-		views = append(views, copyListener(listener))
+		views = append(views, s.viewListener(listener))
 	}
 	return views, nil
 }
 
-func (s *Service) GetListener(caller Credentials, id string) (domain.Listener, error) {
+func (s *Service) GetListener(caller Credentials, id string) (ListenerView, error) {
 	return s.readListener(caller, id, actionGetOne)
 }
 
@@ -116,15 +116,15 @@ func (s *Service) CheckListenerStats(caller Credentials, id string) error {
 	return err
 }
 
-func (s *Service) readListener(caller Credentials, id, action string) (domain.Listener, error) {
+func (s *Service) readListener(caller Credentials, id, action string) (ListenerView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	listener, err := s.listenerFor(caller, id, action)
 	if err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
-	return copyListener(listener), nil
+	return s.viewListener(listener), nil
 }
 
 func (s *Service) listenerFor(caller Credentials, id, action string) (*domain.Listener, error) {
@@ -135,32 +135,35 @@ func (s *Service) listenerFor(caller Credentials, id, action string) (*domain.Li
 	return listener, s.policy.authorize(caller, listenerPolicy+action, listener.ProjectID)
 }
 
-func (s *Service) CreateListener(caller Credentials, request ListenerCreate) (domain.Listener, error) {
+func (s *Service) CreateListener(caller Credentials, request ListenerCreate) (ListenerView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	balancer, found := s.balancers[request.LoadBalancerID]
 	if !found {
-		return domain.Listener{}, notFound(balancerResource, request.LoadBalancerID)
+		return ListenerView{}, notFound(balancerResource, request.LoadBalancerID)
 	}
 	if err := s.policy.authorize(caller, listenerPolicy+actionPost, balancer.ProjectID); err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	if err := s.checkQuota(balancer.ProjectID, listenerResource, 1); err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	if err := s.checkDefaultPool(balancer.ID, request.DefaultPoolID, request.Protocol); err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	if err := s.mutableBalancer(balancer.ID); err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
+	}
+	if len(request.L7Policies) > 0 {
+		return ListenerView{}, inlineChildren()
 	}
 	listener, err := s.addListener(balancer, request)
 	if err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	if err := s.lockBalancer(balancer.ID); err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	// Octavia rewrites every listener for a new one, so a failure breaks them all.
 	// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/listener_flows.py#L33-L35
@@ -169,7 +172,7 @@ func (s *Service) CreateListener(caller Credentials, request ListenerCreate) (do
 		targets = append(targets, &each.Resource)
 	}
 	s.start(balancer.ID, targets...)
-	view := copyListener(listener)
+	view := s.viewListener(listener)
 	s.settle(balancer.ID)
 	return view, nil
 }
@@ -367,24 +370,24 @@ func checkAllowedCIDRs(balancer *domain.LoadBalancer, cidrs []string) error {
 	return nil
 }
 
-func (s *Service) UpdateListener(caller Credentials, id string, update ListenerUpdate) (domain.Listener, error) {
+func (s *Service) UpdateListener(caller Credentials, id string, update ListenerUpdate) (ListenerView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	listener, err := s.listenerFor(caller, id, actionPut)
 	if err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	if update.DefaultPoolID != nil {
 		if err := s.checkDefaultPool(listener.LoadBalancerID, *update.DefaultPoolID, listener.Protocol); err != nil {
-			return domain.Listener{}, err
+			return ListenerView{}, err
 		}
 	}
 	if err := s.checkListenerUpdate(listener, update); err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	if err := s.lockBalancer(listener.LoadBalancerID, listener); err != nil {
-		return domain.Listener{}, err
+		return ListenerView{}, err
 	}
 	update.SettingsUpdate.apply(&listener.Resource)
 	set(&listener.DefaultPoolID, update.DefaultPoolID)
@@ -406,7 +409,7 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 	set(&listener.HSTSPreload, update.HSTSPreload)
 	listener.UpdatedAt = s.now().UTC()
 	s.start(listener.LoadBalancerID, &listener.Resource)
-	view := copyListener(listener)
+	view := s.viewListener(listener)
 	s.settle(listener.LoadBalancerID)
 	return view, nil
 }

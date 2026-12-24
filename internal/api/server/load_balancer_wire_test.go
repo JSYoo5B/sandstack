@@ -322,7 +322,7 @@ func TestLoadBalancerResetAndUnservedPaths(t *testing.T) {
 	instance := startLoadBalancerServer(t)
 	caller := newLoadBalancerCaller(t, instance)
 	caller.balancer(t, caller.subnet(t), "web")
-	unserved, _ := caller.send(t, http.MethodGet, loadBalancerPath+"/l7policies", "")
+	unserved, _ := caller.send(t, http.MethodGet, loadBalancerPath+"/flavors", "")
 	missingPool, _ := caller.send(t, http.MethodGet, loadBalancerPath+"/pools/none/members", "")
 
 	reset, _, _ := request(t, instance, http.MethodPost, "/_sandstack/reset", "", adminHeaders)

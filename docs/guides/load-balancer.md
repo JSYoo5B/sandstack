@@ -25,6 +25,8 @@ and both roots without `lbaas` reach the same resources.
 | `GET`, `POST /pools/{id}/members` and `GET`, `PUT`, `DELETE /pools/{id}/members/{id}` | Manages members. |
 | `PUT /pools/{id}/members` | Replaces the members and returns `202`. `additive_only=true` keeps those not listed. |
 | `GET`, `POST /healthmonitors` and `GET`, `PUT`, `DELETE /healthmonitors/{id}` | Manages health monitors. |
+| `GET`, `POST /l7policies` and `GET`, `PUT`, `DELETE /l7policies/{id}` | Manages the L7 policies of listeners. |
+| `GET`, `POST /l7policies/{id}/rules` and `GET`, `PUT`, `DELETE /l7policies/{id}/rules/{id}` | Manages the rules of a policy, at most 50. |
 | `GET /quotas` and `GET`, `PUT`, `DELETE /quotas/{project_id}` | Manages quotas. `/quotas/{project_id}/default` shows the defaults. |
 | `GET /providers` | Lists `amphora` and its alias `octavia`. |
 
@@ -33,14 +35,34 @@ and both roots without `lbaas` reach the same resources.
 A create names a `vip_port_id`, `vip_subnet_id`, or `vip_network_id`. Unless the
 request gives a port, SandStack creates one named `octavia-lb-<id>` with device
 owner `Octavia` and device ID `lb-<id>`. Deleting the load balancer deletes that
-port and keeps a port that the client supplied. `vip_sg_ids` replaces the
+port and keeps a port that the client supplied. When Networking refuses to
+delete the port, for example because a trunk uses it, the load balancer stays in
+`ERROR` without its children and can be deleted again. `vip_sg_ids` replaces the
 security groups of either port. An address in use returns `409`.
 
 ## Create a whole tree
 
 `POST /loadbalancers` accepts `listeners` and `pools`, with members and a health
-monitor inside a pool. A listener's `default_pool` is either a full definition
-or the name of a pool in the same request. A refused request creates nothing.
+monitor inside a pool and L7 policies with their rules inside a listener. A
+listener's `default_pool` and a policy's `redirect_pool` are either a full
+definition or the name of a pool in the same request. A refused request creates
+nothing.
+
+## L7 policies
+
+A policy belongs to an `HTTP` or `TERMINATED_HTTPS` listener. `position` counts
+from 1. A new policy goes to the given position, or to the end without one, and
+the other policies move so that no gap remains.
+
+`action` is `REJECT`, `REDIRECT_TO_POOL`, `REDIRECT_TO_URL`, or
+`REDIRECT_PREFIX`. Setting `redirect_pool_id`, `redirect_url`, or
+`redirect_prefix` selects the matching action and clears the other targets.
+Redirects to a URL answer with `redirect_http_code`, which is `302` unless the
+request sets it.
+
+A listener uses the pool of a policy when the policy is enabled and has at least
+one rule. The pool then appears in the listener's part of the status tree. A pool
+that a policy names cannot be deleted and returns `409`.
 
 ## Provisioning states
 
@@ -61,18 +83,19 @@ Hold operations to observe the pending states. The controls take
 
 The last two return `404` for an unknown load balancer and `409` for one without
 a pending operation. A failed operation on the load balancer itself leaves it in
-`ERROR`. A failed operation on a listener, pool, member, or health monitor
-leaves only that resource in `ERROR`, except that a failed listener creation
-leaves every listener of the load balancer in `ERROR`. A finished failover
-returns all children to `ACTIVE`. [Reset](reset.md) removes everything and stops
-holding.
+`ERROR`. A failed operation on a listener, pool, member, health monitor, L7
+policy, or L7 rule leaves only that resource in `ERROR`, except that a failed
+listener creation leaves every listener of the load balancer in `ERROR`. A
+finished failover returns all children to `ACTIVE`. [Reset](reset.md) removes
+everything and stops holding.
 
 ## Operating statuses
 
 The statuses are those of a deployment in which everything answers. An enabled
 load balancer or listener is `ONLINE`. A pool is `ONLINE` when an online
-listener uses it. A member is `NO_MONITOR` without a health monitor and `ONLINE`
-with one. Disabled resources are `OFFLINE`.
+listener uses it. An enabled L7 policy or rule is `ONLINE`. A member is
+`NO_MONITOR` without a health monitor and `ONLINE` with one. Disabled resources
+are `OFFLINE`.
 
 ## Lists
 
@@ -96,6 +119,11 @@ an administrator sets them, and a create over a limit returns `403`.
 - `port_id` in `additional_vips` is ignored in requests.
 - A body without its resource wrapper, such as `{}`, returns `400`. Octavia
   fails with `500` after it has looked up the resource.
+- L7 policies and rules created inside a whole tree use up quota for later
+  creates. Octavia does not count them.
+- Broken regular expressions in L7 rules are refused with Go's explanation of
+  the error. Python constructs that Go lacks, such as lookarounds, are accepted
+  without a check.
 - XML bodies return `415`. Octavia reads them.
 - A path below a resource that is not listed above, such as
   `/loadbalancers/{id}/other`, returns `404`. Octavia routes some of these to the
@@ -107,8 +135,8 @@ an administrator sets them, and a create over a limit returns `403`.
 
 ## Not supported
 
-- L7 policies and rules. A create that includes `l7policies` in a listener of a
-  new load balancer returns `501`.
+- `rules` in `POST /l7policies` and `l7policies` in `POST /listeners`. Both
+  return `500`, as Octavia only handles them inside a whole tree.
 - Flavors, flavor profiles, and availability zones. Naming one in a create
   returns `400`.
 - Amphora administration and provider capabilities.

@@ -55,8 +55,8 @@ func writeRoutingError(w http.ResponseWriter, status int, title string, descript
 	writeJSON(w, status, body{"code": status, "title": title, "description": description})
 }
 
-func writePoolNotFound(w http.ResponseWriter, id string) {
-	writeRoutingError(w, http.StatusNotFound, "Bad Request", "Pool "+id+" not found.")
+func writeParentNotFound(w http.ResponseWriter, resource, id string) {
+	writeRoutingError(w, http.StatusNotFound, "Bad Request", resource+" "+id+" not found.")
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

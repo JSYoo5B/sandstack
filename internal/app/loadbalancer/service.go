@@ -26,16 +26,18 @@ type Service struct {
 	now        func() time.Time
 	newID      func() string
 
-	balancers map[string]*domain.LoadBalancer
-	listeners map[string]*domain.Listener
-	pools     map[string]*domain.Pool
-	members   map[string]*domain.Member
-	monitors  map[string]*domain.HealthMonitor
-	order     map[string]uint64
-	sequence  uint64
-	quotas    map[string]domain.Quota
-	pending   map[string]operation
-	held      bool
+	balancers  map[string]*domain.LoadBalancer
+	listeners  map[string]*domain.Listener
+	l7Policies map[string]*domain.L7Policy
+	l7Rules    map[string]*domain.L7Rule
+	pools      map[string]*domain.Pool
+	members    map[string]*domain.Member
+	monitors   map[string]*domain.HealthMonitor
+	order      map[string]uint64
+	sequence   uint64
+	quotas     map[string]domain.Quota
+	pending    map[string]operation
+	held       bool
 }
 
 // operation is the work one load balancer waits for. Targets are the child
@@ -62,6 +64,8 @@ func (s *Service) Reset() {
 func (s *Service) clear() {
 	s.balancers = make(map[string]*domain.LoadBalancer)
 	s.listeners = make(map[string]*domain.Listener)
+	s.l7Policies = make(map[string]*domain.L7Policy)
+	s.l7Rules = make(map[string]*domain.L7Rule)
 	s.pools = make(map[string]*domain.Pool)
 	s.members = make(map[string]*domain.Member)
 	s.monitors = make(map[string]*domain.HealthMonitor)
@@ -116,7 +120,7 @@ func (s *Service) complete(balancerID string) {
 	delete(s.pending, balancerID)
 	balancer := s.balancers[balancerID]
 	if balancer.ProvisioningStatus == domain.ProvisioningDelete {
-		s.removeBalancer(balancer)
+		s.finishDeletion(balancer)
 		return
 	}
 	if work.failover {
@@ -147,14 +151,31 @@ func (s *Service) complete(balancerID string) {
 	}
 	for _, listener := range s.listenersOf(balancerID) {
 		if listener.ProvisioningStatus == domain.ProvisioningDelete {
-			s.forget(listener.ID)
-			delete(s.listeners, listener.ID)
+			s.removeListener(listener)
 			continue
 		}
+		s.completeL7Policies(listener.ID, now)
 		activate(&listener.Resource, now)
 	}
 	activate(&balancer.Resource, now)
 	s.refreshOperatingStatuses(balancer)
+}
+
+func (s *Service) completeL7Policies(listenerID string, now time.Time) {
+	for _, policy := range s.l7PoliciesOf(listenerID) {
+		if policy.ProvisioningStatus == domain.ProvisioningDelete {
+			s.removeL7Policy(policy)
+			continue
+		}
+		for _, rule := range s.l7RulesOf(policy.ID) {
+			if rule.ProvisioningStatus == domain.ProvisioningDelete {
+				s.removeL7Rule(rule)
+				continue
+			}
+			activate(&rule.Resource, now)
+		}
+		activate(&policy.Resource, now)
+	}
 }
 
 // rebuildChildren gives children in ERROR another chance to become ACTIVE.
@@ -163,6 +184,12 @@ func (s *Service) rebuildChildren(balancerID string) {
 	children := []*domain.Resource{}
 	for _, listener := range s.listenersOf(balancerID) {
 		children = append(children, &listener.Resource)
+		for _, policy := range s.l7PoliciesOf(listener.ID) {
+			children = append(children, &policy.Resource)
+			for _, rule := range s.l7RulesOf(policy.ID) {
+				children = append(children, &rule.Resource)
+			}
+		}
 	}
 	for _, pool := range s.poolsOf(balancerID) {
 		children = append(children, &pool.Resource)
@@ -196,6 +223,9 @@ func (s *Service) fail(balancerID string) {
 		target.ProvisioningStatus, target.UpdatedAt = domain.ProvisioningError, now
 	}
 	for _, listener := range s.listenersOf(balancerID) {
+		for _, policy := range s.l7PoliciesOf(listener.ID) {
+			activate(&policy.Resource, now)
+		}
 		activate(&listener.Resource, now)
 	}
 	for _, pool := range s.poolsOf(balancerID) {
@@ -229,7 +259,19 @@ func (s *Service) refreshOperatingStatuses(balancer *domain.LoadBalancer) {
 		up := balancer.Enabled && listener.Enabled
 		listener.OperatingStatus = online(up)
 		if up {
-			served[listener.DefaultPoolID] = true
+			for _, poolID := range s.poolsUsedBy(listener) {
+				served[poolID] = true
+			}
+		}
+		for _, policy := range s.l7PoliciesOf(listener.ID) {
+			for _, rule := range s.l7RulesOf(policy.ID) {
+				if rule.ProvisioningStatus == domain.ProvisioningActive {
+					rule.OperatingStatus = online(rule.Enabled)
+				}
+			}
+			if policy.ProvisioningStatus == domain.ProvisioningActive {
+				policy.OperatingStatus = online(policy.Enabled)
+			}
 		}
 	}
 	for _, pool := range s.poolsOf(balancer.ID) {
@@ -255,20 +297,51 @@ func (s *Service) refreshOperatingStatuses(balancer *domain.LoadBalancer) {
 	}
 }
 
-func (s *Service) removeBalancer(balancer *domain.LoadBalancer) {
-	for _, listener := range s.listenersOf(balancer.ID) {
-		s.forget(listener.ID)
-		delete(s.listeners, listener.ID)
-	}
-	for _, pool := range s.poolsOf(balancer.ID) {
-		s.removePool(pool.ID)
-	}
-	if balancer.VIP.OwnsPort {
-		// A port that a client already deleted needs no cleanup.
-		_ = s.networking.DeletePort(balancer.ProjectID, balancer.VIP.PortID)
+// finishDeletion removes a load balancer after its children and its VIP port.
+// When Networking keeps the port, the load balancer stays in ERROR and can be
+// deleted again. Its children are gone by then.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/load_balancer_flows.py#L335-L370
+func (s *Service) finishDeletion(balancer *domain.LoadBalancer) {
+	s.removeChildren(balancer.ID)
+	if err := s.deallocateVIP(balancer); err != nil {
+		balancer.ProvisioningStatus, balancer.UpdatedAt = domain.ProvisioningError, s.now().UTC()
+		return
 	}
 	s.forget(balancer.ID)
 	delete(s.balancers, balancer.ID)
+}
+
+func (s *Service) deallocateVIP(balancer *domain.LoadBalancer) error {
+	if !balancer.VIP.OwnsPort {
+		return nil
+	}
+	return s.networking.DeletePort(balancer.ProjectID, balancer.VIP.PortID)
+}
+
+// discard undoes a refused create. No client has seen the new VIP port, so
+// nothing can hold on to it.
+func (s *Service) discard(balancer *domain.LoadBalancer) {
+	s.removeChildren(balancer.ID)
+	_ = s.deallocateVIP(balancer)
+	s.forget(balancer.ID)
+	delete(s.balancers, balancer.ID)
+}
+
+func (s *Service) removeChildren(balancerID string) {
+	for _, listener := range s.listenersOf(balancerID) {
+		s.removeListener(listener)
+	}
+	for _, pool := range s.poolsOf(balancerID) {
+		s.removePool(pool.ID)
+	}
+}
+
+func (s *Service) removeListener(listener *domain.Listener) {
+	for _, policy := range s.l7PoliciesOf(listener.ID) {
+		s.removeL7Policy(policy)
+	}
+	s.forget(listener.ID)
+	delete(s.listeners, listener.ID)
 }
 
 func (s *Service) removePool(poolID string) {
@@ -365,8 +438,13 @@ func (s *Service) membersOf(poolID string) []*domain.Member {
 	return inOrder(s, s.members, func(m *domain.Member) bool { return m.PoolID == poolID })
 }
 
+// listenersUsing returns the listeners with the pool as their default, then
+// those that redirect requests to it.
 func (s *Service) listenersUsing(poolID string) []*domain.Listener {
-	return inOrder(s, s.listeners, func(l *domain.Listener) bool { return l.DefaultPoolID == poolID })
+	using := inOrder(s, s.listeners, func(l *domain.Listener) bool { return l.DefaultPoolID == poolID })
+	return append(using, inOrder(s, s.listeners, func(l *domain.Listener) bool {
+		return l.DefaultPoolID != poolID && slices.Contains(s.poolsUsedBy(l), poolID)
+	})...)
 }
 
 func (s *Service) monitorOf(poolID string) *domain.HealthMonitor {

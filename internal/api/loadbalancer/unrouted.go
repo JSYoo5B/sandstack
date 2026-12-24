@@ -10,7 +10,7 @@ import (
 
 // unserved are Octavia's resources that this version leaves out.
 var unserved = []string{
-	"l7policies", "flavors", "flavorprofiles", "availabilityzones", "availabilityzoneprofiles",
+	"flavors", "flavorprofiles", "availabilityzones", "availabilityzoneprofiles",
 	"amphorae", "octavia",
 }
 
@@ -22,16 +22,29 @@ type refusedCollection struct {
 	id       string
 	argument string
 	postType string
+	// child is set for collections that only exist below a parent.
+	child bool
+}
+
+// parents are the resources whose children have paths of their own.
+var parents = []struct {
+	collection, children, resource string
+	exists                         func(*app.Service, string) bool
+}{
+	{"pools", "members", "Pool", (*app.Service).HasPool},
+	{"l7policies", "rules", "L7Policy", (*app.Service).HasL7Policy},
 }
 
 var refusedCollections = map[string]refusedCollection{
-	"loadbalancers":  {"DELETE, GET, POST, PUT", "id", "load_balancer", "LoadBalancerRootPOST"},
-	"listeners":      {"DELETE, GET, POST, PUT", "id", "listener_", "ListenerRootPOST"},
-	"pools":          {"DELETE, GET, POST, PUT", "id", "pool_", "PoolRootPOST"},
-	"members":        {"DELETE, GET, POST, PUT", "id", "member_", "MemberRootPOST"},
-	"healthmonitors": {"DELETE, GET, POST, PUT", "id", "health_monitor_", "HealthMonitorRootPOST"},
-	"quotas":         {"DELETE, GET, PUT", "project_id", "quotas", ""},
-	"providers":      {"GET", "", "", ""},
+	"loadbalancers":  {"DELETE, GET, POST, PUT", "id", "load_balancer", "LoadBalancerRootPOST", false},
+	"listeners":      {"DELETE, GET, POST, PUT", "id", "listener_", "ListenerRootPOST", false},
+	"pools":          {"DELETE, GET, POST, PUT", "id", "pool_", "PoolRootPOST", false},
+	"members":        {"DELETE, GET, POST, PUT", "id", "member_", "MemberRootPOST", true},
+	"healthmonitors": {"DELETE, GET, POST, PUT", "id", "health_monitor_", "HealthMonitorRootPOST", false},
+	"l7policies":     {"DELETE, GET, POST, PUT", "id", "l7policy_", "L7PolicyRootPOST", false},
+	"rules":          {"DELETE, GET, POST, PUT", "id", "rule_", "L7RuleRootPOST", true},
+	"quotas":         {"DELETE, GET, PUT", "project_id", "quotas", "", false},
+	"providers":      {"GET", "", "", "", false},
 }
 
 // Unrouted answers requests that match no route or method.
@@ -52,12 +65,19 @@ func (h handler) refuse(w http.ResponseWriter, r *http.Request) {
 	if len(path) > 0 && path[0] == "lbaas" {
 		path = path[1:]
 	}
-	if len(path) > 2 && path[0] == "pools" && path[2] == "members" {
-		if !h.service.HasPool(path[1]) {
-			writePoolNotFound(w, path[1])
-			return
+	child := false
+	if len(path) > 2 {
+		for _, parent := range parents {
+			if path[0] != parent.collection || path[2] != parent.children {
+				continue
+			}
+			if !parent.exists(h.service, path[1]) {
+				writeParentNotFound(w, parent.resource, path[1])
+				return
+			}
+			path, child = path[2:], true
+			break
 		}
-		path = path[2:]
 	}
 	notFound := func() { writeRoutingError(w, http.StatusNotFound, "Not Found", "") }
 	notAllowed := func(methods string) {
@@ -69,6 +89,7 @@ func (h handler) refuse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	collection, known := refusedCollections[path[0]]
+	known = known && child == collection.child
 	switch {
 	case slices.Contains(unserved, path[0]), !known && r.Method == http.MethodGet:
 		notFound()

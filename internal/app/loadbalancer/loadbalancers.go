@@ -130,7 +130,7 @@ func (s *Service) CreateLoadBalancer(caller Credentials, request LoadBalancerCre
 		err = s.secureSuppliedPort(balancer)
 	}
 	if err != nil {
-		s.removeBalancer(balancer)
+		s.discard(balancer)
 		return LoadBalancerView{}, err
 	}
 	s.start(balancer.ID)
@@ -163,17 +163,14 @@ func (s *Service) populate(
 ) error {
 	pools = slices.Clone(pools)
 	required := []string{}
-	for _, listener := range listeners {
-		if listener.DefaultPool == nil {
-			continue
-		}
-		if listener.DefaultPool.Name == "" {
+	for _, pool := range inlinePools(listeners) {
+		switch {
+		case pool.Name == "":
 			return invalid("Pools must be named when creating a fully populated loadbalancer.")
-		}
-		if listener.DefaultPool.Reference {
-			required = append(required, listener.DefaultPool.Name)
-		} else {
-			pools = append(pools, *listener.DefaultPool)
+		case pool.Reference:
+			required = append(required, pool.Name)
+		default:
+			pools = append(pools, *pool)
 		}
 	}
 	defined := make(map[string]bool)
@@ -211,20 +208,42 @@ func (s *Service) populate(
 		return err
 	}
 	for _, request := range listeners {
-		if len(request.L7Policies) > 0 {
-			return refuse(KindUnsupported, "SandStack does not serve L7 policies.")
-		}
 		if request.DefaultPool != nil {
 			request.DefaultPoolID = poolIDs[request.DefaultPool.Name]
 		}
 		if err := s.checkDefaultPool(balancer.ID, request.DefaultPoolID, request.Protocol); err != nil {
 			return err
 		}
-		if _, err := s.addListener(balancer, request); err != nil {
+		listener, err := s.addListener(balancer, request)
+		if err != nil {
 			return err
+		}
+		if listener.Protocol == domain.ProtocolPrometheus && len(request.L7Policies) > 0 {
+			return noChildren()
+		}
+		for _, policy := range request.L7Policies {
+			if policy.RedirectPool != nil {
+				policy.RedirectPoolID = poolIDs[policy.RedirectPool.Name]
+			}
+			if err := s.populateL7Policy(listener, policy); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
+}
+
+// inlinePools returns the pools that the listeners of a create request and
+// their L7 policies name or define.
+func inlinePools(listeners []ListenerCreate) []*PoolCreate {
+	pools := []*PoolCreate{}
+	for _, listener := range listeners {
+		pools = append(pools, listener.DefaultPool)
+		for _, policy := range listener.L7Policies {
+			pools = append(pools, policy.RedirectPool)
+		}
+	}
+	return slices.DeleteFunc(pools, func(pool *PoolCreate) bool { return pool == nil })
 }
 
 func (s *Service) populatePool(balancer *domain.LoadBalancer, request PoolCreate) (*domain.Pool, error) {

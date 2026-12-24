@@ -10,8 +10,21 @@ import (
 // LoadBalancerView is a load balancer with its children.
 type LoadBalancerView struct {
 	domain.LoadBalancer
-	Listeners []domain.Listener
+	Listeners []ListenerView
 	Pools     []PoolView
+}
+
+// ListenerView is a listener with its L7 policies and the pools it sends
+// requests to.
+type ListenerView struct {
+	domain.Listener
+	L7Policies []L7PolicyView
+	PoolIDs    []string
+}
+
+type L7PolicyView struct {
+	domain.L7Policy
+	Rules []domain.L7Rule
 }
 
 // PoolView is a pool with its children and the listeners that use it.
@@ -23,12 +36,12 @@ type PoolView struct {
 }
 
 func (s *Service) viewBalancer(balancer *domain.LoadBalancer) LoadBalancerView {
-	view := LoadBalancerView{LoadBalancer: *balancer, Listeners: []domain.Listener{}, Pools: []PoolView{}}
+	view := LoadBalancerView{LoadBalancer: *balancer, Listeners: []ListenerView{}, Pools: []PoolView{}}
 	view.Tags = slices.Clone(balancer.Tags)
 	view.AdditionalVIPs = slices.Clone(balancer.AdditionalVIPs)
 	view.VIP.SecurityGroupIDs = slices.Clone(balancer.VIP.SecurityGroupIDs)
 	for _, listener := range s.listenersOf(balancer.ID) {
-		view.Listeners = append(view.Listeners, copyListener(listener))
+		view.Listeners = append(view.Listeners, s.viewListener(listener))
 	}
 	for _, pool := range s.poolsOf(balancer.ID) {
 		view.Pools = append(view.Pools, s.viewPool(pool))
@@ -36,11 +49,26 @@ func (s *Service) viewBalancer(balancer *domain.LoadBalancer) LoadBalancerView {
 	return view
 }
 
-func copyListener(listener *domain.Listener) domain.Listener {
-	copied := *listener
-	copied.Tags = slices.Clone(listener.Tags)
-	copied.InsertHeaders = maps.Clone(listener.InsertHeaders)
-	return copied
+func (s *Service) viewListener(listener *domain.Listener) ListenerView {
+	view := ListenerView{Listener: *listener, L7Policies: []L7PolicyView{}, PoolIDs: s.poolsUsedBy(listener)}
+	view.Tags = slices.Clone(listener.Tags)
+	view.InsertHeaders = maps.Clone(listener.InsertHeaders)
+	for _, policy := range s.l7PoliciesOf(listener.ID) {
+		view.L7Policies = append(view.L7Policies, s.viewL7Policy(policy))
+	}
+	return view
+}
+
+func (s *Service) viewL7Policy(policy *domain.L7Policy) L7PolicyView {
+	return L7PolicyView{L7Policy: *policy, Rules: s.viewL7Rules(policy.ID)}
+}
+
+func (s *Service) viewL7Rules(policyID string) []domain.L7Rule {
+	rules := []domain.L7Rule{}
+	for _, rule := range s.l7RulesOf(policyID) {
+		rules = append(rules, *rule)
+	}
+	return rules
 }
 
 func (s *Service) viewPool(pool *domain.Pool) PoolView {

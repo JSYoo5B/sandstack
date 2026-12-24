@@ -31,6 +31,7 @@ var (
 type fakeNetworking struct {
 	ports     map[string]app.Port
 	createErr error
+	deleteErr error
 	insecure  bool
 }
 
@@ -78,6 +79,9 @@ func (f *fakeNetworking) CreateVIPPort(request app.VIPPortRequest) (app.Port, er
 func (f *fakeNetworking) UpdateVIPPort(string, string, app.VIPPortChange) error { return nil }
 
 func (f *fakeNetworking) DeletePort(_, id string) error {
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
 	delete(f.ports, id)
 	return nil
 }

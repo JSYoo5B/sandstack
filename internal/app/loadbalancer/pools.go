@@ -295,6 +295,10 @@ func (s *Service) DeletePool(caller Credentials, id string) error {
 	if err != nil {
 		return err
 	}
+	redirecting := inOrder(s, s.l7Policies, func(p *domain.L7Policy) bool { return p.RedirectPoolID == id })
+	if len(redirecting) > 0 {
+		return refuse(KindConflict, "Pool %s is in use by L7 policy %s", id, redirecting[0].ID)
+	}
 	if err := s.lockBalancer(pool.LoadBalancerID, s.listenersUsing(id)...); err != nil {
 		return err
 	}

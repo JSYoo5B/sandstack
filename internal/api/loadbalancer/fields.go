@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"math"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	domain "github.com/JSYoo5B/sandstack/internal/domain/loadbalancer"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
@@ -157,6 +159,30 @@ func urlPath(value any, path string) (any, string, error) {
 	}, "Value must be a valid URL Path string")(value, path)
 }
 
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/common/validate.py#L51-L70
+func redirectURL(value any, path string) (any, string, error) {
+	return checked(func(given string) bool {
+		// The scheme must be in lower case, which url.Parse does not insist on.
+		if !strings.HasPrefix(given, "http://") && !strings.HasPrefix(given, "https://") ||
+			strings.ContainsFunc(given, func(r rune) bool { return r <= ' ' || r >= 0x7f && r <= 0x9f }) {
+			return false
+		}
+		parsed, err := url.Parse(given)
+		return err == nil && parsed.Hostname() != ""
+	}, "Value must be a valid URL string")(value, path)
+}
+
+func redirectCode(value any, _ string) (any, string, error) {
+	number, err := pythonInt(value)
+	if err != nil {
+		return nil, "", err
+	}
+	if !slices.Contains(domain.RedirectHTTPCodes, number) {
+		return nil, "Value should be one of: 301, 302, 303, 307, 308", nil
+	}
+	return number, "", nil
+}
+
 func oneOf(values ...string) kind {
 	return checked(func(given string) bool { return slices.Contains(values, given) },
 		"Value should be one of: "+strings.Join(values, ", "))
@@ -297,12 +323,14 @@ func nested(attributes []attribute) kind {
 
 const (
 	expectedCodesPattern = `^(\d{3}(\s*,\s*\d{3})*)$|^(\d{3}-\d{3})$`
+	singleLinePattern    = `^[^\r\n]*$`
 	cookieNamePattern    = `^[^\s,;\\]+$`
 	domainNamePattern    = `^(?=.{1,253}\.?$)(?:(?!-|[^.]+_)[A-Za-z0-9-_]{1,63}(?<!-)(?:\.|$))+$`
 )
 
 var (
 	expectedCodes = regexp.MustCompile(expectedCodesPattern)
+	singleLine    = regexp.MustCompile(singleLinePattern)
 	cookieName    = regexp.MustCompile(cookieNamePattern)
 	domainLabel   = regexp.MustCompile(`^_?[A-Za-z0-9-]{1,63}$`)
 )

@@ -69,5 +69,7 @@ const (
 	poolResource     = "Pool"
 	memberResource   = "Member"
 	monitorResource  = "Health Monitor"
+	l7PolicyResource = "L7 Policy"
+	l7RuleResource   = "L7 Rule"
 	quotaResource    = "Quotas"
 )

@@ -51,6 +51,12 @@ func (s *Service) checkQuota(projectID, resource string, count int) error {
 	case monitorResource:
 		limit = quota.HealthMonitor
 		used = countOwned(s.monitors, func(m *domain.HealthMonitor) string { return m.ProjectID }, projectID)
+	case l7PolicyResource:
+		limit = quota.L7Policy
+		used = countOwned(s.l7Policies, func(p *domain.L7Policy) string { return p.ProjectID }, projectID)
+	case l7RuleResource:
+		limit = quota.L7Rule
+		used = countOwned(s.l7Rules, func(r *domain.L7Rule) string { return r.ProjectID }, projectID)
 	}
 	if limit != domain.Unlimited && used+count > limit {
 		return overQuota(resource)

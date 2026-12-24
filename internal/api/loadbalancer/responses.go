@@ -98,6 +98,13 @@ func fullBalancerBody(balancer app.LoadBalancerView) body {
 	for _, listener := range balancer.Listeners {
 		child := listenerBody(listener)
 		delete(child, "loadbalancers")
+		policies := []body{}
+		for _, policy := range listener.L7Policies {
+			full := l7PolicyBody(policy)
+			full["rules"] = bodies(policy.Rules, l7RuleBody)
+			policies = append(policies, full)
+		}
+		child["l7policies"] = policies
 		listeners = append(listeners, child)
 	}
 	for _, pool := range balancer.Pools {
@@ -120,11 +127,15 @@ func fullBalancerBody(balancer app.LoadBalancerView) body {
 	return response
 }
 
-func listenerBody(listener domain.Listener) body {
+func listenerBody(listener app.ListenerView) body {
 	response := resourceBody(listener.Resource)
 	headers := listener.InsertHeaders
 	if headers == nil {
 		headers = map[string]string{}
+	}
+	policies := []string{}
+	for _, policy := range listener.L7Policies {
+		policies = append(policies, policy.ID)
 	}
 	var maxAge any
 	if listener.HSTSMaxAge != nil {
@@ -137,7 +148,7 @@ func listenerBody(listener domain.Listener) body {
 	response["default_tls_container_ref"] = orNull(listener.DefaultTLSContainerRef)
 	response["sni_container_refs"] = list(listener.SNIContainerRefs)
 	response["default_pool_id"] = orNull(listener.DefaultPoolID)
-	response["l7policies"] = []body{}
+	response["l7policies"] = references(policies...)
 	response["insert_headers"] = headers
 	response["loadbalancers"] = references(listener.LoadBalancerID)
 	response["timeout_client_data"] = listener.TimeoutClientData
@@ -152,6 +163,35 @@ func listenerBody(listener domain.Listener) body {
 	response["hsts_max_age"] = maxAge
 	response["hsts_include_subdomains"] = listener.HSTSIncludeSubdomains
 	response["hsts_preload"] = listener.HSTSPreload
+	return response
+}
+
+func l7PolicyBody(policy app.L7PolicyView) body {
+	response := resourceBody(policy.Resource)
+	rules := []string{}
+	for _, rule := range policy.Rules {
+		rules = append(rules, rule.ID)
+	}
+	response["description"] = policy.Description
+	response["listener_id"] = policy.ListenerID
+	response["action"] = policy.Action
+	response["redirect_pool_id"] = orNull(policy.RedirectPoolID)
+	response["redirect_url"] = orNull(policy.RedirectURL)
+	response["redirect_prefix"] = orNull(policy.RedirectPrefix)
+	response["redirect_http_code"] = orNull(policy.RedirectHTTPCode)
+	response["position"] = policy.Position
+	response["rules"] = references(rules...)
+	return response
+}
+
+func l7RuleBody(rule domain.L7Rule) body {
+	response := resourceBody(rule.Resource)
+	delete(response, "name")
+	response["type"] = rule.Type
+	response["compare_type"] = rule.CompareType
+	response["key"] = orNull(rule.Key)
+	response["value"] = rule.Value
+	response["invert"] = rule.Invert
 	return response
 }
 
@@ -268,8 +308,8 @@ func statusTree(balancer app.LoadBalancerView) body {
 	for _, listener := range balancer.Listeners {
 		status := statusBody(listener.Resource)
 		used := []body{}
-		if pool, found := pools[listener.DefaultPoolID]; found {
-			used = append(used, pool)
+		for _, id := range listener.PoolIDs {
+			used = append(used, pools[id])
 		}
 		status["pools"] = used
 		listeners = append(listeners, status)

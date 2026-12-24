@@ -89,9 +89,42 @@ var (
 		required("protocol_port", port),
 	}, listenerUpdate[len(common):], []attribute{
 		optional("default_pool", nested(poolSingleCreate)),
-		optional("l7policies", listOf(anything)),
+		optional("l7policies", listOf(nested(l7PolicySingleCreate))),
 	})
 	listenerCreate = join(listenerSingleCreate, owner, []attribute{required("loadbalancer_id", identifier)})
+
+	l7RuleCreate = join([]attribute{
+		required("type", oneOf(domain.L7RuleTypes...)),
+		required("compare_type", oneOf(domain.L7RuleCompareTypes...)),
+		optional("key", matching(longText, singleLinePattern, singleLine.MatchString)),
+		required("value", matching(longText, singleLinePattern, singleLine.MatchString)),
+		optional("invert", boolean),
+		optional("admin_state_up", boolean),
+	}, owner, []attribute{optional("tags", tags)})
+	l7RuleSingleCreate = except(l7RuleCreate, "project_id", "tenant_id")
+	l7RuleUpdate       = relaxed(l7RuleSingleCreate)
+
+	l7Redirect = []attribute{
+		optional("redirect_url", redirectURL),
+		optional("redirect_prefix", redirectURL),
+		optional("position", integer(1, domain.MaxL7PolicyPosition)),
+	}
+	l7PolicyCreate = join(common, owner, []attribute{
+		required("action", oneOf(domain.L7PolicyActions...)),
+		optional("redirect_pool_id", identifier),
+	}, l7Redirect, []attribute{
+		required("listener_id", identifier),
+	}, l7PolicyTail)
+	l7PolicySingleCreate = join(common, []attribute{
+		required("action", oneOf(domain.L7PolicyActions...)),
+		optional("redirect_pool", nested(poolSingleCreate)),
+	}, l7Redirect, l7PolicyTail)
+	l7PolicyTail = []attribute{
+		optional("rules", listOf(nested(l7RuleSingleCreate))),
+		optional("tags", tags),
+		optional("redirect_http_code", redirectCode),
+	}
+	l7PolicyUpdate = relaxed(except(l7PolicyCreate, "project_id", "tenant_id", "listener_id", "rules"))
 
 	persistenceUpdate = []attribute{
 		optional("type", oneOf(domain.PersistenceTypes...)),
@@ -207,6 +240,3 @@ func alpnProtocol(value any, path string) (any, string, error) {
 	return checked(func(given string) bool { return slices.Contains(domain.ALPNProtocols, given) },
 		"Value should be a valid ALPN protocol ID")(value, path)
 }
-
-// anything accepts L7 policies, which only have to be noticed to be refused.
-func anything(value any, _ string) (any, string, error) { return value, "", nil }

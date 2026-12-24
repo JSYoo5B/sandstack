@@ -33,6 +33,8 @@ const (
 	poolPolicy     = "pool:"
 	memberPolicy   = "member:"
 	monitorPolicy  = "healthmonitor:"
+	l7PolicyPolicy = "l7policy:"
+	l7RulePolicy   = "l7rule:"
 	quotaPolicy    = "quota:"
 	providerPolicy = "provider:"
 )
@@ -165,14 +167,17 @@ func policyRules() []policy.RuleDefault {
 	files := map[string]string{
 		balancerPolicy: "loadbalancer.py", listenerPolicy: "listener.py", poolPolicy: "pool.py",
 		memberPolicy: "member.py", monitorPolicy: "healthmonitor.py",
+		l7PolicyPolicy: "l7policy.py", l7RulePolicy: "l7rule.py",
 	}
 	for _, resource := range []string{
-		balancerPolicy, listenerPolicy, poolPolicy, memberPolicy, monitorPolicy,
+		balancerPolicy, listenerPolicy, poolPolicy, memberPolicy, monitorPolicy, l7PolicyPolicy, l7RulePolicy,
 	} {
 		list := read
-		if resource == memberPolicy {
+		switch resource {
+		case memberPolicy:
 			list += " or rule:service"
-		} else {
+		case l7RulePolicy:
+		default:
 			add(files[resource], action(resource, actionGetAllGlobal, readGlobal))
 		}
 		add(files[resource],

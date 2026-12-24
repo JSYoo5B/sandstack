@@ -15,6 +15,7 @@ type Networking interface {
 	HasQoSPolicy(viewer Viewer, id string) bool
 	CreateVIPPort(request VIPPortRequest) (Port, error)
 	UpdateVIPPort(projectID, portID string, change VIPPortChange) error
+	// DeletePort also succeeds for a port that is already gone.
 	DeletePort(projectID, portID string) error
 }
 

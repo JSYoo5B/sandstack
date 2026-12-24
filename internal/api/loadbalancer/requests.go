@@ -96,17 +96,64 @@ func listenerCreateRequest(given object) app.ListenerCreate {
 		HSTSIncludeSubdomains:  or(given, "hsts_include_subdomains", false),
 		HSTSPreload:            or(given, "hsts_preload", false),
 	}
-	if policies, ok := given["l7policies"].([]any); ok {
-		request.L7Policies = make([]struct{}, len(policies))
+	for _, policy := range given.objects("l7policies") {
+		request.L7Policies = append(request.L7Policies, l7PolicyCreateRequest(policy))
 	}
-	if pool, ok := given["default_pool"].(object); ok && len(pool) > 0 {
-		defined := poolCreateRequest(pool)
-		// Octavia takes a pool with nothing but these attributes for a
-		// reference to one of the request's pools.
-		defined.Reference = len(except(attributesOf(pool), "name", "admin_state_up", "tls_enabled")) == 0
-		request.DefaultPool = &defined
+	request.DefaultPool = inlinePool(given, "default_pool")
+	return request
+}
+
+// inlinePool returns a pool given inside a listener or an L7 policy.
+func inlinePool(given object, name string) *app.PoolCreate {
+	pool, ok := given[name].(object)
+	if !ok || len(pool) == 0 {
+		return nil
+	}
+	defined := poolCreateRequest(pool)
+	// Octavia takes a pool with nothing but these attributes for a reference to
+	// one of the request's pools.
+	defined.Reference = len(except(attributesOf(pool), "name", "admin_state_up", "tls_enabled")) == 0
+	return &defined
+}
+
+func l7PolicyCreateRequest(given object) app.L7PolicyCreate {
+	request := app.L7PolicyCreate{
+		Settings: settings(given), ListenerID: or(given, "listener_id", ""), Action: or(given, "action", ""),
+		RedirectPoolID: or(given, "redirect_pool_id", ""), RedirectPool: inlinePool(given, "redirect_pool"),
+		RedirectURL: or(given, "redirect_url", ""), RedirectPrefix: or(given, "redirect_prefix", ""),
+		RedirectHTTPCode: or(given, "redirect_http_code", 0), Position: or(given, "position", 0),
+	}
+	for _, rule := range given.objects("rules") {
+		request.Rules = append(request.Rules, l7RuleCreateRequest(rule))
 	}
 	return request
+}
+
+func l7PolicyUpdateRequest(given object) app.L7PolicyUpdate {
+	return app.L7PolicyUpdate{
+		SettingsUpdate: settingsUpdate(given), Action: changed(given, "action", ""),
+		RedirectPoolID:   changed(given, "redirect_pool_id", ""),
+		RedirectURL:      changed(given, "redirect_url", ""),
+		RedirectPrefix:   changed(given, "redirect_prefix", ""),
+		RedirectHTTPCode: changed(given, "redirect_http_code", 0),
+		Position:         given.number("position"),
+	}
+}
+
+func l7RuleCreateRequest(given object) app.L7RuleCreate {
+	return app.L7RuleCreate{
+		Settings: settings(given), Type: or(given, "type", ""), CompareType: or(given, "compare_type", ""),
+		Key: or(given, "key", ""), Value: or(given, "value", ""), Invert: or(given, "invert", false),
+	}
+}
+
+func l7RuleUpdateRequest(given object) app.L7RuleUpdate {
+	return app.L7RuleUpdate{
+		SettingsUpdate: settingsUpdate(given),
+		Type:           changed(given, "type", ""), CompareType: changed(given, "compare_type", ""),
+		Key: changed(given, "key", ""), Value: changed(given, "value", ""),
+		Invert: changed(given, "invert", false),
+	}
 }
 
 func attributesOf(given object) []attribute {

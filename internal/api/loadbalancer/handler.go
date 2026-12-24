@@ -62,13 +62,19 @@ func (h handler) registerRoot(router chi.Router, root string) {
 		pool     = "/pools/{poolID}"
 		members  = pool + "/members"
 		member   = members + "/{memberID}"
+		policy   = "/l7policies/{l7PolicyID}"
+		rules    = policy + "/rules"
+		rule     = rules + "/{l7RuleID}"
 		monitor  = "/healthmonitors/{monitorID}"
 		quota    = "/quotas/{projectID}"
 	)
 	route := func(method, path string, status int, run func(call) (any, error)) {
 		served := h.serve(status, run)
-		if strings.HasPrefix(path, members) {
-			served = h.requirePool(served)
+		switch {
+		case strings.HasPrefix(path, members):
+			served = requireParent("Pool", "poolID", h.service.HasPool, served)
+		case strings.HasPrefix(path, rules):
+			served = requireParent("L7Policy", "l7PolicyID", h.service.HasL7Policy, served)
 		}
 		router.Method(method, root+path, served)
 		router.Method(method, root+path+"/", served)
@@ -118,6 +124,18 @@ func (h handler) registerRoot(router chi.Router, root string) {
 	get(monitor, h.getMonitor)
 	put(monitor, h.updateMonitor)
 	remove(monitor, h.deleteMonitor)
+
+	get("/l7policies", h.listL7Policies)
+	post("/l7policies", h.createL7Policy)
+	get(policy, h.getL7Policy)
+	put(policy, h.updateL7Policy)
+	remove(policy, h.deleteL7Policy)
+
+	get(rules, h.listL7Rules)
+	post(rules, h.createL7Rule)
+	get(rule, h.getL7Rule)
+	put(rule, h.updateL7Rule)
+	remove(rule, h.deleteL7Rule)
 
 	get("/quotas", h.listQuotas)
 	get(quota, h.getQuota)
@@ -180,13 +198,13 @@ func (h handler) serve(status int, run func(call) (any, error)) http.HandlerFunc
 	}
 }
 
-// requirePool answers for an unknown pool before anything else is read, as
+// requireParent answers for an unknown parent before anything else is read, as
 // Octavia's routing does.
-func (h handler) requirePool(next http.HandlerFunc) http.HandlerFunc {
+func requireParent(resource, parameter string, exists func(string) bool, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id := chi.URLParam(r, "poolID")
-		if !h.service.HasPool(id) {
-			writePoolNotFound(w, id)
+		id := chi.URLParam(r, parameter)
+		if !exists(id) {
+			writeParentNotFound(w, resource, id)
 			return
 		}
 		next(w, r)

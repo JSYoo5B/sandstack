@@ -213,5 +213,9 @@ func (n vipNetworking) UpdateVIPPort(projectID, portID string, change apploadbal
 }
 
 func (n vipNetworking) DeletePort(projectID, portID string) error {
-	return n.networks.DeletePort(projectID, portID)
+	err := n.networks.DeletePort(projectID, portID)
+	if errors.Is(err, appnetwork.ErrPortNotFound) {
+		return nil
+	}
+	return err
 }

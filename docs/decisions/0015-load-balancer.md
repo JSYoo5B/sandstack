@@ -16,9 +16,9 @@ services SandStack implements, and Octavia is not among them.
 - Serve Octavia's v2 API at `/load-balancer` on the shared port
   ([ADR 0004](0004-single-api-endpoint.md)). It is off by default. Setting
   `SANDSTACK_LOAD_BALANCER` serves it and adds it to the catalog.
-- The first version covers load balancers, listeners, pools, members, health
-  monitors, quotas, and the provider list. L7 policies, flavors, availability
-  zones, and amphora administration are left out.
+- The service covers load balancers, listeners, pools, members, health
+  monitors, L7 policies and rules, quotas, and the provider list. Flavors,
+  availability zones, and amphora administration are left out.
 - The service has its own domain, application, and API packages
   ([ADR 0005](0005-layered-architecture.md)). It reaches Networking through an
   interface with only the lookups and port operations that a VIP needs.
@@ -37,5 +37,3 @@ services SandStack implements, and Octavia is not among them.
   statistics, or a member that fails its health check.
 - A load balancer with a certificate that does not exist is accepted here and
   refused by Octavia.
-- L7 policies need changes to pool sharing and to the status tree when they are
-  added.

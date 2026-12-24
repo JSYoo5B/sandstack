@@ -9,7 +9,7 @@ import (
 
 var (
 	balancers = newCollection(balancerBody(app.LoadBalancerView{}), nil)
-	listeners = newCollection(listenerBody(domain.Listener{}), parentBalancer)
+	listeners = newCollection(listenerBody(app.ListenerView{}), parentBalancer)
 	pools     = newCollection(poolBody(app.PoolView{}), func(item body) body {
 		hidden := parentBalancer(item)
 		hidden["healthmonitor_id"] = item["healthmonitor_id"]
@@ -19,7 +19,9 @@ var (
 	monitors = newCollection(monitorBody(domain.HealthMonitor{}), func(item body) body {
 		return body{"pool_id": item["pools"].([]body)[0]["id"]}
 	})
-	quotas = quotaCollection()
+	l7Policies = newCollection(l7PolicyBody(app.L7PolicyView{}), nil)
+	l7Rules    = newCollection(l7RuleBody(domain.L7Rule{}), nil)
+	quotas     = quotaCollection()
 )
 
 func parentBalancer(item body) body {
