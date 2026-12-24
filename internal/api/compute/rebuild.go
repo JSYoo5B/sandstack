@@ -88,11 +88,15 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrImageConfigDrive):
 		writeUnexpectedFault(w, "nova.exception.InvalidImageConfigDrive")
+	case errors.Is(err, appcompute.ErrExtraSpecNumber):
+		writeUnexpectedFault(w, "ValueError")
+	case errors.Is(err, appcompute.ErrCPUSetExpression):
+		writeUnexpectedFault(w, "nova.exception.Invalid")
 	case errors.Is(err, appcompute.ErrZeroDiskFlavor):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrKeyPairNotFound):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid key_name provided.")
-	case errors.As(err, &rebuildErr):
+	case errors.As(err, &rebuildErr), errors.As(err, new(*appcompute.CreateError)):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to rebuild the server.")

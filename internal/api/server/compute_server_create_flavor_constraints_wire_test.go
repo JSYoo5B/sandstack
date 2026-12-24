@@ -124,6 +124,7 @@ func TestNovaServerCreateChecksCPUPolicyWire(t *testing.T) {
 		{"unknown emulator policy", specs{"hw:emulator_threads_policy": "bogus"}, nil, "CPU emulator threads option " +
 			"requested is invalid, given: 'bogus', available: '('share', 'isolate')'."},
 		{"image pins shared", specs{"hw:cpu_policy": "shared"}, specs{"hw_cpu_policy": "dedicated"}, pinning},
+		{"image mixes shared", specs{"hw:cpu_policy": "shared"}, specs{"hw_cpu_policy": "mixed"}, pinning},
 		{"image pins mixed", specs{"hw:cpu_policy": "mixed"}, specs{"hw_cpu_policy": "dedicated"}, pinning},
 		{
 			"image changes threads", specs{"hw:cpu_policy": "dedicated", "hw:cpu_thread_policy": "isolate"},
@@ -199,7 +200,8 @@ func TestNovaServerCreateChecksGuestMemoryAndNodesWire(t *testing.T) {
 		{"image memory not a number", nil, specs{"hw_numa_mem.0": "lots"},
 			"Invalid image metadata. Error: invalid literal for int() with base 10: 'lots'"},
 		{"unknown page size", specs{"hw:mem_page_size": "huge"}, nil, "Invalid memory page size 'huge'"},
-		{"image page size alone", nil, specs{"hw_mem_page_size": "large"}, "Page size large forbidden against '<empty>'"},
+		{"image page size alone", nil, specs{"hw_mem_page_size": "large"},
+			"Page size large forbidden against '<empty>'"},
 		{"image page size over a fixed one", specs{"hw:mem_page_size": "2MB"}, specs{"hw_mem_page_size": "1GB"},
 			"Page size 1GB forbidden against '2MB'"},
 		{"unknown image page size", specs{"hw:mem_page_size": "any"}, specs{"hw_mem_page_size": "huge"},
@@ -327,4 +329,51 @@ func TestNovaServerCreateConstraintOrderWire(t *testing.T) {
 
 		requireNovaMessage(t, http.StatusBadRequest, "badRequest", test.message, status, headers, body)
 	}
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L780-L952
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3927-L3945
+func TestNovaRebuildChecksGuestSettingsWire(t *testing.T) {
+	fixture := newFlavorConstraintFixture(t)
+	fixture.flavor(t, "guest", specs{"hw:serial_port_count": "2", "hw:virtio_packed_ring": "true"})
+	status, _, body := fixture.boot(t, "guest")
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+	action := "/servers/" + createdServerID(t, body) + "/action"
+	rebuild := func() (int, http.Header, []byte) {
+		t.Helper()
+		return computeVersionCall(t, fixture.instance, fixture.token, "2.1", http.MethodPost, action,
+			`{"rebuild":{"imageRef":"`+fixtureImageID+`"}}`)
+	}
+
+	for _, test := range []struct {
+		image   specs
+		message string
+	}{
+		{
+			specs{"hw_cpu_thread_policy": "require"},
+			"Cannot set cpu thread pinning policy in a non dedicated cpu pinning policy",
+		},
+		{
+			specs{"hw_cpu_thread_policy": "require", "hw_serial_port_count": "3"},
+			"Forbidden to exceed flavor value of number of serial ports passed in image meta.",
+		},
+		{
+			specs{"hw_virtio_packed_ring": "false", "hw_serial_port_count": "3"},
+			"Flavor has hw:virtio_packed_ring extra spec explicitly set to True, conflicting with image which has " +
+				"hw_virtio_packed_ring explicitly set to False.",
+		},
+		{specs{"hw_mem_page_size": "large"}, "Page size large forbidden against '<empty>'"},
+	} {
+		fixture.setImage(t, test.image)
+
+		status, headers, body := rebuild()
+
+		requireNovaMessage(t, http.StatusBadRequest, "badRequest", test.message, status, headers, body)
+		fixture.clearImage(t, test.image)
+	}
+
+	fixture.setImage(t, specs{"hw_numa_cpus.0": "3-1"})
+	status, _, body = rebuild()
+	assert.Equal(t, http.StatusInternalServerError, status)
+	assert.Contains(t, string(body), "<class 'nova.exception.Invalid'>")
 }

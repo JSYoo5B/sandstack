@@ -348,13 +348,6 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err := s.checkBootImage(request, spec.ImageID, source, imageMeta, guestFlavor, volumeBacked); err != nil {
 		return CreatedServer{}, err
 	}
-	extraSpecs, err := s.compute.FlavorExtraSpecs(request.flavorAccess(), spec.FlavorID)
-	if err != nil {
-		return CreatedServer{}, createError(ErrFlavorNotFound, "Flavor %s could not be found.", spec.FlavorID)
-	}
-	if _, refusal := chooseCPUPolicies(extraSpecs, imageMeta); refusal != "" {
-		return CreatedServer{}, createError(ErrFlavorImageConflict, "%s", refusal)
-	}
 	if err := s.requestedGroup(request, spec.GroupID); err != nil {
 		return CreatedServer{}, err
 	}

@@ -94,7 +94,6 @@ port when it rejects one.
 | Port quota below `min_count` servers | `403` |
 | More than 128 metadata items | `403` |
 | Image that is not `active`, including a [deactivated image](image.md) | `400` |
-| Image `hw_cpu_policy` or `hw_cpu_thread_policy` that [the flavor does not allow](#cpu-policies-of-the-flavor-and-image) | `400` |
 | Unknown server group | `400` |
 | Server group with 10 servers of the same user | `403` |
 
@@ -485,6 +484,15 @@ alias without a count `500` naming `ValueError`, an unknown
 `nova.exception.InvalidPCINUMAAffinity`, and an image that changes that policy
 `403`.
 
+A [rebuild](#rejected-rebuild-requests) uses the extra specs the server was
+built or resized with. It makes the packed ring and device checks and then the
+others, except for the PCI alias and `hw:pci_numa_affinity_policy`, as [Nova's
+shared check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L780-L952)
+does. With another image it also fails when the resulting CPU policy would
+start, stop, or change `dedicated` or `mixed` pinning. [Nova's NUMA rebuild
+check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091)
+compares the whole NUMA topology.
+
 ### Server volumes
 
 Nova reserves an existing volume when it accepts the request. Cinder
@@ -640,28 +648,6 @@ its image, see [Rebuild a server](#rebuild-a-server). To change its
 security groups, see [Change a server's security groups](#change-a-servers-security-groups).
 To add or remove ports, see [Attach and detach interfaces](#attach-and-detach-interfaces).
 
-## CPU policies of the flavor and image
-
-Create and rebuild compare the flavor's `hw:cpu_policy` and
-`hw:cpu_thread_policy` extra specs with the image's `hw_cpu_policy` and
-`hw_cpu_thread_policy` properties. A rebuild uses the extra specs the server
-was built or resized with. These combinations return `400`:
-
-| Flavor | Image | Message |
-| --- | --- | --- |
-| `hw:cpu_policy=shared` | `dedicated` or `mixed` | `Image property 'hw_cpu_policy' is not permitted to override CPU pinning policy set against the flavor` |
-| `hw:cpu_policy=mixed` | `dedicated` | The same message |
-| `hw:cpu_thread_policy=isolate` or `require` | Another thread policy | `Image property 'hw_cpu_thread_policy' is not permitted to override CPU thread pinning policy set against the flavor` |
-| Unknown policy | Any | `CPU policy requested from 'flavor extra specs' is invalid, ...` or `CPU thread policy requested from ...` |
-
-A rebuild with another image also fails when the resulting policy would start,
-stop, or change `dedicated` or `mixed` pinning. SandStack does not check the
-other NUMA, page size, realtime, and CPU topology settings. See the [Nova CPU
-policy constraints] and [Nova NUMA rebuild check].
-
-[Nova CPU policy constraints]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1776-L1865
-[Nova NUMA rebuild check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091
-
 ## Rebuild a server
 
 Use `servers.Rebuild` with `servers.RebuildOpts{ImageRef: imageID}` in
@@ -733,17 +719,18 @@ Nova checks the request in this order:
 | Unknown or invisible image, or an unknown image in its `kernel_id` or `ramdisk_id` | `400` `Cannot find image for rebuild` |
 | `AUTO` disk config on an image with `auto_disk_config` `disabled` | `400` `Requested image {image_id} has automatic disk resize disabled.` |
 | Unknown `hw_architecture` on the image | `400` `Architecture name '{name}' is not recognised` |
-| Image `hw_cpu_policy` or `hw_cpu_thread_policy` that [the flavor does not allow](#cpu-policies-of-the-flavor-and-image) | `400` |
-| Another image that adds, removes, or changes CPU pinning | `400` `An instance's NUMA topology cannot be changed as part of a rebuild. The image provided is invalid for this instance.` |
 | Another image for a volume-backed server below 2.93 | `400` `Image {image_id} is unacceptable: Unable to rebuild with a different image for a volume-backed server.` |
 | More than 128 metadata items | `403` `Maximum number of metadata items exceeds 128` |
 | Image with `cinder_encryption_key_id` | `400` `Image {image_id} is unacceptable: Direct booting of an image uploaded from an encrypted volume is unsupported.` |
 | Image not `active` | `400` `Image {image_id} is not active.` |
 | `img_config_drive` other than `optional` or `mandatory` | `500` naming `nova.exception.InvalidImageConfigDrive` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
+| `hw:virtio_packed_ring` and `hw_virtio_packed_ring` with different values | `400` |
 | Image size or `min_disk` above the flavor's root disk | `400` with both sizes in bytes |
 | Flavor without a root disk, for a member | `403` `Only volume-backed servers are allowed for flavors with zero disk.` |
+| [Guest settings](#flavor-and-image-guest-settings) that conflict | `400` |
 | A server volume is not `in-use` | `400` `Invalid volume: volume '{volume_id}' status must be 'in-use'. Currently in '{status}' status` |
+| Another image that adds, removes, or changes CPU pinning | `400` `An instance's NUMA topology cannot be changed as part of a rebuild. The image provided is invalid for this instance.` |
 
 A volume-backed server compares the image `min_disk` with its root volume
 size instead of the flavor. A rejected request leaves the server unchanged
@@ -1060,9 +1047,9 @@ placement, and a non-empty array of group IDs returns `400`.
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
 
-Create ignores image properties whose own value is invalid, such as an unknown
+Create and rebuild ignore image properties whose own value is invalid, such as an unknown
 `hw_cpu_policy`, apart from `hw_architecture`, `hw_numa_cpus.N`, and
-`hw_numa_mem.N`. It does not check memory encryption settings, and it does not
+`hw_numa_mem.N`, and do not check memory encryption settings. Create does not
 report `hw_pmu` or `hw_vif_multiqueue_enabled` conflicts for a boot volume.
 Resize does not compare the new flavor with the image's guest settings.
 
@@ -1072,7 +1059,7 @@ does: the server keeps its state and the action records an error. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
 `hostname`, also return `400` below their microversion, as Nova does. On
 rebuild, SandStack does not verify image signatures against trusted
-certificates or check image NUMA properties.
+certificates or compare the NUMA topology beyond CPU pinning.
 
 The security group actions answer the duplicate and connection state
 cases with the Neutron message alone. Nova appends the Neutron request IDs

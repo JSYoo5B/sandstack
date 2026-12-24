@@ -129,13 +129,10 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if message != "" {
 		return ServerDetail{}, rebuildError(ErrPersonalityQuota, "%s", message)
 	}
-	flavor := server.Flavor.Flavor
-	if err := checkRebuildImage(request, image, flavor, server.BootVolume); err != nil {
+	imageMeta := imageMetaFromImage(image, server.Flavor.DiskGiB, image.ID)
+	constraints := newGuestConstraints(server.Flavor, &imageMeta)
+	if err := checkRebuildImage(request, image, constraints, server.BootVolume); err != nil {
 		return ServerDetail{}, err
-	}
-	imageMeta := imageMetaFromImage(image, flavor.DiskGiB, image.ID)
-	if _, refusal := chooseCPUPolicies(server.Flavor.ExtraSpecs, &imageMeta); refusal != "" {
-		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "%s", refusal)
 	}
 	if refusal := s.volumeNotInUse(request.Admin, projectID, *server); refusal != "" {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "%s", refusal)
@@ -145,7 +142,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		originalImage = s.rootVolumeImage(request.Admin, projectID, *server.BootVolume)
 	}
 	if originalImage != spec.ImageID {
-		if err := checkRebuildCPUPolicies(server.Flavor.ExtraSpecs, server.ImageMeta, &imageMeta); err != nil {
+		if err := checkRebuildPinning(server.Flavor, server.ImageMeta, &imageMeta); err != nil {
 			return ServerDetail{}, err
 		}
 	}
@@ -241,9 +238,12 @@ func (s *Servers) rootVolumeImage(admin bool, projectID string, bootVolume domai
 	return volume.ImageMetadata["image_id"]
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L749-L929
+// checkRebuildImage includes the NUMA checks, which creation makes earlier,
+// and leaves out the PCI requests, which Nova reads only for a new server.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L748-L952
 func checkRebuildImage(
-	request ActionRequest, image imagedomain.Image, flavor domain.Flavor, bootVolume *domain.VolumeMapping,
+	request ActionRequest, image imagedomain.Image, constraints guestConstraints, bootVolume *domain.VolumeMapping,
 ) error {
 	if image.Properties["cinder_encryption_key_id"] != "" {
 		return rebuildError(ErrInvalidRebuild, "Image %s is unacceptable: Direct booting of an image "+
@@ -255,9 +255,25 @@ func checkRebuildImage(
 	if option, ok := image.Properties["img_config_drive"]; ok && option != "optional" && option != "mandatory" {
 		return ErrImageConfigDrive
 	}
-	if flavor.RAMMiB < image.MinRAMMiB {
+	if constraints.flavor.RAMMiB < image.MinRAMMiB {
 		return rebuildError(ErrInvalidRebuild, "Flavor's memory is too small for requested image.")
 	}
+	if err := constraints.checkPackedRing(); err != nil {
+		return err
+	}
+	if err := checkRebuildDisk(request, image, constraints.flavor.DiskGiB, bootVolume); err != nil {
+		return err
+	}
+	if err := constraints.checkGuestDevices(&image.Name); err != nil {
+		return err
+	}
+	_, err := constraints.numaConstraints()
+	return err
+}
+
+func checkRebuildDisk(
+	request ActionRequest, image imagedomain.Image, diskGiB int, bootVolume *domain.VolumeMapping,
+) error {
 	minDisk := int64(image.MinDiskGiB) * gibibyte
 	if bootVolume != nil {
 		size := int64(bootVolume.Size) * gibibyte
@@ -268,7 +284,7 @@ func checkRebuildImage(
 		}
 		return nil
 	}
-	size := int64(flavor.DiskGiB) * gibibyte
+	size := int64(diskGiB) * gibibyte
 	if size == 0 {
 		if !request.Admin {
 			return createError(ErrZeroDiskFlavor, zeroDiskFlavorMessage)

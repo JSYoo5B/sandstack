@@ -103,35 +103,65 @@ func pythonTuple(values []string) string {
 // checkGuestTopology follows the checks Nova makes while it builds the
 // instance options: the guest NUMA topology, then the flavor's PCI requests.
 //
-// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2387-L2600
-// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/image_meta.py#L704-L731
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L1161-L1182
 func (c guestConstraints) checkGuestTopology() error {
-	imageCPUs, imageMemory, err := c.imageNodes()
-	if err != nil {
+	if _, err := c.numaConstraints(); err != nil {
 		return err
 	}
-	policy, err := c.cpuPolicy()
+	return c.checkPCIRequests()
+}
+
+// numaConstraints validates the guest NUMA topology and returns its CPU policies.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2387-L2600
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/image_meta.py#L704-L731
+func (c guestConstraints) numaConstraints() (cpuPolicyChoice, error) {
+	imageCPUs, imageMemory, err := c.imageNodes()
 	if err != nil {
-		return err
+		return cpuPolicyChoice{}, err
+	}
+	choice, err := c.cpuPolicy()
+	if err != nil {
+		return cpuPolicyChoice{}, err
 	}
 	nodes, err := c.nodeCount()
 	if err != nil {
-		return err
+		return cpuPolicyChoice{}, err
 	}
 	paged, err := c.pageSize()
 	if err != nil {
-		return err
+		return cpuPolicyChoice{}, err
 	}
 	if err := c.checkLockedMemory(); err != nil {
-		return err
+		return cpuPolicyChoice{}, err
 	}
 	persistentMemory := strings.Trim(c.spec("pmem"), ", \t\r\n") != ""
-	if nodes > 0 || paged || persistentMemory || policy == cpuPolicyDedicated || policy == cpuPolicyMixed {
+	if nodes > 0 || paged || persistentMemory || choice.pinned() {
 		if err := c.checkNodes(max(nodes, 1), imageCPUs, imageMemory); err != nil {
-			return err
+			return cpuPolicyChoice{}, err
 		}
 	}
-	return c.checkPCIRequests()
+	return choice, nil
+}
+
+// checkRebuildPinning refuses an image that changes the CPU pinning, which is
+// part of the NUMA topology a server keeps across a rebuild.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091
+func checkRebuildPinning(flavor domain.InstanceFlavor, before, after *domain.ImageMeta) error {
+	current, err := newGuestConstraints(flavor, before).numaConstraints()
+	if err != nil {
+		return err
+	}
+	requested, err := newGuestConstraints(flavor, after).numaConstraints()
+	if err != nil {
+		return err
+	}
+	if (current.pinned() || requested.pinned()) && current != requested {
+		return refuseConstraint("An instance's NUMA topology cannot be changed as part of a rebuild. " +
+			"The image provided is invalid for this instance.")
+	}
+	return nil
 }
 
 func (c guestConstraints) imageNodes() ([]cpuSet, []int, error) {
@@ -163,67 +193,79 @@ func (c guestConstraints) imageNodes() ([]cpuSet, []int, error) {
 	return cpus, memory, nil
 }
 
-// cpuPolicy validates the CPU policies together and returns the one that applies.
-func (c guestConstraints) cpuPolicy() (string, error) {
+type cpuPolicyChoice struct{ policy, thread string }
+
+func (c cpuPolicyChoice) pinned() bool {
+	return c.policy == cpuPolicyDedicated || c.policy == cpuPolicyMixed
+}
+
+// cpuPolicy validates the CPU policies together and returns those that apply.
+func (c guestConstraints) cpuPolicy() (cpuPolicyChoice, error) {
 	policy, err := c.requestedCPUPolicy()
 	if err != nil {
-		return "", err
+		return cpuPolicyChoice{}, err
 	}
 	threads, err := c.requestedThreadPolicy()
 	if err != nil {
-		return "", err
+		return cpuPolicyChoice{}, err
 	}
 	realtime, err := c.realtimeCPUs()
 	if err != nil {
-		return "", err
+		return cpuPolicyChoice{}, err
 	}
 	dedicated, err := c.dedicatedCPUs()
 	if err != nil {
-		return "", err
+		return cpuPolicyChoice{}, err
 	}
 	emulator, err := c.emulatorThreads()
 	if err != nil {
-		return "", err
+		return cpuPolicyChoice{}, err
 	}
 	if policy, err = c.resourceCPUPolicy(policy, emulator); err != nil {
-		return "", err
+		return cpuPolicyChoice{}, err
 	}
 	if trait := c.hyperthreading(); trait != "" {
 		if threads != "" {
-			return "", refuseConstraint("It is not possible to use the 'trait:HW_CPU_HYPERTHREADING' extra spec " +
-				"in combination with the 'hw:cpu_thread_policy' extra spec or 'hw_cpu_thread_policy' image " +
-				"metadata property; use one or the other")
+			return cpuPolicyChoice{}, refuseConstraint(
+				"It is not possible to use the 'trait:HW_CPU_HYPERTHREADING' extra spec " +
+					"in combination with the 'hw:cpu_thread_policy' extra spec or 'hw_cpu_thread_policy' image " +
+					"metadata property; use one or the other")
 		}
-		if trait == "forbidden" || trait == "required" {
-			threads = trait
+		switch trait {
+		case "forbidden":
+			threads = "isolate"
+		case "required":
+			threads = "require"
 		}
 	}
 
 	switch policy {
 	case cpuPolicyDedicated:
 		if dedicated != nil {
-			return "", refuseConstraint("Cannot specify 'hw:cpu_dedicated_mask' without the 'mixed' policy.")
+			return cpuPolicyChoice{}, refuseConstraint("Cannot specify 'hw:cpu_dedicated_mask' without the 'mixed' policy.")
 		}
 	case cpuPolicyMixed:
 		if (realtime == nil) == (dedicated == nil) {
-			return "", refuseConstraint("Dedicated CPU set can be specified from either 'hw:cpu_dedicated_mask' or " +
-				"'hw:cpu_realtime_mask' when using 'mixed' CPU policy. 'hw:cpu_dedicated_mask' and " +
-				"'hw:cpu_realtime_mask' can not be specified at the same time, or be specified with none of them.")
+			return cpuPolicyChoice{}, refuseConstraint(
+				"Dedicated CPU set can be specified from either 'hw:cpu_dedicated_mask' or " +
+					"'hw:cpu_realtime_mask' when using 'mixed' CPU policy. 'hw:cpu_dedicated_mask' and " +
+					"'hw:cpu_realtime_mask' can not be specified at the same time, or be specified with none of them.")
 		}
 	default:
 		switch {
 		case threads != "":
-			return "", refuseConstraint("Cannot set cpu thread pinning policy in a non dedicated cpu pinning policy")
+			return cpuPolicyChoice{}, refuseConstraint(
+				"Cannot set cpu thread pinning policy in a non dedicated cpu pinning policy")
 		case emulator == emulatorThreadsIsolate:
-			return "", refuseConstraint(
+			return cpuPolicyChoice{}, refuseConstraint(
 				"An isolated CPU emulator threads option requires a dedicated CPU policy option.")
 		case dedicated != nil:
-			return "", refuseConstraint("Cannot specify 'hw:cpu_dedicated_mask' without the 'mixed' policy.")
+			return cpuPolicyChoice{}, refuseConstraint("Cannot specify 'hw:cpu_dedicated_mask' without the 'mixed' policy.")
 		case realtime != nil:
-			return "", refuseConstraint("Cannot set realtime policy in a non dedicated cpu pinning policy")
+			return cpuPolicyChoice{}, refuseConstraint("Cannot set realtime policy in a non dedicated cpu pinning policy")
 		}
 	}
-	return policy, nil
+	return cpuPolicyChoice{policy: policy, thread: threads}, nil
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1776-L1823
@@ -565,14 +607,21 @@ func (c guestConstraints) checkPackedRing() error {
 }
 
 // checkGuestDevices follows the checks Nova makes after the disk sizes. A
-// nil imageName is a root volume, whose metadata names no image.
+// nil imageName is a root volume, whose metadata names no image. Creation has
+// already read the image nodes and the realtime mask; a rebuild has not.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L920-L952
 func (c guestConstraints) checkGuestDevices(imageName *string) error {
+	if _, _, err := c.imageNodes(); err != nil {
+		return err
+	}
 	if err := c.checkFlagConflict("pmu", imageName); err != nil {
 		return err
 	}
 	if err := c.checkSerialPorts(); err != nil {
+		return err
+	}
+	if _, err := c.realtimeCPUs(); err != nil {
 		return err
 	}
 	if err := c.checkCPUTopology(); err != nil {
