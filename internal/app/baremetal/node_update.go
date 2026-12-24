@@ -315,7 +315,7 @@ func equalText(a, b *string) bool { return optional(a) == optional(b) }
 
 func hasText(value *string) bool { return value != nil && *value != "" }
 
-// DeleteNode removes a node with its ports, port groups, allocation and history.
+// DeleteNode removes a node with its ports, port groups, volumes, allocation and history.
 func (s *Service) DeleteNode(caller Caller, ident string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -347,6 +347,7 @@ func (s *Service) DeleteNode(caller Caller, ident string) error {
 	}
 	maps.DeleteFunc(s.ports, func(_ string, port *domain.Port) bool { return port.NodeUUID == node.UUID })
 	maps.DeleteFunc(s.portgroups, func(_ string, group *domain.Portgroup) bool { return group.NodeUUID == node.UUID })
+	s.removeVolumes(node)
 	delete(s.allocations, node.AllocationID)
 	delete(s.history, node.UUID)
 	delete(s.nodes, node.UUID)

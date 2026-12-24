@@ -27,6 +27,7 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET`, `PUT /nodes/{node}/management/boot_device` | Reads or sets the boot device, which is always `pxe`. `/supported` lists it. |
 | `GET`, `POST`, `DELETE /nodes/{node}/vmedia` | Attaching or detaching returns `204`, then records in `last_error` that the driver lacks the operation. Reading returns `400`. |
 | `PUT /nodes/{node}/management/inject_nmi` | Returns `400`, since the driver lacks the operation. |
+| `GET /nodes/{node}/management/indicators` and `GET`, `PUT` `/{indicator}` below it | Lists two lights, both on. Setting one returns `400`, since the driver lacks the operation. |
 | `GET`, `PUT`, `DELETE /nodes/{node}/traits` and `PUT`, `DELETE /nodes/{node}/traits/{trait}` | Manages traits. |
 | `GET`, `POST /nodes/{node}/vifs` and `DELETE /nodes/{node}/vifs/{vif}` | Accepts attachments and lists none, as `noop` networking does. |
 | `GET /nodes/{node}/vendor_passthru/methods` | Lists no methods. Calling one returns `400`. |
@@ -39,6 +40,11 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET`, `POST /ports`, `GET /ports/detail`, and `GET`, `PATCH`, `DELETE /ports/{port}` | Manages ports. |
 | `GET`, `POST /portgroups`, `GET /portgroups/detail`, and `GET`, `PATCH`, `DELETE /portgroups/{portgroup}` | Manages port groups. `GET /portgroups/{portgroup}/ports` lists the members by the UUID of the group. |
 | `GET`, `POST /chassis`, `GET /chassis/detail`, and `GET`, `PATCH`, `DELETE /chassis/{chassis}` | Manages chassis. `GET /chassis/{chassis}/nodes` lists the nodes of one. |
+| `GET /volume`, `GET`, `POST /volume/connectors`, `/volume/targets`, and `GET`, `PATCH`, `DELETE` on one of them | Manages volume connectors and targets. A change needs a node that is powered off, and so does a removal unless the node may be deleted. |
+| `GET /nodes/{node}/volume`, `/volume/connectors`, `/volume/targets` | Lists the ones of a node. The last two take its UUID. |
+| `GET`, `POST /deploy_templates` and `GET`, `PATCH`, `DELETE /deploy_templates/{template}` | Manages deploy templates. |
+| `GET`, `POST /runbooks` and `GET`, `PATCH`, `DELETE /runbooks/{runbook}` | Manages runbooks. `/traits` below one manages its traits. |
+| `GET`, `POST /inspection_rules` and `GET`, `PATCH`, `DELETE /inspection_rules/{rule}` | Checks and stores inspection rules. No inspection runs them. |
 | `GET /shards` | Counts the nodes of each shard. |
 | `GET`, `POST /allocations` and `GET`, `PATCH`, `DELETE /allocations/{allocation}` | Manages allocations. |
 | `GET /drivers` and `GET /drivers/{driver}` | Describes `fake-hardware`, the only driver. `/properties` and `/raid/logical_disk_properties` are below it. |
@@ -81,6 +87,11 @@ Manual cleaning knows the steps of the `fake` BIOS and firmware interfaces. A
 step that the driver lacks leaves the node in `clean failed`. No service step
 exists apart from Ironic's reserved ones, so any other ends in `service failed`.
 
+`clean` and `service` take a `runbook` instead of steps. The node needs a trait
+of the runbook, or before microversion 1.112 a trait with the name of the
+runbook. `service` with a runbook needs microversion 1.108, since Ironic then
+always sets `disable_ramdisk`.
+
 ## Hold and fail operations
 
 Hold operations to observe the transitional states. The controls take
@@ -119,8 +130,15 @@ nodes that the project then owns. Drivers, conductors, and chassis need a
 system-scoped token. Ironic answers a project token with `500` for drivers and
 chassis and `403` for conductors, and so does SandStack.
 
-Passwords and other secrets in `driver_info` and `instance_info` are shown as
-`******`.
+A project administrator or manager can create runbooks that the project then
+owns. Only the owner and the whole system see such a runbook, but a public one is
+readable and usable by everyone. Only a system-scoped token makes a runbook
+public, which removes its owner, or changes the owner. Deploy templates and
+inspection rules need a system-scoped token.
+
+Passwords and other secrets in `driver_info`, `instance_info`, the `properties`
+of a volume target, and the arguments of a step are shown as `******`. A
+sensitive inspection rule hides its conditions and actions.
 
 ## Differences from Ironic
 
@@ -132,11 +150,16 @@ Passwords and other secrets in `driver_info` and `instance_info` are shown as
   drive are not checked.
 - Messages that quote a request body list its members in alphabetical order, and
   some schema messages are shorter.
-- A JSON Patch error does not quote the stored `driver_info` or `instance_info`,
-  where Ironic shows the credentials in them.
+- A JSON Patch error does not quote the stored `driver_info`, `instance_info`,
+  volume properties, steps, or sensitive rules, where Ironic shows the
+  credentials in them.
+- A `boot_index` outside 32 bits returns `400`.
 - Every error is JSON, whatever the `Accept` header asks for.
-- Volume connectors and targets, deploy templates, runbooks, inspection rules,
-  indicators, and the calls of a ramdisk return `404`.
+- The calls of a ramdisk return `404`.
+
+As in Ironic, the links of an inspection rule and of the next page of a list of
+them point below `/inspection`, which serves nothing, and the `phase` argument
+does not filter the list.
 
 [controllers]: https://github.com/openstack/ironic/tree/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1
 [conductor]: https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/conductor/manager.py

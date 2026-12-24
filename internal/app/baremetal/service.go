@@ -41,6 +41,12 @@ type Service struct {
 	portgroups  map[string]*domain.Portgroup
 	chassis     map[string]*domain.Chassis
 	history     map[string][]domain.Event
+
+	// volumes are kept by the name of their kind and then by UUID.
+	volumes         map[string]map[string]*domain.Volume
+	templates       map[string]*domain.DeployTemplate
+	runbooks        map[string]*domain.Runbook
+	inspectionRules map[string]*domain.InspectionRule
 }
 
 // New returns a service without any node.
@@ -68,6 +74,10 @@ func (s *Service) Reset() {
 	s.portgroups = map[string]*domain.Portgroup{}
 	s.chassis = map[string]*domain.Chassis{}
 	s.history = map[string][]domain.Event{}
+	s.volumes = map[string]map[string]*domain.Volume{VolumeConnectors.Name: {}, VolumeTargets.Name: {}}
+	s.templates = map[string]*domain.DeployTemplate{}
+	s.runbooks = map[string]*domain.Runbook{}
+	s.inspectionRules = map[string]*domain.InspectionRule{}
 }
 
 func (s *Service) nextID() int {

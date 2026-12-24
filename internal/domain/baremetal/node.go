@@ -72,6 +72,8 @@ type Node struct {
 type Operation struct {
 	Kind  string
 	Steps []map[string]any
+	// DisableRamdisk refuses the steps that need the ramdisk.
+	DisableRamdisk bool
 }
 
 // Fire moves the node through the machine. A non-empty target replaces the

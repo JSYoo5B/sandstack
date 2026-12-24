@@ -101,7 +101,8 @@ func (c call) version1() map[string]any {
 		minor int
 	}{
 		{"nodes", 1}, {"ports", 1}, {"drivers", 1}, {"chassis", 1}, {"portgroups", 23}, {"conductors", 49},
-		{"allocations", 52}, {"shards", 82},
+		{"allocations", 52}, {"shards", 82}, {"volume", 32}, {"deploy_templates", 55}, {"runbooks", 92},
+		{"inspection_rules", 96},
 	} {
 		if c.caller.Minor >= resource.minor {
 			document[resource.name] = c.links(resource.name, "")

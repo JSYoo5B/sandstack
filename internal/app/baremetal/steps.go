@@ -87,10 +87,10 @@ func stepID(step map[string]any) string {
 // first problems of the rest.
 //
 // https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/conductor/steps.py
-func supportedSteps(kind string, steps []map[string]any) ([]map[string]any, string) {
+func supportedSteps(kind string, operation domain.Operation) ([]map[string]any, string) {
 	var supported []map[string]any
 	var problems []string
-	for _, step := range steps {
+	for _, step := range operation.Steps {
 		name, _ := step["step"].(string)
 		if step["execute_on_child_nodes"] == true || slices.Contains(reservedSteps, name) {
 			continue
@@ -102,6 +102,9 @@ func supportedSteps(kind string, steps []map[string]any) ([]map[string]any, stri
 			continue
 		}
 		problems = append(problems, stepArgumentProblems(kind, step, required)...)
+		if operation.DisableRamdisk {
+			problems = append(problems, fmt.Sprintf("%s step %s requires booting a ramdisk", kind, stepID(step)))
+		}
 		step["abortable"], step["priority"] = false, 0
 		supported = append(supported, step)
 	}

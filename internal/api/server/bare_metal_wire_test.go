@@ -561,7 +561,7 @@ func TestBareMetalResetRemovesNodesAndTheHold(t *testing.T) {
 func TestBareMetalUnknownPathsAndMethods(t *testing.T) {
 	wire := newBareMetalWire(t)
 
-	unknown, _ := wire.send(http.MethodGet, "/volume", "", http.StatusNotFound)
+	unknown, _ := wire.send(http.MethodGet, "/heartbeat", "", http.StatusNotFound)
 	method, _ := wire.send(http.MethodPut, "/nodes", "{}", http.StatusMethodNotAllowed)
 
 	assert.JSONEq(t, `{"code":404,"title":"Not Found","description":""}`, unknown["error_message"].(string))

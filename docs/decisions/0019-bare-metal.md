@@ -20,9 +20,13 @@ SandStack implements, and Ironic is not among them.
   `SANDSTACK_BAREMETAL` serves it and adds it to the catalog.
 - The first version covers version discovery, microversions 1.1 to 1.115,
   drivers, conductors, nodes with their history and children, shards, chassis,
-  ports, port groups, and allocations. Volume connectors and targets, deploy
-  templates, runbooks, inspection rules, and the calls of a deployment ramdisk
-  are left out, and so are the introspection service and Nova's Ironic driver.
+  ports, port groups, allocations, volume connectors and targets, deploy
+  templates, runbooks, inspection rules, and indicators. The calls of a
+  deployment ramdisk are left out, and so are the introspection service and
+  Nova's Ironic driver.
+- Inspection rules are checked and stored but never run, because the `fake`
+  inspection finds no data to apply them to. The `api-call` action of a rule
+  therefore contacts nothing.
 - The service has its own domain, application, and API packages
   ([ADR 0005](0005-layered-architecture.md)). The provision state machine is a
   table in the domain package that copies Ironic's.

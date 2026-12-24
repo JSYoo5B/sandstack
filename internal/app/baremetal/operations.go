@@ -84,7 +84,7 @@ func (s *Service) finish(node *domain.Node) {
 			s.abortClean(node, "fail")
 			return
 		}
-		if _, problem := supportedSteps("clean", operation.Steps); problem != "" {
+		if _, problem := supportedSteps("clean", operation); problem != "" {
 			node.CleanStep = nil
 			s.failWith(node, fmt.Sprintf("Cannot clean node %s: %s", node.UUID, problem))
 			return
@@ -95,7 +95,7 @@ func (s *Service) finish(node *domain.Node) {
 			s.stop(node, "fail", "", "By request, the service operation was aborted"+afterStep(node.ServiceStep))
 			return
 		}
-		if _, problem := supportedSteps("service", operation.Steps); problem != "" {
+		if _, problem := supportedSteps("service", operation); problem != "" {
 			node.ServiceStep = nil
 			s.failWith(node, fmt.Sprintf("Cannot service node %s: %s", node.UUID, problem))
 			return

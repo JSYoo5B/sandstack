@@ -17,6 +17,8 @@ type patchOperation struct {
 	value    any
 	hasValue bool
 	raw      map[string]any
+	// hidden says that the container of the path can hold secrets.
+	hidden bool
 }
 
 type patchDocument []patchOperation
@@ -119,12 +121,20 @@ func (p patchDocument) apply(attributes map[string]any) (map[string]any, error) 
 // shown is a container in an error message. Ironic quotes stored credentials
 // there, which SandStack hides as it does in a node.
 func (o patchOperation) shown(container map[string]any) string {
-	switch strings.Split(o.path, "/")[1] {
-	case "driver_info", "instance_info":
+	field := strings.Split(o.path, "/")[1]
+	if o.hidden || field == "driver_info" || field == "instance_info" {
 		return maskedSecret
-	default:
-		return Repr(container)
 	}
+	return Repr(container)
+}
+
+// hiding keeps the stored content of more fields out of error messages.
+func (p patchDocument) hiding(fields ...string) patchDocument {
+	marked := slices.Clone(p)
+	for i, operation := range marked {
+		marked[i].hidden = slices.Contains(fields, strings.Split(operation.path, "/")[1])
+	}
+	return marked
 }
 
 // applyAt changes a container and returns it, since an array may move.

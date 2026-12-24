@@ -183,3 +183,6 @@ func documentOf(value any) map[string]any {
 	document, _ := value.(map[string]any)
 	return document
 }
+
+// numberOf is a stored integer in the form of a decoded JSON number.
+func numberOf(value int) json.Number { return json.Number(strconv.Itoa(value)) }

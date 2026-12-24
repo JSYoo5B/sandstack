@@ -196,7 +196,8 @@ type Validation struct {
 }
 
 // ValidateNode checks every interface but vendor. The fake ones accept
-// anything, so only the instance traits can fail.
+// anything, so only the instance traits, the deploy templates that match them, and
+// a cleaning runbook in driver_info can fail.
 func (s *Service) ValidateNode(caller Caller, ident string) (map[string]Validation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -213,6 +214,10 @@ func (s *Service) ValidateNode(caller Caller, ident string) (map[string]Validati
 	}
 	if reason := checkInstanceTraits(node); reason != "" {
 		results["deploy"] = Validation{Reason: reason}
+	} else if _, reason := s.templateSteps(node); reason != "" {
+		results["deploy"] = Validation{Reason: reason}
+	} else if runbook := node.DriverInfo["cleaning_runbook"]; runbook != nil && runbook != "" && runbook != false {
+		results["deploy"] = Validation{Reason: "Cannot use the runbook specified in driver_info: disallowed by configuration"}
 	}
 	return results, nil
 }

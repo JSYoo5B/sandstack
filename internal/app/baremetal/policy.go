@@ -43,6 +43,14 @@ const (
 	allocationReader  = "(" + systemReader + ") or (role:reader and project_id:%(allocation.owner)s)"
 	allocationCreator = "(" + systemMember + ") or (role:member)"
 
+	volumeCreator = "(" + systemMember + ") or (" + systemService + ") or (" + projectAdmin +
+		") or (" + ownerManager + ") or (" + lesseeAdmin + ") or (" + lesseeManager + ") or (" + projectService + ")"
+	targetPropertiesReader = "(" + systemReader + ") or (role:admin)"
+
+	runbookAdmin   = "(" + systemMember + ") or (role:manager and project_id:%(runbook.owner)s) or role:service"
+	runbookReader  = "(" + systemReader + ") or (role:reader and project_id:%(runbook.owner)s) or role:service"
+	runbookCreator = "(" + systemMember + ") or role:manager or role:service"
+
 	apiReader = "(role:reader) or (role:service)"
 
 	policySource = "https://github.com/openstack/ironic/blob/" +
@@ -123,6 +131,22 @@ var policyChecks = map[string]string{
 	"allocation:list_all": systemReader, "allocation:create": allocationCreator,
 	"allocation:create_restricted": systemMember, "allocation:delete": allocationMember,
 	"allocation:update": allocationMember,
+
+	"volume:list_all": systemReader, "volume:list": apiReader, "volume:get": systemOrProjectReader,
+	"volume:create": volumeCreator, "volume:delete": volumeCreator, "volume:update": systemOrOwnerOrLessee,
+	"volume:view_target_properties": targetPropertiesReader,
+
+	"deploy_template:get": systemReader, "deploy_template:create": systemAdmin,
+	"deploy_template:delete": systemAdmin, "deploy_template:update": systemAdmin,
+
+	"runbook:get": runbookReader, "runbook:list": apiReader, "runbook:list_all": systemReader,
+	"runbook:create": runbookCreator, "runbook:delete": runbookAdmin, "runbook:update": runbookAdmin,
+	"runbook:update:public": systemMember, "runbook:update:owner": systemMember, "runbook:use": runbookAdmin,
+
+	"inspection_rule:get": systemReader, "inspection_rule:create": systemAdmin,
+	"inspection_rule:update": systemAdmin, "inspection_rule:delete": systemAdmin,
+
+	"node:get_indicator_state": systemOrProjectReader, "node:set_indicator_state": systemMemberOrOwnerMember,
 }
 
 var systemOnly = map[string]bool{

@@ -73,7 +73,9 @@ func flowSteps(node *domain.Node) (steps []any, composed bool) {
 	case operationDeploy:
 		return []any{fakeDeployStep}, len(requested) == 0
 	case operationClean, operationService:
-		supported, problem := supportedSteps(operation.Kind, requested)
+		supported, problem := supportedSteps(operation.Kind, domain.Operation{
+			Steps: requested, DisableRamdisk: operation.DisableRamdisk,
+		})
 		if problem == "" {
 			requested = supported
 		} else if operation.Kind == operationClean {

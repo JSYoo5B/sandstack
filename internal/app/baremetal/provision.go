@@ -66,6 +66,14 @@ func (s *Service) Provision(caller Caller, ident string, request ProvisionReques
 		}
 		return invalidState(target, node, node.ProvisionState)
 	}
+	if err := checkConfigDrive(caller, target, request.ConfigDrive); err != nil {
+		return err
+	}
+	if request.Runbook != "" {
+		if request, err = s.useRunbook(caller, node, request); err != nil {
+			return err
+		}
+	}
 	if err := checkProvisionOptions(caller, node, request); err != nil {
 		return err
 	}
@@ -81,6 +89,9 @@ func (s *Service) Provision(caller Caller, ident string, request ProvisionReques
 }
 
 func (s *Service) authorizeSteps(caller Caller, node *domain.Node, request ProvisionRequest) error {
+	if request.Runbook != "" {
+		return nil
+	}
 	target := ownership(node.Owner, node.Lessee)
 	if len(request.CleanSteps) > 0 {
 		if err := s.authorize(caller, "node:set_provision_state:clean_steps", target); err != nil {
@@ -95,16 +106,6 @@ func (s *Service) authorizeSteps(caller Caller, node *domain.Node, request Provi
 
 func checkProvisionOptions(caller Caller, node *domain.Node, request ProvisionRequest) error {
 	target := request.Target
-	if err := checkConfigDrive(caller, target, request.ConfigDrive); err != nil {
-		return err
-	}
-	if request.Runbook != "" {
-		// SandStack does not serve runbooks, so none can be found.
-		if caller.Minor < 92 {
-			return errNotAcceptable
-		}
-		return refuse(KindNotFound, "Runbook %s could not be found.", request.Runbook)
-	}
 	if request.DisableRamdisk != nil {
 		switch {
 		case target != "clean" && target != "service":
@@ -112,6 +113,10 @@ func checkProvisionOptions(caller Caller, node *domain.Node, request ProvisionRe
 		case target == "clean" && caller.Minor < 70, target == "service" && caller.Minor < 108:
 			return notAllowed("disable_ramdisk is not acceptable in this API version")
 		}
+	}
+	if request.Runbook != "" && (len(request.CleanSteps) > 0 && target != "clean" ||
+		len(request.ServiceSteps) > 0 && target != "service") {
+		return invalid(`"runbooks" is only valid when setting target provision state to any of ['clean', 'service']`)
 	}
 	if len(request.CleanSteps) > 0 && target != "clean" {
 		return invalid(`"clean_steps" is only valid when setting target provision state to clean`)
@@ -208,6 +213,7 @@ func (s *Service) perform(
 	node *domain.Node, event string, request ProvisionRequest, steps []map[string]any,
 ) error {
 	now := s.now()
+	disableRamdisk := request.DisableRamdisk != nil && *request.DisableRamdisk
 	switch event {
 	case "deploy", "rebuild":
 		return s.deploy(node, event, request.ConfigDrive, steps)
@@ -239,13 +245,13 @@ func (s *Service) perform(
 			return inMaintenance("cleaning", node)
 		}
 		node.Fire(event, domain.StateManageable, now)
-		s.startClean(node, steps)
+		s.begin(node, domain.Operation{Kind: operationClean, Steps: steps, DisableRamdisk: disableRamdisk})
 	case "service":
 		if node.Maintenance {
 			return inMaintenance("service", node)
 		}
 		node.Fire(event, domain.StateActive, now)
-		s.begin(node, domain.Operation{Kind: operationService, Steps: steps})
+		s.begin(node, domain.Operation{Kind: operationService, Steps: steps, DisableRamdisk: disableRamdisk})
 	case "inspect":
 		node.Fire(event, "", now)
 		s.begin(node, domain.Operation{Kind: operationInspect})
@@ -288,6 +294,13 @@ func (s *Service) deploy(node *domain.Node, event string, drive any, steps []map
 	disabled, err := checkDeploySteps(node, steps)
 	if err != nil {
 		return err
+	}
+	added, refusal := s.templateSteps(node)
+	if refusal != "" {
+		return invalid("Failed to validate deploy or power info for node %s: %s", node.UUID, refusal)
+	}
+	if !disabled && len(added) > 0 {
+		disabled, steps = true, added
 	}
 	if event == "deploy" {
 		if project, _ := node.InstanceInfo["project_id"].(string); project != "" && node.Lessee == nil {

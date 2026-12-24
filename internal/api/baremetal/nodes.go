@@ -138,6 +138,10 @@ func (c call) routeNodeChild(child string, rest []string) error {
 		node := c.path[0]
 		c.path = rest
 		return c.routePortgroups(node)
+	case child == "volume":
+		node := c.path[0]
+		c.path = rest
+		return c.routeVolume(node)
 	case child == "history" && len(rest) <= 1:
 		return c.routeHistory(rest)
 	case child == "children" && len(rest) == 0:
@@ -182,6 +186,8 @@ func (c call) routeManagement(rest []string) error {
 		}})
 	case len(rest) == 1 && rest[0] == "inject_nmi":
 		return c.choose(methods{"PUT": func(c call) error { return c.service.InjectNMI(c.caller, c.path[0]) }})
+	case len(rest) > 0 && rest[0] == "indicators":
+		return c.routeIndicators(rest[1:])
 	default:
 		return abort(http.StatusNotFound)
 	}

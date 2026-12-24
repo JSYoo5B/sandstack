@@ -152,6 +152,14 @@ func (c call) route() error {
 		return c.routeChassis()
 	case "shards":
 		return c.routeShards()
+	case "volume":
+		return c.routeVolume("")
+	case "deploy_templates":
+		return c.routeDeployTemplates()
+	case "runbooks":
+		return c.routeRunbooks()
+	case "inspection_rules":
+		return c.routeInspectionRules()
 	case "allocations":
 		return c.routeAllocations()
 	case "drivers":
