@@ -11,6 +11,7 @@ import (
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/domain/placement"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
@@ -44,6 +45,9 @@ type Service struct {
 
 	migrations      []domain.Migration
 	nextMigrationID int
+	// strandedClaims are the allocations that Nova never releases, because the
+	// migration that holds them did not end as expected.
+	strandedClaims []placement.Claim
 }
 
 type serverRecord struct {
@@ -58,6 +62,8 @@ type serverRecord struct {
 	finished          *finishedAction
 	rotation          *backupRotation
 	softDeletedAt     time.Time
+	// claimRestored is set after a migration handed the allocation back.
+	claimRestored bool
 }
 
 func (r *serverRecord) attachments(
@@ -226,6 +232,7 @@ func (s *Service) Reset() {
 	s.flavors.restore()
 	s.computeHost.reset()
 	s.aggregates = aggregateStore{}
+	s.strandedClaims = nil
 }
 
 // SetUnavailableDetail arms or cancels one failure for the next matching Get.

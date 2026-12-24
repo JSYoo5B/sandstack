@@ -114,9 +114,7 @@ func (s *Service) claim(record *provider, claim domain.Claim) {
 		s.consumers = append(s.consumers, owner)
 	}
 	owner.ProjectID, owner.UserID = claim.ProjectID, claim.UserID
-	if claim.Type != "" {
-		owner.Type = claim.Type
-	}
+	owner.Type = claim.Type
 	owner.Generation++
 	owner.allocations = nil
 	now := s.now().UTC()

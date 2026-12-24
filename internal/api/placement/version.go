@@ -18,7 +18,11 @@ const (
 	maxVersion     version = 39
 
 	versionHeader = "OpenStack-API-Version"
-	serviceType   = "placement"
+	// variedHeader is the spelling that microversion-parse puts in Vary.
+	//
+	// https://github.com/openstack/microversion-parse/blob/e2229deb70ea52746ab9faf70ffd1f71417d7368/microversion_parse/middleware.py#L110-L122
+	variedHeader = "openstack-api-version"
+	serviceType  = "placement"
 )
 
 func (v version) String() string { return fmt.Sprintf("1.%d", int(v)) }

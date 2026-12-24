@@ -513,7 +513,10 @@ func (c *Candidate) allocate(taken grant) {
 func (s *Service) summaries(providers []*provider) []ProviderSummary {
 	summaries := make([]ProviderSummary, len(providers))
 	for i, p := range providers {
-		summaries[i] = ProviderSummary{Provider: p.view(), Traits: slices.Clone(p.traits)}
+		summaries[i] = ProviderSummary{Provider: p.view()}
+		for _, trait := range s.namedTraits(p.traits) {
+			summaries[i].Traits = append(summaries[i].Traits, trait.Name)
+		}
 		for _, inventory := range p.inventories {
 			used, _ := s.used(p, inventory.ResourceClass)
 			summaries[i].Resources = append(summaries[i].Resources, SummaryResource{

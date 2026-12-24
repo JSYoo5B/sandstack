@@ -80,7 +80,7 @@ func (e *apiError) write(w http.ResponseWriter, r *http.Request, at version, req
 	if at != unknownVersion {
 		w.Header().Set(versionHeader, serviceType+" "+at.String())
 		if !e.outside {
-			w.Header().Set("Vary", versionHeader)
+			w.Header().Set("Vary", variedHeader)
 		}
 	}
 	if e.allow != "" {

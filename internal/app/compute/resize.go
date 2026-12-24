@@ -98,6 +98,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 			s.failVolumeReconnection(record, request, flavor, err)
 			return nil
 		}
+		record.claimRestored = false
 		oldFlavor := server.Flavor
 		server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
 		server.FlavorID = flavor.ID
@@ -171,6 +172,7 @@ func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor
 
 func (s *Servers) recordFailedResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {
 	server := record.server
+	record.claimRestored = true
 	s.compute.recordFailedMove(record, request, domain.ActionResize, domain.Migration{
 		UUID: s.newID(), Type: domain.MigrationTypeResize,
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
@@ -228,6 +230,7 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 			server.FlavorID = server.Resize.FlavorID
 			server.Flavor = server.Resize.Flavor
 			migrationStatus = domain.MigrationStatusReverted
+			record.claimRestored = true
 		}
 		server.SetGuestState(server.Resize.State)
 		server.Resize = nil

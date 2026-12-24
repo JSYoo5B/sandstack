@@ -83,7 +83,7 @@ func (s *Servers) offload(record *serverRecord, request ActionRequest, action st
 	}
 	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
 	server.SetGuestState(domain.StatusShelvedOffloaded)
-	server.Placed = false
+	server.Placed, record.claimRestored = false, false
 	server.AvailabilityZone = ""
 	server.UpdatedAt = s.compute.now().UTC()
 	s.compute.recordAction(record, request, action)

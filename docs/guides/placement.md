@@ -74,7 +74,11 @@ A server on the host holds the resources of its flavor under its own UUID:
 - During a resize the server holds the new flavor, and the UUID of its migration
   holds the old one. Confirming releases the old one. Reverting gives it back to
   the server. The consumer types are `COMPUTE_MIGRATION` for the migration and
-  `COMPUTE_INSTANCE` for a server after a revert. Other servers show `unknown`.
+  `COMPUTE_INSTANCE` for a server that got its allocation back after a revert or
+  a failed resize or migration. Other servers show `unknown`.
+- If a revert fails, or an administrator resets the state of a resized server,
+  the migration keeps its allocation, as Nova leaves it. It stays after the
+  server is deleted, until a client deletes it or SandStack is reset.
 - Offloading a shelved server and deleting a server release everything.
   Unshelving claims again.
 

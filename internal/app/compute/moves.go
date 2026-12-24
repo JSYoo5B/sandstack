@@ -68,6 +68,7 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 		return &UnknownComputeHostError{Host: host}
 	}
 	fail := func() error {
+		record.claimRestored = true
 		s.compute.recordFailedMove(record, request, domain.ActionMigrate, domain.Migration{
 			UUID: s.newID(), Type: domain.MigrationTypeCold,
 			SourceCompute: ComputeHost, SourceNode: ComputeHost,
@@ -126,6 +127,8 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 	}
 	if s.compute.computeHost.down() {
 		failure = ErrComputeServiceUnavailable
+	} else {
+		record.claimRestored = true
 	}
 	s.compute.recordFailedMove(record, request, domain.ActionLiveMigrate, migration)
 	event := eventMigrateServer

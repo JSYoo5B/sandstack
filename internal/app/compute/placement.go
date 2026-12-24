@@ -121,31 +121,41 @@ func (s *Service) placementClaims() []placement.Claim {
 			continue
 		}
 		claim := placement.Claim{ConsumerUUID: server.ID, ProjectID: server.ProjectID, UserID: server.UserID}
-		if server.Resize != nil {
-			if migration, ok := s.lastMigration(server.ID, domain.MigrationStatusFinished); ok {
-				moved := claim
-				moved.ConsumerUUID, moved.Type = migration.UUID, migrationConsumer
-				moved.Resources = claimedResources(server.Resize.Flavor, server.BootVolume != nil)
-				claims = append(claims, moved)
-			}
-		} else if _, ok := s.lastMigration(server.ID, domain.MigrationStatusReverted); ok {
+		if moved, ok := s.migrationClaim(server); ok {
+			claims = append(claims, moved)
+		}
+		if record.claimRestored {
 			claim.Type = instanceConsumer
 		}
 		claim.Resources = claimedResources(server.Flavor, server.BootVolume != nil)
 		claims = append(claims, claim)
 	}
-	return claims
+	return append(claims, s.strandedClaims...)
 }
 
-// lastMigration returns the newest migration of the server if it has the
-// status.
-func (s *Service) lastMigration(serverID, status string) (domain.Migration, bool) {
+func (s *Service) migrationClaim(server domain.Server) (placement.Claim, bool) {
+	if server.Resize == nil {
+		return placement.Claim{}, false
+	}
 	for _, migration := range slices.Backward(s.migrations) {
-		if migration.ServerID == serverID {
-			return migration, migration.Status == status
+		if migration.ServerID == server.ID {
+			return placement.Claim{
+				ConsumerUUID: migration.UUID, ProjectID: server.ProjectID, UserID: server.UserID,
+				Type: migrationConsumer, Resources: claimedResources(server.Resize.Flavor, server.BootVolume != nil),
+			}, migration.Status == domain.MigrationStatusFinished
 		}
 	}
-	return domain.Migration{}, false
+	return placement.Claim{}, false
+}
+
+// strandClaim keeps what the migration of an unfinished resize holds, when
+// neither a confirmation nor a revert will release it.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5630-L5682
+func (s *Service) strandClaim(server domain.Server) {
+	if claim, ok := s.migrationClaim(server); ok {
+		s.strandedClaims = append(s.strandedClaims, claim)
+	}
 }
 
 var resourceSpec = regexp.MustCompile(`^resources(?:[a-zA-Z0-9_-]{1,64})?:(.+)$`)

@@ -397,7 +397,7 @@ func (c *call) modified(at time.Time) {
 
 func (c *call) versionHeaders() {
 	c.Header().Set(versionHeader, serviceType+" "+c.version.String())
-	c.Header().Set("Vary", versionHeader)
+	c.Header().Set("Vary", variedHeader)
 }
 
 func (c *call) write(status int, body any) error {

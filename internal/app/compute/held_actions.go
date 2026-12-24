@@ -106,6 +106,9 @@ func (s *Service) failAction(record *serverRecord, request ActionRequest, action
 	}
 	latest.Message = "Error"
 	record.server.UpdatedAt = s.now().UTC()
+	if action == domain.ActionRevertResize {
+		s.strandClaim(record.server)
+	}
 	if action == domain.ActionConfirmResize || action == domain.ActionRevertResize {
 		s.closeResizeMigration(record.server.ID, domain.MigrationStatusError)
 		record.server.Resize = nil

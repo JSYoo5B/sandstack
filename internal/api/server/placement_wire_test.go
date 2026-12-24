@@ -107,7 +107,7 @@ func TestPlacementNegotiatesMicroversionsWire(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status)
 	assert.JSONEq(t, versions, string(body))
 	assert.Equal(t, "placement 1.0", headers.Get("OpenStack-API-Version"))
-	assert.Equal(t, "OpenStack-API-Version", headers.Get("Vary"))
+	assert.Equal(t, "openstack-api-version", headers.Get("Vary"))
 	assert.Empty(t, headers.Get("Cache-Control"))
 
 	for name, test := range map[string]struct {

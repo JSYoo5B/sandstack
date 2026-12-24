@@ -185,6 +185,11 @@ func (s *Service) replaceInventories(record *provider, inventories []domain.Inve
 		}
 	}
 	if len(held) > 0 {
+		slices.SortFunc(held, func(a, b string) int {
+			first, _ := findRecord(s.classes, a)
+			second, _ := findRecord(s.classes, b)
+			return first - second
+		})
 		return inventoryInUse(held, record.UUID)
 	}
 	record.drop(removed...)
