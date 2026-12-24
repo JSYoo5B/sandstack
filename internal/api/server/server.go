@@ -59,11 +59,12 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		},
 		Role: identity.Role{ID: appidentity.MemberRoleID, Name: "member"},
 	}
+	keys := newKeyManager(config, now)
 	identityService, err := appidentity.New(appidentity.Bootstrap{
 		AdminPassword:   config.AdminPassword,
 		Fixture:         fixture,
 		FixturePassword: config.Password,
-		Catalog: []identity.CatalogEntry{apiidentity.KeystoneCatalogEntry(), {
+		Catalog: append([]identity.CatalogEntry{apiidentity.KeystoneCatalogEntry(), {
 			ServiceID:     "f1746a2a9de3473aa728b42dd5da3c7d",
 			EndpointID:    "8adbd297bb4a4551a7fe5676a5fece03",
 			Type:          "compute",
@@ -89,7 +90,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			Name:          "cinder",
 			Path:          apivolume.Path,
 			ProjectScoped: true,
-		}},
+		}}, keys.catalog()...),
 	}, time.Hour, now, randomID, memoryidentity.NewResources(), memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader)
 	if err != nil {
@@ -179,7 +180,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	state := sandbox.NewState(
 		identityService.Reset,
 		computeService.Reset, keyPairs.Reset, networkService.Reset, imageService.Reset, volumeService.Reset,
-		shareService.Reset, journal.Reset,
+		shareService.Reset, keys.service.Reset, journal.Reset,
 	)
 
 	router := chi.NewRouter()
@@ -230,6 +231,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		identityService.TokenContext, identityService.HasProject, volumePolicy, endpointURL, openstackRequestID,
 		apivolume.MaxVersion,
 	)
+	if err := keys.register(services, now, identityService, endpointURL); err != nil {
+		return nil, err
+	}
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
@@ -239,6 +243,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		func(r chi.Router) {
 			registerShareControls(r, shareService, fixture.Project.ID, identityService.HasProject)
 		},
+		keys.registerControls,
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
 	unrouted := func(path string, handler http.Handler, ownsMethods bool) unroutedService {
@@ -272,7 +277,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			return
 		}
 		serviceRouter.ServeHTTP(w, r)
-	})), healthServices(identityPath)...), nil
+	})), append(healthServices(identityPath), keys.healthServices()...)...), nil
 }
 
 // reclaimDeletedServers stands in for Nova's periodic reclaim task. It runs

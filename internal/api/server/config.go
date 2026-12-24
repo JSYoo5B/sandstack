@@ -21,6 +21,7 @@ type Config struct {
 
 	CompleteVolumeOperations bool
 	ReclaimInstanceInterval  time.Duration
+	KeyManager               bool
 }
 
 func (c Config) validate() error {

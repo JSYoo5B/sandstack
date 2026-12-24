@@ -47,6 +47,7 @@ starts from the fixtures.
 | `SANDSTACK_PUBLIC_URL` | HTTP or HTTPS origin that clients use to reach SandStack. |
 | `SANDSTACK_COMPLETE_VOLUME_OPERATIONS` | `true` [finishes volume operations](#held-states) at once. Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_RECLAIM_INSTANCE_INTERVAL` | Seconds that a deleted server stays [`SOFT_DELETED`](docs/guides/compute-servers.md#soft-deletion). Unset, empty or `0` deletes servers at once; any other value that is not a whole number of seconds stops startup. |
+| `SANDSTACK_KEY_MANAGER` | `true` serves the [Key Manager API](docs/guides/key-manager.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 
 The token's catalog lists the service endpoints: `/identity/v3`,
 `/compute/v2.1/{project_id}`, `/network`, `/image` and

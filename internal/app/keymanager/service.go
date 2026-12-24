@@ -1,0 +1,95 @@
+// Package keymanager keeps Key Manager secrets, containers and orders in memory.
+//
+// It is a test double: payloads are neither encrypted nor protected.
+package keymanager
+
+import (
+	"errors"
+	"io"
+	"slices"
+	"sync"
+	"time"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
+)
+
+var (
+	ErrSecretNotFound            = errors.New("secret not found")
+	ErrSecretHasPayload          = errors.New("secret already has a payload")
+	ErrSecretHasConsumers        = errors.New("secret has consumers")
+	ErrMetadatumExists           = errors.New("secret metadata key already exists")
+	ErrMetadatumNotFound         = errors.New("secret metadata key not found")
+	ErrContainerNotFound         = errors.New("container not found")
+	ErrContainerSecretExists     = errors.New("container already holds the secret under that name")
+	ErrContainerSecretNotFound   = errors.New("container does not hold the secret under that name")
+	ErrConsumerNotFound          = errors.New("consumer not found")
+	ErrConsumerOwnershipMismatch = errors.New("consumer belongs to another project")
+	ErrOrderNotFound             = errors.New("order not found")
+	ErrOrderNotPending           = errors.New("order is not pending")
+)
+
+// ReferencedSecretError names the container reference whose secret the caller's
+// project does not hold.
+type ReferencedSecretError struct{ Name *string }
+
+func (*ReferencedSecretError) Error() string { return "referenced secret not found" }
+
+func (*ReferencedSecretError) Is(target error) bool { return target == ErrSecretNotFound }
+
+type Service struct {
+	mu         sync.Mutex
+	now        func() time.Time
+	newID      func() string
+	random     io.Reader
+	secrets    []*domain.Secret
+	containers []*domain.Container
+	orders     []*domain.Order
+	holdOrders bool
+}
+
+// New creates an empty service. Generated keys are read from random.
+func New(now func() time.Time, newID func() string, random io.Reader) *Service {
+	return &Service{now: now, newID: newID, random: random}
+}
+
+// Reset drops every secret, container and order and stops holding orders.
+func (s *Service) Reset() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.secrets, s.containers, s.orders, s.holdOrders = nil, nil, nil, false
+}
+
+// Database timestamps keep microseconds.
+func (s *Service) timestamp() time.Time { return s.now().UTC().Truncate(time.Microsecond) }
+
+func applyACL(current *domain.ACL, change domain.ACLChange, replace bool, now time.Time) *domain.ACL {
+	acl := current.Clone()
+	if acl == nil {
+		acl = &domain.ACL{ProjectAccess: true, CreatedAt: now}
+	}
+	if replace {
+		acl.ProjectAccess, acl.Users = true, nil
+	}
+	if change.ProjectAccess != nil {
+		acl.ProjectAccess = *change.ProjectAccess
+	}
+	if change.Users != nil {
+		acl.Users = nil
+		for _, user := range *change.Users {
+			if !slices.Contains(acl.Users, user) {
+				acl.Users = append(acl.Users, user)
+			}
+		}
+	}
+	acl.UpdatedAt = now
+	return acl
+}
+
+func cloneAll[T interface{ Clone() T }](records []*T) []T {
+	cloned := make([]T, len(records))
+	for i, record := range records {
+		cloned[i] = (*record).Clone()
+	}
+	return cloned
+}

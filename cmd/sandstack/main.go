@@ -94,5 +94,13 @@ func loadConfig(getenv func(string) string) (server.Config, error) {
 		}
 		config.ReclaimInstanceInterval = time.Duration(seconds) * time.Second
 	}
+	const keyManagerVariable = "SANDSTACK_KEY_MANAGER"
+	if value := getenv(keyManagerVariable); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return server.Config{}, fmt.Errorf("%s must be a boolean such as true or false, not %q", keyManagerVariable, value)
+		}
+		config.KeyManager = enabled
+	}
 	return config, nil
 }

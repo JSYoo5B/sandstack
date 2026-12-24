@@ -78,5 +78,10 @@ func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (string, error
 // Glance delays the decision to its own context middleware, and Keystone
 // reports its own token errors.
 func rejectsUnconfirmedTokens(serviceType string) bool {
-	return serviceType == "compute" || serviceType == "network" || serviceType == "block-storage"
+	switch serviceType {
+	case "compute", "network", "block-storage", "key-manager":
+		return true
+	default:
+		return false
+	}
 }
