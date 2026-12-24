@@ -110,8 +110,12 @@ checksum, and its download returns `204`. It also carries
 which Glance removes when the import ends. Another import returns the `409`
 for an image that is not staged, and a stage or upload returns `409` with
 `Image status transition from importing to <status> is not allowed`. The
-formats can still change, and `images.Delete` removes the image. See the
-[Glance import lock] and the [Glance import start].
+formats, properties, and members can still change, and `images.Delete`
+removes the image. Deactivation and reactivation return `403`, and a server
+or volume created from the image returns `400` with
+`Image <id> is not active.`. A project that the image is shared with sees
+it as `importing` but receives an empty task list. See the [Glance import
+lock], the [Glance import start], and the [Glance image states].
 
 `complete-import` inspects the data and ends the import as described above.
 `fail-import` ends it as a store failure does: the image stays `importing`
@@ -230,6 +234,7 @@ verification](image.md#verification). Its other enabled import methods,
 [Glance import flow]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/async_/flows/api_image_import.py#L1050-L1056
 [Glance import lock]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L652-L661
 [Glance import start]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/async_/flows/api_image_import.py#L1049-L1056
+[Glance image states]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/domain/__init__.py#L95-L270
 [Glance import failure]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/async_/flows/api_image_import.py#L501-L745
 [Glance import store lists]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/async_/flows/api_image_import.py#L278-L300
 [Glance hashing algorithm]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L220
