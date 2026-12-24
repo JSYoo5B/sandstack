@@ -73,6 +73,10 @@ func TestNovaDeleteKeepsServerWhosePortCannotBeDeleted(t *testing.T) {
 	require.Len(t, events, 1)
 	assert.Equal(t, "compute_terminate_instance", events[0]["event"])
 	assert.Equal(t, "Error", events[0]["result"])
+	_, events = actionEvents(t, held.instance, issueAdminToken(t, held.instance, "").ID, "2.84", held.serverID,
+		deleted.Header.Get("X-Openstack-Request-Id"))
+	require.Len(t, events, 1)
+	assert.Equal(t, "Conflict", events[0]["details"])
 
 	require.NoError(t, floatingips.Delete(ctx, held.adminNetwork, held.floatingIPID).ExtractErr())
 	require.NoError(t, servers.Delete(ctx, held.clients.compute, held.serverID).ExtractErr())

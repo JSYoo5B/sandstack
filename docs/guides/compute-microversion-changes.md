@@ -511,8 +511,9 @@ the query is ignored.
 From 2.58, list and show also carry `updated_at` in the `start_time`
 layout. Nova moves it when an action event starts or finishes. SandStack
 finishes actions at once, so it equals `start_time`, except for a [held
-build](compute-servers.md#wait-for-the-server), whose `create` action
-moves it to the time the build finishes. See [Nova action event finish].
+build](compute-servers.md#wait-for-the-server), image or [server
+action](compute-actions.md#hold-server-actions), which moves it to the time
+the work finishes. See [Nova action event finish].
 Gophercloud `instanceactions.ListOpts` sets `Limit`, `Marker`, and
 `ChangesSince`. See the [Nova instance action list], [Nova instance
 action query schema], [Nova instance action links], and [Nova instance

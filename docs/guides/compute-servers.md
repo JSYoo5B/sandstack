@@ -559,8 +559,7 @@ addition to the [fixture server fields](compute.md):
 - `progress` is `0` while `status` is `ACTIVE`, `BUILD`, `REBUILD`, or
   `VERIFY_RESIZE`, and absent otherwise.
 - `addresses` is `{}` while the server is building.
-- `fault` is present for `ERROR` servers and for deleted servers that
-  failed before deletion. `accessIPv4` and `accessIPv6` are `""` until set. See
+- `fault` is present for `ERROR` servers only. `accessIPv4` and `accessIPv6` are `""` until set. See
   [Access IP addresses](#access-ip-addresses).
 
 SandStack reads the ports when it answers, so a floating IP associated in
@@ -804,7 +803,9 @@ compute service and answers before it runs. SandStack completes attach and
 detach before it responds, so the next read shows the result. The compute
 service fails a detach of a port that is not attached to the server
 without changing it. The API has already returned `202`, so SandStack also
-returns `202` and changes nothing. See [Nova detach interface], [Nova
+returns `202`. The `compute_detach_interface` event reports `Error` with
+`Port {port_id} is not attached`, and the server records a `404`
+[fault](compute-faults.md#fault-fields-and-history) with that message. See [Nova detach interface], [Nova
 detach cast], and [Nova compute detach].
 
 Networking can refuse to delete a port that Nova created, for example one
@@ -954,10 +955,7 @@ Nova accepts the request and fails the build. See the [Nova create lookup].
 Interface attachments have no `tag` at v2.1. An address outside the
 network's subnets returns `500` with SandStack's Compute message, as Nova
 reports an unexpected error for it, without Nova's exception class in the
-message. Nova records the result of each interface action in admin-only
-action events, which SandStack does not model, so a detach of a port that
-is not attached leaves no trace beyond its `detach_interface` record.
-Virtual interface records, PCI and accelerator ports, QoS resource
+message. Virtual interface records, PCI and accelerator ports, QoS resource
 requests, and DNS names are not modeled.
 
 ## Verification
@@ -1210,7 +1208,7 @@ OpenStack deployment.
 [Nova port deallocation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/network/neutron.py#L1878-L1918
 [Nova detach interface]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/api/openstack/compute/attach_interfaces.py#L216-L243
 [Nova detach cast]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/rpcapi.py#L706-L711
-[Nova compute detach]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L8728-L8744
+[Nova compute detach]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L8725-L8752
 [Nova port deallocation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L8405-L8418
 [Nova interface exceptions]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/exception.py#L895-L1019
 [Nova interface state checks]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5492-L5552

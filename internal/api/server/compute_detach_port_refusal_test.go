@@ -57,4 +57,8 @@ func TestNovaRefusedDetachRecordsFailedEvent(t *testing.T) {
 	require.Len(t, events, 1)
 	assert.Equal(t, "compute_detach_interface", events[0]["event"])
 	assert.Equal(t, "Error", events[0]["result"])
+	_, events = actionEvents(t, held.instance, issueAdminToken(t, held.instance, "").ID, "2.84", held.serverID,
+		detached.Header.Get("X-Openstack-Request-Id"))
+	require.Len(t, events, 1)
+	assert.Equal(t, "Conflict", events[0]["details"])
 }

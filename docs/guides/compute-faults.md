@@ -25,19 +25,24 @@ shows `ERROR` and then `SHUTOFF`.
 
 ## Fault fields and history
 
-A fault appears only while the status is `ERROR` or `DELETED`, and shows the
-latest recorded one. Some failed operations record a fault without changing
-the status, so it appears after a later state reset to `error` or after the
-server is deleted:
+A fault appears only while the status is `ERROR`, and shows the latest recorded
+one. Some failed operations record a fault without changing the status, so it
+appears after a later state reset to `error`. A [deleted server] shows none:
+Nova's view allows one for `DELETED`, but deletion [soft-deletes the faults]
+and the [fault query] skips soft-deleted rows. The operations are:
 
 | Failed operation | Fault code and message |
 | --- | --- |
 | [Resize or cold migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. ` |
 | [Live migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` for no valid host; `400` with the refusal for the current or a down host |
 | [Evacuation](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. `; the server also goes to `ERROR` |
-| [Interface detach](compute-servers.md#attach-and-detach-interfaces) ([`wrap_instance_fault`]) | `500` `Conflict` when Networking refuses to delete the port |
+| [Interface detach](compute-servers.md#attach-and-detach-interfaces) ([`wrap_instance_fault`]) | `500` `Conflict` when Networking refuses to delete the port; `404` `Port {port_id} is not attached` |
 | [Rescue](compute-rescue.md) without a usable base image ([`wrap_instance_fault`]) | `404` `Image {image_id} could not be found.` |
 | [Interface attach](compute.md) ([`wrap_instance_fault`]) | The attach error; `413` `Maximum number of ports exceeded` over the port quota; `500` `Conflict` when the host reaches no segment |
+| [Held snapshot or backup](compute-snapshots.md#wait-for-the-snapshot) ([snapshot fault]) | `500` `Injected action failure` after `fail-image`; `500` `Conflict updating instance ...` after a state reset |
+
+A volume-backed snapshot that fails records no fault, because Nova's API
+service takes it and answers with the error.
 
 Resetting, rebooting, rebuilding or rescuing a server hides its fault and
 keeps it recorded. Deleting the injected fault control removes that fault.
@@ -106,6 +111,10 @@ The raw HTTP checks use the [Compute list reference],
 [Compute detail reference], [Compute fault guide], and [Nova fault response]
 for the OpenStack response shapes.
 
+[deleted server]: compute-pagination.md#deleted-servers
+[soft-deletes the faults]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L1344-L1365
+[fault query]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3816-L3860
+[snapshot fault]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4585-L4693
 [`wrap_instance_fault`]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L192-L217
 [conductor fault]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/scheduler/utils.py#L957-L997
 [fault view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L701-L725

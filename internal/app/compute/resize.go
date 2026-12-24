@@ -127,7 +127,7 @@ func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor
 		OldFlavorInternalID: server.Flavor.InternalID,
 		NewFlavorInternalID: s.compute.instanceFlavor(flavor.ID).InternalID,
 	})
-	setEvents(record, ErrNoValidHost.Error(), eventMigrateServer, eventColdMigrate)
+	failMigrateEvents(record, "resize")
 	s.compute.recordFault(record, moveFault(ErrNoValidHost))
 }
 

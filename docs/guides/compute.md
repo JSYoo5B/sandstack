@@ -548,12 +548,15 @@ an `ACTIVE`, `SHUTOFF`, `PAUSED`, or `SUSPENDED` server without a task,
 ignores a lock, records a `createBackup` action, and creates a
 [snapshot image](compute-snapshots.md) whose `image_type` is `backup`. The
 task state is `image_backup` while an upload is held. A volume-backed server
-returns `400`. Below 2.45 the `202` has no body and carries `Location` unless
-`rotation` is `0`; from 2.45 the body is `{"image_id":"..."}`.
+returns `400`. Below 2.45 the `202` has no body and carries a `Location` under the
+Compute endpoint, `/compute/v2.1/images/{image_id}`, unless `rotation` is `0`;
+from 2.45 the body is `{"image_id":"..."}`.
 
 Rotation keeps the newest `rotation` backups of the same server and
-`backup_type`, including the new one, so `0` removes it at once. It stops at
-a protected image. See the [Nova backup action], [Nova backup checks], and
+`backup_type`, including the new one, so `0` removes it at once. It runs after
+the upload, so a held backup rotates when `complete-image` finishes it and not
+after `fail-image`. A protected image counts but is skipped. A held backup
+already shows the boot image's `disk_format` and `container_format`. See the [Nova backup action], [Nova backup checks], and
 [Nova backup rotation].
 
 ## Force delete and restore
@@ -567,7 +570,7 @@ one. See the [Nova deferred delete actions].
 
 [Nova backup action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/create_backup.py
 [Nova backup checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3538-L3581
-[Nova backup rotation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4745-L4785
+[Nova backup rotation]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4745-L4791
 [Nova deferred delete actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/deferred_delete.py
 [Nova attachment request schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L44-L104
 

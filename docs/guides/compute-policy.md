@@ -270,15 +270,18 @@ See the [Nova server view].
   and [Key pairs of other users](compute-microversion-changes.md#key-pairs-of-other-users).
 - Responses omit `OS-EXT-SRV-ATTR:instance_name` and
   `OS-EXT-SRV-ATTR:hypervisor_hostname`, because SandStack models no
-  instance database ID and reports no hypervisor node in server views, and the instance action
-  `events` that `os_compute_api:os-instance-actions:events` exposes,
-  because SandStack records no action events.
+  instance database ID and reports no hypervisor node in server views. The
+  `traceback` that `os_compute_api:os-instance-actions:events` exposes is
+  always `null`. See [Action events](compute-actions.md#action-events).
 - An existing server in `BUILD` that is held before scheduling returns
   `Forbidden` to a domain- or system-scoped token without `admin`. Nova
   reads such a server from its build request and returns the
   `os_compute_api` policy refusal instead.
 - Server list parameters that name no attribute SandStack models, such as
   `launched_on`, are ignored.
+- `os_compute_api:servers:create_image:allow_volume_backed`, which Nova also
+  checks for a volume-backed server, has the default of `:create_image`, so
+  SandStack does not look it up.
 - `network:attach_external_network` and
   `os_compute_api:servers:create:zero_disk_flavor` are applied as their
   `admin` defaults, not looked up as rules. The external network check is

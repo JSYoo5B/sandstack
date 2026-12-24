@@ -139,8 +139,12 @@ func (s *Service) AttachShare(request ActionRequest, serverID string, spec Share
 	status := domain.ShareInactive
 	if state, err := s.grantShare(serverID, mapping); err != nil || state != sharedomain.AccessActive {
 		status = domain.ShareError
-		setEvents(record, fmt.Sprintf("Share access could not be granted to share id %s.", share.ID),
-			eventAllowShare)
+		failure := fmt.Sprintf("Share %s could not be found.", share.ID)
+		if err == nil {
+			failure = fmt.Sprintf("Share access could not be granted to share id %s.\n"+
+				"Reason: Failed to set allow policy on share, too many retries.", share.ID)
+		}
+		setEvents(record, failure, eventAllowShare)
 	}
 	record.shares[len(record.shares)-1].Status = status
 	return mapping, nil

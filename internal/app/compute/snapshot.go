@@ -61,7 +61,7 @@ type snapshotImages interface {
 		projectID, imageID, sourceImageID, containerFormat, diskFormat string, properties map[string]string,
 	) error
 	Upload(projectID, imageID, data string) error
-	RotateBackups(projectID, serverID, backupType string, keep int) error
+	RotateBackups(projectID string, admin bool, serverID, backupType string, keep int)
 	Delete(projectID, imageID string) error
 }
 
@@ -109,7 +109,7 @@ func (s *Servers) createImage(
 		return s.snapshotVolumeBacked(request, record, name, metadata, imageMeta)
 	}
 
-	image, err := s.createSnapshotImage(request, *server, name, imageMeta, metadata)
+	image, err := s.queueSnapshot(request, snapshotTemplate(request, *server, name, imageMeta, metadata))
 	if err != nil {
 		return "", err
 	}
@@ -118,26 +118,27 @@ func (s *Servers) createImage(
 	s.compute.recordAction(record, request, domain.ActionCreateImage)
 	if s.compute.holdImages {
 		server.PendingImageID = image.ID
+		record.actions[len(record.actions)-1].Events = nil
 		return image.ID, nil
 	}
 	s.completeImage(server, image.ID, imageMeta.ContainerFormat)
 	return image.ID, nil
 }
 
-func (s *Servers) createSnapshotImage(
+func snapshotTemplate(
 	request ActionRequest, server domain.Server, name string, imageMeta domain.ImageMeta, metadata map[string]string,
-) (imagedomain.Image, error) {
+) imagedomain.Image {
 	properties := inheritedProperties(imageMeta.Properties)
 	properties["instance_uuid"] = server.ID
 	properties["user_id"] = request.UserID
 	properties["image_type"] = snapshotImageType
 	maps.Copy(properties, metadata)
-	return s.queueSnapshot(request, imagedomain.Image{
+	return imagedomain.Image{
 		Name:       name,
 		MinDiskGiB: imageMeta.MinDiskGiB,
 		MinRAMMiB:  imageMeta.MinRAMMiB,
 		Properties: properties,
-	})
+	}
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1286-L1336
@@ -174,6 +175,7 @@ func (s *Servers) FinishImage(serverID string, failed bool) error {
 	if imageID == "" {
 		return ErrSnapshotNotPending
 	}
+	s.compute.finishHeldImage(record, failed)
 	if failed {
 		s.dropImage(server.ProjectID, imageID)
 		endImageTask(server)
@@ -182,6 +184,7 @@ func (s *Servers) FinishImage(serverID string, failed bool) error {
 		return nil
 	}
 	s.completeImage(server, imageID, s.snapshotImageMeta(server.ProjectID, *server).ContainerFormat)
+	s.rotateBackups(record, imageID)
 	return nil
 }
 
@@ -232,14 +235,17 @@ func (s *Servers) snapshotVolumeBacked(
 		volume, err := s.volumes.Lookup(
 			volumeAccess(s.volumes, request.Admin, projectID, attachment.VolumeID), attachment.VolumeID)
 		if err != nil {
+			setEvents(record, fmt.Sprintf("Volume %s could not be found.", attachment.VolumeID), eventVolumeSnapshot)
 			return "", err
 		}
 		snapshot, err := s.volumes.CreateServerSnapshot(
 			request.actorProject(), request.Admin, request.UserID, volume.ID, "snapshot for "+name)
 		if errors.As(err, new(appvolume.QuotaExceededError)) {
+			setEvents(record, ErrSnapshotQuota.Error(), eventVolumeSnapshot)
 			return "", ErrSnapshotQuota
 		}
 		if err != nil {
+			setEvents(record, err.Error(), eventVolumeSnapshot)
 			return "", err
 		}
 		mappings = append(mappings, snapshotMapping(snapshot.ID, attachment, volume, server))
@@ -282,6 +288,10 @@ func (s *Servers) rootFirstAttachments(server domain.Server) []volumedomain.Atta
 	return attachments
 }
 
+// snapshotMapping leaves out the tag and guest format, which Nova does not copy
+// from the volume's block device.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/block_device.py#L302-L313
 func snapshotMapping(
 	snapshotID string, attachment volumedomain.Attachment, volume volumedomain.Volume, server domain.Server,
 ) string {
@@ -299,15 +309,16 @@ func snapshotMapping(
 	if root := server.BootVolume; root != nil && root.VolumeID == volume.ID {
 		values["boot_index"] = 0
 		values["delete_on_termination"] = root.DeleteOnTermination
-		values["tag"], hints = root.Tag, root.Hints
+		hints = root.Hints
 	}
 	for _, mapping := range server.AttachedVolumes {
 		if mapping.VolumeID == volume.ID {
 			values["delete_on_termination"] = mapping.DeleteOnTermination
 			values["boot_index"] = mapping.BootIndex
-			values["tag"], hints = mapping.Tag, mapping.Hints
+			hints = mapping.Hints
 		}
 	}
+	hints.GuestFormat = ""
 	applyDeviceHints(values, hints)
 	return encodeMapping(values)
 }

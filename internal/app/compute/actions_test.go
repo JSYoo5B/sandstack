@@ -59,9 +59,12 @@ func TestSuccessfulActionsRecordHistoryNewestFirst(t *testing.T) {
 
 	require.NoError(t, listErr)
 	require.NoError(t, getErr)
+	unlock, lock := record(domain.ActionUnlock, "req-unlock", 11), record(domain.ActionLock, "req-lock", 10)
+	unlock.Events = []domain.ActionEvent{{Name: "api_unlock"}}
+	lock.Events = []domain.ActionEvent{{Name: "api_lock"}}
 	assert.Equal(t, []domain.Action{
-		record(domain.ActionUnlock, "req-unlock", 11),
-		record(domain.ActionLock, "req-lock", 10),
+		unlock,
+		lock,
 		record(domain.ActionDetachVolume, "req-detach", 9),
 		record(domain.ActionAttachVolume, "req-attach", 8),
 		record(domain.ActionResume, "req-resume", 7),

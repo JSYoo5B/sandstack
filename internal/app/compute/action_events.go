@@ -1,6 +1,8 @@
 package compute
 
 import (
+	"fmt"
+	"net/http"
 	"slices"
 	"time"
 
@@ -29,11 +31,17 @@ const (
 	eventAttachInterface = "compute_attach_interface"
 	eventDetachInterface = "compute_detach_interface"
 	eventTerminate       = "compute_terminate_instance"
+	eventStop            = "compute_stop_instance"
+	eventSnapshot        = "compute_snapshot_instance"
+	eventBackup          = "compute_backup_instance"
+	eventVolumeSnapshot  = "api_snapshot_instance"
+	eventShelvedAttach   = "api_attach_volume"
+	eventShelvedDetach   = "api_detach_volume"
 )
 
 var actionEventNames = map[string][]string{
 	domain.ActionDelete:           {eventTerminate},
-	domain.ActionStop:             {"compute_stop_instance"},
+	domain.ActionStop:             {eventStop},
 	domain.ActionStart:            {eventStart},
 	domain.ActionReboot:           {eventReboot},
 	domain.ActionPause:            {"compute_pause_instance"},
@@ -50,7 +58,7 @@ var actionEventNames = map[string][]string{
 	domain.ActionTriggerCrashDump: {"compute_trigger_crash_dump"},
 	domain.ActionExtendVolume:     {"compute_extend_volume"},
 	domain.ActionChangePassword:   {"compute_set_admin_password"},
-	domain.ActionCreateBackup:     {"compute_backup_instance"},
+	domain.ActionCreateBackup:     {eventBackup},
 	domain.ActionResize: {
 		eventMigrateServer, eventColdMigrate, "compute_prep_resize", "compute_resize_instance", "compute_finish_resize",
 	},
@@ -61,8 +69,13 @@ var actionEventNames = map[string][]string{
 	domain.ActionRebuild:       {eventRebuildServer, eventRebuild},
 }
 
-// successEvents lists, oldest first, the events Nova's conductor and compute
-// services record while they perform the action.
+// successEvents lists, oldest first, the events Nova's API, conductor and
+// compute services record while they perform the action.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5169-L5215
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5297-L5435
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4085-L4095
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5786-L5797
 func successEvents(server domain.Server, action string) []domain.ActionEvent {
 	var names []string
 	switch {
@@ -75,11 +88,22 @@ func successEvents(server domain.Server, action string) []domain.ActionEvent {
 			names = []string{eventImageInfo}
 		}
 		names = append(names, eventScheduling, eventUnshelve)
+	case action == domain.ActionLock:
+		names = []string{"api_lock"}
+	case action == domain.ActionUnlock:
+		names = []string{"api_unlock"}
+	case action == domain.ActionCreateImage && server.BootVolume != nil:
+		names = []string{eventVolumeSnapshot}
+	case action == domain.ActionAttachVolume && server.Status() == domain.StatusShelvedOffloaded:
+		names = []string{eventShelvedAttach}
+	case action == domain.ActionDetachVolume && server.Status() == domain.StatusShelvedOffloaded:
+		names = []string{eventShelvedDetach}
 	case !server.Placed:
 	case action == domain.ActionCreateImage:
-		if server.BootVolume == nil {
-			names = []string{"compute_snapshot_instance"}
-		}
+		names = []string{eventSnapshot}
+	case server.Status() == domain.StatusShutoff &&
+		(action == domain.ActionRebuild || action == domain.ActionRevertResize):
+		names = append(slices.Clone(actionEventNames[action]), eventStop)
 	default:
 		names = actionEventNames[action]
 	}
@@ -102,6 +126,90 @@ func setEvents(record *serverRecord, failure string, names ...string) {
 		action.Events[len(names)-1].Failure = failure
 		action.Message = "Error"
 	}
+}
+
+// failMigrateEvents fails both conductor events, because the exception leaves
+// the cold_migrate step and then the method that runs it.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L357-L364
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L418-L435
+func failMigrateEvents(record *serverRecord, operation string) {
+	failure := ErrNoValidHost.Error() + "No valid host found for " + operation
+	setEvents(record, failure, eventMigrateServer, eventColdMigrate)
+	record.actions[len(record.actions)-1].Events[0].Failure = failure
+}
+
+// heldImageAction finds the action that queued the server's pending image.
+func heldImageAction(record *serverRecord) *domain.Action {
+	for i := range slices.Backward(record.actions) {
+		switch record.actions[i].Name {
+		case domain.ActionCreateImage, domain.ActionCreateBackup:
+			return &record.actions[i]
+		}
+	}
+	return nil
+}
+
+func settleHeldImage(action *domain.Action, failure string, finished time.Time) {
+	event := eventSnapshot
+	if action.Name == domain.ActionCreateBackup {
+		event = eventBackup
+	}
+	action.UpdatedAt = finished
+	action.Events = []domain.ActionEvent{{Name: event, Failure: failure}}
+	if failure != "" {
+		action.Message = "Error"
+	}
+}
+
+// finishHeldImage records the outcome of the image upload. Only a backup's
+// event fails with it, because Nova ends a snapshot's event once the upload
+// starts in the background. Both record a fault.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4570-L4643
+func (s *Service) finishHeldImage(record *serverRecord, failed bool) {
+	action := heldImageAction(record)
+	if action == nil {
+		return
+	}
+	failure := ""
+	if failed {
+		s.recordFault(record, domain.Fault{
+			Code: http.StatusInternalServerError, Message: heldActionFailure, Exception: "NovaException",
+		})
+		if action.Name == domain.ActionCreateBackup {
+			failure = heldActionFailure
+		}
+	}
+	settleHeldImage(action, failure, s.now().UTC())
+}
+
+// abandonHeldImage records what the compute service finds at its next task
+// state update. It stops quietly on a server being deleted, and fails when the
+// task state was reset. A compute service that is down does neither.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4604-L4693
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L2367-L2402
+func (s *Service) abandonHeldImage(record *serverRecord, reset bool) {
+	action := heldImageAction(record)
+	if action == nil || s.computeHost.down() {
+		return
+	}
+	if !reset {
+		settleHeldImage(action, "", s.now().UTC())
+		return
+	}
+	expected := domain.TaskImageSnapshotPending
+	if action.Name == domain.ActionCreateBackup {
+		expected = domain.TaskImageBackup
+	}
+	failure := fmt.Sprintf(
+		"Conflict updating instance %s. Expected: {'task_state': ['%s']}. Actual: {'task_state': None}",
+		record.server.ID, expected)
+	settleHeldImage(action, failure, s.now().UTC())
+	s.recordFault(record, domain.Fault{
+		Code: http.StatusInternalServerError, Message: failure, Exception: "UnexpectedTaskStateError",
+	})
 }
 
 // finishHeldBuild records the outcome of a build that was held in BUILD.

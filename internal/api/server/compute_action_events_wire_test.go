@@ -109,6 +109,6 @@ func TestNovaActionEventsByRoleAndVersionWire(t *testing.T) {
 	require.Len(t, events, 2)
 	assert.Equal(t, "cold_migrate", events[0]["event"])
 	assert.Equal(t, "Error", events[0]["result"])
-	assert.Equal(t, "No valid host was found. ", events[0]["details"])
+	assert.Equal(t, "No valid host was found. No valid host found for cold migrate", events[0]["details"])
 	assert.Equal(t, "conductor_migrate_server", events[1]["event"])
 }

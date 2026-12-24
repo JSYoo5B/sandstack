@@ -43,7 +43,8 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 	var imageID, containerFormat string
 	if server.BootVolume == nil {
 		imageMeta := s.snapshotImageMeta(projectID, *server)
-		image, err := s.createSnapshotImage(request, *server, server.Name+shelvedImageSuffix, imageMeta, nil)
+		image, err := s.queueSnapshot(request,
+			snapshotTemplate(request, *server, server.Name+shelvedImageSuffix, imageMeta, nil))
 		if err != nil {
 			return err
 		}
@@ -145,7 +146,8 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 					Message:   fmt.Sprintf("Unshelve attempted but the image %s cannot be found.", server.ShelvedImageID),
 					CreatedAt: now,
 				}
-				setEvents(record, fmt.Sprintf("Image %s could not be found.", server.ShelvedImageID), eventImageInfo)
+				setEvents(record, fmt.Sprintf("Error during unshelve instance %s: %s", serverID, server.Fault.Message),
+					eventImageInfo)
 				return nil
 			}
 		}

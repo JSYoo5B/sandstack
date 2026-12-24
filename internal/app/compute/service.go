@@ -56,6 +56,7 @@ type serverRecord struct {
 	retained          []volumedomain.Attachment
 	held              *heldAction
 	finished          *finishedAction
+	rotation          *backupRotation
 }
 
 func (r *serverRecord) attachments(

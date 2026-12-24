@@ -71,15 +71,80 @@ the [Nova action event policy] and [Nova event view].
 | `host` | 2.62 | `os-instance-actions:events` |
 | `details` | 2.84 | `os-instance-actions:events:details` |
 
-SandStack names each event after the conductor or compute method that Nova
-runs, such as `compute_stop_instance`, or `conductor_migrate_server` and
-`cold_migrate` for a migration. A step starts at the action's `start_time`
-and finishes at once, or, for a held build or action, when the test finishes
-it. `details` holds the error text of a failed step. `traceback` is
-always `null`, where Nova returns the Python traceback of a failed step.
-Actions that only the API service handles have no events: lock, unlock,
-`resetState`, a volume-backed `createImage`, and actions on a server without
-a host. A held build gets its event when it finishes.
+SandStack names each event after the API, conductor or compute step that
+Nova [records][Nova event reporter]. Most actions have the one event of their
+compute method, such as `compute_stop_instance`. The others are, oldest first:
+
+| Action | Events |
+| --- | --- |
+| `lock`, `unlock` | `api_lock`, `api_unlock` |
+| `createImage` | `compute_snapshot_instance`; `api_snapshot_instance` for a volume-backed server |
+| `attach_volume`, `detach_volume` | `compute_attach_volume`, `compute_detach_volume`; `api_attach_volume`, `api_detach_volume` for a shelved offloaded server |
+| `resize` | `conductor_migrate_server`, `cold_migrate`, `compute_prep_resize`, `compute_resize_instance`, `compute_finish_resize` |
+| `migrate`, or a `resize` without a valid host | `conductor_migrate_server`, `cold_migrate`, both failed |
+| `revertResize` | `compute_revert_resize`, `compute_finish_revert_resize`; then `compute_stop_instance` for a server that was stopped |
+| `rebuild` | `rebuild_server`, `compute_rebuild_instance`; then `compute_stop_instance` for a stopped server |
+| `evacuate` | `rebuild_server` |
+| `live-migration` | `conductor_migrate_server`; `conductor_live_migrate_instance` from 2.34 |
+| `shelve` | `compute_shelve_instance`; `compute_shelve_offload_instance` for a volume-backed server |
+| `unshelve` | `get_image_info` unless volume-backed, `schedule_instances`, `compute_unshelve_instance` |
+| `delete` | `compute_terminate_instance`, then `compute_deny_share` per share |
+| `create` | `compute__do_build_and_run_instance`; `conductor_schedule_and_build_instances` when no host is valid |
+
+See the [Nova API events], [Nova shelved volume events], [Nova rebuild stop],
+[Nova revert stop], and [Nova cold migration failure].
+
+A step starts at the action's `start_time` and finishes at once, or, for a
+held build, image or action, when the test finishes it. Until then it has no
+event, where Nova shows a running step with a `null` `finish_time` and
+`result`. `details` holds the error text of a failed step. An error that is not
+Nova's own, such as a Neutron conflict, shows only its class name, `Conflict`.
+See the [Nova event details].
+
+Some behavior depends on Nova internals that SandStack does not model:
+
+- `traceback` is always `null`, where Nova returns the Python traceback of a
+  failed step.
+- `host` is the fixture compute host for every event. Nova reports the host of
+  the service that ran the step, which can differ for `api_*` and conductor
+  events.
+- Retries on another host, cross-cell resizes and successful live migrations
+  do not happen, so their events do not appear.
+
+`resetState` has no events, as in Nova, and neither does a `delete` that the
+API service runs itself. A [held image](compute-snapshots.md#wait-for-the-snapshot)
+gets its event as follows:
+
+| Outcome | `createImage` event | `createBackup` event |
+| --- | --- | --- |
+| `complete-image` | `Success` | `Success` |
+| `fail-image` | `Success` | `Error` |
+| The server is deleted | `Success` | `Success` |
+| The server's state is reset | `Error` | `Error` |
+
+A failed upload does not fail a snapshot's event, because Nova's compute
+method [starts the snapshot in the background][Nova snapshot task] and
+returns. It takes a [backup][Nova backup task] before it returns. After a
+delete, the compute service [stops without an error][Nova interrupted
+snapshot]. After a state reset, its next update finds [another task
+state][Nova task state conflict], and `details` holds `Conflict updating
+instance {server_id}. Expected: {'task_state': ['image_backup']}. Actual:
+{'task_state': None}`, with `image_snapshot_pending` for a snapshot. If the
+compute service is down when the server is deleted, reset or evacuated, the
+action keeps no event. Nova's result then depends on when the service stopped
+and whether it returns.
+
+[Nova event reporter]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/utils.py#L1418-L1486
+[Nova API events]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5169-L5215
+[Nova shelved volume events]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5301-L5435
+[Nova rebuild stop]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4085-L4095
+[Nova revert stop]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5786-L5797
+[Nova cold migration failure]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L418-L435
+[Nova event details]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/base.py#L374-L394
+[Nova snapshot task]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4585-L4636
+[Nova backup task]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4570-L4589
+[Nova interrupted snapshot]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4604-L4693
+[Nova task state conflict]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L2367-L2402
 
 ## Hold server actions
 

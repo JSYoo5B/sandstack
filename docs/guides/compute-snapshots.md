@@ -67,8 +67,10 @@ that Nova relays.
 The snapshot or backup of another project's server, such as one taken by an
 administrator, belongs to the caller's project. Its visibility is `shared`
 and the server's project is added as a `pending` member. The image made by
-shelving such a server is shared the same way. Backup rotation counts the
-caller's project's backups. See the [Nova snapshot metadata] and [Nova
+shelving such a server is shared the same way. Backup rotation counts
+the backups that the caller lists in Glance: every project's for an
+administrator, otherwise its own project's and the images shared with it that
+it accepted. See the [Nova snapshot metadata] and [Nova
 image sharing].
 
 ## Image-backed servers
@@ -115,13 +117,17 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
   "$controls/servers/${server_id}/complete-image"
 ```
 
-While held, the image is `queued` without formats, and the server
+While held, the image is `queued` without formats, except for a
+[backup](compute.md#back-up-a-server), and the server
 reports `OS-EXT-STS:task_state` `image_snapshot_pending`. Another
 `createImage`, `os-stop`, `os-start`, `reboot`, `pause`, `unpause`,
 `suspend`, or `resume` returns `409`. `complete-image` activates the
 image and clears the task state. `fail-image` deletes the image and
 clears the task state, as Nova's compute manager does when the snapshot
-fails. Deleting the server deletes the pending image. Each control
+fails. It also records a `500` [fault](compute-faults.md#fault-fields-and-history)
+and leaves the server's status unchanged. Deleting the server or resetting its
+state deletes the pending image, and a reset records a fault too. See [Action
+events](compute-actions.md#action-events) for the action's result. Each control
 returns `204`, `409` when the server has no pending snapshot, and `404`
 for an unknown server. Send `DELETE` to `hold-images` to complete later
 snapshots immediately again. See the [Nova snapshot manager] and [Nova
@@ -161,8 +167,9 @@ from the volume, `boot_index` `0` and the server's
 `delete_on_termination` for the root volume. Other volumes keep the
 `boot_index` and flag from their boot item, or `null` and the flag given
 on attach. Nova writes the remaining block device fields as `null`.
-Each item keeps its boot item's `tag`, `disk_bus`, `device_type`, and
-`guest_format`. `disk_bus` is the bus the [device
+Each item keeps its boot item's `disk_bus` and `device_type`. Only a local disk
+item keeps its `tag` and `guest_format`, which Nova does not copy to a snapshot
+item. `disk_bus` is the bus the [device
 name](compute-servers.md#device-names) used. Without a type, SandStack sets `device_type` `disk`, the values
 the libvirt driver records, and orders the keys alphabetically. Nova's key
 order varies. These values have not been checked against a reference
@@ -241,7 +248,7 @@ OpenStack deployment.
 [Nova image cleanup]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L219-L237
 [Nova volume-backed snapshot]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L3513-L3653
 [Nova empty image activation]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/image/glance.py#L523-L675
-[Nova snapshot mapping]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L302-L313
+[Nova snapshot mapping]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/block_device.py#L302-L313
 [Nova block device fields]: https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/block_device.py#L51-L90
 [Glance image view]: https://github.com/openstack/glance/blob/12.0.0/glance/api/v2/images.py#L736-L760
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3

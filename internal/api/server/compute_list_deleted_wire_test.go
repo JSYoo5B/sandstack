@@ -70,3 +70,36 @@ func TestNovaListsDeletedServers(t *testing.T) {
 		t, instance, admin.TokenID, "2.73", http.MethodGet, "/servers/"+fixtureServerID, "")
 	requireNovaFault(t, http.StatusNotFound, "itemNotFound", status, headers, body)
 }
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L1344-L1365
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3816-L3860
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/tests/unit/db/main/test_api.py#L2110-L2132
+func TestNovaDeletedServerHasNoFaultWire(t *testing.T) {
+	for _, test := range []struct{ name, state string }{
+		{"shown before the delete", "error"},
+		{"recorded behind an active status", "active"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := newActionEventServer(t)
+			server.act(t, `{"migrate":null}`)
+			server.act(t, `{"os-resetState":{"state":"error"}}`)
+			_, fault := server.shown(t, server.admin)
+			require.NotNil(t, fault)
+			server.act(t, `{"os-resetState":{"state":"`+test.state+`"}}`)
+			require.NoError(t, servers.Delete(t.Context(), server.clients.compute, server.id).ExtractErr())
+
+			status, _, body := computeCall(t, server.instance, issueAdminToken(t, server.instance, "").ID,
+				http.MethodGet, "/servers/detail?all_tenants=1&deleted=true", "")
+
+			require.Equal(t, http.StatusOK, status, "%s", body)
+			var listed struct {
+				Servers []map[string]any `json:"servers"`
+			}
+			require.NoError(t, json.Unmarshal(body, &listed))
+			require.Len(t, listed.Servers, 1)
+			assert.Equal(t, server.id, listed.Servers[0]["id"])
+			assert.Equal(t, "DELETED", listed.Servers[0]["status"])
+			assert.NotContains(t, listed.Servers[0], "fault")
+		})
+	}
+}

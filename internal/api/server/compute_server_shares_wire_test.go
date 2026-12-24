@@ -302,16 +302,20 @@ func (s *serverSharesSuite) TestActionsRefusedWhileSharesAreAttached() {
 	}
 }
 
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/share_management.py#L117-L145
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/exception.py#L771-L774
 func (s *serverSharesSuite) TestAccessRuleInErrorLeavesTheShareInError() {
 	s.putShare(nfsShareID, `{"access_state":"error"}`)
 	id := s.stopped()
 
-	s.attach(id, nfsShareID)
-	action, events := s.newestAction(id)
+	status, headers, body := s.call(s.member, http.MethodPost, "/servers/"+id+"/shares",
+		`{"share":{"share_id":"`+nfsShareID+`"}}`)
+	s.Require().Equal(http.StatusCreated, status, "%s", body)
 
 	s.Equal("error", s.shareStatus(id, nfsShareID))
-	s.Equal("attach_share", action)
-	s.Equal([]string{"compute_allow_share Error"}, events)
+	_, steps := shownActionSteps(s.T(), s.instance, s.admin, id, headers.Get("X-Openstack-Request-Id"))
+	s.Equal([]actionStep{{"compute_allow_share", "Error", "Share access could not be granted to share id " +
+		nfsShareID + ".\nReason: Failed to set allow policy on share, too many retries."}}, steps)
 }
 
 func (s *serverSharesSuite) TestRemovedShares() {

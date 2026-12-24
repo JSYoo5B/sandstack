@@ -25,6 +25,13 @@ type BackupSpec struct {
 	Quota    bool
 }
 
+// backupRotation is the rotation that a held backup runs after its upload.
+type backupRotation struct {
+	imageID, projectID, backupType string
+	admin                          bool
+	keep                           int
+}
+
 // Backup creates a backup image of the server and rotates older backups of the
 // same type. It ignores the server lock.
 //
@@ -56,7 +63,9 @@ func (s *Servers) Backup(request ActionRequest, serverID string, spec BackupSpec
 	properties := map[string]string{imageTypeKey: backupImageType}
 	maps.Copy(properties, spec.Metadata)
 	properties[backupTypeKey] = spec.Type
-	image, err := s.createSnapshotImage(request, *server, spec.Name, imageMeta, properties)
+	template := snapshotTemplate(request, *server, spec.Name, imageMeta, properties)
+	template.ContainerFormat, template.DiskFormat = imageMeta.ContainerFormat, imageMeta.DiskFormat
+	image, err := s.queueSnapshot(request, template)
 	if err != nil {
 		return "", err
 	}
@@ -64,18 +73,30 @@ func (s *Servers) Backup(request ActionRequest, serverID string, spec BackupSpec
 	server.UpdatedAt = s.compute.now().UTC()
 	s.compute.recordAction(record, request, domain.ActionCreateBackup)
 
-	// Nova rotates while the upload still runs, so rotation can remove the new image.
-	_ = s.images.RotateBackups(request.actorProject(), serverID, spec.Type, spec.Rotation)
-	if _, err := s.images.Get(request.ProjectID, image.ID); err != nil {
-		server.TaskState = ""
-		return image.ID, nil
+	record.rotation = &backupRotation{
+		imageID: image.ID, projectID: request.actorProject(), backupType: spec.Type,
+		admin: request.Admin, keep: spec.Rotation,
 	}
 	if s.compute.holdImages {
 		server.PendingImageID = image.ID
+		record.actions[len(record.actions)-1].Events = nil
 		return image.ID, nil
 	}
 	s.completeImage(server, image.ID, imageMeta.ContainerFormat)
+	s.rotateBackups(record, image.ID)
 	return image.ID, nil
+}
+
+// rotateBackups runs the rotation of an uploaded backup.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4579-L4587
+func (s *Servers) rotateBackups(record *serverRecord, imageID string) {
+	rotation := record.rotation
+	record.rotation = nil
+	if rotation == nil || rotation.imageID != imageID {
+		return
+	}
+	s.images.RotateBackups(rotation.projectID, rotation.admin, record.server.ID, rotation.backupType, rotation.keep)
 }
 
 // Restore refuses every server, because SandStack deletes servers at once and

@@ -65,6 +65,12 @@ type InterfaceFixedIP struct {
 	Address  netip.Addr
 }
 
+// conflictFailure is all Nova reports of a Neutron conflict, because it keeps
+// only the class name of an exception that is not its own.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/base.py#L374-L394
+const conflictFailure = "Conflict"
+
 const fixedIPInvalidOnHost = "The fixed IP associated with port %s is not compatible with the host."
 
 var interfaceStates = []domain.Status{domain.StatusActive, domain.StatusPaused, domain.StatusShutoff}
@@ -182,10 +188,12 @@ func (s *Service) finishInterfaceAttach(record *serverRecord, portID string, err
 	case errors.Is(err, ErrPortNotFound):
 		record.actions[len(record.actions)-1].Events = nil
 	default:
-		setEvents(record, err.Error(), eventAttachInterface)
+		failure := err.Error()
 		if fault := interfaceFault(portID, err); fault != nil {
+			failure = fault.Message
 			s.recordFault(record, *fault)
 		}
+		setEvents(record, failure, eventAttachInterface)
 	}
 }
 
@@ -200,7 +208,7 @@ func interfaceFault(portID string, err error) *domain.Fault {
 	}
 	var unconnected *appnetwork.HostNotConnectedError
 	if errors.As(err, &unconnected) {
-		return &domain.Fault{Code: http.StatusInternalServerError, Message: "Conflict"}
+		return &domain.Fault{Code: http.StatusInternalServerError, Message: conflictFailure}
 	}
 	var refused *InterfaceError
 	if !errors.As(err, &refused) {
@@ -305,7 +313,7 @@ func (s *Servers) bindInterfacePort(
 	return port, nil
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L8405-L8418
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L8725-L8752
 func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string) error {
 	projectID := request.ProjectID
 	s.compute.mu.Lock()
@@ -326,11 +334,14 @@ func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string
 
 	index := slices.IndexFunc(server.Ports, func(port domain.ServerPort) bool { return port.ID == portID })
 	if index < 0 {
+		failure := fmt.Sprintf("Port %s is not attached", portID)
+		setEvents(record, failure, eventDetachInterface)
+		s.compute.recordFault(record, domain.Fault{Code: http.StatusNotFound, Message: failure})
 		return nil
 	}
 	if _, err := s.deallocatePorts(request, serverID, server.Ports[index:index+1]); err != nil {
-		setEvents(record, err.Error(), eventDetachInterface)
-		s.compute.recordFault(record, domain.Fault{Code: http.StatusInternalServerError, Message: "Conflict"})
+		setEvents(record, conflictFailure, eventDetachInterface)
+		s.compute.recordFault(record, domain.Fault{Code: http.StatusInternalServerError, Message: conflictFailure})
 		return nil
 	}
 	server.Ports = slices.Delete(slices.Clone(server.Ports), index, index+1)

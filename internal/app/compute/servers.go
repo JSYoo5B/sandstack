@@ -855,6 +855,7 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 	projectID := request.ProjectID
 	s.compute.closeResizeMigration(serverID, domain.MigrationStatusConfirmed)
 	if record.server.PendingImageID != "" {
+		s.compute.abandonHeldImage(record, false)
 		s.dropImage(projectID, record.server.PendingImageID)
 		record.server.PendingImageID = ""
 	}
@@ -865,7 +866,7 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 	if scheduled {
 		kept, err := s.deallocatePorts(request, serverID, record.server.Ports)
 		if err != nil {
-			return s.failDelete(record, request, kept, err)
+			return s.failDelete(record, request, kept)
 		}
 	} else {
 		s.releasePorts(projectID, serverID, record.server.Ports)
@@ -932,7 +933,7 @@ func (s *Servers) deallocatePorts(
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3138-L3167
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2738-L2764
 func (s *Servers) failDelete(
-	record *serverRecord, request ActionRequest, kept []domain.ServerPort, refusal error,
+	record *serverRecord, request ActionRequest, kept []domain.ServerPort,
 ) error {
 	server := &record.server
 	server.Ports = kept
@@ -943,10 +944,10 @@ func (s *Servers) failDelete(
 	}
 	server.TaskState = ""
 	s.compute.recordAction(record, request, domain.ActionDelete)
-	setEvents(record, refusal.Error(), eventTerminate)
+	setEvents(record, conflictFailure, eventTerminate)
 	server.ClearFault()
 	server.Fault = &domain.Fault{
-		Code: http.StatusInternalServerError, Message: "Conflict", CreatedAt: server.UpdatedAt,
+		Code: http.StatusInternalServerError, Message: conflictFailure, CreatedAt: server.UpdatedAt,
 	}
 	return nil
 }
@@ -1083,6 +1084,7 @@ func deletedServer(server domain.Server, now time.Time) domain.Server {
 	deleted.UpdatedAt, deleted.TerminatedAt = now, now
 	deleted.Metadata, deleted.Tags, deleted.LockedReason = nil, nil, ""
 	deleted.Ports, deleted.BootVolume, deleted.AttachedVolumes = nil, nil, nil
+	deleted.Fault, deleted.PastFault = nil, nil
 	return deleted
 }
 

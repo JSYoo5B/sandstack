@@ -78,7 +78,7 @@ func (h handler) createServerBackup(w http.ResponseWriter, r *http.Request, scop
 		writeJSON(w, http.StatusAccepted, map[string]string{"image_id": imageID})
 	default:
 		if spec.Rotation > 0 {
-			w.Header().Set("Location", h.endpointURL(r, imageCatalogPath+"/images/"+url.PathEscape(imageID)))
+			w.Header().Set("Location", h.endpointURL(r, Path+"/images/"+url.PathEscape(imageID)))
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "text/html; charset=UTF-8")

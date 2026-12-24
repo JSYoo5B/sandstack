@@ -21,8 +21,9 @@ func (s *Servers) ResetState(request ActionRequest, serverID string, target doma
 		return ErrServerNotFound
 	}
 	server := &record.server
+	imageHeld := server.PendingImageID != ""
 	changed := server.Status() != target || server.TaskState != ""
-	if server.PendingImageID != "" {
+	if imageHeld {
 		s.dropImage(server.ProjectID, server.PendingImageID)
 		server.PendingImageID = ""
 	}
@@ -31,6 +32,9 @@ func (s *Servers) ResetState(request ActionRequest, serverID string, target doma
 	server.Resize = nil
 	if target == domain.StatusActive {
 		server.ClearFault()
+	}
+	if imageHeld {
+		s.compute.abandonHeldImage(record, true)
 	}
 	if changed {
 		server.UpdatedAt = s.compute.now().UTC()

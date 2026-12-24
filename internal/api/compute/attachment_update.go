@@ -52,6 +52,10 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, scope 
 	serverID, pathVolumeID := pathParam(r, "serverID"), pathParam(r, "volumeID")
 	newVolumeID := fields.fields["volumeId"].text
 	owner, found := h.service.Owner(serverID)
+	if found && scope.projectID == "" && !scope.admin {
+		writeFault(w, http.StatusForbidden, "forbidden", "Forbidden")
+		return
+	}
 	if !found || (owner.ProjectID != scope.projectID && !scope.admin) {
 		writeServerNotFound(w, r)
 		return

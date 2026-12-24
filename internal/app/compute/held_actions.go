@@ -88,8 +88,11 @@ func (s *Service) perform(
 func (s *Service) failHeldAction(record *serverRecord, request ActionRequest, action string) {
 	s.recordAction(record, request, action)
 	latest := &record.actions[len(record.actions)-1]
-	if action == domain.ActionRevertResize && len(latest.Events) > 0 {
+	switch {
+	case action == domain.ActionRevertResize && len(latest.Events) > 1:
 		latest.Events = latest.Events[:1]
+	case action == domain.ActionRebuild && len(latest.Events) > 2:
+		latest.Events = latest.Events[:2]
 	}
 	if last := len(latest.Events) - 1; last >= 0 {
 		latest.Events[last].Failure = heldActionFailure
