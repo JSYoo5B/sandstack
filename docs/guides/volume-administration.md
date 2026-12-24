@@ -371,10 +371,11 @@ and `backups.ForceDelete`. It has no force detach client; post
 `volume:delete`. The volume must meet the deletion conditions without
 cascade; otherwise the action returns the `400` deletion fault. An
 encrypted volume returns `400` `Unacceptable parameters.` and records a
-[user message](volume-messages.md); see the [Cinder encrypted unmanage
-refusal]. On success
+[user message](volume-messages.md) for the administrator's project, not the
+volume owner's; see the [Cinder encrypted unmanage refusal]. On success
 it returns `202` with an empty `text/html` body and the volume is gone,
-as after a deletion; SandStack has no backend object to keep. With
+as after a deletion. Its [backend object](volume-admin-refusals.md#unmanaged-volumes-and-snapshots)
+stays and can be managed again. With
 Gophercloud v2.15.0, use `volumes.Unmanage` with an admin token. See the
 [Cinder unmanage action], [Cinder unmanage policy], and [Cinder volume
 deletion].
