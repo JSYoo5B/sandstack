@@ -38,6 +38,7 @@ lists them. Option names are checked, but values do not undergo driver
 validation or conversion to the types of their defaults. Strings, numbers,
 booleans, lists, objects and null remain stored JSON values. Empty
 documents, empty groups and unsupported groups or options return `403`.
+The error names the [first invalid entry] in the order the body lists them.
 A supported but absent document, group or option returns `404`.
 
 Root PATCH can add options to an absent configuration. Group and option
@@ -107,6 +108,7 @@ SandStack instances do not establish a reference-cloud result.
 
 [handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/domains.py#L187-L350
 [manager source]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/core.py#L1155
+[first invalid entry]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/resource/core.py#L1246-L1256
 [SQL backend]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/resource/config_backends/sql.py
 [policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/domain_config.py
 [identity defaults]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/conf/identity.py

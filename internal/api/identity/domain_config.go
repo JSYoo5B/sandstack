@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/domains.py#L187-L350
@@ -47,7 +49,7 @@ func (h handler) getDomainConfigDefault(w http.ResponseWriter, r *http.Request) 
 
 func (h handler) createDomainConfig(w http.ResponseWriter, r *http.Request) {
 	raw, check := readLegacyMember(w, r, "config")
-	config := plainLegacyValue(raw)
+	config := orderedDomainConfig(raw)
 	result, err := h.service.CreateDomainConfig(authToken(r), pathParam(r, "domainID"), config, check)
 	status := http.StatusOK
 	if result.Created {
@@ -58,10 +60,26 @@ func (h handler) createDomainConfig(w http.ResponseWriter, r *http.Request) {
 
 func (h handler) updateDomainConfig(w http.ResponseWriter, r *http.Request) {
 	raw, check := readLegacyMember(w, r, "config")
-	config := plainLegacyValue(raw)
+	config := orderedDomainConfig(raw)
 	updated, err := h.service.UpdateDomainConfig(authToken(r), pathParam(r, "domainID"),
 		pathParam(r, "configGroup"), pathParam(r, "configOption"), config, check)
 	h.writeDomainConfig(w, r, http.StatusOK, updated, err, "identity:update_domain_config")
+}
+
+func orderedDomainConfig(raw any) appidentity.OrderedDomainConfig {
+	config := appidentity.OrderedDomainConfig{Value: plainLegacyValue(raw)}
+	body, ok := raw.(*object)
+	if !ok || body == nil {
+		return config
+	}
+	config.Groups = body.keys
+	config.Options = map[string][]string{}
+	for _, group := range body.keys {
+		if options, ok := body.values[group].(*object); ok && options != nil {
+			config.Options[group] = options.keys
+		}
+	}
+	return config
 }
 
 func (h handler) deleteDomainConfig(w http.ResponseWriter, r *http.Request) {

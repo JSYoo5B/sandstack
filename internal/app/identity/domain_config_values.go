@@ -3,13 +3,31 @@ package identity
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-func validateDomainConfig(config any) (domain.DomainConfig, error) {
+func orderedDomainConfig(config any) OrderedDomainConfig {
+	if ordered, ok := config.(OrderedDomainConfig); ok {
+		return ordered
+	}
+	return OrderedDomainConfig{Value: config}
+}
+
+func submittedKeys(values map[string]any, order []string) []string {
+	if len(order) == len(values) {
+		return order
+	}
+	return slices.Sorted(maps.Keys(values))
+}
+
+func validateDomainConfig(submitted any) (domain.DomainConfig, error) {
+	ordered := orderedDomainConfig(submitted)
+	config := ordered.Value
 	if !configTruthy(config) {
 		return nil, invalidDomainConfig("No options specified")
 	}
@@ -17,13 +35,13 @@ func validateDomainConfig(config any) (domain.DomainConfig, error) {
 	if !ok {
 		return nil, nonObjectDomainConfigError(config)
 	}
-	for group, raw := range values {
-		options, ok := raw.(map[string]any)
+	for _, group := range submittedKeys(values, ordered.Groups) {
+		options, ok := values[group].(map[string]any)
 		if !ok || len(options) == 0 {
 			return nil, invalidDomainConfig(fmt.Sprintf(
 				"The value of group %s specified in the config should be a dictionary of options", group))
 		}
-		for option := range options {
+		for _, option := range submittedKeys(options, ordered.Options[group]) {
 			if err := validateDomainConfigSelector(group, option); err != nil {
 				return nil, err
 			}

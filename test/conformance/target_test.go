@@ -28,6 +28,8 @@ const (
 	VolumeCreate   Operation = "volume-create"
 	VolumeExtend   Operation = "volume-extend"
 	SnapshotCreate Operation = "snapshot-create"
+	BackupCreate   Operation = "backup-create"
+	BackupRestore  Operation = "backup-restore"
 	ServerAction   Operation = "server-action"
 	ServerFailure  Operation = "server-action-failure"
 )
@@ -36,6 +38,8 @@ var sandstackCompletions = map[Operation]string{
 	VolumeCreate:   "/_sandstack/volume/volumes/%s/complete-create",
 	VolumeExtend:   "/_sandstack/volume/volumes/%s/complete-extend",
 	SnapshotCreate: "/_sandstack/volume/snapshots/%s/complete-create",
+	BackupCreate:   "/_sandstack/volume/backups/%s/complete-create",
+	BackupRestore:  "/_sandstack/volume/backups/%s/complete-restore",
 	ServerAction:   "/_sandstack/compute/servers/%s/complete-action",
 	ServerFailure:  "/_sandstack/compute/servers/%s/fail-action",
 }

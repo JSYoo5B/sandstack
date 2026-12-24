@@ -132,7 +132,9 @@ time.` or the `subtree` equivalent, after the project lookup.
 Creation is described in [Projects, users, and
 grants](identity.md#projects-users-and-grants). A project acting as a domain
 must be a root: a `domain_id` or `parent_id` returns `400` with
-`only root projects are allowed to act as domains.`.
+`only root projects are allowed to act as domains.`. Before that check, the name
+`Federated` in any letter case returns `500`, [as it does for a
+domain](https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/resource/core.py#L106-L111).
 
 `PATCH` takes `project` with optional `name`, `description`, `enabled`,
 `tags`, `options`, and additional attributes, which are stored and returned.

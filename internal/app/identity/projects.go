@@ -204,6 +204,9 @@ func (s *Service) CreateProject(token string, request map[string]any) (domain.Pr
 }
 
 func (s *Service) createDomainProject(project domain.ProjectRecord) (domain.ProjectRecord, error) {
+	if federatedDomain(project.Name) {
+		return domain.ProjectRecord{}, ErrUnexpected
+	}
 	if project.ParentID != "" || project.DomainID != "" {
 		return domain.ProjectRecord{}, ValidationError{Message: "only root projects are allowed to act as domains."}
 	}

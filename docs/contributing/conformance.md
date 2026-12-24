@@ -120,6 +120,18 @@ Scenarios call `env.Complete` after such a request. On a SandStack target this
 calls the matching control. On another cloud it does nothing, and the
 following Gophercloud waiter observes the transition.
 
+Some scenarios depend on optional services of a reference cloud:
+
+- `network-trunks` and `network-port-forwarding` skip on both sides when a
+  cloud without the SandStack controls does not load the `trunk` or
+  `floating-ip-port-forwarding` extension.
+- `volume-backups` needs a running `cinder-backup` service, and
+  `compute-remote-console` needs the noVNC proxy enabled in Nova. Without them
+  the scenario fails.
+- `volume-upload-image` reports the size and hash of the uploaded image as
+  differences from a cloud that stores volume data; see
+  [the Glance image](../guides/volume-upload-image.md#the-glance-image).
+
 ## Read the report
 
 Each scenario writes `<report dir>/<scenario>/subject.json`,
@@ -294,6 +306,8 @@ Write one function per scenario in the matching
   recording stops, ignores `404`, and runs when the scenario fails.
 - `env.Poll` and `env.PollUntilGone` wrap Gophercloud waiters.
 - `env.Complete` finishes an operation that SandStack holds.
+- `env.RequireNetworkExtension` skips the scenario when a cloud without the
+  SandStack controls does not load a Neutron extension.
 - `env.Quietly` runs setup without recording it.
 
 Filter lists by the scenario's own names or IDs, because a real cloud

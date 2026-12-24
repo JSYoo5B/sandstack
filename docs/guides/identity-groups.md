@@ -61,7 +61,10 @@ the domain: the token's domain for a domain-scoped token, otherwise
 `description` becomes `""`. An unknown domain returns `404` with
 `Could not find domain: {domain_id}.`. A name already used in the domain
 returns `409` with `Conflict occurred attempting to store group - Duplicate
-entry found with name {name} at domain ID {domain_id}.`.
+entry found with name {name} at domain ID {domain_id}.`. A `PATCH` to a taken
+name returns the same `409` without ` at domain ID {domain_id}`, unless its body
+also names the domain, because the [Keystone conflict message] is built from the
+submitted attributes.
 
 ## List groups
 
@@ -167,5 +170,6 @@ Adding a member does not affect existing tokens.
 [Keystone group manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1434-L1688
 [Keystone group SQL driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L359-L580
 [Keystone group policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/group.py
+[Keystone conflict message]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/sql/core.py#L589-L614
 [inexact filters]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L900-L960
 [Keystone group query schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/schema.py#L281-L297

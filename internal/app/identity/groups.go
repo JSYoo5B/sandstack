@@ -140,7 +140,7 @@ func (s *Service) CreateGroup(token string, request map[string]any) (domain.Grou
 		return domain.GroupRecord{}, err
 	}
 	if !s.resources.CreateGroup(group) {
-		return domain.GroupRecord{}, duplicateGroup(group)
+		return domain.GroupRecord{}, duplicateGroup(group, true)
 	}
 	created, _ := s.resources.GetGroup(group.ID)
 	return created, nil
@@ -213,7 +213,8 @@ func (s *Service) UpdateGroup(token, groupID string, request map[string]any) (do
 		}
 	}
 	if !s.resources.UpdateGroup(group) {
-		return domain.GroupRecord{}, duplicateGroup(group)
+		_, domainGiven := body["domain_id"]
+		return domain.GroupRecord{}, duplicateGroup(group, domainGiven)
 	}
 	updated, _ := s.resources.GetGroup(groupID)
 	return updated, nil
@@ -380,9 +381,12 @@ func (s *Service) groupTarget(groupID string) map[string]any {
 	return map[string]any{"group": GroupTarget(group)}
 }
 
-func duplicateGroup(group domain.GroupRecord) ConflictError {
-	return ConflictError{Kind: "group", Details: fmt.Sprintf(
-		"Duplicate entry found with name %s at domain ID %s", group.Name, group.DomainID)}
+func duplicateGroup(group domain.GroupRecord, domainGiven bool) ConflictError {
+	details := "Duplicate entry found with name " + group.Name
+	if domainGiven {
+		details += " at domain ID " + group.DomainID
+	}
+	return ConflictError{Kind: "group", Details: details}
 }
 
 func (f GroupFilter) values() map[string]string {

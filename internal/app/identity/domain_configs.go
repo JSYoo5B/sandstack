@@ -6,6 +6,14 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
+// OrderedDomainConfig carries a config with the order in which its groups and
+// options were submitted, which decides the invalid entry that is reported.
+type OrderedDomainConfig struct {
+	Value   any
+	Groups  []string
+	Options map[string][]string
+}
+
 type DomainConfigResult struct {
 	Config  map[string]any
 	Created bool
@@ -82,7 +90,11 @@ func (s *Service) UpdateDomainConfig(
 		return nil, err
 	}
 	if group != "" && option != "" {
-		config = map[string]any{group: config}
+		submitted := orderedDomainConfig(config)
+		config = OrderedDomainConfig{
+			Value: map[string]any{group: submitted.Value}, Groups: []string{group},
+			Options: map[string][]string{group: submitted.Groups},
+		}
 	}
 	validated, err := validateDomainConfig(config)
 	if err != nil {

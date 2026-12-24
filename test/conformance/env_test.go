@@ -18,6 +18,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/roles"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/users"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions"
 	"github.com/stretchr/testify/require"
 )
 
@@ -346,6 +347,18 @@ func (e *Env) RequireControl() {
 	if e.target.control == nil {
 		e.t.Skipf("%s cannot hold operations", e.target.config.Label())
 	}
+}
+
+func (e *Env) RequireNetworkExtension(client *gophercloud.ServiceClient, alias string) {
+	e.t.Helper()
+	var err error
+	e.Quietly(func() {
+		err = extensions.Get(e.Ctx(), client, alias).Err
+	})
+	if e.target.control == nil && gophercloud.ResponseCodeIs(err, http.StatusNotFound) {
+		e.t.Skipf("%s does not load the %s extension", e.target.config.Label(), alias)
+	}
+	require.NoError(e.t, err, "read the %s extension", alias)
 }
 
 func (e *Env) HoldActions() {
