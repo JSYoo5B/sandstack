@@ -98,9 +98,10 @@ zone owner's `/v2/recordsets`.
 
 The owner can also share a zone. The other project then reads the zone and all
 its record sets, and creates, updates, and deletes record sets of its own in
-it. Other changes to the zone receive `403`. The zone appears in the other
-project's list, but not in its `total_count`. A share cannot be removed while
-the other project has record sets in the zone, and a shared zone can only be
+it. Other changes to the zone receive `403`, or `404` for an administrator who
+acts as the other project. The zone appears in the other project's list, but
+not in its `total_count`. A share cannot be removed while the other project has
+record sets in the zone or owns a zone below it, and a shared zone can only be
 deleted with the header `X-Designate-Delete-Shares: true`. Only an
 administrator is told that a target project does not exist, because Designate
 asks Keystone with the caller's own token.

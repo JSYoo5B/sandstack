@@ -137,6 +137,9 @@ func tldColumn(tld *domain.TLD, name string) any {
 // https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py#L126-L174
 func (s *Service) checkZoneName(caller Caller, name string) error {
 	refuse := func(message string) error { return &Error{Kind: KindInvalidZoneName, Message: message} }
+	if len(name) > maxZoneName {
+		return refuse("Name too long")
+	}
 	labels := strings.Split(strings.Trim(name, "."), ".")
 	if len(labels) < 2 {
 		return refuse("More than one label is required")

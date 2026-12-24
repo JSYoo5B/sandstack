@@ -94,6 +94,14 @@ func TestZoneFileTakesMissingTTLs(t *testing.T) {
 	}
 }
 
+func TestZoneFilePrintsAnEmbeddedIPv4Address(t *testing.T) {
+	_, sets, err := readZoneFile("$ORIGIN example.com.\r@ 1 SOA a b 1 1 1 1 1\rwww AAAA ::192.0.2.1\r")
+
+	require.NoError(t, err)
+	require.Len(t, sets, 1)
+	assert.Equal(t, "::192.0.2.1", sets[0].Records[0].Data)
+}
+
 func TestZoneFileFailures(t *testing.T) {
 	const origin = "$ORIGIN example.com.\n"
 	for name, test := range map[string]struct {
@@ -112,6 +120,8 @@ func TestZoneFileFailures(t *testing.T) {
 		"no owner":        {origin + " 1 TXT a\n", errMalformed.Error()},
 		"other class":     {origin + "w 1 CH TXT a\n", errMalformed.Error()},
 		"no TTL":          {origin + "www A 192.0.2.1\n", errMalformed.Error()},
+		"origin and more": {"$ORIGIN example.com x\n", errUnknownOrigin.Error()},
+		"other SOA":       {origin + "sub 1 SOA a b 1 1 1 1 1\n", "add() has non-origin SOA"},
 		"CNAME second": {
 			origin + "w 1 A 192.0.2.1\nw CNAME x\n", "CNAME rdataset is not compatible with a regular data node",
 		},

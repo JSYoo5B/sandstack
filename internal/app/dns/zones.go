@@ -1,8 +1,10 @@
 package dns
 
 import (
+	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/dns"
 )
@@ -63,6 +65,11 @@ func (s *Service) addZone(caller Caller, zone *domain.Zone, sets []*domain.Recor
 	parent, subzones, err := s.placeZone(*zone)
 	if err != nil {
 		return domain.Zone{}, err
+	}
+	if !strings.Contains(zone.Email, "@") {
+		// Only the contact of an imported SOA record can lack a domain.
+		// Designate fails in Python when it writes the new SOA record.
+		return domain.Zone{}, errors.New("substring not found")
 	}
 	// The managed record sets count against the quota of a new zone.
 	managed := 1
@@ -263,7 +270,11 @@ func zoneColumn(zone *domain.Zone, name string) any {
 }
 
 // UpdateZone leaves the zone's status alone when only its description
-// changes, because name servers never see that.
+// changes, because name servers never see that. A share lets an administrator
+// pass the policy, but Designate then writes only the zones of the caller's
+// own project.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/base.py#L493-L523
 func (s *Service) UpdateZone(caller Caller, zoneID string, body any) (domain.Zone, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -288,6 +299,9 @@ func (s *Service) UpdateZone(caller Caller, zoneID string, body any) (domain.Zon
 	}
 	if err := s.check(caller, "update_zone", ownedBy(zone.ProjectID)); err != nil {
 		return domain.Zone{}, err
+	}
+	if !caller.sees(zone.ProjectID) {
+		return domain.Zone{}, ErrZoneNotFound
 	}
 	if changes["attributes"] {
 		zone.TransferredAt = nil
@@ -337,6 +351,10 @@ func (s *Service) DeleteZone(caller Caller, zoneID string) (domain.Zone, error) 
 		}
 	}
 	s.removeShares(zone.ID)
+	if !caller.sees(zone.ProjectID) {
+		// Designate removes the shares before the refused write.
+		return domain.Zone{}, ErrZoneNotFound
+	}
 	zone.Begin(domain.ActionDelete, false)
 	zone.Touch(s.timestamp())
 	deleted := zone.Clone()

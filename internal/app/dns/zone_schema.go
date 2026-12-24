@@ -13,6 +13,7 @@ const (
 	maxInteger     = 1<<31 - 1
 	maxDescription = 160
 	maxAttribute   = 50
+	maxZoneName    = 255
 )
 
 // zoneChanges remembers which properties a request body gave a new value.

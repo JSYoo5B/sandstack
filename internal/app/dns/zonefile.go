@@ -16,6 +16,7 @@ var (
 	errUnknownOrigin = errors.New("the zone file does not begin with $ORIGIN")
 	errMalformed     = errors.New("the zone file is malformed")
 	errMissingSOA    = errors.New("the zone file has no SOA record for its origin")
+	errOtherSOA      = errors.New("add() has non-origin SOA")
 )
 
 // fileName is a domain name as its escaped labels, without the root label.
@@ -125,7 +126,8 @@ func readZoneFile(text string) (*domain.Zone, []*domain.RecordSet, error) {
 	return zone, sets, nil
 }
 
-// next reads one entry. It reports false with the last one.
+// next reads one entry. It reports false with the last one. A carriage
+// return ends a line as well, alone or before a newline.
 func (f *zoneFile) next() (fileLine, bool, error) {
 	var line fileLine
 	depth := 0
@@ -134,14 +136,17 @@ func (f *zoneFile) next() (fileLine, bool, error) {
 		case ' ', '\t':
 			line.indented = line.indented || i == 0
 			i++
-		case '\n':
+		case '\r', '\n':
 			i++
+			if c == '\r' && i < len(f.text) && f.text[i] == '\n' {
+				i++
+			}
 			if depth == 0 {
 				f.text = f.text[i:]
 				return line, true, nil
 			}
 		case ';':
-			end := strings.IndexByte(f.text[i:], '\n')
+			end := strings.IndexAny(f.text[i:], "\r\n")
 			if end < 0 {
 				end = len(f.text) - i
 			}
@@ -180,7 +185,7 @@ func (f *zoneFile) next() (fileLine, bool, error) {
 // wordLength finds the end of a word or of a quoted string. It is negative
 // for a string or an escape without an end.
 func wordLength(text string, quoted bool) int {
-	delimiters := " \t\n;()\""
+	delimiters := " \t\r\n;()\""
 	if quoted {
 		delimiters = `"`
 	}
@@ -191,7 +196,7 @@ func wordLength(text string, quoted bool) int {
 		case quoted && text[i] == '\n':
 			return -1
 		case text[i] == '\\':
-			if i++; i == len(text) || text[i] == '\n' && !quoted {
+			if i++; i == len(text) || !quoted && (text[i] == '\n' || text[i] == '\r') {
 				return -1
 			}
 		}
@@ -213,7 +218,19 @@ func (f *zoneFile) read(line fileLine) error {
 }
 
 func (f *zoneFile) readDirective(name string, arguments []fileToken) error {
-	if len(arguments) != 1 || arguments[0].quoted {
+	if len(arguments) == 0 || arguments[0].quoted {
+		return errMalformed
+	}
+	if name == "$ORIGIN" && !f.originKnown {
+		// The name fails before the rest of the line is read.
+		if _, err := readFileName(arguments[0], nil); err != nil {
+			return err
+		}
+		if !isAbsolute(arguments[0].text) {
+			return errUnknownOrigin
+		}
+	}
+	if len(arguments) != 1 {
 		return errMalformed
 	}
 	switch name {
@@ -225,9 +242,6 @@ func (f *zoneFile) readDirective(name string, arguments []fileToken) error {
 		f.defaultTTL, f.defaultFromSOA = &ttl, false
 		return nil
 	case "$ORIGIN":
-		if !f.originKnown && !isAbsolute(arguments[0].text) {
-			return errUnknownOrigin
-		}
 		origin, err := readFileName(arguments[0], f.current)
 		if err != nil {
 			return err
@@ -310,6 +324,9 @@ func (f *zoneFile) readRecord(line fileLine) error {
 	}
 	if ttl == nil {
 		return errMalformed
+	}
+	if kind == "SOA" && len(f.owner) != len(f.origin) {
+		return errOtherSOA
 	}
 	return f.add(kind, *ttl, text)
 }
@@ -509,6 +526,10 @@ func (d *fileData) record(kind string) string {
 	case "A", "AAAA":
 		address, err := netip.ParseAddr(d.word())
 		d.require(err == nil && address.Is4() == (kind == "A") && address.Zone() == "")
+		if raw := address.As16(); address.Is6() && [12]byte(raw[:12]) == [12]byte{} && raw[12]|raw[13] != 0 {
+			// Go shortens the embedded IPv4 address as well.
+			return "::" + netip.AddrFrom4([4]byte(raw[12:])).String()
+		}
 		return address.String()
 	case "CNAME", "NS", "PTR":
 		return d.name()
