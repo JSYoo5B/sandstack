@@ -192,4 +192,5 @@ type AuthReceiptRepository interface {
 type RevocationEventRepository interface {
 	AddRevocationEvent(event domain.RevocationEvent, pruneBefore time.Time)
 	ListRevocationEvents(since *time.Time) []domain.RevocationEvent
+	RevocationEventsFrom(issued time.Time) []domain.RevocationEvent
 }

@@ -16,7 +16,8 @@ import (
 
 // https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/identity/core.py#L1678-L1710
 func TestChangePasswordRevokesUserTokensAndPreservesOtherUsersAndCredentials(t *testing.T) {
-	service, primary, credentials, second := newMultiFixtureService(t)
+	now := time.Date(2026, time.December, 24, 0, 0, 0, 0, time.UTC)
+	service, primary, credentials, second := newMultiFixtureServiceAt(t, func() time.Time { return now })
 	original, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	secondCredentials := domain.Credentials{
@@ -41,6 +42,7 @@ func TestChangePasswordRevokesUserTokensAndPreservesOtherUsersAndCredentials(t *
 	_, oldErr := service.Authenticate(credentials)
 	assert.ErrorIs(t, oldErr, app.ErrInvalidCredentials)
 	credentials.Password = newPassword
+	now = now.Add(time.Second)
 	fresh, err := service.Authenticate(credentials)
 	require.NoError(t, err)
 	stored, credentialErr := service.GetApplicationCredential(fresh.ID, primary.User.ID, credential.ID)
@@ -83,6 +85,7 @@ func TestChangePasswordRemovesRetainedExpiredUserTokens(t *testing.T) {
 	require.NoError(t, f.service.ChangePassword(f.fixture.User.ID, "password", "changed"))
 	_, credentials := testIdentity()
 	credentials.Password = "changed"
+	*f.now = f.now.Add(time.Second)
 	fresh, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
 	_, oldErr := getToken(f.service, fresh.ID, f.password.ID, true)
@@ -259,6 +262,7 @@ func TestConcurrentPasswordAuthenticationCannotOutliveTheChangeUsingOldProof(t *
 	}
 	assert.ErrorIs(t, f.service.Validate(f.password.ID), app.ErrInvalidToken)
 	credentials.Password = "changed"
+	*f.now = f.now.Add(time.Second)
 	fresh, err := f.service.Authenticate(credentials)
 	require.NoError(t, err)
 	assert.NoError(t, f.service.Validate(fresh.ID))

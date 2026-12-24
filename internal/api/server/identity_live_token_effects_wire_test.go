@@ -19,7 +19,11 @@ type liveTokenWorld struct {
 
 func newLiveTokenWorld(t *testing.T) liveTokenWorld {
 	t.Helper()
-	instance := startServer(t, "")
+	return newLiveTokenWorldOn(t, startServer(t, ""))
+}
+
+func newLiveTokenWorldOn(t *testing.T, instance *httptest.Server) liveTokenWorld {
+	t.Helper()
 	admin := issueAdminToken(t, instance, "").ID
 	domain := createGrantDomain(t, instance, admin, "live-domain")
 	return liveTokenWorld{

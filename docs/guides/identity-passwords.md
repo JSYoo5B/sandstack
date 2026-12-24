@@ -37,6 +37,10 @@ valid. The user's application credential objects remain usable for new
 authentication. Authenticate with the new password before using the user's
 other Identity operations. See [Keystone password change lifecycle].
 
+As in Keystone, revocation times are whole seconds: a token issued later in
+the same second as the change is returned with `201` but refused when used.
+Authenticate again from the next second.
+
 Changing to the same password also invalidates the user's old tokens. The
 password update, token invalidation, and concurrent password authentication
 are serialized. A successful authentication using the old password cannot

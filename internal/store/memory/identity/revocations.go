@@ -28,3 +28,13 @@ func (r *Resources) ListRevocationEvents(since *time.Time) []domain.RevocationEv
 	slices.SortStableFunc(events, func(a, b domain.RevocationEvent) int { return a.RevokedAt.Compare(b.RevokedAt) })
 	return events
 }
+
+func (r *Resources) RevocationEventsFrom(issued time.Time) []domain.RevocationEvent {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var events []domain.RevocationEvent
+	for i := len(r.revocations) - 1; i >= 0 && !r.revocations[i].IssuedBefore.Before(issued); i-- {
+		events = append(events, r.revocations[i].Clone())
+	}
+	return events
+}

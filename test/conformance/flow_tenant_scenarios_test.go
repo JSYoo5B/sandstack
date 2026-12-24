@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	volumequotas "github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/quotasets"
@@ -169,6 +170,7 @@ func flowIdentityLife(t *testing.T, env *Env) {
 	_, err = users.Update(ctx, keystone, user.ID, users.UpdateOpts{Enabled: &enabled}).Extract()
 	require.NoError(t, err)
 	refused(app, http.StatusUnauthorized)
+	time.Sleep(time.Second)
 	app = reauthenticate()
 	require.NoError(t, servers.Get(ctx, compute, server.ID).Err)
 

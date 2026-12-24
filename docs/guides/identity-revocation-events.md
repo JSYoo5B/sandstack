@@ -48,6 +48,16 @@ controls do not synthesize native events. External identity-driver changes,
 notification transport, and cache delivery are outside this stored-data
 unit.
 
+## Tokens issued in the same second
+
+`issued_before` is a whole second, and Keystone revokes a matching token
+whose issue time is [not later than it][match]. Token issue times are whole
+seconds too, so authentication in the same second as a `user_id`,
+`project_id`, or `OS-OAUTH1:consumer_id` event succeeds with `201`, but the
+token is refused when used. A token issued from the next second is accepted.
+A client that changes a password or re-enables a user must wait for the next
+second before it authenticates again.
+
 ## Filtering and retention
 
 `since` uses the first query value; an absent or empty first value means
@@ -89,6 +99,7 @@ revocation-event observation is claimed.
 [policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/revoke_event.py
 [manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/revoke/core.py
 [sql]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/revoke/backends/sql.py
+[match]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/revoke/backends/sql.py#L112-L139
 [model]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/models/revoke_model.py
 
 [timestamp]: https://github.com/micktwomey/pyiso8601/blob/2.1.0/iso8601/iso8601.py

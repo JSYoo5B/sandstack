@@ -107,8 +107,15 @@ func idSequence(ids ...string) func() string {
 
 func newMultiFixtureService(t *testing.T) (*app.Service, domain.Fixture, domain.Credentials, domain.Fixture) {
 	t.Helper()
+	return newMultiFixtureServiceAt(t, time.Now)
+}
+
+func newMultiFixtureServiceAt(
+	t *testing.T, now func() time.Time,
+) (*app.Service, domain.Fixture, domain.Credentials, domain.Fixture) {
+	t.Helper()
 	primary, credentials := testIdentity()
-	service := newService(primary, credentials.Password, time.Hour, time.Now,
+	service := newService(primary, credentials.Password, time.Hour, now,
 		func() string { return "entropy" }, store.New(), store.NewApplicationCredentials(),
 		bytes.NewReader(sequentialBytes(1024)),
 	)

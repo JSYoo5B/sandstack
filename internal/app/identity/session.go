@@ -321,6 +321,7 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 		}
 		return domain.Token{}, ErrNoProjectAccess
 	}
+	record.Revoked = s.revokedOnIssue(current)
 	s.store.Save(record)
 	return current.token(), nil
 }

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
@@ -18,7 +20,10 @@ import (
 
 // https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L360-L382
 func TestGophercloudChangesOwnKeystonePassword(t *testing.T) {
-	instance := startServerWithSecondFixture(t, "")
+	var elapsed atomic.Int64
+	start := time.Now()
+	instance := startServerWithClock(t, func() time.Time { return start.Add(time.Duration(elapsed.Load())) })
+	createControlFixture(t, instance, secondFixtureBody)
 	primary := authenticate(t, instance)
 	otherSession := authenticate(t, instance)
 	second := authenticateSecond(t, instance)
@@ -59,6 +64,7 @@ func TestGophercloudChangesOwnKeystonePassword(t *testing.T) {
 	_, oldErr := openstack.AuthenticatedClient(ctx, authOptions)
 	assert.True(t, gophercloud.ResponseCodeIs(oldErr, http.StatusUnauthorized), "%v", oldErr)
 	authOptions.Password = newPassword
+	elapsed.Add(int64(time.Second))
 	rotated, err := openstack.AuthenticatedClient(ctx, authOptions)
 	require.NoError(t, err)
 	assert.Equal(t, userID, tokenUserID(t, rotated))

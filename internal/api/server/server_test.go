@@ -410,6 +410,15 @@ func startServer(t *testing.T, publicURL string) *httptest.Server {
 	return instance
 }
 
+func startServerWithClock(t *testing.T, now func() time.Time) *httptest.Server {
+	t.Helper()
+	handler, err := server.NewWithClock(testConfig(""), now)
+	require.NoError(t, err)
+	instance := httptest.NewServer(handler)
+	t.Cleanup(instance.Close)
+	return instance
+}
+
 func testConfig(publicURL string) server.Config {
 	return server.Config{
 		Username:    username,

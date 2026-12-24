@@ -90,7 +90,8 @@ Additional attributes are merged: named ones are replaced and others kept.
 
 Changing `enabled`, or setting a non-null `password`, revokes every token
 of the user, including application credential tokens. Re-enabling a user
-does not restore tokens revoked by disabling it. A `null` password removes
+does not restore tokens revoked by disabling it. A token issued in the same
+second as either change is [refused as well](identity-revocation-events.md#tokens-issued-in-the-same-second). A `null` password removes
 the password without revoking tokens. An administrator reset ignores
 `lock_password`.
 
