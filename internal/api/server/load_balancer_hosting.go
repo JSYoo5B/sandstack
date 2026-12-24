@@ -28,8 +28,5 @@ func (h amphoraHosting) HasComputeZone(name string) bool {
 }
 
 func (h amphoraHosting) HasImageTag(tag string) bool {
-	tagged := h.images.List(appidentity.AdminProjectID, appimage.ListFilter{
-		Tags: []string{tag}, Statuses: map[string]struct{}{"active": {}},
-	})
-	return len(tagged) > 0
+	return h.images.HasActiveTag(appidentity.AdminProjectID, tag)
 }

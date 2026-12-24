@@ -175,7 +175,7 @@ var (
 		optional("tags", tags),
 		optional("request_sriov", boolean),
 	})
-	memberSingleCreate = except(memberCreate, "project_id", "tenant_id", "request_sriov")
+	memberSingleCreate = except(memberCreate, "project_id", "tenant_id")
 	memberUpdate       = except(memberCreate,
 		"address", "protocol_port", "subnet_id", "project_id", "tenant_id", "request_sriov")
 

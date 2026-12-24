@@ -132,6 +132,15 @@ func (s *Service) AdminGet(imageID string) (domain.Image, error) {
 	return snapshot(image), nil
 }
 
+// HasActiveTag reports whether the list of an administrator in the project
+// holds an active image with the tag.
+func (s *Service) HasActiveTag(projectID, tag string) bool {
+	page, err := s.listPage(viewer{projectID: projectID, admin: true}, PageOptions{
+		Filter: ListFilter{Tags: []string{tag}, Statuses: map[string]struct{}{"active": {}}}, Limit: 1,
+	})
+	return err == nil && len(page.Images) > 0
+}
+
 // IDsByName returns the IDs of the listed images with the exact name.
 func (s *Service) IDsByName(projectID string, admin bool, name string) []string {
 	page, err := s.listPage(viewer{projectID: projectID, admin: admin}, PageOptions{

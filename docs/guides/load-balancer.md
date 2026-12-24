@@ -72,12 +72,12 @@ zone from the profile. A create selects them with `flavor_id` and
 | Setting | Check and effect |
 | --- | --- |
 | `loadbalancer_topology` | `SINGLE` or `ACTIVE_STANDBY`. No effect. |
-| `compute_flavor`, `amp_image_tag` | Must exist in Compute, or on an active image that the administrator's project sees. |
+| `compute_flavor`, `amp_image_tag` | Must exist in Compute, or on an active image in any project. Another project's `community` image does not count. |
 | `sriov_vip` | The load balancer shows the `vip_vnic_type` `direct` and refuses `vip_sg_ids`. |
-| `allow_member_sriov` | Members can set `request_sriov` and show the `vnic_type` `direct`. |
+| `allow_member_sriov` | Members can set `request_sriov`, also inside a whole tree, and show the `vnic_type` `direct`. |
 | `compute_zone`, `management_network` | Must exist in Compute and Networking. |
 | `volume_zone` | Not checked. |
-| `valid_vip_networks` | Must exist in Networking. Other VIP networks return `400`. |
+| `valid_vip_networks` | Must exist in Networking. Other VIP networks return `400`, except for the `management_network` of the same zone. With an empty list and a `management_network`, only that network is allowed. |
 
 An unknown setting or a wrong type returns `501`, and a resource that does not
 exist returns `500`. A flavor, availability zone, or profile in use cannot be

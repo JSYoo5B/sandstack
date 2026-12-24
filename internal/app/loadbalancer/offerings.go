@@ -462,7 +462,13 @@ func (s *Service) applyOfferings(provider string, request LoadBalancerCreate, vi
 	if err != nil {
 		return false, err
 	}
-	networks, _ := zone[settingVIPNetworks].([]any)
+	networks, limited := zone[settingVIPNetworks].([]any)
+	// The driver adds the management network to the list while it checks the
+	// zone, so the list allows that network too and is no longer empty.
+	// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/drivers/amphora_driver/v2/driver.py#L601-L606
+	if management, _ := zone[settingManagementNetwork].(string); limited && management != "" {
+		networks = append(networks, management)
+	}
 	if len(networks) > 0 && !slices.ContainsFunc(networks, func(network any) bool {
 		allowed, _ := network.(string)
 		return strings.EqualFold(allowed, vip.NetworkID)
