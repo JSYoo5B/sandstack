@@ -170,6 +170,13 @@
   {
     "scenario": "*",
     "exchange": "* network /v2.0/*",
+    "field": "*.qos_network_policy_id",
+    "kind": "extra-field",
+    "reason": "Deployment configuration: DevStack does not load Neutron's qos service plugin; SandStack serves its attributes"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* network /v2.0/*",
     "field": "*.port_forwardings",
     "kind": "extra-field",
     "reason": "Deployment configuration: DevStack does not load Neutron's port_forwarding service plugin; SandStack serves its attributes"
