@@ -174,6 +174,19 @@ func (s *Servers) dropImage(projectID, imageID string) {
 	_ = s.images.Delete(s.imageOwner(projectID, imageID), imageID)
 }
 
+// dropShelvedImage deletes the image with the caller's credentials, so an image
+// of another project, which an administrator's shelve leaves, stays.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2543-L2558
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/policies/image.py#L38-L51
+func (s *Servers) dropShelvedImage(request ActionRequest, imageID string) {
+	owner := request.actorProject()
+	if request.Admin {
+		owner = s.imageOwner(owner, imageID)
+	}
+	_ = s.images.Delete(owner, imageID)
+}
+
 func (s *Servers) FinishImage(serverID string, failed bool) error {
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()

@@ -44,7 +44,7 @@ func (s *Servers) QueueDelete(request ActionRequest, serverID string) error {
 		return s.softDeleteLocally(record, request)
 	}
 	record.softDeletedAt = s.compute.now().UTC()
-	if record.holds(domain.ActionDelete) {
+	if deleteInProgress(record) {
 		return nil
 	}
 	reverting := record.holds(domain.ActionRevertResize)
@@ -60,7 +60,7 @@ func (s *Servers) QueueDelete(request ActionRequest, serverID string) error {
 		s.compute.abandonHeldImage(record, true)
 	}
 	if server.Status() == domain.StatusShelved && server.ShelvedImageID != "" {
-		s.dropImage(server.ProjectID, server.ShelvedImageID)
+		s.dropShelvedImage(request, server.ShelvedImageID)
 		server.ShelvedImageID = ""
 	}
 	finish := func() error {

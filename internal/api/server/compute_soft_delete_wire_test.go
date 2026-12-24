@@ -217,3 +217,28 @@ func (s *softDeleteSuite) TestServersDeletedForRealKeepNovasRecordedState() {
 	s.Equal("DELETED", recorded[forced])
 	s.Equal("SOFT_DELETED", recorded[offloaded])
 }
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2612-L2618
+func (s *softDeleteSuite) TestDeleteIsIgnoredWhileARefusedSoftDeleteIsPending() {
+	id := s.boot()
+	owned := serverPorts(s.T(), s.clients.network, id)
+	s.Require().Len(owned, 1)
+	_, err := trunks.Create(s.T().Context(), s.clients.network, trunks.CreateOpts{PortID: owned[0].ID}).Extract()
+	s.Require().NoError(err)
+	forceDown := func(down string) {
+		status, _, body := computeVersionCall(s.T(), s.instance, s.admin, "2.11", http.MethodPut,
+			"/os-services/force-down", `{"host":"sandstack","binary":"nova-compute","forced_down":`+down+`}`)
+		s.Require().Equal(http.StatusOK, status, "%s", body)
+	}
+	forceDown("true")
+	status, body := s.call(s.token, http.MethodDelete, "/servers/"+id, "")
+	s.Require().Equal(http.StatusInternalServerError, status, "%s", body)
+	forceDown("false")
+
+	s.remove(id)
+
+	detail, err := servers.Get(s.T().Context(), s.clients.compute, id).Extract()
+	s.Require().NoError(err)
+	s.Equal("ACTIVE", detail.Status)
+	s.Equal("soft-deleting", detail.TaskState)
+}

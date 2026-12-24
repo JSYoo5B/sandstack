@@ -100,8 +100,8 @@ SandStack's own shelve never leaves a server in `SHELVED`.
 
 An accepted unshelve returns the server to `ACTIVE` with power state `1`,
 even if it was stopped before shelving. The `image` field keeps the
-original boot image, and Nova deletes the `-shelved` image. See the [Nova
-unshelve on compute].
+original boot image, and Nova deletes the `-shelved` image if the caller may.
+See the [Nova unshelve on compute].
 
 Exceeded quotas do not refuse an unshelve by default; see [quota
 enforcement](compute-quotas.md#enforcement).
@@ -138,8 +138,10 @@ because the server has no host. Use `?status=SHELVED_OFFLOADED` to find shelved 
 See the [Nova resize state check], the [Nova console host check], and the
 [Nova console conflict].
 
-Deleting a shelved server also deletes its `-shelved` image. See the
-[Nova shelved image cleanup].
+Deleting a shelved server also deletes its `-shelved` image. The image of a
+server that an administrator of another project shelved belongs to that
+project, so it stays when the server's own project deletes or unshelves the
+server. See the [Nova shelved image cleanup].
 
 [Reset the sandbox](reset.md) removes created servers.
 

@@ -556,7 +556,8 @@ from 2.45 the body is `{"image_id":"..."}`.
 Rotation keeps the newest `rotation` backups of the same server and
 `backup_type`, including the new one, so `0` removes it at once. It runs after
 the upload, so a held backup rotates when `complete-image` finishes it and not
-after `fail-image`. A protected image counts but is skipped. A held backup
+after `fail-image`. Deleting the server while the backup is held also rotates
+the older backups, unless the compute service is down. A protected image counts but is skipped. A held backup
 already shows the boot image's `disk_format` and `container_format`. See the [Nova backup action], [Nova backup checks], and
 [Nova backup rotation].
 

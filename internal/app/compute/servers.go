@@ -872,11 +872,12 @@ func (s *Servers) delete(request ActionRequest, serverID string) error {
 }
 
 // deleteInProgress also covers a server that a refused local delete left in
-// the deleting task state on its host.
+// a deleting task state on its host.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2612-L2618
 func deleteInProgress(record *serverRecord) bool {
-	return record.holds(domain.ActionDelete) || record.server.Placed && record.server.TaskState == taskDeleting
+	return record.holds(domain.ActionDelete) ||
+		record.server.Placed && slices.Contains([]string{taskDeleting, taskSoftDeleting}, record.server.TaskState)
 }
 
 func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID string) error {
@@ -885,10 +886,15 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 	if record.server.PendingImageID != "" {
 		s.compute.abandonHeldImage(record, false)
 		s.dropImage(projectID, record.server.PendingImageID)
+		if !s.compute.computeHost.down() {
+			// Nova's backup ignores the missing server and still rotates.
+			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4570-L4587
+			s.rotateBackups(record, record.server.PendingImageID)
+		}
 		record.server.PendingImageID = ""
 	}
 	if slices.Contains(shelvedStates, record.server.Status()) && record.server.ShelvedImageID != "" {
-		s.dropImage(projectID, record.server.ShelvedImageID)
+		s.dropShelvedImage(request, record.server.ShelvedImageID)
 	}
 	scheduled := record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status())
 	if scheduled {
