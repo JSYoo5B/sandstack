@@ -4,11 +4,11 @@ Use Gophercloud v2.15.0 `images.Update` with one
 `images.ReplaceImageMinDisk{NewMinDisk: value}` or
 `images.ReplaceImageMinRam{NewMinRam: value}` operation to change an owned
 image's minimum boot requirements. Disk is measured in GiB and RAM in MiB.
-Zero removes the respective minimum. Send separate requests to change both.
+Zero removes the respective minimum. One request can change both.
 
 These operations use `PATCH /image/v2/images/{image_id}` with
-`Content-Type: application/openstack-images-v2.1-json-patch`. Each request
-contains one `replace` operation for `/min_disk` or `/min_ram` and returns
+`Content-Type: application/openstack-images-v2.1-json-patch`. Each operation
+is a `replace` of `/min_disk` or `/min_ram`, and the request returns
 `200` with the updated image. Detail and list responses expose the current
 values. Each update refreshes `updated_at`, even when it assigns the existing
 value. Other metadata, image state, and image bytes are retained.
@@ -42,14 +42,13 @@ as well. See the [database integer limit](https://github.com/openstack/glance/bl
 A negative whole value returns `400` in the [error format](image.md#error-responses). For example, setting
 `min_disk` to `-1` returns
 `Invalid value '-1' for parameter 'min_disk': Cannot be a negative value`
-followed by a newline. Other invalid values receive SandStack's bounded
-validation response; exact jsonschema diagnostic formatting is not emulated.
+in plain text. Other invalid values return the image schema's explanation, as
+[patch operations](image-properties.md#patch-operations) describe.
 
 The owning project can change these properties without a new image state
 transition; see the [Image policy](image-policy.md) for role checks. Another project receives `403` when it can see the image and
 `404` otherwise. Rejected requests leave all image fields unchanged.
-The [single-operation PATCH subset](image.md#rename-the-fixture-image) remains in
-effect; this does not add arbitrary JSON Patch operations.
+A request with several operations applies all of them or none.
 
 Updates, list reads, and internal image lookups for volume creation leave
 the [metadata failure](image.md#fail-the-next-image-metadata-read) pending.

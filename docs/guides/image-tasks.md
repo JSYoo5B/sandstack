@@ -71,7 +71,7 @@ After a successful `glance-direct` import, the array holds one task:
 | `image_id` | Imported image ID |
 | `input` | `{"image_id": <id>, "import_req": <import body>, "backend": [null]}` |
 | `result` | `{"image_id": <id>}` |
-| `message` | `null` |
+| `message` | Empty string |
 | `created_at`, `updated_at` | Import time |
 | `expires_at` | Import time plus 48 hours |
 | `deleted_at` | `null` |
@@ -90,7 +90,10 @@ inspection](image-data.md#upload-a-queued-image-file) records a task with
 Glance runs the import asynchronously, so its task moves through
 `pending` and `processing` first. SandStack completes the import before
 the `202`, as described in the import guide, so the task is already
-`success` and the creation, update, and success times are equal.
+`success` and the creation, update, and success times are equal. The task of
+a [held import](image-import.md#hold-an-import) is `processing`, with a
+`null` `result` and `expires_at` and an empty `message`, until the import
+ends. See the [Glance task states].
 Timestamps use `YYYY-MM-DDTHH:MM:SS.000000` in UTC. Glance's `DateTime`
 columns hold whole seconds on MySQL, and its JSON serializer prints six
 fractional digits. See the [Glance task model] and [Glance JSON
@@ -110,9 +113,10 @@ Error explanations, in the [error format](image.md#error-responses):
 
 ## Omissions
 
-SandStack records `glance-direct` imports that succeed or fail format
-inspection. Other failures and `location_import` tasks are not
-implemented. Expired tasks are hidden rather than
+SandStack records `glance-direct` imports. A task never reports `pending`,
+because its import starts with the request. `location_import` tasks are not
+recorded, because SandStack does not serve the location writes that create
+them. Expired tasks are hidden rather than
 soft-deleted, so they never appear with `deleted: true`.
 
 ## Baseline
@@ -152,4 +156,5 @@ this scenario.
 [Glance task format]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L2018-L2043
 [Glance task model]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/models.py#L62-L86
 [Glance JSON serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/wsgi.py#L429-L440
+[Glance task states]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/domain/__init__.py#L394-L450
 [Glance task time to live]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L159-L164

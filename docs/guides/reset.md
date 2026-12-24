@@ -20,8 +20,9 @@ backup creations and restores, and
 and reruns the [Identity bootstrap](identity.md#bootstrap), which restores
 the bootstrap resources and the primary fixture with their fixed IDs. Reset also restores a deleted fixture server and deleted seed flavors with
 empty access lists and extra specs, stops holding
-server builds, [server actions](compute-actions.md#hold-server-actions), and
-[server snapshots](compute-snapshots.md), removes
+server builds, [server actions](compute-actions.md#hold-server-actions),
+[server snapshots](compute-snapshots.md), and
+[image imports](image-import.md#hold-an-import), removes
 [share fixtures](share-fixtures.md) and
 [load balancers with their quotas and held operations](load-balancer.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`

@@ -32,6 +32,7 @@ type Service struct {
 	staged               map[string]string
 	members              map[string]map[string]domain.Member
 	tasks                map[string]domain.ImportTask
+	holdImports          bool
 	namespaces           map[string]domain.MetadefNamespace
 	metadefSequence      int
 	resourceTypes        []domain.MetadefResourceType
@@ -421,6 +422,7 @@ func (s *Service) Reset() {
 	s.deletedIDs = make(map[string]struct{})
 	s.members = make(map[string]map[string]domain.Member)
 	s.tasks = make(map[string]domain.ImportTask)
+	s.holdImports = false
 	s.namespaces = make(map[string]domain.MetadefNamespace)
 	s.metadefSequence = 0
 	s.resourceTypes = nil

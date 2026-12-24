@@ -208,6 +208,7 @@ func registerImageControls(router chi.Router, service *appimage.Service, project
 	}
 	registerDataControl(imagePath+"/deactivated", service.SetDeactivated)
 	registerDataControl(imagePath+"/unavailable-download", service.SetUnavailableDownload)
+	registerImageImportControls(router, service)
 	registerFixtureControl(
 		router, "/image/projects/{resourceID}/unavailable-list", "Project not found",
 		func(projectID string, enabled bool) error {

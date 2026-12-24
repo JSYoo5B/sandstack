@@ -12,6 +12,7 @@ const (
 	ImportMethodGlanceDirect = "glance-direct"
 	ImportingStoresProperty  = "os_glance_importing_to_stores"
 	FailedImportProperty     = "os_glance_failed_import"
+	ImportTaskProperty       = "os_glance_import_task"
 	ImportTaskFailureMessage = "Task failed due to Internal Error"
 )
 
@@ -20,6 +21,7 @@ var (
 	ErrImportNotStaged       = errors.New("image needs to be staged before glance-direct import")
 	ErrImportContainerFormat = errors.New("container format needs to be set before import")
 	ErrImportDiskFormat      = errors.New("disk format needs to be set before import")
+	ErrImportNotPending      = errors.New("image has no pending import")
 )
 
 type StatusTransitionError struct {
@@ -63,37 +65,77 @@ func (s *Service) Stage(caller Caller, imageID, data string) error {
 	return nil
 }
 
-// Import activates a staged image with its staged payload and records the finished task.
+// Import starts the import task of a staged image and finishes it at once unless imports are held.
 func (s *Service) Import(caller Caller, imageID string, task ImportCaller) error {
 	access := authorize(caller)
-	projectID := access.projectID
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	image, err := s.checkImport(access, imageID)
 	if err != nil {
 		return err
 	}
-	data := s.staged[imageID]
 	image.Staged = false
+	image.Importing = true
 	image.Properties = maps.Clone(image.Properties)
 	if image.Properties == nil {
 		image.Properties = map[string]string{}
 	}
+	image.Properties[ImportTaskProperty] = s.startImportTask(access.projectID, imageID, task)
 	image.Properties[ImportingStoresProperty] = ""
 	image.Properties[FailedImportProperty] = ""
 	image.UpdatedAt = s.now().UTC()
-	delete(s.staged, imageID)
-	if _, err := domain.InspectData(image.ContainerFormat, image.DiskFormat, data); err != nil {
-		image.Importing = true
-		s.images[imageID] = image
-		s.recordImportTask(projectID, imageID, task, ImportTaskFailureMessage)
-		return nil
-	}
-	setPayload(&image, data)
 	s.images[imageID] = image
-	s.payloads[imageID] = data
-	s.recordImportTask(projectID, imageID, task, "")
+	if !s.holdImports {
+		s.finishImport(image, false)
+	}
 	return nil
+}
+
+// SetHoldImports keeps later imports processing until FinishImport.
+func (s *Service) SetHoldImports(enabled bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.holdImports = enabled
+}
+
+// FinishImport completes or fails the held import of an image.
+func (s *Service) FinishImport(imageID string, failed bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	image, exists := s.images[imageID]
+	if !exists {
+		return ErrImageNotFound
+	}
+	if _, pending := image.Properties[ImportTaskProperty]; !image.Importing || !pending {
+		return ErrImportNotPending
+	}
+	s.finishImport(image, failed)
+	return nil
+}
+
+// finishImport runs with the lock held. A failed import leaves the image
+// importing, because the flow reverts only the steps it reached.
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/async_/flows/api_image_import.py#L501-L745
+func (s *Service) finishImport(image domain.Image, failed bool) {
+	data := s.staged[image.ID]
+	delete(s.staged, image.ID)
+	taskID := image.Properties[ImportTaskProperty]
+	image.Properties = maps.Clone(image.Properties)
+	delete(image.Properties, ImportTaskProperty)
+	image.UpdatedAt = s.now().UTC()
+	if !failed {
+		_, err := domain.InspectData(image.ContainerFormat, image.DiskFormat, data)
+		failed = err != nil
+	}
+	if !failed {
+		image.Importing = false
+		setPayload(&image, data)
+		s.payloads[image.ID] = data
+	}
+	s.images[image.ID] = image
+	s.finishImportTask(taskID, failed)
 }
 
 // CheckImport applies the import state and policy checks without importing.

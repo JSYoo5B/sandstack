@@ -1,8 +1,7 @@
 # Complete queued image formats
 
 Create an image without formats, then use Gophercloud v2.15.0
-`images.Update` to complete its metadata before uploading bytes. Send one
-operation per request:
+`images.Update` to complete its metadata before uploading bytes:
 
 ```go
 images.Update(ctx, client, imageID, images.UpdateOpts{
@@ -12,7 +11,8 @@ images.Update(ctx, client, imageID, images.UpdateOpts{
 })
 ```
 
-Repeat with `Name: "disk_format", Value: "qcow2"`. The image stays
+Repeat with `Name: "disk_format", Value: "qcow2"`, or pass both operations
+in one request. The image stays
 `queued`, and both fields appear in the update, detail, and list responses.
 Both formats are required before the [file upload](image-data.md#upload-a-queued-image-file)
 can activate the image. Uploaded bytes are stored as supplied; this does
@@ -34,8 +34,8 @@ SDK's `UpdateImageProperty.Value` is a string, so use a raw PATCH for null.
 Empty strings, other format values, and non-string/non-null values return
 `400` with the schema validation detail described in
 [Image formats](image-data.md#image-formats). The PATCH media
-type and single-operation rules are the same as for
-[other image updates](image.md#rename-the-fixture-image).
+type and rules are the same as for
+[other image updates](image-properties.md#patch-operations).
 
 Set formats before staging or uploading data. In the local `uploading`,
 `active`, or `deactivated` states, replacement returns `403`, including
@@ -43,8 +43,9 @@ when assigning the current value or null. The explanation is
 `Attribute disk_format can be only replaced for a queued image.`, or the
 same message with `container_format` for that field, in the
 [error format](image.md#error-responses).
-No image metadata or bytes change on rejection. This does not add an
-`importing` state workflow.
+No image metadata or bytes change on rejection. As in Glance, the formats of
+an `importing` image can still change, for example during a
+[held import](image-import.md#hold-an-import).
 
 Only the owner can change formats, as the [Image policy](image-policy.md)
 describes. Other projects receive `403` for visible images and `404` for

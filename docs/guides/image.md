@@ -116,8 +116,8 @@ with the schema's `400`. See the [image schema] and [create controller].
 A `public` request
 returns `403` unless the token has the `admin` role, because Glance
 reserves public images for administrators.
-Unsupported fields and invalid values return `400`. See the [Glance
-visibility policies].
+Invalid values return `400`, and an unknown field with a string value is
+stored as a custom property. See the [Glance visibility policies].
 Create checks the image schema first. When several attributes fail it, the
 response names the attribute whose name sorts last, base or custom, and a
 tag item only when no attribute fails, the last failing item first. This is
@@ -207,8 +207,8 @@ access.
 See the [Glance image policy enforcement] and the [Glance image policy
 defaults].
 
-Use `images.UpdateVisibility{Visibility: visibility}` as the only
-operation in `images.UpdateOpts` to change an owned image between
+Use `images.UpdateVisibility{Visibility: visibility}` in
+`images.UpdateOpts` to change an owned image between
 `private`, `shared`, and `community`. It sends one JSON Patch `replace`
 for `/visibility` and returns `200` with the updated image. A `public`
 value returns `403` without the `admin` role, and other values return
@@ -260,16 +260,17 @@ Set `images.ListOpts.ID` to an ID or `eq:<id>` for an exact match.
 Use `in:<id>,<id>` to match any listed ID. Double quotes can enclose
 an individual operand, and spaces outside quotes remain part of the
 value. The ID filter combines with the name, status, and tag filters.
-An unknown ID or empty operand matches no image. Unsupported operators,
-malformed quotes, and repeated `id` parameters return `400`. See the
+An unknown ID or empty operand matches no image. Unsupported operators and
+malformed quotes return `400`, and a repeated `id` uses its last value. See the
 [Glance ID filters] and [Glance filter operands].
 
 The response includes `images`, a `first` link that preserves the filters,
 and a `schema` link. As in Glance, the links keep one value per query key,
 the last one, in the order the keys first appear in the request, so a
-repeated `tag` keeps only its final value. A query with no matches returns `images: []`. SandStack
-accepts one value each for `visibility` and `member_status`; repeating either
-returns `400`, as does a name or status operator other than `eq:` or `in:`.
+repeated `tag` keeps only its final value. A query with no matches returns `images: []`. A name or status
+operator other than `eq:` or `in:` returns `400`. Repeated `visibility` and
+`member_status` keys combine their values, as [image list
+queries](image-list-queries.md#filter-by-property-or-attribute) describe.
 See [image list queries](image-list-queries.md) for property and attribute
 filters and sort keys, and the [Glance image list serializer]. An unknown
 `visibility` returns `400` `Invalid visibility value: {value}`, and an unknown
@@ -407,7 +408,7 @@ parameter return `400`. See the [Glance list query validation] and the
 ### Hide an image from the default list
 
 Set `images.CreateOpts.Hidden` to a pointer to `true`, or use
-`images.ReplaceImageHidden{NewHidden: hidden}` as the only operation in
+`images.ReplaceImageHidden{NewHidden: hidden}` in
 `images.UpdateOpts`, to set `os_hidden` on an owned image. The update
 sends one JSON Patch `replace` for `/os_hidden`. The value must be a JSON
 boolean and defaults to `false`. `images.UpdateImageProperty` sends its
@@ -541,8 +542,10 @@ See the [Gophercloud image result].
 ## Rename the fixture image
 
 Use `PATCH /image/v2/images/{image_id}` with the owning project's token.
-The sandbox accepts `Content-Type: application/openstack-images-v2.1-json-patch`
-and a patch array with one `replace` operation for `/name`. The `value`
+Send `Content-Type: application/openstack-images-v2.1-json-patch`
+and a patch array with a `replace` operation for `/name`. One array can hold
+several operations, as [patch operations](image-properties.md#patch-operations)
+describe. The `value`
 must be a string of at most 255 characters. An unsupported media type
 returns `415` with `Accept-Patch` advertising the supported type. See the
 [Glance update reference] and [Glance patch media-type handling].
@@ -562,9 +565,9 @@ and [Gophercloud image update].
 
 ## Replace the fixture image tags
 
-Use the same image PATCH request with one `replace` operation for `/tags`.
+Use the same image PATCH request with a `replace` operation for `/tags`.
 With Gophercloud v2.15.0, pass `images.ReplaceImageTags{NewTags: tags}`
-as the only operation in `images.UpdateOpts`. Supply `[]string{}` to clear
+in `images.UpdateOpts`. Supply `[]string{}` to clear
 all tags. A nil slice sends JSON `null` and returns `400`. See the
 [Gophercloud image tag replacement].
 

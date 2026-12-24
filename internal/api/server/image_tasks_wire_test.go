@@ -135,8 +135,7 @@ func TestImageTaskInfoWire(t *testing.T) {
 		"backend": []any{nil},
 	}, task["input"])
 	assert.Equal(t, map[string]any{"image_id": community}, task["result"])
-	assert.Contains(t, task, "message")
-	assert.Nil(t, task["message"])
+	assert.Equal(t, "", task["message"])
 	assert.Contains(t, task, "deleted_at")
 	assert.Nil(t, task["deleted_at"])
 	assert.Equal(t, false, task["deleted"])

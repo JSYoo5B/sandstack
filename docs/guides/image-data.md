@@ -22,7 +22,9 @@ controller], and [Gophercloud image upload].
 
 SandStack receives the whole file before it starts the upload, so an image
 never reports `saving`, and an interrupted request leaves it `queued` with a
-new `updated_at`.
+new `updated_at`. A stage request likewise shows `uploading` only once its
+data is complete. An [import](image-import.md#hold-an-import) can be held to
+observe an image between `queued` and `active`.
 
 The active image records the following values.
 

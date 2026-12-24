@@ -21,7 +21,7 @@ strings and Unicode values are supported, except for the
 [characters Glance does not store](#characters-glance-does-not-store). Values containing `%2F` or `+`
 remain literal, and there is no 255-character value limit. SandStack limits
 a PATCH body to 16 MiB, though Glance sets no limit. Null and non-string values return
-`400`.
+`400`, except that `kernel_id` and `ramdisk_id` accept `null`.
 
 ## Patch operations
 
@@ -92,8 +92,9 @@ failed changes, lists, uploads, and downloads leave the
 [metadata failure](image.md#fail-the-next-image-metadata-read) pending.
 
 Error responses use the [error format](image.md#error-responses).
-This scenario does not add property filtering, custom schemas, configurable
-property protections or quota.
+Properties also [filter the image list](image-list-queries.md#filter-by-property-or-attribute).
+Custom schemas and configurable property protections or quota are not
+available.
 
 ## Characters Glance does not store
 

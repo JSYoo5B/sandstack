@@ -58,7 +58,8 @@ imageimport.GlanceDirectMethod}`. It sends
 `{"method":{"name":"glance-direct","uri":""}}` and receives `202` with an
 empty body. Glance runs the import as an asynchronous task. SandStack
 completes it before the response, as it does for an upload, so the next
-`images.Get` reports `active`. Download the bytes with
+`images.Get` reports `active`. [Hold the import](#hold-an-import) to observe
+it in progress. Download the bytes with
 `imagedata.Download`. See the [Glance import controller] and the [Glance
 import flow].
 
@@ -89,6 +90,38 @@ values and returns them in `Image.Properties`. An
 [upload](image-data.md#upload-a-queued-image-file) records the same size,
 checksum, and hash values. A staged image reports `null` for both hash
 fields.
+
+### Hold an import
+
+To test a client that polls an import, hold the imports requested afterwards
+with the dedicated admin token, then complete or fail each one.
+
+```sh
+controls="http://127.0.0.1:8080/_sandstack/image"
+curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$controls/hold-imports"
+# Stage and import the image with the Image API, then:
+curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
+  "$controls/images/${image_id}/complete-import"
+```
+
+While held, the image is `importing` with the staged size and a `null`
+checksum, and its download returns `204`. It also carries
+`os_glance_import_task`, the ID of its `processing` [task](image-tasks.md),
+which Glance removes when the import ends. Another import returns the `409`
+for an image that is not staged, and a stage or upload returns `409` with
+`Image status transition from importing to <status> is not allowed`. The
+formats can still change, and `images.Delete` removes the image. See the
+[Glance import lock] and the [Glance import start].
+
+`complete-import` inspects the data and ends the import as described above.
+`fail-import` ends it as a store failure does: the image stays `importing`
+and the task reports `Task failed due to Internal Error`. Each control
+returns `204`, `409` when the image has no pending import, and `404` for an
+unknown image. Send `DELETE` to `hold-imports` to complete later imports
+immediately again. A [sandbox reset](reset.md) also stops holding them. See
+the [Glance import failure].
+
+### Import errors
 
 Import errors match Glance and are checked in the same order:
 
@@ -123,8 +156,10 @@ and `glance-download` methods return the unknown-method `400`, as Glance
 does when they are absent from `enabled_import_methods`. The
 administrator import detail endpoint `/v2/info/import/detail` returns
 `403` to project members without the `admin` or `service` role, as in
-Glance; see the [Image policy](image-policy.md). Import plugins, multiple
-stores, and the `os_glance_import_task` lock are not implemented. Each import
+Glance; see the [Image policy](image-policy.md). Import plugins and multiple
+stores are not implemented; Glance enables neither by default. A held import
+keeps its lock without the 60-minute expiry, which matters only for the
+import methods that SandStack does not enable. Each import
 records a task; see [Glance tasks](image-tasks.md).
 Errors use the [error format](image.md#error-responses). See the [Glance import methods option] and [Glance
 import routes].
@@ -193,6 +228,9 @@ verification](image.md#verification). Its other enabled import methods,
 [Glance image status transitions]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/domain/__init__.py#L99-L115
 [Glance import controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L317-L515
 [Glance import flow]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/async_/flows/api_image_import.py#L1050-L1056
+[Glance import lock]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L652-L661
+[Glance import start]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/async_/flows/api_image_import.py#L1049-L1056
+[Glance import failure]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/async_/flows/api_image_import.py#L501-L745
 [Glance import store lists]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/async_/flows/api_image_import.py#L278-L300
 [Glance hashing algorithm]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L220
 [Glance import body validation]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1696-L1727

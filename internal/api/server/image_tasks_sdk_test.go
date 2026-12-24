@@ -110,7 +110,8 @@ func TestGophercloudReadsImportTaskOfImage(t *testing.T) {
 		"backend":    []any{nil},
 	}, task.Input)
 	assert.Equal(t, map[string]any{"image_id": created.ID}, task.Result)
-	assert.Nil(t, task.Message)
+	require.NotNil(t, task.Message)
+	assert.Empty(t, *task.Message)
 	createdAt, err := time.Parse(taskTimeLayout, task.CreatedAt)
 	require.NoError(t, err)
 	expiresAt, err := time.Parse(taskTimeLayout, task.ExpiresAt)

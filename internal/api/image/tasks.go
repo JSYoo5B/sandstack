@@ -49,7 +49,7 @@ type imageTaskBody struct {
 	Type      string            `json:"type"`
 	Status    string            `json:"status"`
 	Owner     string            `json:"owner"`
-	ExpiresAt string            `json:"expires_at"`
+	ExpiresAt *string           `json:"expires_at"`
 	CreatedAt string            `json:"created_at"`
 	UpdatedAt string            `json:"updated_at"`
 	DeletedAt *string           `json:"deleted_at"`
@@ -59,7 +59,7 @@ type imageTaskBody struct {
 	UserID    string            `json:"user_id"`
 	Input     imageTaskInput    `json:"input"`
 	Result    map[string]string `json:"result"`
-	Message   *string           `json:"message"`
+	Message   string            `json:"message"`
 }
 
 type imageTaskInput struct {
@@ -87,13 +87,14 @@ func (h handler) listImageTasks(w http.ResponseWriter, r *http.Request, caller a
 	}{Tasks: bodies})
 }
 
+// newImageTaskBody shows an empty message rather than null, as Glance stores one.
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/domain/__init__.py#L394-L403
 func newImageTaskBody(task domain.ImportTask) imageTaskBody {
 	body := imageTaskBody{
 		ID:        task.ID,
 		Type:      domain.TaskTypeImageImport,
 		Status:    task.Status,
 		Owner:     task.Owner,
-		ExpiresAt: formatTaskTime(task.ExpiresAt),
 		CreatedAt: formatTaskTime(task.CreatedAt),
 		UpdatedAt: formatTaskTime(task.UpdatedAt),
 		ImageID:   task.ImageID,
@@ -104,11 +105,14 @@ func newImageTaskBody(task domain.ImportTask) imageTaskBody {
 			ImportReq: task.Request,
 			Backend:   []*string{nil},
 		},
+		Message: task.Message,
 	}
-	if task.Status == domain.TaskStatusFailure {
-		body.Message = &task.Message
-	} else {
+	if task.Status == domain.TaskStatusSuccess {
 		body.Result = map[string]string{"image_id": task.ImageID}
+	}
+	if !task.ExpiresAt.IsZero() {
+		expiresAt := formatTaskTime(task.ExpiresAt)
+		body.ExpiresAt = &expiresAt
 	}
 	return body
 }

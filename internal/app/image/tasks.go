@@ -32,7 +32,7 @@ func (s *Service) ImageTasks(caller Caller, imageID string) ([]domain.ImportTask
 	now := s.now().UTC()
 	tasks := []domain.ImportTask{}
 	for _, task := range s.tasks {
-		if task.ImageID != imageID || !access.admin && task.Owner != projectID || now.After(task.ExpiresAt) {
+		if task.ImageID != imageID || !access.admin && task.Owner != projectID || expired(task, now) {
 			continue
 		}
 		task.Request = maps.Clone(task.Request)
@@ -44,28 +44,43 @@ func (s *Service) ImageTasks(caller Caller, imageID string) ([]domain.ImportTask
 	return tasks, nil
 }
 
-// recordImportTask runs with the lock held.
-func (s *Service) recordImportTask(projectID, imageID string, caller ImportCaller, failure string) {
-	finished := s.now().UTC().Truncate(time.Second)
-	status := domain.TaskStatusSuccess
-	if failure != "" {
-		status = domain.TaskStatusFailure
-	}
+// expired reports whether a finished task outlived its time to live.
+func expired(task domain.ImportTask, now time.Time) bool {
+	return !task.ExpiresAt.IsZero() && now.After(task.ExpiresAt)
+}
+
+// startImportTask runs with the lock held and returns the ID of the processing task.
+func (s *Service) startImportTask(projectID, imageID string, caller ImportCaller) string {
+	started := s.now().UTC().Truncate(time.Second)
 	task := domain.ImportTask{
 		ID:        s.newID(),
-		Status:    status,
-		Message:   failure,
+		Status:    domain.TaskStatusProcessing,
 		Owner:     projectID,
 		ImageID:   imageID,
 		UserID:    caller.UserID,
 		RequestID: caller.RequestID,
 		Request:   maps.Clone(caller.Request),
-		CreatedAt: finished,
-		UpdatedAt: finished,
-		ExpiresAt: finished.Add(TaskTimeToLive),
+		CreatedAt: started,
+		UpdatedAt: started,
 	}
 	maps.DeleteFunc(s.tasks, func(_ string, stored domain.ImportTask) bool {
-		return finished.After(stored.ExpiresAt)
+		return expired(stored, started)
 	})
 	s.tasks[task.ID] = task
+	return task.ID
+}
+
+// finishImportTask runs with the lock held. A task gets its expiry only when it ends.
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/domain/__init__.py#L440-L450
+func (s *Service) finishImportTask(taskID string, failed bool) {
+	finished := s.now().UTC().Truncate(time.Second)
+	task := s.tasks[taskID]
+	task.Status = domain.TaskStatusSuccess
+	if failed {
+		task.Status = domain.TaskStatusFailure
+		task.Message = ImportTaskFailureMessage
+	}
+	task.UpdatedAt = finished
+	task.ExpiresAt = finished.Add(TaskTimeToLive)
+	s.tasks[taskID] = task
 }
