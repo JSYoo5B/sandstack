@@ -121,7 +121,7 @@ func (s *Service) CreatePool(caller Credentials, request PoolCreate) (PoolView, 
 	if err := s.mutableBalancer(balancer.ID); err != nil {
 		return PoolView{}, err
 	}
-	pool, err := s.addPool(balancer, request)
+	pool, err := s.addPool(caller, balancer, request)
 	if err != nil {
 		return PoolView{}, err
 	}
@@ -139,9 +139,17 @@ func (s *Service) CreatePool(caller Credentials, request PoolCreate) (PoolView, 
 	return view, nil
 }
 
-func (s *Service) addPool(balancer *domain.LoadBalancer, request PoolCreate) (*domain.Pool, error) {
+func (s *Service) addPool(
+	caller Credentials, balancer *domain.LoadBalancer, request PoolCreate,
+) (*domain.Pool, error) {
 	if request.CRLContainerRef != "" && request.CAContainerRef == "" {
 		return nil, invalid("A CA certificate reference is required to specify a revocation list.")
+	}
+	if err := s.checkCertificates(caller, request.TLSContainerRef, nil); err != nil {
+		return nil, err
+	}
+	if err := s.checkClientCA(caller, request.CAContainerRef, request.CRLContainerRef); err != nil {
+		return nil, err
 	}
 	if err := checkCiphers(request.Ciphers); err != nil {
 		return nil, err
@@ -220,7 +228,7 @@ func (s *Service) UpdatePool(caller Credentials, id string, update PoolUpdate) (
 	if err != nil {
 		return PoolView{}, err
 	}
-	if err := checkPoolUpdate(pool, update); err != nil {
+	if err := s.checkPoolUpdate(caller, pool, update); err != nil {
 		return PoolView{}, err
 	}
 	if err := s.mutableBalancer(pool.LoadBalancerID); err != nil {
@@ -262,7 +270,7 @@ func requestedPersistence(pool *domain.Pool, change *domain.SessionPersistence) 
 	return &requested
 }
 
-func checkPoolUpdate(pool *domain.Pool, update PoolUpdate) error {
+func (s *Service) checkPoolUpdate(caller Credentials, pool *domain.Pool, update PoolUpdate) error {
 	if update.SessionPersistence != nil && *update.SessionPersistence != nil {
 		requested := requestedPersistence(pool, *update.SessionPersistence)
 		if requested.Type == "" {
@@ -283,6 +291,9 @@ func checkPoolUpdate(pool *domain.Pool, update PoolUpdate) error {
 		if ca == "" {
 			return invalid("A CA reference is required to specify a certificate revocation list.")
 		}
+	}
+	if err := s.checkPoolCertificates(caller, pool, update); err != nil {
+		return err
 	}
 	return update.TLS.check()
 }

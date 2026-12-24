@@ -98,6 +98,29 @@ A listener uses the pool of a policy when the policy is enabled and has at least
 one rule. The pool then appears in the listener's part of the status tree. A pool
 that a policy names cannot be deleted and returns `409`.
 
+## TLS references
+
+Listeners and pools name certificates by reference. With
+`SANDSTACK_KEY_MANAGER=true`, SandStack looks them up in its
+[Key Manager](key-manager.md) and returns `400` with
+`Could not retrieve certificate` and the references it cannot use. Without the
+Key Manager, references are stored and never checked.
+
+Only the last part of a reference, its UUID, and the `/secrets` or `/containers`
+before it matter. The caller must be able to change the access list of
+everything a reference names, because Octavia adds its own user there.
+
+| Reference | Check |
+| --- | --- |
+| `default_tls_container_ref`, `sni_container_refs`, and `tls_container_ref` to a container | A `certificate` container with a PEM certificate and the RSA or EC key that belongs to it. A passphrase must decrypt the key. Intermediates are PEM or PKCS7. |
+| The same to a secret | The secret exists. Octavia expects a PKCS12 bundle there, and SandStack does not read it. |
+| `client_ca_tls_container_ref` and `ca_tls_container_ref` | A secret with a PEM certificate. |
+| `client_crl_container_ref` and `crl_container_ref` | A secret with a PEM revocation list that the CA signed. |
+
+An update checks the server certificates that it names, and the CA and
+revocation list that apply after it. Later changes in the Key Manager do not
+affect a load balancer.
+
 ## Provisioning states
 
 A create, update, or delete is answered with `PENDING_CREATE`,
@@ -158,13 +181,20 @@ A project's `reader` can read its resources and its `member` can change them.
 Another project's load balancer returns `403`. An administrator sees every
 project, sets quotas, manages flavors, availability zones, and their profiles, reads
 provider capabilities, and starts a failover. Every project can read flavors and
-availability zones. Limits are unlimited (`-1`) until
-an administrator sets them, and a create over a limit returns `403`.
+availability zones. Limits are unlimited (`-1`) until an administrator sets them,
+and `null` unsets one again. `GET /quotas` shows unset limits as `null`. A create
+over a limit returns `403`.
 
 ## Differences from Octavia
 
-- References to TLS containers are stored and never fetched, so a missing
-  certificate is not reported.
+- A PKCS12 secret is accepted whatever it holds, even without a payload. Octavia
+  refuses one that it cannot read or that needs a passphrase.
+- Private keys in the OpenSSH or DSA formats, or encrypted other than with
+  AES-CBC and PBKDF2 or OpenSSL's traditional scheme, are not compared with their
+  certificate.
+- An unreadable client CA or revocation list is refused with SandStack's own
+  explanation of the error.
+- Octavia's user is not added to the access lists of secrets and containers.
 - Failures that Octavia passes on from its database, such as a flavor with an
   unknown profile, return `500` with a shorter message.
 - Octavia's security group and the amphorae with their ports are not created.

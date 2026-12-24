@@ -31,9 +31,10 @@ func (s *Service) checkQuota(projectID, resource string, count int) error {
 	}
 	quota, found := s.quotas[projectID]
 	if !found {
-		quota = domain.DefaultQuota()
+		quota = domain.UnsetQuota()
 		s.quotas[projectID] = quota
 	}
+	quota = quota.Effective()
 	var limit, used int
 	switch resource {
 	case balancerResource:
@@ -74,6 +75,7 @@ func countOwned[T any](items map[string]*T, owner func(*T) string, projectID str
 	return count
 }
 
+// ListQuotas returns the stored records, in which limits can be unset.
 func (s *Service) ListQuotas(caller Credentials, projectID string) ([]ProjectQuota, error) {
 	scope, err := s.policy.listScope(caller, quotaPolicy, projectID)
 	if err != nil {
@@ -100,9 +102,9 @@ func (s *Service) GetQuota(caller Credentials, projectID string) (ProjectQuota, 
 
 	quota, found := s.quotas[projectID]
 	if !found {
-		quota = domain.DefaultQuota()
+		quota = domain.UnsetQuota()
 	}
-	return ProjectQuota{ProjectID: projectID, Quota: quota}, nil
+	return ProjectQuota{ProjectID: projectID, Quota: quota.Effective()}, nil
 }
 
 func (s *Service) DefaultQuota(caller Credentials, projectID string) (ProjectQuota, error) {
@@ -121,7 +123,7 @@ func (s *Service) UpdateQuota(caller Credentials, projectID string, update Quota
 
 	quota, found := s.quotas[projectID]
 	if !found {
-		quota = domain.DefaultQuota()
+		quota = domain.UnsetQuota()
 	}
 	set(&quota.LoadBalancer, update.LoadBalancer)
 	set(&quota.Listener, update.Listener)
@@ -131,7 +133,7 @@ func (s *Service) UpdateQuota(caller Credentials, projectID string, update Quota
 	set(&quota.L7Policy, update.L7Policy)
 	set(&quota.L7Rule, update.L7Rule)
 	s.quotas[projectID] = quota
-	return ProjectQuota{ProjectID: projectID, Quota: quota}, nil
+	return ProjectQuota{ProjectID: projectID, Quota: quota.Effective()}, nil
 }
 
 // DeleteQuota returns a project to the default limits.
@@ -145,6 +147,6 @@ func (s *Service) DeleteQuota(caller Credentials, projectID string) error {
 	if _, found := s.quotas[projectID]; !found {
 		return notFound(quotaResource, projectID)
 	}
-	s.quotas[projectID] = domain.DefaultQuota()
+	s.quotas[projectID] = domain.UnsetQuota()
 	return nil
 }

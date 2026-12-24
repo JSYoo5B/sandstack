@@ -91,12 +91,17 @@ func (f *fakeNetworking) DeletePort(_, id string) error {
 
 func newService(t *testing.T) (*app.Service, *fakeNetworking) {
 	t.Helper()
+	return newServiceWith(t, nil)
+}
+
+func newServiceWith(t *testing.T, certificates app.Certificates) (*app.Service, *fakeNetworking) {
+	t.Helper()
 	policy, err := app.NewPolicy()
 	require.NoError(t, err)
 	networking := &fakeNetworking{ports: make(map[string]app.Port)}
 	next := 0
 	clock := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	service := app.New(networking, fakeHosting{}, policy, func() time.Time { return clock }, func() string {
+	service := app.New(networking, fakeHosting{}, certificates, policy, func() time.Time { return clock }, func() string {
 		next++
 		return fmt.Sprintf("id-%d", next)
 	})

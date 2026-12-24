@@ -23,9 +23,11 @@ type Service struct {
 	mu         sync.Mutex
 	networking Networking
 	hosting    Hosting
-	policy     *Policy
-	now        func() time.Time
-	newID      func() string
+	// certificates is nil without a Key Manager.
+	certificates Certificates
+	policy       *Policy
+	now          func() time.Time
+	newID        func() string
 
 	balancers  map[string]*domain.LoadBalancer
 	listeners  map[string]*domain.Listener
@@ -56,9 +58,13 @@ type operation struct {
 }
 
 func New(
-	networking Networking, hosting Hosting, policy *Policy, now func() time.Time, newID func() string,
+	networking Networking, hosting Hosting, certificates Certificates,
+	policy *Policy, now func() time.Time, newID func() string,
 ) *Service {
-	service := &Service{networking: networking, hosting: hosting, policy: policy, now: now, newID: newID}
+	service := &Service{
+		networking: networking, hosting: hosting, certificates: certificates,
+		policy: policy, now: now, newID: newID,
+	}
 	service.clear()
 	return service
 }

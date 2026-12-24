@@ -290,7 +290,7 @@ func monitorUpdateRequest(given object) (app.MonitorUpdate, error) {
 func quotaUpdateRequest(given object) app.QuotaUpdate {
 	limit := func(names ...string) *int {
 		for _, name := range names {
-			if value := changed(given, name, domain.Unlimited); value != nil {
+			if value := changed(given, name, domain.DefaultLimit); value != nil {
 				return value
 			}
 		}

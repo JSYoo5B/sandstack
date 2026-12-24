@@ -266,12 +266,18 @@ func monitorBody(monitor domain.HealthMonitor) body {
 }
 
 func quotaBody(quota app.ProjectQuota) body {
+	limit := func(value int) any {
+		if value == domain.DefaultLimit {
+			return nil
+		}
+		return value
+	}
 	return body{
 		"project_id": quota.ProjectID, "tenant_id": quota.ProjectID,
-		"loadbalancer": quota.LoadBalancer, "load_balancer": quota.LoadBalancer,
-		"listener": quota.Listener, "pool": quota.Pool, "member": quota.Member,
-		"healthmonitor": quota.HealthMonitor, "health_monitor": quota.HealthMonitor,
-		"l7policy": quota.L7Policy, "l7rule": quota.L7Rule,
+		"loadbalancer": limit(quota.LoadBalancer), "load_balancer": limit(quota.LoadBalancer),
+		"listener": limit(quota.Listener), "pool": limit(quota.Pool), "member": limit(quota.Member),
+		"healthmonitor": limit(quota.HealthMonitor), "health_monitor": limit(quota.HealthMonitor),
+		"l7policy": limit(quota.L7Policy), "l7rule": limit(quota.L7Rule),
 	}
 }
 

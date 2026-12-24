@@ -184,7 +184,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
 	).WithReclaimInterval(config.ReclaimInstanceInterval)
 	loadBalancers, err := newLoadBalancers(
-		networkService, amphoraHosting{compute: computeService, images: imageService}, now)
+		networkService, amphoraHosting{compute: computeService, images: imageService}, keys, now)
 	if err != nil {
 		return nil, err
 	}

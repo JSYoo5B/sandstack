@@ -174,14 +174,34 @@ type Quota struct {
 	L7Rule        int
 }
 
-const Unlimited = -1
+const (
+	Unlimited = -1
+	// DefaultLimit marks a limit that a project has not set.
+	DefaultLimit = -2
+)
 
-func DefaultQuota() Quota {
+// UnsetQuota is the quota of a project that has set no limit.
+func UnsetQuota() Quota {
 	return Quota{
-		LoadBalancer: Unlimited, Listener: Unlimited, Pool: Unlimited, Member: Unlimited,
-		HealthMonitor: Unlimited, L7Policy: Unlimited, L7Rule: Unlimited,
+		LoadBalancer: DefaultLimit, Listener: DefaultLimit, Pool: DefaultLimit, Member: DefaultLimit,
+		HealthMonitor: DefaultLimit, L7Policy: DefaultLimit, L7Rule: DefaultLimit,
 	}
 }
+
+// Effective replaces the limits that were not set by the default, which is
+// unlimited.
+func (q Quota) Effective() Quota {
+	for _, limit := range []*int{
+		&q.LoadBalancer, &q.Listener, &q.Pool, &q.Member, &q.HealthMonitor, &q.L7Policy, &q.L7Rule,
+	} {
+		if *limit == DefaultLimit {
+			*limit = Unlimited
+		}
+	}
+	return q
+}
+
+func DefaultQuota() Quota { return UnsetQuota().Effective() }
 
 // IsIPv6 reports whether text is an IPv6 address or prefix.
 func IsIPv6(text string) bool {

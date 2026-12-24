@@ -31,13 +31,16 @@ services SandStack implements, and Octavia is not among them.
   amphorae and members all answer. `/_sandstack` controls make a member fail its
   health checks and set the counters of a listener. Statuses follow from the
   members by the rules of Octavia's health manager.
-- TLS container references are stored as opaque text. Nothing resolves them, so
-  the service does not depend on a key manager.
+- TLS references are looked up through a third interface when the
+  [Key Manager](0017-key-manager.md) is served too, and are stored unchecked
+  otherwise. The service checks certificates, keys, and revocation lists with the
+  standard library. A PKCS12 bundle would need a parser of its own
+  ([ADR 0007](0007-dependency-policy.md)), so only its secret is looked up.
 
 ## Consequences
 
 - Existing sandboxes keep their catalog and paths until the variable is set.
 - Clients can test provisioning, refusals, cleanup, and how they handle failing
   members and usage counters, but not traffic.
-- A load balancer with a certificate that does not exist is accepted here and
-  refused by Octavia.
+- Without the Key Manager, a listener with a certificate that does not exist is
+  accepted here and refused by Octavia. An unreadable PKCS12 bundle always is.

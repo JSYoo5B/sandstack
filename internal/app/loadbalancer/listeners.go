@@ -155,7 +155,7 @@ func (s *Service) CreateListener(caller Credentials, request ListenerCreate) (Li
 	if err := s.mutableBalancer(balancer.ID); err != nil {
 		return ListenerView{}, err
 	}
-	listener, err := s.addListener(balancer, request)
+	listener, err := s.addListener(caller, balancer, request)
 	if err != nil {
 		return ListenerView{}, err
 	}
@@ -204,14 +204,16 @@ func checkProtocols(listenerProtocol, poolProtocol string) error {
 	return nil
 }
 
-func (s *Service) addListener(balancer *domain.LoadBalancer, request ListenerCreate) (*domain.Listener, error) {
+func (s *Service) addListener(
+	caller Credentials, balancer *domain.LoadBalancer, request ListenerCreate,
+) (*domain.Listener, error) {
 	if request.ClientAuthentication == "" {
 		request.ClientAuthentication = domain.ClientAuthNone
 	}
 	if request.Protocol == domain.ProtocolTerminatedHTTPS {
 		request.TLS = request.WithDefaults()
 	}
-	if err := s.checkListener(balancer, request); err != nil {
+	if err := s.checkListener(caller, balancer, request); err != nil {
 		return nil, err
 	}
 	listener := &domain.Listener{
@@ -233,7 +235,9 @@ func (s *Service) addListener(balancer *domain.LoadBalancer, request ListenerCre
 }
 
 // https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/controllers/listener.py
-func (s *Service) checkListener(balancer *domain.LoadBalancer, request ListenerCreate) error {
+func (s *Service) checkListener(
+	caller Credentials, balancer *domain.LoadBalancer, request ListenerCreate,
+) error {
 	hasRefs := request.DefaultTLSContainerRef != "" || len(request.SNIContainerRefs) > 0 ||
 		request.ClientCAContainerRef != "" || request.ClientCRLContainerRef != ""
 	hasCertificate := request.DefaultTLSContainerRef != "" || len(request.SNIContainerRefs) > 0
@@ -269,6 +273,12 @@ func (s *Service) checkListener(balancer *domain.LoadBalancer, request ListenerC
 		return missingRevocationCA()
 	}
 	if err := checkCiphers(request.Ciphers); err != nil {
+		return err
+	}
+	if err := s.checkCertificates(caller, request.DefaultTLSContainerRef, request.SNIContainerRefs); err != nil {
+		return err
+	}
+	if err := s.checkClientCA(caller, request.ClientCAContainerRef, request.ClientCRLContainerRef); err != nil {
 		return err
 	}
 	for _, listener := range s.listenersOf(balancer.ID) {
@@ -384,7 +394,7 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 			return ListenerView{}, err
 		}
 	}
-	if err := s.checkListenerUpdate(listener, update); err != nil {
+	if err := s.checkListenerUpdate(caller, listener, update); err != nil {
 		return ListenerView{}, err
 	}
 	if err := s.lockBalancer(listener.LoadBalancerID, listener); err != nil {
@@ -415,8 +425,9 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 	return view, nil
 }
 
-func (s *Service) checkListenerUpdate(listener *domain.Listener, update ListenerUpdate) error {
-	given := func(value *string) bool { return value != nil && *value != "" }
+func (s *Service) checkListenerUpdate(
+	caller Credentials, listener *domain.Listener, update ListenerUpdate,
+) error {
 	hasRefs := given(update.DefaultTLSContainerRef) || given(update.ClientCAContainerRef) ||
 		given(update.ClientCRLContainerRef) || update.SNIContainerRefs != nil && len(*update.SNIContainerRefs) > 0
 	hasHeaders := update.InsertHeaders != nil && len(*update.InsertHeaders) > 0
@@ -438,6 +449,9 @@ func (s *Service) checkListenerUpdate(listener *domain.Listener, update Listener
 	}
 	if (listener.ClientCRLContainerRef != "" || given(update.ClientCRLContainerRef)) && !hasCA {
 		return missingRevocationCA()
+	}
+	if err := s.checkListenerCertificates(caller, listener, update); err != nil {
+		return err
 	}
 	if update.AllowedCIDRs != nil {
 		if err := checkAllowedCIDRs(s.balancers[listener.LoadBalancerID], *update.AllowedCIDRs); err != nil {

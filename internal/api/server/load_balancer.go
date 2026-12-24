@@ -29,13 +29,18 @@ func loadBalancerCatalog(config Config) []identity.CatalogEntry {
 }
 
 func newLoadBalancers(
-	networks *appnetwork.Service, hosting amphoraHosting, now func() time.Time,
+	networks *appnetwork.Service, hosting amphoraHosting, keys keyManager, now func() time.Time,
 ) (*apploadbalancer.Service, error) {
 	policy, err := apploadbalancer.NewPolicy()
 	if err != nil {
 		return nil, err
 	}
-	return apploadbalancer.New(vipNetworking{networks: networks}, hosting, policy, now, randomUUID), nil
+	certificates, err := keys.certificates()
+	if err != nil {
+		return nil, err
+	}
+	return apploadbalancer.New(
+		vipNetworking{networks: networks}, hosting, certificates, policy, now, randomUUID), nil
 }
 
 func registerLoadBalancerControls(router chi.Router, service *apploadbalancer.Service) {
