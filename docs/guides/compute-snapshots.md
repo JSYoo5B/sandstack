@@ -62,6 +62,28 @@ nor `in-use` returns `400` `Invalid input received: Invalid volume: Volume
 check](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L998-L1011)
 that Nova relays.
 
+### Images that Glance refuses
+
+Glance applies its [create checks](image-properties.md) to the image that Nova
+requests: four-byte characters such as emoji in a `metadata` value or a
+`backup_type`, the 128 properties, and the `os_encrypt_*` rules. Nova itself
+refuses such characters in a name. A snapshot of a server whose boot image has
+`os_encrypt_*` properties is refused, because Nova sends it without formats,
+or as `bare` with `raw` for a volume-backed server.
+
+| Action | Glance `400` | More than 128 properties |
+| --- | --- | --- |
+| `createImage` | `400` with Glance's message | `500` with `<class 'glanceclient.exc.HTTPOverLimit'>` |
+| `createBackup`, `shelve` | `500` with `<class 'nova.exception.Invalid'>` | `500` with `<class 'glanceclient.exc.HTTPOverLimit'>` |
+
+The properties include the inherited ones and those that Nova adds. The
+request creates no image. `createImage` and `createBackup` leave the server
+unchanged, but a volume-backed `createImage` keeps the volume snapshots it
+took and its action record. [Shelve](compute-shelve.md#rejected-shelve-requests)
+leaves the server with its task. SandStack omits the text that
+python-glanceclient adds around Glance's message. See the [Nova image request
+errors], [Nova createImage errors], and [Nova unexpected errors].
+
 ## Another project's server
 
 The snapshot or backup of another project's server, such as one taken by an
@@ -268,6 +290,9 @@ OpenStack deployment.
 [Glance image view]: https://github.com/openstack/glance/blob/12.0.0/glance/api/v2/images.py#L736-L760
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
+[Nova image request errors]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/image/glance.py#L523-L547
+[Nova createImage errors]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L1448-L1474
+[Nova unexpected errors]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L765-L814
 [Nova snapshot metadata]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1286-L1336
 [Nova image sharing]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L532-L543
 [Nova owner names]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2182-L2196

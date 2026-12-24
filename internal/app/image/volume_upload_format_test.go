@@ -16,5 +16,6 @@ func TestVolumeImageRefusesLUKSContainer(t *testing.T) {
 
 	_, err := service.CreateVolumeImage("owner", domain.Image{ContainerFormat: "luks", DiskFormat: "raw"})
 
-	assert.ErrorIs(t, err, app.ErrImageFormat)
+	assert.EqualError(t, err, "Encrypted image with container_format 'luks' is missing mandatory "+
+		"encryption parameter 'os_encrypt_format'.")
 }

@@ -168,7 +168,7 @@ func parseImageCreate(data []byte) (app.CreateOptions, error) {
 			options.NullProperties[name] = true
 		}
 	}
-	if err := validateEncryption(options); err != nil {
+	if err := app.CheckEncryption(options); err != nil {
 		return app.CreateOptions{}, err
 	}
 	options.FactoryRefusal = factoryRefusal(fields)

@@ -72,6 +72,7 @@ func (h handler) createServerBackup(w http.ResponseWriter, r *http.Request, scop
 		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(serverID, "createBackup"))
 	case errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case writeImageCreateFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to back up the server.")
 	case scope.version.atLeast(imageIDMicroversion):

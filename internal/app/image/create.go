@@ -61,8 +61,7 @@ func (s *Service) CreateImage(caller Caller, options CreateOptions) (domain.Imag
 	return s.create(projectID, options, true)
 }
 
-// create checks the stored values only for public requests; other services
-// report such refusals in their own terms.
+// create checks the stored values only for public requests.
 func (s *Service) create(projectID string, options CreateOptions, checked bool) (domain.Image, error) {
 	if options.FactoryRefusal != nil {
 		return domain.Image{}, options.FactoryRefusal

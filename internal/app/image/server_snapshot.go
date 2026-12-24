@@ -27,7 +27,12 @@ func (s *Service) CreateSharedSnapshot(projectID, memberID string, template doma
 	return image, nil
 }
 
+// createQueued stores the image that Nova or Cinder creates before its upload,
+// and refuses it as Glance refuses their create request.
 func (s *Service) createQueued(projectID string, template domain.Image) (domain.Image, error) {
+	if err := checkServiceImage(projectID, template); err != nil {
+		return domain.Image{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -53,6 +58,23 @@ func (s *Service) createQueued(projectID string, template domain.Image) (domain.
 	}
 	s.images[id] = image
 	return snapshot(image), nil
+}
+
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L226-L261
+func checkServiceImage(projectID string, template domain.Image) error {
+	if err := CheckEncryption(CreateOptions{
+		ContainerFormat: template.ContainerFormat,
+		DiskFormat:      template.DiskFormat,
+		Visibility:      template.Visibility,
+		Properties:      template.Properties,
+	}); err != nil {
+		return err
+	}
+	if attempted := countedProperties(template.Properties); attempted > MaxImageProperties {
+		return &PropertyQuotaError{Attempted: attempted, Maximum: MaxImageProperties}
+	}
+	template.ProjectID = projectID
+	return checkStoredImage(domain.Image{}, template)
 }
 
 func (s *Service) CompleteSnapshot(

@@ -47,6 +47,7 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		image, err := s.queueSnapshot(request,
 			snapshotTemplate(request, *server, server.Name+shelvedImageSuffix, imageMeta, nil))
 		if err != nil {
+			s.compute.strandShelve(record, request)
 			return err
 		}
 		imageID, containerFormat = image.ID, imageMeta.ContainerFormat
@@ -68,6 +69,17 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		s.compute.recordAction(record, request, domain.ActionShelve)
 		return nil
 	}, nil)
+}
+
+// strandShelve leaves the server shelving, because Nova saves the task state and
+// starts the action before it creates the image, and undoes neither.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4697-L4727
+func (s *Service) strandShelve(record *serverRecord, request ActionRequest) {
+	record.server.TaskState = taskShelving
+	record.server.UpdatedAt = s.now().UTC()
+	s.recordAction(record, request, domain.ActionShelve)
+	record.actions[len(record.actions)-1].Events = nil
 }
 
 func (s *Service) ShelveOffload(request ActionRequest, serverID string) error {

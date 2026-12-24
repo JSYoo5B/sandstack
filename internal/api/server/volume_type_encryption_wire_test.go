@@ -239,8 +239,12 @@ func TestEncryptedVolumeRefusalWire(t *testing.T) {
 			ImageID string `json:"image_id"`
 		} `json:"os-volume_upload_image"`
 	}
+	shared := f.send(t, http.MethodPost, action,
+		`{"os-volume_upload_image":{"image_name":"copy"}}`, f.admin, http.StatusBadRequest)
 	require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, action,
-		`{"os-volume_upload_image":{"image_name":"copy"}}`, f.admin, http.StatusAccepted), &uploaded))
+		`{"os-volume_upload_image":{"image_name":"copy"}}`,
+		map[string]string{"X-Auth-Token": f.admin["X-Auth-Token"], "OpenStack-API-Version": "volume 3.1"},
+		http.StatusAccepted), &uploaded))
 	image := f.send(t, http.MethodGet, "/image/v2/images/"+uploaded.Upload.ImageID, "", f.admin, http.StatusOK)
 
 	assert.Contains(t, string(multiattach), "Invalid volume: Multiattach cannot be used with encrypted volumes.")
@@ -248,6 +252,7 @@ func TestEncryptedVolumeRefusalWire(t *testing.T) {
 	assert.Contains(t, string(transfer), "Invalid volume: transferring encrypted volume is not supported")
 	assert.Contains(t, string(converted), "An encrypted volume uploaded as an image must use")
 	assert.Contains(t, string(published), "An encrypted volume uploaded as an image must use")
+	assert.Contains(t, string(shared), "Encrypted images must be created with visibility set to private.")
 	assert.Contains(t, string(image), `"cinder_encryption_key_id":"00000000-0000-0000-0000-000000000000"`)
 	assert.Contains(t, string(image), `"cinder_encryption_key_deletion_policy":"on_image_deletion"`)
 }

@@ -384,7 +384,9 @@ class responses keep them until 2.50; see [Quota class keys](#quota-class-keys)
 and [Compute quotas](compute-quotas.md#resources-and-defaults).
 From 2.39 `GET /limits` also omits `maxImageMeta`, and the `createImage`
 action no longer refuses more metadata items than the `metadata_items`
-quota with `403`. See the [Nova limits controller], [Nova limits view],
+quota with `403`. Glance then
+[refuses more than 128 properties](compute-snapshots.md#images-that-glance-refuses).
+See the [Nova limits controller], [Nova limits view],
 and [Nova snapshot quota].
 
 ## Status filter

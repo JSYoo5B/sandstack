@@ -855,7 +855,12 @@ func TestComputeInvalidStatusFilterWire(t *testing.T) {
 	assert.Contains(t, listedServerIDs(t, body), fixtureServerID)
 }
 
+// From 2.39 only Glance's property quota limits the metadata, and Nova does not
+// catch that refusal.
+//
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1440-L1445
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/image/glance.py#L1008-L1016
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/quota/__init__.py#L101-L124
 func TestComputeCreateImageMetadataQuotaWire(t *testing.T) {
 	instance := startServer(t, "")
 	member, _ := primaryComputeToken(t, instance)
@@ -870,8 +875,9 @@ func TestComputeCreateImageMetadataQuotaWire(t *testing.T) {
 	requireNovaMessage(t, http.StatusForbidden, "forbidden", "Image metadata limit exceeded", status, headers, data)
 
 	status, headers, data = computeVersionCall(t, instance, member, "2.39", http.MethodPost, action, body)
-	assert.Equal(t, http.StatusAccepted, status, "%s", data)
-	assert.Contains(t, headers.Get("Location"), "/image/images/")
+	requireNovaMessage(t, http.StatusInternalServerError, "computeFault", "Unexpected API Error. "+
+		"Please report this at http://bugs.launchpad.net/nova/ and attach the Nova API log if possible.\n"+
+		"<class 'glanceclient.exc.HTTPOverLimit'>", status, headers, data)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1423-L1488

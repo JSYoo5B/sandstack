@@ -60,6 +60,13 @@ connection teardown], and the [Nova status mapping].
 rejected request creates no image and records no action. See the [Nova
 lock check], the [Nova state check], and the [Nova state conflict].
 
+When Glance [refuses the image](compute-snapshots.md#images-that-glance-refuses),
+for example because the boot image's properties and Nova's own exceed 128, the
+request returns `500`. Nova has already [started the
+action](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4697-L4727),
+so the server keeps the task state `shelving` and the `shelve` action until an
+administrator resets the server's state.
+
 ## Offload a shelved server
 
 `servers.ShelveOffload` sends `{"shelveOffload":null}`. Nova's default

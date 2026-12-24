@@ -55,6 +55,7 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		}
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid volume: "+reason+
 			" (HTTP 400) (Request-ID: "+w.Header().Get("X-Openstack-Request-Id")+")")
+	case writeImageCreateBadRequest(w, err), writeImageCreateFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the server image.")
 	case scope.version.atLeast(45):

@@ -126,10 +126,23 @@ formats `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, `docker`,
 `compressed`, and `luks` and the disk formats `ami`, `ari`, `aki`, `vhd`, `vhdx`,
 `vmdk`, `raw`, `qcow2`, `vdi`, `iso`, and `ploop`, so every disk format
 that Cinder accepts reaches an active image. Glance rejects an empty or
-unknown `container_format`, and `luks` without the encryption properties that
-Cinder does not send. Cinder restores the volume status and returns
+unknown `container_format`, and `luks` without the `os_encrypt_*` properties.
+Cinder restores the volume status and returns
 `400`. SandStack creates no image and leaves the volume unchanged. See the
 [Glance format defaults] and the [Glance format schema].
+
+### Values that Glance rejects
+
+Glance also checks the [image properties and name](image-properties.md):
+
+- Four-byte characters such as emoji, and more than 128 properties.
+- The `os_encrypt_*` properties copied from the volume's source image.
+- An encrypted volume's image that is not `private`. Below 3.1 Cinder sends no
+  visibility, so every upload of an encrypted volume is refused.
+
+Cinder returns `400` for each of them, restores the volume status, and leaves
+no image. SandStack returns Glance's message without the text that
+python-glanceclient adds. See the [Cinder upload errors].
 
 ### Compressed container format
 
@@ -161,7 +174,7 @@ backend.`. See the [Cinder upload failure].
 | `visibility` or `protected` below 3.1 | `400` |
 | From 3.1, an unknown or `null` `visibility` or an invalid `protected` | `400` |
 | From 3.1, `visibility` `public` | `403` `forbidden` |
-| `container_format` that Glance rejects | `400` |
+| `container_format` or another value that Glance rejects | `400` |
 | `container_format` `compressed` | `400`, with a `queued` image left behind |
 | Volume not `available` | `400` |
 | Unknown volume or another project's volume | `404` |
@@ -218,6 +231,7 @@ These are source-backed checks against Cinder
 `e44a02bac805e89eacaf0cf0c0837396c1d94f75`.
 
 [Cinder upload action]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/volume_actions.py#L199-L269
+[Cinder upload errors]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/contrib/volume_actions.py#L254-L268
 [Cinder upload schema]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/schemas/volume_actions.py#L162-L192
 [Gophercloud upload options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L538-L585
 [Cinder copy volume to image]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1483-L1552

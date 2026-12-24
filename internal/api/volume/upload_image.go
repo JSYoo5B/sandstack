@@ -161,8 +161,7 @@ func (h handler) uploadVolumeImage(
 	case errors.Is(err, app.ErrUploadImageCompression), errors.Is(err, app.ErrUploadEncryptedFormat):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrUploadImageRejected):
-		writeFault(w, http.StatusBadRequest, "badRequest",
-			"The image service rejected the container_format or disk_format.")
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to upload the volume to an image.")
 	default:

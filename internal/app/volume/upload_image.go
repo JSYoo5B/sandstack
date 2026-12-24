@@ -32,6 +32,13 @@ type imageUploads interface {
 	Delete(projectID, imageID string) error
 }
 
+// UploadRefusedError reports the image service's refusal of the new image.
+type UploadRefusedError struct{ Reason error }
+
+func (e *UploadRefusedError) Error() string { return e.Reason.Error() }
+
+func (e *UploadRefusedError) Unwrap() []error { return []error{ErrUploadImageRejected, e.Reason} }
+
 type UploadImageRequest struct {
 	ImageName       string
 	ContainerFormat string
@@ -91,7 +98,7 @@ func (s *Service) UploadImage(projectID, volumeID string, request UploadImageReq
 		Properties:      properties,
 	})
 	if err != nil {
-		return UploadedImage{}, errors.Join(ErrUploadImageRejected, err)
+		return UploadedImage{}, &UploadRefusedError{Reason: err}
 	}
 	if image.ContainerFormat == compressedContainerFormat {
 		return UploadedImage{}, ErrUploadImageCompression
