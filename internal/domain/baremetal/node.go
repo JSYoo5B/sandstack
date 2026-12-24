@@ -40,6 +40,7 @@ type Node struct {
 	Traits         []string
 
 	AutomatedClean    *bool
+	ConsoleEnabled    bool
 	DisablePowerOff   bool
 	Maintenance       bool
 	MaintenanceReason *string

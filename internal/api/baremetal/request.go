@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"mime"
 	"net/http"
@@ -119,7 +120,7 @@ type arguments struct {
 	err    error
 }
 
-func (c call) arguments() *arguments {
+func (c call) givenArguments() *arguments {
 	values := map[string]any{}
 	query, _ := url.ParseQuery(c.request.URL.RawQuery)
 	for name, given := range query {
@@ -134,7 +135,7 @@ func (c call) arguments() *arguments {
 		values[name] = list
 	}
 	media, _, _ := mime.ParseMediaType(c.request.Header.Get("Content-Type"))
-	if c.request.Method != http.MethodGet && media == "application/json" {
+	if !slices.Contains([]string{http.MethodGet, http.MethodPatch}, c.request.Method) && media == "application/json" {
 		body, _ := decode(c.body)
 		members, _ := body.(map[string]any)
 		for name, value := range members {
@@ -142,6 +143,24 @@ func (c call) arguments() *arguments {
 		}
 	}
 	return &arguments{values: values}
+}
+
+var pageArguments = []string{"marker", "limit", "sort_key", "sort_dir"}
+
+// arguments are the given ones. Ironic refuses a name that the controller does
+// not declare ahead of any mistake in a value.
+func (c call) arguments(declared ...string) *arguments {
+	given := c.givenArguments()
+	var unexpected []string
+	for _, name := range slices.Sorted(maps.Keys(given.values)) {
+		if !slices.Contains(declared, name) {
+			unexpected = append(unexpected, name)
+		}
+	}
+	if len(unexpected) > 0 {
+		given.refuse(invalid("Unexpected arguments: %s", strings.Join(unexpected, ", ")))
+	}
+	return given
 }
 
 func (a *arguments) refuse(err error) {

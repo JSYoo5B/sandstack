@@ -79,7 +79,11 @@ func (c call) renderChassis(chassis domain.Chassis) map[string]any {
 func showsEveryField(int, string) bool { return false }
 
 func (c call) listChassis(detailed bool) error {
-	arguments := c.arguments()
+	declared := pageArguments
+	if !detailed {
+		declared = append([]string{"fields", "detail"}, pageArguments...)
+	}
+	arguments := c.arguments(declared...)
 	page := arguments.page()
 	resource := "chassis/detail"
 	var fields []string
@@ -128,7 +132,7 @@ func (c call) createChassis() error {
 }
 
 func (c call) showChassis() error {
-	arguments := c.arguments()
+	arguments := c.arguments("fields")
 	fields := arguments.list("fields")
 	if arguments.err != nil {
 		return arguments.err

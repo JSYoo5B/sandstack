@@ -48,7 +48,9 @@ func (c call) renderAllocation(allocation domain.Allocation, fields []string) (m
 func hidesAllocationField(minor int, field string) bool { return field == "owner" && minor < 60 }
 
 func (c call) listAllocations() error {
-	arguments := c.arguments()
+	arguments := c.arguments(append([]string{
+		"node", "resource_class", "state", "fields", "owner",
+	}, pageArguments...)...)
 	filter := app.AllocationFilter{}
 	if node := arguments.uuidOrName("node"); node != nil {
 		filter.Node = *node
@@ -98,7 +100,7 @@ func (c call) createAllocation() error {
 }
 
 func (c call) allocation(find func(app.Caller, string) (domain.Allocation, error)) error {
-	arguments := c.arguments()
+	arguments := c.arguments("fields")
 	fields := arguments.list("fields")
 	if arguments.err != nil {
 		return arguments.err

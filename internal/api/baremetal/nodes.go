@@ -1,6 +1,7 @@
 package baremetal
 
 import (
+	"cmp"
 	"maps"
 	"net/http"
 	"net/url"
@@ -20,6 +21,11 @@ var (
 		"ports", "portgroups", "vifs", "volume", "traits", "bios", "allocation", "history", "inventory",
 		"children", "firmware", "vmedia",
 	}
+	nodeFilters = append([]string{
+		"chassis_uuid", "instance_uuid", "associated", "maintenance", "retired", "provision_state", "driver",
+		"resource_class", "fault", "conductor_group", "conductor", "owner", "description_contains", "lessee",
+		"project", "shard", "sharded", "include_children", "parent_node", "instance_name",
+	}, pageArguments...)
 	nodeVersions = map[string]int{
 		"vifs": 28, "bios": 40, "allocation": 52, "inventory": 81, "firmware": 86, "traits": 37,
 		"portgroups": 24, "history": 78, "children": 83, "vmedia": 89,
@@ -62,6 +68,13 @@ func (c call) routeNodes() error {
 		return c.choose(methods{"GET": call.showNode, "PATCH": call.updateNode, "DELETE": call.deleteNode})
 	}
 	child, rest := c.path[1], c.path[2:]
+	if child == "traits" && c.caller.Minor < nodeVersions[child] {
+		// Ironic takes the name of this subresource for a list of fields then.
+		return c.choose(methods{
+			"GET":    func(c call) error { return cmp.Or(c.service.CheckNode(c.caller, ident, "node:get"), notAcceptable()) },
+			"DELETE": func(call) error { return abort(http.StatusNotFound) },
+		})
+	}
 	if c.caller.Minor < nodeVersions[child] {
 		return abort(http.StatusNotFound)
 	}
@@ -111,14 +124,12 @@ func (c call) routeNodeChild(child string, rest []string) error {
 		}})
 	case child == "inventory" && len(rest) == 0:
 		return c.choose(methods{"GET": func(c call) error { return c.service.Inventory(c.caller, c.path[0]) }})
+	case child == "allocation" && named:
+		return c.choose(methods{"DELETE": func(call) error { return abort(http.StatusNotFound) }})
 	case child == "firmware" && len(rest) == 0:
-		return c.choose(methods{"GET": func(c call) error {
-			return c.answerNode("node:firmware:get", map[string]any{"firmware": []any{}})
-		}})
+		return c.choose(methods{"GET": call.listFirmware})
 	case child == "bios" && len(rest) == 0:
-		return c.choose(methods{"GET": func(c call) error {
-			return c.answerNode("node:bios:get", map[string]any{"bios": []any{}})
-		}})
+		return c.choose(methods{"GET": call.listBIOS})
 	case child == "bios" && named:
 		return c.choose(methods{"GET": func(c call) error {
 			return c.service.BIOSSetting(c.caller, c.path[0], c.path[2])
@@ -151,9 +162,7 @@ func (c call) routeStates(rest []string) error {
 	operations := map[string]methods{
 		"power": {"PUT": call.setPower}, "provision": {"PUT": call.setProvision}, "raid": {"PUT": call.setRAID},
 		"boot_mode": {"PUT": call.setBootMode}, "secure_boot": {"PUT": call.setSecureBoot},
-		"console": {"GET": func(c call) error {
-			return c.answerNode("node:get_console", map[string]any{"console_enabled": false, "console_info": nil})
-		}},
+		"console": {"GET": call.showConsole, "PUT": call.setConsole},
 	}[rest[0]]
 	if operations == nil || len(rest) > 1 {
 		return abort(http.StatusNotFound)
@@ -176,6 +185,32 @@ func (c call) routeManagement(rest []string) error {
 	default:
 		return abort(http.StatusNotFound)
 	}
+}
+
+func (c call) showConsole() error {
+	enabled, err := c.service.ConsoleEnabled(c.caller, c.path[0])
+	if err != nil {
+		return err
+	}
+	view := map[string]any{"console_enabled": enabled, "console_info": nil}
+	if enabled {
+		view["console_info"] = map[string]any{}
+	}
+	return c.reply(http.StatusOK, view)
+}
+
+func (c call) setConsole() error {
+	arguments := c.arguments("enabled")
+	arguments.require("enabled")
+	enabled := arguments.boolean("enabled")
+	if arguments.err != nil {
+		return arguments.err
+	}
+	if err := c.service.SetConsole(c.caller, c.path[0], enabled != nil && *enabled); err != nil {
+		return err
+	}
+	c.Header().Set("Location", c.url()+"/v1/nodes/"+url.PathEscape(c.path[0])+"/states/console")
+	return c.empty(http.StatusAccepted, nil)
 }
 
 // answerNode answers with data that is the same for every node.
@@ -249,7 +284,12 @@ func (c call) listNodes() error { return c.nodeList("nodes") }
 func (c call) listNodeDetails() error { return c.nodeList("nodes/detail") }
 
 func (c call) nodeList(resource string) error {
-	arguments := c.arguments()
+	detailed := resource == "nodes/detail"
+	known := nodeFilters
+	if !detailed {
+		known = append(slices.Clone(known), "fields", "detail")
+	}
+	arguments := c.arguments(known...)
 	filter := app.NodeFilter{
 		ChassisUUID: arguments.uuid("chassis_uuid"), InstanceUUID: arguments.uuid("instance_uuid"),
 		Associated: arguments.boolean("associated"), Maintenance: arguments.boolean("maintenance"),
@@ -257,7 +297,6 @@ func (c call) nodeList(resource string) error {
 	}
 	page := arguments.page()
 	filter.Driver = arguments.text("driver")
-	detailed := resource == "nodes/detail"
 	if !detailed {
 		filter.Fields = arguments.list("fields")
 	}
@@ -329,7 +368,7 @@ func (c call) createNode() error {
 }
 
 func (c call) showNode() error {
-	arguments := c.arguments()
+	arguments := c.arguments("fields")
 	fields := arguments.list("fields")
 	if arguments.err != nil {
 		return arguments.err
@@ -348,7 +387,7 @@ func (c call) showNode() error {
 }
 
 func (c call) updateNode() error {
-	arguments := c.arguments()
+	arguments := c.arguments("reset_interfaces")
 	reset := arguments.boolean("reset_interfaces")
 	if arguments.err != nil {
 		return arguments.err
@@ -369,7 +408,7 @@ func (c call) deleteNode() error {
 }
 
 func (c call) validateNode() error {
-	arguments := c.arguments()
+	arguments := c.arguments("node", "node_uuid")
 	if len(c.path) == 2 {
 		// Pecan passes the path of a custom action as its first argument.
 		arguments.values["node"] = c.path[0]
@@ -404,11 +443,12 @@ func (c call) validateNode() error {
 
 func (c call) setMaintenance() error {
 	enabled := c.request.Method == http.MethodPut
-	arguments := c.arguments()
-	var reason *string
+	var known []string
 	if enabled {
-		reason = arguments.text("reason")
+		known = []string{"reason"}
 	}
+	arguments := c.arguments(known...)
+	reason := arguments.text("reason")
 	if arguments.err != nil {
 		return arguments.err
 	}
@@ -444,7 +484,7 @@ func (c call) accepted(err error) error {
 }
 
 func (c call) setPower() error {
-	arguments := c.arguments()
+	arguments := c.arguments("target", "timeout")
 	arguments.require("target")
 	target, timeout := arguments.text("target"), arguments.integer("timeout")
 	if arguments.err != nil {
@@ -461,7 +501,8 @@ func textOrNone(value *string) string {
 }
 
 func (c call) setProvision() error {
-	arguments := c.arguments()
+	arguments := c.arguments("target", "configdrive", "clean_steps", "deploy_steps", "rescue_password",
+		"disable_ramdisk", "service_steps", "runbook")
 	arguments.require("target")
 	request := app.ProvisionRequest{Target: textOrNone(arguments.text("target"))}
 	switch drive := arguments.values["configdrive"].(type) {
@@ -501,7 +542,7 @@ func (c call) setRAID() error {
 }
 
 func (c call) setBootMode() error {
-	arguments := c.arguments()
+	arguments := c.arguments("target")
 	arguments.require("target")
 	target := arguments.text("target")
 	if arguments.err != nil {
@@ -511,7 +552,7 @@ func (c call) setBootMode() error {
 }
 
 func (c call) setSecureBoot() error {
-	arguments := c.arguments()
+	arguments := c.arguments("target")
 	arguments.require("target")
 	target := arguments.boolean("target")
 	if arguments.err != nil {
@@ -521,7 +562,7 @@ func (c call) setSecureBoot() error {
 }
 
 func (c call) setBootDevice() error {
-	arguments := c.arguments()
+	arguments := c.arguments("boot_device", "persistent")
 	arguments.require("boot_device")
 	device := arguments.text("boot_device")
 	arguments.boolean("persistent")
@@ -536,7 +577,7 @@ func (c call) callVendor(rest []string) error {
 	if len(rest) == 1 {
 		method = rest[0]
 	} else {
-		arguments := c.arguments()
+		arguments := c.givenArguments()
 		arguments.require("method")
 		if given := arguments.text("method"); given != nil {
 			method = *given

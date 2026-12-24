@@ -75,6 +75,34 @@ func (s *Service) CheckNode(caller Caller, ident, action string) error {
 	return err
 }
 
+// ConsoleEnabled reports whether the console of a node is on.
+func (s *Service) ConsoleEnabled(caller Caller, ident string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	node, err := s.visibleNode(caller, ident, "node:get_console")
+	return err == nil && node.ConsoleEnabled, err
+}
+
+// SetConsole turns the fake console on or off, which nothing connects to.
+//
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/conductor/manager.py
+func (s *Service) SetConsole(caller Caller, ident string, enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	node, err := s.visibleNode(caller, ident, "node:set_console_state")
+	if err != nil || node.ConsoleEnabled == enabled {
+		return err
+	}
+	if err := lock(node); err != nil {
+		return err
+	}
+	node.ConsoleEnabled, node.LastError = enabled, ""
+	s.touch(node)
+	return nil
+}
+
 // SetBootDevice accepts the device that the fake management interface knows,
 // which does not remember it.
 //

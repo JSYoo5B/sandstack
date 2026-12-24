@@ -83,7 +83,11 @@ func (c call) adaptPortgroup(view map[string]any, fields []string) map[string]an
 }
 
 func (c call) listPortgroups(parent string, detailed bool) error {
-	arguments := c.arguments()
+	declared := append([]string{"node", "address", "shard", "conductor_groups"}, pageArguments...)
+	if !detailed {
+		declared = append(declared, "fields", "detail")
+	}
+	arguments := c.arguments(declared...)
 	filter := app.PortgroupFilter{ParentNode: parent, Address: arguments.address("address")}
 	page := arguments.page()
 	if node := arguments.uuidOrName("node"); node != nil {
@@ -140,7 +144,7 @@ func (c call) createPortgroup(nested bool) error {
 }
 
 func (c call) showPortgroup(nested bool) error {
-	arguments := c.arguments()
+	arguments := c.arguments("fields")
 	fields := arguments.list("fields")
 	if arguments.err != nil {
 		return arguments.err

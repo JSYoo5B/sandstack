@@ -19,9 +19,12 @@ type ProvisionRequest struct {
 }
 
 // verbVersions are the microversions that introduced a provision target.
+// "undeploy" is missing, since Ironic looks up its version as "delete".
+//
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/utils.py
 var verbVersions = map[string]int{
 	"manage": 4, "provide": 4, "inspect": 6, "abort": 13, "clean": 15, "adopt": 17,
-	"rescue": 38, "unrescue": 38, "deploy": 73, "undeploy": 73, "unhold": 85, "service": 87,
+	"rescue": 38, "unrescue": 38, "deploy": 73, "unhold": 85, "service": 87,
 }
 
 func invalidState(action string, node *domain.Node, state string) error {

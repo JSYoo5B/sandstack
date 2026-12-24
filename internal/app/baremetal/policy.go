@@ -89,6 +89,7 @@ var policyChecks = map[string]string{
 	"node:set_provision_state:service_steps": systemOrOwnerOrLessee,
 	"node:set_raid_state":                    systemMemberOrOwnerMember,
 	"node:get_console":                       systemMemberOrOwnerMember,
+	"node:set_console_state":                 systemMemberOrOwnerMember,
 	"node:vif:list":                          systemOrProjectReader,
 	"node:vif:attach":                        systemOrOwnerOrLessee,
 	"node:vif:detach":                        systemOrOwnerOrLessee,

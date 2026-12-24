@@ -29,6 +29,9 @@ func (c call) routeHistory(rest []string) error {
 		return c.choose(methods{"GET": call.listHistory})
 	}
 	return c.choose(methods{"GET": func(c call) error {
+		if arguments := c.arguments(); arguments.err != nil {
+			return arguments.err
+		}
 		if !uuids.IsLike(rest[0]) && !app.IsLogicalName(rest[0]) {
 			return invalid("Expected UUID or name for event: %s", rest[0])
 		}
@@ -59,7 +62,7 @@ func (c call) renderEvent(node string, event domain.Event, detailed bool) map[st
 }
 
 func (c call) listHistory() error {
-	arguments := c.arguments()
+	arguments := c.arguments(append([]string{"detail"}, pageArguments...)...)
 	detail, page := arguments.boolean("detail"), arguments.page()
 	if arguments.err != nil {
 		return arguments.err
@@ -110,7 +113,7 @@ func (c call) attachVirtualMedia() error {
 }
 
 func (c call) detachVirtualMedia() error {
-	arguments := c.arguments()
+	arguments := c.arguments("device_types")
 	if len(c.path) == 3 {
 		arguments.values["device_types"] = c.path[2]
 	}

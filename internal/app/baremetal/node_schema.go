@@ -52,9 +52,10 @@ var nodeSchema = func() objectSchema {
 	} {
 		properties[name] = nullableBoolean
 	}
-	for _, name := range []string{"driver_info", "extra", "instance_info", "network_data", "properties"} {
+	for _, name := range []string{"driver_info", "extra", "instance_info", "properties"} {
 		properties[name] = nullableObject
 	}
+	properties["network_data"] = property{check: refuseNetworkData}
 	for _, kind := range InterfaceTypes {
 		properties[kind+"_interface"] = nullableText
 	}
@@ -71,6 +72,26 @@ var (
 	}
 	nodeUUIDs = []string{"chassis_uuid", "instance_uuid", "uuid"}
 )
+
+// networkDataSchema is the outline of Ironic's schema, whose links, networks,
+// and services SandStack does not look into.
+//
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/network-data-schema.json
+var networkDataSchema = objectSchema{
+	open: true, required: []string{"links", "networks", "services"},
+	properties: map[string]property{
+		"links": {types: []string{"array"}}, "networks": {types: []string{"array"}},
+		"services": {types: []string{"array"}},
+	},
+}
+
+func refuseNetworkData(value any) string {
+	document, isObject := value.(map[string]any)
+	if value == nil || isObject && len(document) == 0 || networkDataSchema.refusal(value) == "" {
+		return ""
+	}
+	return Repr(value) + " is not valid under any of the given schemas"
+}
 
 // checkNodeBody validates a body and turns its booleans into Go ones.
 func checkNodeBody(schema objectSchema, name string, body map[string]any) error {
@@ -136,7 +157,8 @@ func NodeAttributes(node domain.Node) map[string]any {
 	attributes := map[string]any{
 		"id": node.ID, "uuid": node.UUID, "created_at": timeText(&node.CreatedAt), "updated_at": timeText(node.UpdatedAt),
 		"automated_clean": nil, "boot_mode": nil, "clean_step": document(node.CleanStep),
-		"conductor_group": node.ConductorGroup, "console_enabled": false, "deploy_step": document(node.DeployStep),
+		"conductor_group": node.ConductorGroup, "console_enabled": node.ConsoleEnabled,
+		"deploy_step": document(node.DeployStep),
 		"description": optional(node.Description), "disable_power_off": node.DisablePowerOff, "driver": node.Driver,
 		"driver_info": document(node.DriverInfo), "driver_internal_info": document(node.Internal),
 		"extra": document(node.Extra), "fault": orNull(node.Fault), "health": nil,
@@ -191,7 +213,7 @@ func store(node *domain.Node, body map[string]any) {
 		*target = domain.CloneDocument(documentOf(body[field]))
 	}
 	for field, target := range map[string]*bool{
-		"disable_power_off": &node.DisablePowerOff, "maintenance": &node.Maintenance,
+		"console_enabled": &node.ConsoleEnabled, "disable_power_off": &node.DisablePowerOff, "maintenance": &node.Maintenance,
 		"protected": &node.Protected, "retired": &node.Retired,
 	} {
 		*target, _ = body[field].(bool)

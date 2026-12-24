@@ -144,6 +144,11 @@ func checkNodePatch(caller Caller, patch patchDocument, reset bool) error {
 			return invalid("Cannot update node with description exceeding %d characters", maximumDescription)
 		}
 	}
+	for _, value := range patch.values("/network_data") {
+		if message := networkDataSchema.refusal(value); message != "" {
+			return invalid("Invalid network_data: %s ", message)
+		}
+	}
 	return nil
 }
 

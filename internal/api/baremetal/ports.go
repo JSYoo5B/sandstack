@@ -35,13 +35,10 @@ func (c call) renderPort(port domain.Port) map[string]any {
 }
 
 func (c call) adaptPort(view map[string]any, fields []string) map[string]any {
+	// Ironic empties a link to an OVN switch where it does not know the switch.
 	link, _ := view["local_link_connection"].(map[string]any)
-	if c.caller.Minor < 64 {
-		delete(link, "network_type")
-	}
-	if !app.AllowsOVNSwitches(c.caller.Minor) {
-		delete(link, "vtep-logical-switch")
-		delete(link, "vtep-physical-switch")
+	if link["vtep-logical-switch"] != nil && !app.AllowsOVNSwitches(c.caller.Minor) {
+		view["local_link_connection"] = map[string]any{}
 	}
 	for name := range view {
 		if app.HidesPortField(c.caller.Minor, name) {
@@ -69,7 +66,13 @@ func (c call) portList(filter app.PortFilter, detailed bool) error {
 	if detailed {
 		resource = "ports/detail"
 	}
-	arguments := c.arguments()
+	declared := append([]string{
+		"node", "node_uuid", "address", "portgroup", "shard", "description_contains", "conductor_groups",
+	}, pageArguments...)
+	if !detailed {
+		declared = append(declared, "fields", "detail")
+	}
+	arguments := c.arguments(declared...)
 	node, nodeUUID := arguments.uuidOrName("node"), arguments.uuid("node_uuid")
 	filter.Address = arguments.address("address")
 	page := arguments.page()
@@ -143,7 +146,7 @@ func (c call) showPort() error {
 	if err := c.checkPortIdent(); err != nil {
 		return err
 	}
-	arguments := c.arguments()
+	arguments := c.arguments("fields")
 	fields := arguments.list("fields")
 	if arguments.err != nil {
 		return arguments.err

@@ -319,9 +319,13 @@ func (s *Service) UpdatePort(caller Caller, ident string, body any) (domain.Port
 	for _, field := range []string{
 		"pxe_enabled", "local_link_connection", "portgroup_uuid", "physical_network", "is_smartnic",
 	} {
-		if patch.touches("/"+field) && HidesPortField(caller.Minor, field) {
+		if (patch.touches("/"+field) || patch.removes("/"+field)) && HidesPortField(caller.Minor, field) {
 			return domain.Port{}, errNotAcceptable
 		}
+	}
+	const linkType = "/local_link_connection/network_type"
+	if caller.Minor < 64 && (patch.touches(linkType) || patch.removes(linkType)) {
+		return domain.Port{}, errNotAcceptable
 	}
 	port, node, err := s.visiblePort(caller, ident, "port:update")
 	if err != nil {

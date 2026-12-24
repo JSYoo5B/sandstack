@@ -79,6 +79,13 @@ func (p patchDocument) touches(path string) bool {
 	return slices.ContainsFunc(p, func(operation patchOperation) bool { return operation.path == path })
 }
 
+// removes reports whether the patch removes the path or something below it.
+func (p patchDocument) removes(path string) bool {
+	return slices.ContainsFunc(p, func(operation patchOperation) bool {
+		return operation.op == "remove" && strings.HasPrefix(operation.path+"/", path+"/")
+	})
+}
+
 func (p patchDocument) checkFields(allowed []string) error {
 	for _, operation := range p {
 		field := strings.Split(operation.path, "/")[1]

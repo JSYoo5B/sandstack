@@ -21,6 +21,7 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET /nodes/{node}/states` | Shows the power and provision states. |
 | `PUT /nodes/{node}/states/power` | Changes the power state and returns `202`. |
 | `PUT /nodes/{node}/states/provision` | Starts a provision state change and returns `202`. |
+| `GET`, `PUT /nodes/{node}/states/console` | Shows the console or turns it on or off. `console_info` is empty, since nothing serves a console. |
 | `PUT /nodes/{node}/states/raid` | Stores a target RAID configuration. |
 | `PUT /nodes/{node}/states/boot_mode`, `/secure_boot` | Returns `202`, then records in `last_error` that the driver lacks the operation. |
 | `GET`, `PUT /nodes/{node}/management/boot_device` | Reads or sets the boot device, which is always `pxe`. `/supported` lists it. |
@@ -127,8 +128,8 @@ Passwords and other secrets in `driver_info` and `instance_info` are shown as
   always that of the driver.
 - History keeps every record until the node is removed. The steps in a record
   list their members in alphabetical order.
-- The deeper structure of `network_data` and of a configuration drive is not
-  checked.
+- The entries of `network_data` and the deeper structure of a configuration
+  drive are not checked.
 - Messages that quote a request body list its members in alphabetical order, and
   some schema messages are shorter.
 - A JSON Patch error does not quote the stored `driver_info` or `instance_info`,

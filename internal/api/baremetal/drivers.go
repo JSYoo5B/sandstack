@@ -59,7 +59,7 @@ func (c call) callDriverVendor() error {
 	if len(c.path) == 3 {
 		method = c.path[2]
 	} else {
-		arguments := c.arguments()
+		arguments := c.givenArguments()
 		arguments.require("method")
 		if given := arguments.text("method"); given != nil {
 			method = *given
@@ -96,7 +96,7 @@ func (c call) renderDriver(detailed bool) map[string]any {
 }
 
 func (c call) listDrivers() error {
-	arguments := c.arguments()
+	arguments := c.arguments("type", "detail", "fields")
 	kind, detail, fields := arguments.text("type"), arguments.boolean("detail"), arguments.list("fields")
 	if arguments.err != nil {
 		return arguments.err
@@ -126,7 +126,7 @@ func (c call) listDrivers() error {
 }
 
 func (c call) showDriver() error {
-	arguments := c.arguments()
+	arguments := c.arguments("fields")
 	fields := arguments.list("fields")
 	if arguments.err != nil {
 		return arguments.err
@@ -161,7 +161,11 @@ func (c call) readConductors() error {
 	if c.caller.Minor < 49 {
 		return notFound("The API is not supported for this version")
 	}
-	arguments := c.arguments()
+	declared := []string{"fields"}
+	if len(c.path) == 0 {
+		declared = append([]string{"fields", "detail"}, pageArguments...)
+	}
+	arguments := c.arguments(declared...)
 	marker := arguments.text("marker")
 	delete(arguments.values, "marker")
 	page, fields, detail := arguments.page(), arguments.list("fields"), arguments.boolean("detail")
