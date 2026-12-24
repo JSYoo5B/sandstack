@@ -39,13 +39,16 @@ other than `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, and `DELETE`. A chunked
 `GET` or `DELETE` is not treated as carrying a body. See the
 [Glance unmatched requests].
 `DELETE /image/v2/stores/{store_id}/{image_id}` returns `404`, because the
-single default store has no store identifiers. See the [Glance routes] and
-[Glance store deletion].
+single default store has no store identifiers. `GET` on its `/tempurl` path
+returns `404` for the same reason, and other methods there return `405` with
+`Allow: GET`. See the [Glance routes], [Glance store deletion], and
+[Glance temporary URL].
 
 [Glance schema validation]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/schema.py#L39-L45
 [Glance image factory]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/domain/__init__.py#L48-L80
 [Glance unmatched requests]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L204-L221
 [Glance routes]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py
+[Glance temporary URL]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L1049-L1051
 [Glance store deletion]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L966-L969
 [Glance list filter messages]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1811-L1830
 

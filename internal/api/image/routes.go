@@ -74,6 +74,7 @@ func Register(
 	router.Put(member, h.withProject(h.updateMember))
 	router.Delete(member, h.withProject(rejectBody(h.removeMember)))
 	router.Delete(Path+"/stores/{storeID}/{imageID}", h.withProject(rejectBody(showNotFound)))
+	router.Get(Path+"/stores/{storeID}/{imageID}/tempurl", h.withProject(rejectBody(showNotFound)))
 	registerRejectedMethods(router, h)
 }
 

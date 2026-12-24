@@ -24,13 +24,13 @@ func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, caller app.
 		return
 	}
 	if r.ContentLength > MaxUploadBytes {
-		writeError(w, r, "Image upload exceeds 16 MiB.", http.StatusRequestEntityTooLarge)
+		writeImageTooLarge(w, r)
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxUploadBytes))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		writeError(w, r, "Image upload exceeds 16 MiB.", http.StatusRequestEntityTooLarge)
+		writeImageTooLarge(w, r)
 		return
 	}
 	if err != nil {

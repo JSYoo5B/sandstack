@@ -46,13 +46,13 @@ func (h handler) stageImage(w http.ResponseWriter, r *http.Request, caller app.C
 		return
 	}
 	if r.ContentLength > MaxUploadBytes {
-		writeStageTooLarge(w, r)
+		writeImageTooLarge(w, r)
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxUploadBytes))
 	var sizeError *http.MaxBytesError
 	if errors.As(err, &sizeError) {
-		writeStageTooLarge(w, r)
+		writeImageTooLarge(w, r)
 		return
 	}
 	if err != nil {
@@ -66,7 +66,7 @@ func (h handler) stageImage(w http.ResponseWriter, r *http.Request, caller app.C
 	writeNoContent(w)
 }
 
-func writeStageTooLarge(w http.ResponseWriter, r *http.Request) {
+func writeImageTooLarge(w http.ResponseWriter, r *http.Request) {
 	writeError(w, r, "The incoming image is too large: The provided image is too large.", http.StatusRequestEntityTooLarge)
 }
 

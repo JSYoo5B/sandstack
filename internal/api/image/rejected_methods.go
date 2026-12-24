@@ -34,6 +34,7 @@ func rejectedRoutes() []rejectedRoute {
 		{image, "GET, PATCH, DELETE"},
 		{image + "/import", "POST"},
 		{Path + "/stores/{storeID}/{imageID}", "DELETE"},
+		{Path + "/stores/{storeID}/{imageID}/tempurl", "GET"},
 		{image + "/actions/deactivate", "POST"},
 		{image + "/actions/reactivate", "POST"},
 		{image + "/file", "GET, PUT"},

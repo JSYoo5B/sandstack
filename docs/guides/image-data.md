@@ -81,7 +81,9 @@ WebOb's unsupported media type text, `The request media type <type> is
 not supported by this server.`, followed by the detail `Invalid content
 type <type>`. A missing type renders `${CONTENT_TYPE}` in the first part
 and `None` in the detail, as Glance does. A payload above
-the limit returns `413`. A rejected upload leaves the image and existing
+the limit returns `413` with `The incoming image is too large: The provided
+image is too large.`, as Glance does above its `image_size_cap`. See the
+[Glance upload size error]. A rejected upload leaves the image and existing
 bytes intact. An uploaded empty file becomes active with size zero and the
 MD5 and SHA-512 of an empty payload. Its full download returns `200`
 with zero bytes.
@@ -299,4 +301,5 @@ upload described above, which the scenario does not record.
 [Glance download serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L628-L715
 [Glance store error handling]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L689-L715
 [HTTP range semantics]: https://www.rfc-editor.org/rfc/rfc9110.html#name-content-range
+[Glance upload size error]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/image_data.py#L276-L281
 [Glance upload controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L129-L152
