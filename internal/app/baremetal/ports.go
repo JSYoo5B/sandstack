@@ -1,6 +1,7 @@
 package baremetal
 
 import (
+	"cmp"
 	"reflect"
 	"slices"
 	"strings"
@@ -190,8 +191,16 @@ func (s *Service) CreatePort(caller Caller, body map[string]any) (domain.Port, e
 	if err := checkLinkFields(caller, documentOf(body["local_link_connection"])); err != nil {
 		return domain.Port{}, err
 	}
+	group, err := s.portgroupFor(body["portgroup_uuid"], node)
+	if err != nil {
+		return domain.Port{}, err
+	}
 	if err := checkPortDetails(body); err != nil {
 		return domain.Port{}, err
+	}
+	if group != nil && !group.StandalonePortsSupported && body["pxe_enabled"] == true {
+		return domain.Port{}, conflict("Port group %s doesn't support standalone ports. This port cannot be created "+
+			"as a member of that portgroup as the port's 'pxe_enabled' field was set to True.", group.UUID)
 	}
 	port := &domain.Port{
 		UUID: s.newUUID(), NodeUUID: node.UUID, CreatedAt: s.now(),
@@ -201,6 +210,12 @@ func (s *Service) CreatePort(caller Caller, body map[string]any) (domain.Port, e
 		port.UUID = uuid
 	}
 	storePort(port, body)
+	if group != nil {
+		port.PortgroupUUID = group.UUID
+		if err := s.joinPortgroup(port, group); err != nil {
+			return domain.Port{}, err
+		}
+	}
 	if err := s.checkUniquePort(port); err != nil {
 		return domain.Port{}, err
 	}
@@ -210,9 +225,6 @@ func (s *Service) CreatePort(caller Caller, body map[string]any) (domain.Port, e
 }
 
 func checkPortDetails(body map[string]any) error {
-	if group, _ := body["portgroup_uuid"].(string); group != "" {
-		return invalid("Portgroup %s could not be found.", group)
-	}
 	link := documentOf(body["local_link_connection"])
 	_, hasPort := link["port_id"]
 	_, hasHost := link["hostname"]
@@ -287,7 +299,7 @@ func PortAttributes(port domain.Port) map[string]any {
 		"local_link_connection": document(port.LocalLinkConnection), "node_uuid": port.NodeUUID,
 		"physical_network": optional(port.PhysicalNetwork), "pxe_enabled": port.PXEEnabled,
 		"name": optional(port.Name), "description": optional(port.Description), "vendor": optional(port.Vendor),
-		"category": optional(port.Category), "portgroup_uuid": nil,
+		"category": optional(port.Category), "portgroup_uuid": orNull(port.PortgroupUUID),
 		"available_for_dynamic_portgroup": port.AvailableForDynamicPortgroup,
 	}
 }
@@ -329,6 +341,10 @@ func (s *Service) UpdatePort(caller Caller, ident string, body any) (domain.Port
 		return domain.Port{}, err
 	}
 	patched["node_uuid"] = target.UUID
+	group, err := s.portgroupFor(patched["portgroup_uuid"], target)
+	if err != nil {
+		return domain.Port{}, err
+	}
 	for field := range patched {
 		if _, known := portSchema.properties[field]; !known {
 			delete(patched, field)
@@ -344,11 +360,22 @@ func (s *Service) UpdatePort(caller Caller, ident string, body any) (domain.Port
 	if err := checkPortDetails(patched); err != nil {
 		return domain.Port{}, err
 	}
+	if group != nil && caller.Minor >= 102 && patch.reaches("/physical_network") {
+		return domain.Port{}, invalid("physical_network cannot be changed while the port belongs to a portgroup.")
+	}
 	updated := port.Clone()
-	updated.NodeUUID = target.UUID
+	updated.NodeUUID, updated.PortgroupUUID = target.UUID, ""
+	if group != nil {
+		updated.PortgroupUUID = group.UUID
+	}
 	storePort(&updated, patched)
 	if err := checkPortUpdate(target, port, &updated); err != nil {
 		return domain.Port{}, err
+	}
+	if group != nil && (port.PortgroupUUID != group.UUID || !equalText(port.PhysicalNetwork, updated.PhysicalNetwork)) {
+		if err := s.joinPortgroup(&updated, group); err != nil {
+			return domain.Port{}, err
+		}
 	}
 	if err := s.checkUniquePort(&updated); err != nil {
 		return domain.Port{}, err
@@ -374,17 +401,14 @@ func checkPortUpdate(node *domain.Node, stored, updated *domain.Port) error {
 		return conflict("Cannot update hardware address for port %s as node %s is active or has instance UUID "+
 			"assigned", stored.UUID, node.UUID)
 	}
-	allowed := []string{
-		domain.StateEnroll, domain.StateInspecting, domain.StateInspectWait, domain.StateManageable,
-	}
-	moved := stored.PXEEnabled != updated.PXEEnabled ||
+	moved := stored.PXEEnabled != updated.PXEEnabled || stored.PortgroupUUID != updated.PortgroupUUID ||
 		!reflect.DeepEqual(document(stored.LocalLinkConnection), document(updated.LocalLinkConnection)) ||
 		!equalText(stored.PhysicalNetwork, updated.PhysicalNetwork)
-	if moved && !slices.Contains(allowed, node.ProvisionState) {
+	if moved && !slices.Contains(portConnectionStates, node.ProvisionState) {
 		return conflict("Port %s can not have any connectivity attributes (portgroup_id, pxe_enabled, "+
 			"local_link_connection, physical_network) updated unless node %s is in a %s state or in maintenance "+
 			"mode. The current state is %s.",
-			stored.UUID, node.UUID, strings.Join(allowed, ", "), node.ProvisionState)
+			stored.UUID, node.UUID, strings.Join(portConnectionStates, ", "), node.ProvisionState)
 	}
 	return nil
 }
@@ -408,6 +432,7 @@ func (s *Service) DeletePort(caller Caller, uuid string) error {
 // PortFilter holds the query of a port list.
 type PortFilter struct {
 	ParentNode          string
+	ParentPortgroup     string
 	Node                string
 	Portgroup           string
 	Address             *string
@@ -421,12 +446,11 @@ func (s *Service) Ports(caller Caller, filter PortFilter, page Page) ([]domain.P
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if filter.ParentNode != "" {
-		if _, err := s.visibleNode(caller, filter.ParentNode, "node:get"); err != nil {
-			return nil, err
-		}
-		filter.Node = filter.ParentNode
+	if err := s.checkListParent(caller, filter.ParentNode, filter.ParentPortgroup); err != nil {
+		return nil, err
 	}
+	filter.Node = cmp.Or(filter.ParentNode, filter.Node)
+	filter.Portgroup = cmp.Or(filter.ParentPortgroup, filter.Portgroup)
 	project, err := s.listScope(caller, "port", "")
 	if err != nil {
 		return nil, err
@@ -463,8 +487,14 @@ func (s *Service) Ports(caller Caller, filter PortFilter, page Page) ([]domain.P
 	case filter.ConductorGroups != nil && (filter.Node != "" || filter.Portgroup != "" || filter.Address != nil):
 		return nil, invalid("Filtering by conductor_groups cannot be combined with node_ident, portgroup_ident, " +
 			"or node address filters.")
-	case filter.Portgroup != "":
-		return nil, refuse(KindNotFound, "Portgroup %s could not be found.", filter.Portgroup)
+	}
+	groupUUID := ""
+	if filter.Portgroup != "" {
+		group := s.findPortgroup(filter.Portgroup)
+		if group == nil {
+			return nil, portgroupNotFound(filter.Portgroup)
+		}
+		groupUUID = group.UUID
 	}
 	nodeUUID := ""
 	if filter.Node != "" {
@@ -478,8 +508,8 @@ func (s *Service) Ports(caller Caller, filter PortFilter, page Page) ([]domain.P
 	for _, port := range s.portsByID() {
 		node := s.nodes[port.NodeUUID]
 		visible := project == "" || matchesText(&project, node.Owner) || matchesText(&project, node.Lessee)
-		if port.UUID == page.Marker ||
-			visible && (nodeUUID == "" || node.UUID == nodeUUID) && filter.matches(node, port) {
+		if port.UUID == page.Marker || visible && (nodeUUID == "" || node.UUID == nodeUUID) &&
+			(groupUUID == "" || port.PortgroupUUID == groupUUID) && filter.matches(node, port) {
 			matched = append(matched, port)
 		}
 	}

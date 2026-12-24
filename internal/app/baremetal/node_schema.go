@@ -177,7 +177,7 @@ func document(value map[string]any) map[string]any {
 // store copies the client's fields of a validated body into the node.
 func store(node *domain.Node, body map[string]any) {
 	for field, target := range map[string]**string{
-		"description": &node.Description, "instance_name": &node.InstanceName,
+		"chassis_uuid": &node.ChassisUUID, "description": &node.Description, "instance_name": &node.InstanceName,
 		"instance_uuid": &node.InstanceUUID, "lessee": &node.Lessee, "name": &node.Name, "owner": &node.Owner,
 		"parent_node": &node.ParentNode, "protected_reason": &node.ProtectedReason,
 		"resource_class": &node.ResourceClass, "retired_reason": &node.RetiredReason, "shard": &node.Shard,

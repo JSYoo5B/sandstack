@@ -31,6 +31,8 @@ type call struct {
 	caller  app.Caller
 	path    []string
 	body    []byte
+	// chassis is set for the nodes below a chassis.
+	chassis string
 }
 
 // Register mounts the API. Pecan dispatches by object rather than by route, so
@@ -144,6 +146,12 @@ func (c call) route() error {
 		return c.routeNodes()
 	case "ports":
 		return c.routePorts()
+	case "portgroups":
+		return c.routePortgroups("")
+	case "chassis":
+		return c.routeChassis()
+	case "shards":
+		return c.routeShards()
 	case "allocations":
 		return c.routeAllocations()
 	case "drivers":

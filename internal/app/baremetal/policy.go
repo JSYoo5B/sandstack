@@ -98,10 +98,21 @@ var policyChecks = map[string]string{
 	"node:bios:get":                          systemOrProjectReader,
 	"node:firmware:get":                      systemOrProjectReader,
 	"node:vendor_passthru":                   systemAdmin,
+	"node:history:get":                       systemOrOwnerReader,
+	"node:vmedia:attach":                     systemOrProjectMember,
+	"node:vmedia:detach":                     systemOrProjectMember,
+	"node:vmedia:get":                        systemOrProjectReader,
 
 	"port:get": systemOrProjectReader, "port:list": apiReader, "port:list_all": systemReader,
 	"port:create": systemAdminOrOwnerAdmin, "port:delete": systemAdminOrOwnerAdmin,
 	"port:update": systemMemberOrOwnerAdmin,
+
+	"portgroup:get": systemOrProjectReader, "portgroup:list": apiReader, "portgroup:list_all": systemReader,
+	"portgroup:create": systemAdminOrOwnerAdmin, "portgroup:delete": systemAdminOrOwnerAdmin,
+	"portgroup:update": systemMemberOrOwnerAdmin,
+
+	"chassis:get": systemReader, "chassis:create": systemAdmin, "chassis:delete": systemAdmin,
+	"chassis:update": systemMember, "shards:get": systemReader,
 
 	"driver:get": systemReader, "driver:get_properties": systemReader,
 	"driver:get_raid_logical_disk_properties": systemReader, "driver:vendor_passthru": systemAdmin,
@@ -116,6 +127,7 @@ var policyChecks = map[string]string{
 var systemOnly = map[string]bool{
 	"node:update_owner_provisioned": true, "driver:get": true, "driver:get_properties": true,
 	"driver:get_raid_logical_disk_properties": true, "driver:vendor_passthru": true,
+	"chassis:get": true, "chassis:create": true, "chassis:delete": true, "chassis:update": true,
 }
 
 func newPolicy() (*policy.Enforcer, error) {

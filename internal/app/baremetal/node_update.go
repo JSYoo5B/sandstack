@@ -179,7 +179,7 @@ func (s *Service) checkPatchable(caller Caller, node *domain.Node, ident string,
 // patchedNode returns the node that the patch describes.
 func (s *Service) patchedNode(caller Caller, stored *domain.Node, patch patchDocument) (*domain.Node, error) {
 	attributes := NodeAttributes(stored.Clone())
-	attributes["chassis_uuid"] = nil
+	attributes["chassis_uuid"] = optional(stored.ChassisUUID)
 	patched, err := patch.apply(attributes)
 	if err != nil {
 		return nil, err
@@ -204,6 +204,9 @@ func (s *Service) patchedNode(caller Caller, stored *domain.Node, patch patchDoc
 
 	updated := stored.Clone()
 	store(&updated, patched)
+	if stored.ChassisUUID != nil && updated.ChassisUUID == nil && caller.Minor < 25 {
+		return nil, errNotAcceptable
+	}
 	if !reflect.DeepEqual(updated.InstanceInfo, stored.InstanceInfo) && updated.InstanceName == nil {
 		if name, _ := updated.InstanceInfo["display_name"].(string); name != "" {
 			updated.InstanceName = &name
@@ -307,7 +310,7 @@ func equalText(a, b *string) bool { return optional(a) == optional(b) }
 
 func hasText(value *string) bool { return value != nil && *value != "" }
 
-// DeleteNode removes a node with its ports and allocation.
+// DeleteNode removes a node with its ports, port groups, allocation and history.
 func (s *Service) DeleteNode(caller Caller, ident string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -338,7 +341,9 @@ func (s *Service) DeleteNode(caller Caller, ident string) error {
 			node.UUID, node.ProvisionState, strings.Join(states, ", "))
 	}
 	maps.DeleteFunc(s.ports, func(_ string, port *domain.Port) bool { return port.NodeUUID == node.UUID })
+	maps.DeleteFunc(s.portgroups, func(_ string, group *domain.Portgroup) bool { return group.NodeUUID == node.UUID })
 	delete(s.allocations, node.AllocationID)
+	delete(s.history, node.UUID)
 	delete(s.nodes, node.UUID)
 	return nil
 }

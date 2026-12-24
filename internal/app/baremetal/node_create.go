@@ -110,11 +110,13 @@ func checkNodeName(caller Caller, value any, message string) error {
 	return nil
 }
 
-// checkNodeLinks refuses any chassis, which SandStack does not serve, and a
-// parent that the caller cannot read or that another project owns.
+// checkNodeLinks refuses an unknown chassis, and a parent that the caller cannot
+// read or that another project owns.
 func (s *Service) checkNodeLinks(caller Caller, body map[string]any) error {
 	if chassis, _ := body["chassis_uuid"].(string); chassis != "" {
-		return invalid("Chassis %s could not be found.", chassis)
+		if _, err := s.findChassis(chassis); err != nil {
+			return invalid("%s", err)
+		}
 	}
 	parent, _ := body["parent_node"].(string)
 	if parent == "" {

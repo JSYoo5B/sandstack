@@ -38,6 +38,9 @@ type Service struct {
 	nodes       map[string]*domain.Node
 	ports       map[string]*domain.Port
 	allocations map[string]*domain.Allocation
+	portgroups  map[string]*domain.Portgroup
+	chassis     map[string]*domain.Chassis
+	history     map[string][]domain.Event
 }
 
 // New returns a service without any node.
@@ -62,6 +65,9 @@ func (s *Service) Reset() {
 	s.nodes = map[string]*domain.Node{}
 	s.ports = map[string]*domain.Port{}
 	s.allocations = map[string]*domain.Allocation{}
+	s.portgroups = map[string]*domain.Portgroup{}
+	s.chassis = map[string]*domain.Chassis{}
+	s.history = map[string][]domain.Event{}
 }
 
 func (s *Service) nextID() int {

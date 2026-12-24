@@ -55,11 +55,17 @@ func (c call) showsPortFields(fields []string) error {
 	})
 }
 
-// listPorts serves /ports, /ports/detail and /nodes/{node}/ports.
-func (c call) listPorts() error {
-	filter, resource, detailed := app.PortFilter{}, "ports", false
-	if len(c.path) == 1 {
-		resource, detailed = "ports/detail", true
+func (c call) listPorts() error { return c.portList(app.PortFilter{}, len(c.path) == 1) }
+
+func (c call) listNodePorts() error {
+	return c.portList(app.PortFilter{ParentNode: c.path[0]}, len(c.path) == 3)
+}
+
+// portList serves the lists of all ports and of those below a node or a group.
+func (c call) portList(filter app.PortFilter, detailed bool) error {
+	resource := "ports"
+	if detailed {
+		resource = "ports/detail"
 	}
 	arguments := c.arguments()
 	node, nodeUUID := arguments.uuidOrName("node"), arguments.uuid("node_uuid")
@@ -83,8 +89,7 @@ func (c call) listPorts() error {
 		return arguments.err
 	}
 	switch {
-	case len(c.path) == 2:
-		filter.ParentNode = c.path[0]
+	case filter.ParentNode != "":
 	case nodeUUID != nil:
 		filter.Node = *nodeUUID
 	case node != nil:

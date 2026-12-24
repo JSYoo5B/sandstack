@@ -24,15 +24,21 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `PUT /nodes/{node}/states/raid` | Stores a target RAID configuration. |
 | `PUT /nodes/{node}/states/boot_mode`, `/secure_boot` | Returns `202`, then records in `last_error` that the driver lacks the operation. |
 | `GET`, `PUT /nodes/{node}/management/boot_device` | Reads or sets the boot device, which is always `pxe`. `/supported` lists it. |
+| `GET`, `POST`, `DELETE /nodes/{node}/vmedia` | Attaching or detaching returns `204`, then records in `last_error` that the driver lacks the operation. Reading returns `400`. |
 | `PUT /nodes/{node}/management/inject_nmi` | Returns `400`, since the driver lacks the operation. |
 | `GET`, `PUT`, `DELETE /nodes/{node}/traits` and `PUT`, `DELETE /nodes/{node}/traits/{trait}` | Manages traits. |
 | `GET`, `POST /nodes/{node}/vifs` and `DELETE /nodes/{node}/vifs/{vif}` | Accepts attachments and lists none, as `noop` networking does. |
 | `GET /nodes/{node}/vendor_passthru/methods` | Lists no methods. Calling one returns `400`. |
 | `GET /nodes/{node}/bios`, `/firmware` | Lists no settings and no components. |
 | `GET /nodes/{node}/inventory` | Returns `404`, since inspection finds no data. |
-| `GET /nodes/{node}/ports` | Lists the ports of a node. |
+| `GET /nodes/{node}/history` and `GET /nodes/{node}/history/{event}` | Shows the failures of a node and the start and end of its cleaning, deployment, and servicing. |
+| `GET /nodes/{node}/children` | Lists the nodes whose `parent_node` is this one. |
+| `GET /nodes/{node}/ports`, `/portgroups` | Lists the ports or port groups of a node, which is named by its UUID. |
 | `GET`, `DELETE /nodes/{node}/allocation` | Shows or removes the allocation of a node. |
 | `GET`, `POST /ports`, `GET /ports/detail`, and `GET`, `PATCH`, `DELETE /ports/{port}` | Manages ports. |
+| `GET`, `POST /portgroups`, `GET /portgroups/detail`, and `GET`, `PATCH`, `DELETE /portgroups/{portgroup}` | Manages port groups. `GET /portgroups/{portgroup}/ports` lists the members by the UUID of the group. |
+| `GET`, `POST /chassis`, `GET /chassis/detail`, and `GET`, `PATCH`, `DELETE /chassis/{chassis}` | Manages chassis. `GET /chassis/{chassis}/nodes` lists the nodes of one. |
+| `GET /shards` | Counts the nodes of each shard. |
 | `GET`, `POST /allocations` and `GET`, `PATCH`, `DELETE /allocations/{allocation}` | Manages allocations. |
 | `GET /drivers` and `GET /drivers/{driver}` | Describes `fake-hardware`, the only driver. `/properties` and `/raid/logical_disk_properties` are below it. |
 | `GET /conductors` and `GET /conductors/{host}` | Describes the conductor `sandstack`. |
@@ -60,8 +66,11 @@ These targets are accepted, each only in the states from which Ironic allows it.
 | `rescue`, `unrescue` | `active`, `rescue`, or a failed one of the two | `rescue`, `active` |
 | `service` | `active`, `service failed`, `service hold` | `active` |
 | `deleted` | `active`, `rescue`, a waiting state, or a failed one | `available` |
-| `abort` | a waiting or held state, `service failed` | the failed state, or `active` |
+| `abort` | a waiting or held state except `inspect wait`, `service failed` | the failed state, or `active` |
 | `unhold` | a held state | the waiting state |
+
+`abort` in `inspect wait` returns `400`, since the `fake` inspection of Ironic
+lacks it. `complete-operation` and `fail-operation` below end such a wait.
 
 A request in another state returns `400`, and one for a locked node returns
 `409`. A node in maintenance refuses `active` and `rebuild`. The state change
@@ -105,17 +114,19 @@ the power state only after a power request.
 
 A token for the whole system reads and manages every node. A project sees the
 nodes whose `owner` or `lessee` it is, and a project administrator can enroll
-nodes that the project then owns. Drivers and conductors need a system-scoped
-token. Ironic answers a project token with `500` for drivers and `403` for
-conductors, and so does SandStack.
+nodes that the project then owns. Drivers, conductors, and chassis need a
+system-scoped token. Ironic answers a project token with `500` for drivers and
+chassis and `403` for conductors, and so does SandStack.
 
 Passwords and other secrets in `driver_info` and `instance_info` are shown as
 `******`.
 
 ## Differences from Ironic
 
-- `abort` ends an inspection that waits, although Ironic's `fake` inspection
-  refuses it.
+- Attaching virtual media never reads the image, so the recorded failure is
+  always that of the driver.
+- History keeps every record until the node is removed. The steps in a record
+  list their members in alphabetical order.
 - The deeper structure of `network_data` and of a configuration drive is not
   checked.
 - Messages that quote a request body list its members in alphabetical order, and
@@ -123,9 +134,8 @@ Passwords and other secrets in `driver_info` and `instance_info` are shown as
 - A JSON Patch error does not quote the stored `driver_info` or `instance_info`,
   where Ironic shows the credentials in them.
 - Every error is JSON, whatever the `Accept` header asks for.
-- Chassis, port groups, volume targets, deploy templates, runbooks, inspection
-  rules, history, shards, children, indicators, virtual media, and the calls of a
-  ramdisk return `404`.
+- Volume connectors and targets, deploy templates, runbooks, inspection rules,
+  indicators, and the calls of a ramdisk return `404`.
 
 [controllers]: https://github.com/openstack/ironic/tree/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1
 [conductor]: https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/conductor/manager.py

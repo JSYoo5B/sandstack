@@ -73,6 +73,7 @@ func (s *Service) Provision(caller Caller, ident string, request ProvisionReques
 	if err := lock(node); err != nil {
 		return err
 	}
+	node.OperationUserID = caller.Credentials.UserID
 	return s.perform(node, event, request, steps)
 }
 
@@ -332,8 +333,9 @@ func (s *Service) abort(node *domain.Node) error {
 	case domain.StateRescueWait:
 		removeRescuePassword(node)
 		s.stop(node, "abort", "", "")
+		s.record(node, domain.StateRescue, "By request, the rescue operation was aborted.", false)
 	case domain.StateInspectWait:
-		s.stop(node, "abort", "", "Inspection was aborted by request.")
+		return unsupported("abort")
 	case domain.StateDeployWait:
 		s.stop(node, "abort", "", "By request, the deploy operation was aborted"+afterStep(node.DeployStep))
 	case domain.StateDeployHold:

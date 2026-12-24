@@ -13,6 +13,7 @@ type Port struct {
 	CreatedAt time.Time
 	UpdatedAt *time.Time
 
+	PortgroupUUID                string
 	Address                      string
 	Name                         *string
 	Description                  *string

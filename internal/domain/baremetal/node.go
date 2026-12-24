@@ -22,6 +22,7 @@ type Node struct {
 	Lessee       *string
 	Shard        *string
 	ParentNode   *string
+	ChassisUUID  *string
 	AllocationID string
 
 	Driver         string
@@ -62,6 +63,8 @@ type Node struct {
 	Reservation           string
 	PendingOperation      *Operation
 	PendingPowerOperation bool
+	OperationUserID       string
+	PowerUserID           string
 }
 
 // Operation is conductor work that has not finished.

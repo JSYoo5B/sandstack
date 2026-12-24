@@ -140,7 +140,9 @@ func (s *Service) Nodes(caller Caller, filter NodeFilter, page Page) ([]NodeView
 		return nil, nodeNotFound(page.Marker)
 	}
 	if filter.ChassisUUID != nil {
-		return nil, refuse(KindNotFound, "Chassis %s could not be found.", *filter.ChassisUUID)
+		if _, err := s.findChassis(*filter.ChassisUUID); err != nil {
+			return nil, err
+		}
 	}
 	var matched []*domain.Node
 	for _, node := range s.nodesByID() {
@@ -178,5 +180,6 @@ func (f NodeFilter) matches(node *domain.Node) bool {
 		matchesText(f.ProvisionState, &node.ProvisionState) && matchesText(f.Driver, &node.Driver) &&
 		matchesText(f.ResourceClass, node.ResourceClass) && matchesText(f.Fault, &node.Fault) &&
 		matchesText(f.ConductorGroup, &node.ConductorGroup) && matchesText(f.Conductor, &host) &&
-		matchesText(f.Owner, node.Owner) && matchesText(f.Lessee, node.Lessee)
+		matchesText(f.Owner, node.Owner) && matchesText(f.ChassisUUID, node.ChassisUUID) &&
+		matchesText(f.Lessee, node.Lessee)
 }

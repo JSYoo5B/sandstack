@@ -22,6 +22,7 @@ var (
 	}
 	nodeVersions = map[string]int{
 		"vifs": 28, "bios": 40, "allocation": 52, "inventory": 81, "firmware": 86, "traits": 37,
+		"portgroups": 24, "history": 78, "children": 83, "vmedia": 89,
 	}
 )
 
@@ -85,7 +86,9 @@ func (c call) routeNodeChild(child string, rest []string) error {
 	case child == "vendor_passthru" && len(rest) <= 1:
 		return c.callVendor(rest)
 	case child == "ports" && len(rest) == 0:
-		return c.choose(methods{"GET": call.listPorts, "POST": malformed})
+		return c.choose(methods{"GET": call.listNodePorts, "POST": malformed})
+	case child == "ports" && named && rest[0] == "detail":
+		return c.choose(methods{"GET": call.listNodePorts})
 	case child == "ports" && named:
 		return c.choose(methods{"GET": malformed, "PATCH": malformed, "DELETE": malformed})
 	case child == "traits" && len(rest) == 0:
@@ -118,6 +121,18 @@ func (c call) routeNodeChild(child string, rest []string) error {
 		return c.choose(methods{"GET": func(c call) error {
 			return c.service.BIOSSetting(c.caller, c.path[0], c.path[2])
 		}})
+	case child == "portgroups":
+		node := c.path[0]
+		c.path = rest
+		return c.routePortgroups(node)
+	case child == "history" && len(rest) <= 1:
+		return c.routeHistory(rest)
+	case child == "children" && len(rest) == 0:
+		return c.choose(methods{"GET": call.listChildren})
+	case child == "vmedia" && len(rest) == 0:
+		return c.choose(methods{
+			"GET": call.showVirtualMedia, "POST": call.attachVirtualMedia, "DELETE": call.detachVirtualMedia,
+		})
 	default:
 		return abort(http.StatusNotFound)
 	}
@@ -177,6 +192,9 @@ func (c call) nodeView(node app.NodeView) map[string]any {
 		view["allocation_uuid"] = node.AllocationID
 	}
 	view["chassis_uuid"] = nil
+	if node.ChassisUUID != nil {
+		view["chassis_uuid"] = *node.ChassisUUID
+	}
 	c.adaptState(view)
 	view["links"] = c.links("nodes", node.UUID)
 	return view
@@ -252,6 +270,9 @@ func (c call) nodeList(resource string) error {
 	filter.ParentNode, filter.InstanceName = arguments.uuidOrName("parent_node"), arguments.text("instance_name")
 	if arguments.err != nil {
 		return arguments.err
+	}
+	if c.chassis != "" {
+		filter.ChassisUUID = &c.chassis
 	}
 	nodes, err := c.service.Nodes(c.caller, filter, page)
 	if err != nil {

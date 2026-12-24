@@ -99,7 +99,10 @@ func (c call) version1() map[string]any {
 	for _, resource := range []struct {
 		name  string
 		minor int
-	}{{"nodes", 1}, {"ports", 1}, {"drivers", 1}, {"conductors", 49}, {"allocations", 52}} {
+	}{
+		{"nodes", 1}, {"ports", 1}, {"drivers", 1}, {"chassis", 1}, {"portgroups", 23}, {"conductors", 49},
+		{"allocations", 52}, {"shards", 82},
+	} {
 		if c.caller.Minor >= resource.minor {
 			document[resource.name] = c.links(resource.name, "")
 		}

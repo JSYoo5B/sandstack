@@ -40,7 +40,7 @@ func (s *Service) SetPower(caller Caller, ident, target string, timeout *big.Int
 	if err := lock(node); err != nil {
 		return err
 	}
-	node.LastError = ""
+	node.LastError, node.PowerUserID = "", caller.Credentials.UserID
 	node.TargetPowerState = domain.PowerOn
 	if turnsOff {
 		node.TargetPowerState = domain.PowerOff
@@ -60,6 +60,7 @@ func (s *Service) finishPower(node *domain.Node, failed bool, reason string) {
 	node.PendingPowerOperation, node.TargetPowerState, node.Reservation = false, "", ""
 	if failed {
 		node.LastError = "Failed to change power state to '" + target + "' by '" + target + "': " + reason
+		s.recordFor(node.PowerUserID, node, "UNKNOWN", node.LastError, true)
 	} else {
 		node.PowerState = target
 	}

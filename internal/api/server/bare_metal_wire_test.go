@@ -288,7 +288,7 @@ func TestBareMetalHeldOperationLocksTheNode(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, absent)
 }
 
-func TestBareMetalAbortsWorkThatWaits(t *testing.T) {
+func TestBareMetalCannotAbortAnInspectionThatWaits(t *testing.T) {
 	wire := newBareMetalWire(t)
 	node := wire.createNode(`{"driver":"fake-hardware"}`)
 	wire.provision(node, "manage")
@@ -299,12 +299,18 @@ func TestBareMetalAbortsWorkThatWaits(t *testing.T) {
 	waited := wire.control(http.MethodPut, "/nodes/"+node+"/await-callback")
 	waiting := wire.states(node)["provision_state"]
 	legacy := wire.at("1.38").states(node)["provision_state"]
-	wire.provision(node, "abort")
+	unsupported := wire.refused(http.MethodPut, "/nodes/"+node+"/states/provision", `{"target":"abort"}`,
+		http.StatusBadRequest)
+	still := wire.states(node)["provision_state"]
+	failed := wire.control(http.MethodPut, "/nodes/"+node+"/fail-operation")
 
 	assert.Contains(t, early, "locked")
 	assert.Equal(t, http.StatusNoContent, waited)
 	assert.Equal(t, "inspect wait", waiting)
 	assert.Equal(t, "inspecting", legacy)
+	assert.Equal(t, "Driver fake-hardware does not support abort (disabled or not implemented).", unsupported)
+	assert.Equal(t, "inspect wait", still)
+	assert.Equal(t, http.StatusNoContent, failed)
 	assert.Equal(t, "inspect failed", wire.states(node)["provision_state"])
 }
 
@@ -418,7 +424,8 @@ func TestBareMetalPorts(t *testing.T) {
 		`","address":"52:54:00:00:00:02","local_link_connection":{"switch_id":"x","port_id":"1"}}`, http.StatusBadRequest)
 	patched, _ := wire.send(http.MethodPatch, path, `[{"op":"replace","path":"/pxe_enabled","value":false}]`, http.StatusOK)
 	byAddress, _ := wire.send(http.MethodGet, "/ports?address="+address, "", http.StatusOK)
-	ofNode, _ := wire.send(http.MethodGet, "/nodes/node-1/ports?detail=true", "", http.StatusOK)
+	ofNode, _ := wire.send(http.MethodGet, "/nodes/"+node+"/ports?detail=true", "", http.StatusOK)
+	byName := wire.refused(http.MethodGet, "/nodes/node-1/ports", "", http.StatusNotFound)
 	old, _ := wire.at("1.1").send(http.MethodGet, path, "", http.StatusOK)
 	wire.provision(node, "manage")
 	wire.provision(node, "provide")
@@ -435,6 +442,7 @@ func TestBareMetalPorts(t *testing.T) {
 	assert.Equal(t, false, patched["pxe_enabled"])
 	require.Len(t, byAddress["ports"], 1)
 	assert.Len(t, byAddress["ports"].([]any)[0], 3)
+	assert.Equal(t, "Portgroup None could not be found.", byName)
 	require.Len(t, ofNode["ports"], 1)
 	assert.Equal(t, node, ofNode["ports"].([]any)[0].(map[string]any)["node_uuid"])
 	assert.NotContains(t, old, "pxe_enabled")
@@ -553,7 +561,7 @@ func TestBareMetalResetRemovesNodesAndTheHold(t *testing.T) {
 func TestBareMetalUnknownPathsAndMethods(t *testing.T) {
 	wire := newBareMetalWire(t)
 
-	unknown, _ := wire.send(http.MethodGet, "/chassis", "", http.StatusNotFound)
+	unknown, _ := wire.send(http.MethodGet, "/volume", "", http.StatusNotFound)
 	method, _ := wire.send(http.MethodPut, "/nodes", "{}", http.StatusMethodNotAllowed)
 
 	assert.JSONEq(t, `{"code":404,"title":"Not Found","description":""}`, unknown["error_message"].(string))

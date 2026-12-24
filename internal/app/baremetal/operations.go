@@ -34,6 +34,7 @@ func (s *Service) SetHoldOperations(hold bool) {
 func (s *Service) begin(node *domain.Node, operation domain.Operation) {
 	node.PendingOperation = &operation
 	node.LastError = ""
+	s.recordFlowStart(node)
 	if !s.hold {
 		s.finish(node)
 		return
@@ -50,9 +51,7 @@ func (s *Service) begin(node *domain.Node, operation domain.Operation) {
 		}
 	}
 	if operation.Kind == operationDeploy {
-		node.DeployStep = map[string]any{
-			"interface": "deploy", "step": "deploy", "priority": 100, "abortable": true, "argsinfo": nil,
-		}
+		node.DeployStep = domain.CloneDocument(fakeDeployStep)
 	}
 }
 
@@ -120,6 +119,7 @@ func (s *Service) finish(node *domain.Node) {
 			return
 		}
 	}
+	s.recordFlowEnd(node, "")
 	if !node.Accepts(event) {
 		node.Fire("resume", node.TargetProvisionState, s.now())
 	}
@@ -155,6 +155,7 @@ func (s *Service) clearInstance(node *domain.Node) {
 // https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/conductor/utils.py
 func (s *Service) failWith(node *domain.Node, message string) {
 	target := ""
+	s.record(node, operationEvents[node.PendingOperation.Kind], message, true)
 	switch kind := node.PendingOperation.Kind; kind {
 	case operationClean, operationService:
 		step, fault := node.CleanStep, "clean failure"
@@ -199,7 +200,11 @@ func (s *Service) fail(node *domain.Node, reason string) {
 	for _, step := range []map[string]any{node.CleanStep, node.ServiceStep} {
 		if len(step) > 0 {
 			format = "Node " + node.UUID + " failed step " + escapePercent(stepID(step)) + ": %s"
+			s.recordFlowEnd(node, pythonString(step["step"]))
 		}
+	}
+	if node.PendingOperation.Kind == operationDeploy {
+		s.recordFlowEnd(node, "deploy")
 	}
 	s.failWith(node, fmt.Sprintf(format, reason))
 }

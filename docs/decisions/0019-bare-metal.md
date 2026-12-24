@@ -19,10 +19,10 @@ SandStack implements, and Ironic is not among them.
   ([ADR 0004](0004-service-url-layout.md)). It is off by default. Setting
   `SANDSTACK_BAREMETAL` serves it and adds it to the catalog.
 - The first version covers version discovery, microversions 1.1 to 1.115,
-  drivers, conductors, nodes, ports, and allocations. Chassis, port groups,
-  volume targets, deploy templates, runbooks, inspection rules, node history,
-  and the calls of a deployment ramdisk are left out, and so are the
-  introspection service and Nova's Ironic driver.
+  drivers, conductors, nodes with their history and children, shards, chassis,
+  ports, port groups, and allocations. Volume connectors and targets, deploy
+  templates, runbooks, inspection rules, and the calls of a deployment ramdisk
+  are left out, and so are the introspection service and Nova's Ironic driver.
 - The service has its own domain, application, and API packages
   ([ADR 0005](0005-layered-architecture.md)). The provision state machine is a
   table in the domain package that copies Ironic's.
