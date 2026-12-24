@@ -50,8 +50,8 @@ func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSna
 				return domain.GroupSnapshot{}, err
 			}
 		}
-		if err := checkGroupSnapshotSource(volume); err != nil {
-			return domain.GroupSnapshot{}, err
+		if reason := snapshotRefusal(volume); reason != "" {
+			return domain.GroupSnapshot{}, GroupRefusalError{Message: "Invalid volume: " + reason}
 		}
 	}
 	viewer := TypeViewer{ProjectID: request.ProjectID, Admin: request.Admin}
@@ -84,23 +84,21 @@ func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSna
 	return created, nil
 }
 
-func checkGroupSnapshotSource(volume domain.Volume) error {
-	var reason string
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1112-L1144
+func snapshotRefusal(volume domain.Volume) string {
 	switch {
 	case volume.Unscheduled:
-		reason = "The snapshot cannot be created because volume has not been scheduled to any host."
+		return "The snapshot cannot be created because volume has not been scheduled to any host."
 	case volume.State == stateMaintenance:
-		reason = "The snapshot cannot be created when the volume is in maintenance mode."
+		return "The snapshot cannot be created when the volume is in maintenance mode."
 	case !migrationSettled(volume):
-		reason = "Snapshot cannot be created while volume is migrating."
+		return "Snapshot cannot be created while volume is migrating."
 	case volume.State == domain.StateError:
-		reason = "The snapshot cannot be created when the volume is in error status."
+		return "The snapshot cannot be created when the volume is in error status."
 	case strings.HasPrefix(string(volume.State), "replica_"):
-		reason = "Snapshot of secondary replica is not allowed."
-	default:
-		return nil
+		return "Snapshot of secondary replica is not allowed."
 	}
-	return GroupRefusalError{Message: "Invalid volume: " + reason}
+	return ""
 }
 
 // checkGroupSnapshotQuotaLocked reserves the snapshots of all member volumes at once.

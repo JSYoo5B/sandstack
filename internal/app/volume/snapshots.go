@@ -34,6 +34,7 @@ type SnapshotSourceStateError struct {
 	VolumeID string
 	State    domain.State
 	Force    bool
+	Refusal  string
 }
 
 func (e SnapshotSourceStateError) Error() string {
@@ -58,8 +59,12 @@ func (s *Service) CreateSnapshot(
 	if s.frozenLocked(volume.Unscheduled) {
 		return domain.Snapshot{}, ErrBackendFrozen
 	}
-	if volume.State != domain.StateAvailable && !(options.Force && volume.State == domain.StateInUse) {
-		return domain.Snapshot{}, SnapshotSourceStateError{VolumeID: volumeID, State: volume.State, Force: options.Force}
+	refusal := snapshotRefusal(volume)
+	proceeds := volume.State == domain.StateAvailable || options.Force && volume.State == domain.StateInUse
+	if refusal != "" || !proceeds {
+		return domain.Snapshot{}, SnapshotSourceStateError{
+			VolumeID: volumeID, State: volume.State, Force: options.Force, Refusal: refusal,
+		}
 	}
 	if err := s.checkCreatedTypeAccess(TypeViewer{ProjectID: projectID, Admin: options.Admin}, volume.TypeID); err != nil {
 		return domain.Snapshot{}, err

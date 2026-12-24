@@ -73,10 +73,11 @@ the raw `snapshot` object. SandStack uses the Cinder v3.0 behavior. An
 `in-use` source with `force` omitted or set to `false` returns `400`
 `Invalid volume: Volume <volume_id> status must be available, but current
 status is: in-use.` With `force: true`, a source in another state returns
-the same message with `available, in-use`, and an `error` source returns
-`Invalid volume: The snapshot cannot be created when the volume is in
-error status.` See the [Cinder snapshot state
-check](https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1112-L1140).
+the same message with `available, in-use`. A source that was never scheduled,
+is in `maintenance`, is migrating, is in `error`, or is a replica is refused
+before that, with its own message, such as `Invalid volume: The snapshot cannot
+be created when the volume is in maintenance mode.` See the [Cinder snapshot
+state check](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1112-L1144).
 From microversion 3.66, an `in-use` source needs no flag; see [snapshots
 of in-use volumes](volume-microversion-changes.md#snapshots-of-in-use-volumes).
 See the [create snapshot reference], [Cinder snapshot force

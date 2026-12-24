@@ -295,8 +295,8 @@ func snapshotSourceStateMessage(err error) string {
 	if !errors.As(err, &stateErr) {
 		return "Invalid volume: The source volume state does not permit a snapshot."
 	}
-	if stateErr.State == domain.StateError {
-		return "Invalid volume: The snapshot cannot be created when the volume is in error status."
+	if stateErr.Refusal != "" {
+		return "Invalid volume: " + stateErr.Refusal
 	}
 	allowed := "available"
 	if stateErr.Force {

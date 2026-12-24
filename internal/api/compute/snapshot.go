@@ -48,9 +48,13 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: "+err.Error()+
 			" (HTTP 400) (Request-ID: "+w.Header().Get("X-Openstack-Request-Id")+")")
 	case errors.As(err, &sourceErr):
-		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid volume: Volume "+
-			sourceErr.VolumeID+" status must be available, in-use, but current status is: "+
-			string(sourceErr.State)+". (HTTP 400) (Request-ID: "+w.Header().Get("X-Openstack-Request-Id")+")")
+		reason := sourceErr.Refusal
+		if reason == "" {
+			reason = "Volume " + sourceErr.VolumeID + " status must be available, in-use, but current status is: " +
+				string(sourceErr.State) + "."
+		}
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid volume: "+reason+
+			" (HTTP 400) (Request-ID: "+w.Header().Get("X-Openstack-Request-Id")+")")
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the server image.")
 	case scope.version.atLeast(45):
