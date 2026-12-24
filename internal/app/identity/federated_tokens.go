@@ -26,11 +26,13 @@ func (s *Service) IssueFederatedToken(
 	if err := s.checkUserMFA(result.User.ID, methods); err != nil {
 		return domain.Token{}, err
 	}
-	scope := s.defaultScope(result.User)
+	scope := domain.TokenRecord{}
 	if result.IdentityProviderID != "" {
 		scope.Federation = &domain.TokenFederation{
 			IdentityProviderID: idpID, ProtocolID: protocolID, GroupIDs: result.GroupIDs,
 		}
+	} else {
+		scope = s.defaultScope(result.User)
 	}
 	return s.issue(issuance{userID: result.User.ID, methods: methods, scope: scope})
 }
@@ -38,12 +40,9 @@ func (s *Service) IssueFederatedToken(
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/mapped.py#L72-L118
 func (s *Service) prepareFederatedRescope(proof session) (authenticationProof, error) {
 	federation := proof.record.Federation
-	provider, err := s.identityProvider(federation.IdentityProviderID)
+	provider, err := s.enabledIdentityProvider(federation.IdentityProviderID)
 	if err != nil {
 		return authenticationProof{}, err
-	}
-	if !provider.Enabled {
-		return authenticationProof{}, RefusedError{Message: "Identity Provider " + provider.ID + " is disabled"}
 	}
 	protocol, found := s.resources.GetProtocol(provider.ID, federation.ProtocolID)
 	if !found {
@@ -61,6 +60,11 @@ func (s *Service) prepareFederatedRescope(proof session) (authenticationProof, e
 	rescope := tokenProof(proof)
 	rescope.federation = federation
 	return rescope, nil
+}
+
+func (c session) federatedRoles() bool {
+	return c.record.Federation != nil && !c.record.Unscoped() && !c.record.System &&
+		c.trust == nil && c.oauth1 == nil
 }
 
 func (s *Service) tokenGraph(record domain.TokenRecord) domain.AssignmentGraph {

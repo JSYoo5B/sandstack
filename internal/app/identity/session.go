@@ -33,6 +33,7 @@ type session struct {
 	credential    *domain.ApplicationCredential
 	trust         *domain.TrustRecord
 	trustRoles    []domain.RoleRecord
+	fullRoles     []domain.RoleRecord
 	trustProject  *domain.ProjectRecord
 	trustee       domain.UserRecord
 	oauth1        *domain.OAuth1AccessToken
@@ -126,7 +127,32 @@ func hasIssuedShape(value string) bool {
 	return err == nil && len(decoded) == issuedTokenBytes
 }
 
+// resolve reads a stored token. Using a token of a disabled user revokes the
+// user's tokens, so enabling the user again does not revive it.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L215-L249
 func (s *Service) resolve(record domain.TokenRecord) (session, error) {
+	current, err := s.hydrate(record)
+	if err != nil {
+		return session{}, err
+	}
+	if !s.ownerEnabled(record) {
+		s.store.RemoveUser(record.UserID)
+		s.emitRevocation(domain.RevocationEvent{UserID: &record.UserID})
+		return session{}, tokenMissing(record)
+	}
+	return current, nil
+}
+
+func (s *Service) ownerEnabled(record domain.TokenRecord) bool {
+	user, found := s.resources.GetUser(record.UserID)
+	return found && user.Enabled
+}
+
+func tokenMissing(record domain.TokenRecord) SubjectTokenError {
+	return SubjectTokenError{Message: "Could not find token: " + record.ID + ".", TokenMissing: true}
+}
+
+func (s *Service) hydrate(record domain.TokenRecord) (session, error) {
 	current := session{record: record}
 	if record.ProjectID != "" {
 		project, found := s.resources.GetProject(record.ProjectID)
@@ -189,7 +215,6 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 		}
 		current.oauth1 = &access
 	}
-	notFound := SubjectTokenError{Message: "Could not find token: " + record.ID + ".", TokenMissing: true}
 	if record.TrustID == "" {
 		roleCredential := current.credential
 		// Native roles prefer system/domain scope and OAuth authorization to
@@ -205,15 +230,19 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 				return !slices.Contains(authorized, role.ID)
 			})
 		}
+		if current.federatedRoles() {
+			for _, role := range current.roles {
+				if full, found := s.resources.GetRole(role.ID); found {
+					current.fullRoles = append(current.fullRoles, full)
+				}
+			}
+		}
 	}
 	if !record.Unscoped() && len(current.roles) == 0 {
-		return session{}, notFound
+		return session{}, tokenMissing(record)
 	}
 	if record.Revoked {
 		return session{}, ErrSubjectTokenNotFound
-	}
-	if !user.Enabled {
-		return session{}, notFound
 	}
 	return current, nil
 }
@@ -309,7 +338,12 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 		}
 	}
 	record.ExpiresAt = record.ExpiresAt.Truncate(time.Second)
-	current, err := s.resolve(record)
+	current, err := s.hydrate(record)
+	// Only the OAuth1 and mapped plugins leave a disabled user to token validation.
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/oauth1.py#L29-L77
+	if err == nil && record.AccessTokenID == "" && record.Federation == nil && !s.ownerEnabled(record) {
+		err = tokenMissing(record)
+	}
 	if err != nil {
 		var refused RefusedError
 		var missing NotFoundError
@@ -342,6 +376,7 @@ func (c session) token() domain.Token {
 		System:            c.record.System,
 		Roles:             slices.Clone(c.roles),
 		Federation:        c.record.Federation,
+		FederatedRoles:    cloneRoleRecords(c.fullRoles),
 	}
 	if c.oauth1 != nil {
 		token.OAuth1 = &domain.OAuth1Token{AccessTokenID: c.oauth1.ID, ConsumerID: c.oauth1.ConsumerID}

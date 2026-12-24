@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
@@ -64,12 +65,9 @@ func (s *Service) AuthenticateFederatedUser(
 func (s *Service) authenticateFederatedUserLocked(
 	idpID, protocolID string, assertion map[string]any,
 ) (FederatedAuthentication, error) {
-	provider, err := s.identityProvider(idpID)
+	provider, err := s.enabledIdentityProvider(idpID)
 	if err != nil {
 		return FederatedAuthentication{}, err
-	}
-	if !provider.Enabled {
-		return FederatedAuthentication{}, RefusedError{Message: "Identity Provider " + idpID + " is disabled"}
 	}
 	mapping, mapped, groupIDs, err := s.applyFederationMapping(provider, protocolID, assertion)
 	if err != nil {
@@ -86,17 +84,32 @@ func (s *Service) authenticateFederatedUserLocked(
 	if err != nil {
 		return FederatedAuthentication{}, err
 	}
-	user, err := s.shadowFederatedUser(idpID, protocolID, prepared)
+	user, created, err := s.shadowFederatedUser(idpID, protocolID, prepared)
 	if err != nil {
 		return FederatedAuthentication{}, err
 	}
-	s.verifyMappedMemberships(user.ID, idpID, groupIDs)
+	if s.verifyMappedMemberships(user.ID, idpID, groupIDs) && !created {
+		s.revokeEarlierUserTokens(user.ID)
+	}
 	if err := s.provisionMappedProjects(mapping, mapped.Projects, user, prepared.domainID, provider); err != nil {
 		return FederatedAuthentication{}, err
 	}
 	return FederatedAuthentication{
 		User: s.withUserFederated(user), GroupIDs: groupIDs, IdentityProviderID: idpID, ProtocolID: protocolID,
 	}, nil
+}
+
+// Forbidden is a Keystone SecurityError, so its reason is not in the response.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/federation/utils.py#L978-L984
+func (s *Service) enabledIdentityProvider(id string) (domain.IdentityProvider, error) {
+	provider, err := s.identityProvider(id)
+	if err != nil {
+		return domain.IdentityProvider{}, err
+	}
+	if !provider.Enabled {
+		return domain.IdentityProvider{}, RefusedError{Message: forbiddenMessage}
+	}
+	return provider, nil
 }
 
 func (s *Service) applyFederationMapping(
@@ -258,12 +271,12 @@ func pyQuote(value string) string {
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1731-L1830
 func (s *Service) shadowFederatedUser(
 	idpID, protocolID string, mapped federatedUser,
-) (domain.UserRecord, error) {
+) (user domain.UserRecord, created bool, err error) {
 	if err := validateFederationColumn("unique_id", mapped.uniqueID, 255); err != nil {
-		return domain.UserRecord{}, err
+		return domain.UserRecord{}, false, err
 	}
 	if err := validateFederationColumn("display_name", mapped.name, 255); err != nil {
-		return domain.UserRecord{}, err
+		return domain.UserRecord{}, false, err
 	}
 	now := s.now()
 	rows := s.resources.ListFederatedAssociations()
@@ -274,7 +287,7 @@ func (s *Service) shadowFederatedUser(
 		s.resources.UpdateFederatedDisplayName(idpID, protocolID, mapped.uniqueID, mapped.name)
 		user, found := s.resources.GetUser(rows[index].UserID)
 		if !found {
-			return domain.UserRecord{}, ErrUnexpected
+			return domain.UserRecord{}, false, ErrUnexpected
 		}
 		if pyTruthy(mapped.email) {
 			if user.Extra == nil {
@@ -284,11 +297,11 @@ func (s *Service) shadowFederatedUser(
 		}
 		user.LastActiveAt = &now
 		s.resources.UpdateUser(user)
-		return user, nil
+		return user, false, nil
 	}
 
 	digest := sha256.Sum256([]byte(mapped.domainID + "user" + mapped.uniqueID))
-	user := domain.UserRecord{
+	user = domain.UserRecord{
 		ID: hex.EncodeToString(digest[:]), Name: mapped.name, DomainID: mapped.domainID, Enabled: true,
 		Options: domain.Attributes{}, Extra: domain.Attributes{}, CreatedAt: now, LastActiveAt: &now, Shadow: true,
 	}
@@ -297,30 +310,41 @@ func (s *Service) shadowFederatedUser(
 	}
 	conflict := ConflictError{Kind: "federated_user", Details: "Duplicate entry"}
 	if !s.resources.CreateUser(user) {
-		return domain.UserRecord{}, conflict
+		return domain.UserRecord{}, false, conflict
 	}
 	if !s.resources.CreateUserFederatedAssociation(domain.UserFederatedAssociation{
 		UserID: user.ID, IdentityProviderID: idpID, ProtocolID: protocolID,
 		UniqueID: mapped.uniqueID, DisplayName: mapped.name,
 	}) {
-		return domain.UserRecord{}, conflict
+		return domain.UserRecord{}, false, conflict
 	}
-	return user, nil
+	return user, true, nil
 }
 
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/shadow_backends/sql.py#L233-L288
-func (s *Service) verifyMappedMemberships(userID, idpID string, groupIDs []string) {
+func (s *Service) verifyMappedMemberships(userID, idpID string, groupIDs []string) bool {
 	membershipProvider := idpID
 	if rows := s.resources.ListUserFederatedAssociations(userID); len(rows) > 0 {
 		membershipProvider = rows[0].IdentityProviderID
 	}
 	now := s.now()
+	changed := false
 	for _, groupID := range groupIDs {
-		s.resources.VerifyExpiringMembership(domain.ExpiringMembership{
+		if s.resources.VerifyExpiringMembership(domain.ExpiringMembership{
 			GroupID: groupID, UserID: userID, IdentityProviderID: membershipProvider, LastVerified: now,
-		})
+		}) {
+			changed = true
+		}
 	}
-	s.resources.RemoveStaleExpiringMemberships(userID, idpID, groupIDs)
+	return s.resources.RemoveStaleExpiringMemberships(userID, idpID, groupIDs) || changed
+}
+
+// Tokens issued in the current second survive a membership change.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/assignment/core.py#L1270-L1293
+func (s *Service) revokeEarlierUserTokens(userID string) {
+	second := s.now().UTC().Truncate(time.Second)
+	s.store.RemoveUserIssuedBefore(userID, second)
+	s.emitRevocation(domain.RevocationEvent{UserID: &userID, IssuedBefore: second.Add(-time.Second)})
 }
 
 type mappedProject struct {

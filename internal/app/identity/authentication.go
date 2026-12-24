@@ -126,7 +126,7 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 	if context.accessTokenID != "" {
 		// OAuth1 replaces requested scope only after its proof has succeeded.
 		scope = domain.TokenRecord{ProjectID: context.projectID, AccessTokenID: context.accessTokenID}
-	} else if context.credential == nil && !requestedScope.Requested() {
+	} else if context.credential == nil && context.federation == nil && !requestedScope.Requested() {
 		user, found := s.resources.GetUser(context.userID)
 		if !found {
 			return domain.Token{}, ErrInvalidCredentials

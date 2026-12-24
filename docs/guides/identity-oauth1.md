@@ -57,6 +57,11 @@ project or its domain is disabled, authentication returns `404` with
 [Keystone's reason][disabled project], such as `Unable to validate token
 because project {id} is disabled`.
 
+The [OAuth1 method][OAuth1 method] does not check that the authorizing user is
+enabled. A disabled user's proof returns `201`, and the Identity token is
+refused when used. The first use also [revokes the user's
+tokens][disabled user], so enabling the user again does not revive it.
+
 An issued Identity token keeps its normal Identity expiry; it is not
 capped by the access token's expiry. Access expiry is checked for fresh
 signed OAuth authentication. Existing Identity tokens continue to resolve
@@ -139,6 +144,8 @@ configured targets. Two in-process SandStack targets do not establish a
 reference-cloud result.
 
 [OpenStack constraints]: https://github.com/openstack/requirements/blob/9402f086b5810e051d480380f19eb05764b59323/upper-constraints.txt
+[OAuth1 method]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/oauth1.py#L29-L77
+[disabled user]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L215-L249
 [disabled project]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/models/token_model.py#L470-L489
 [token endpoints]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_oauth1.py
 [user access routes]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L550-L668

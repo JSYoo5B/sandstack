@@ -133,3 +133,15 @@ func mutateRevocationSnapshot(event *domain.RevocationEvent, value string) {
 	event.IssuedBefore = event.IssuedBefore.Add(time.Minute)
 	event.RevokedAt = event.RevokedAt.Add(time.Minute)
 }
+
+func TestRevocationEventsFromFindsEventsBehindOneWithAnEarlierIssueLimit(t *testing.T) {
+	resources := memory.NewResources()
+	at := time.Date(2026, time.December, 25, 0, 0, 0, 0, time.UTC)
+	userTokens := domain.RevocationEvent{RevokedAt: at, IssuedBefore: at}
+	groupChange := domain.RevocationEvent{RevokedAt: at, IssuedBefore: at.Add(-time.Second)}
+
+	resources.AddRevocationEvent(userTokens, at.Add(-time.Hour))
+	resources.AddRevocationEvent(groupChange, at.Add(-time.Hour))
+
+	assert.Equal(t, []domain.RevocationEvent{userTokens}, resources.RevocationEventsFrom(at))
+}

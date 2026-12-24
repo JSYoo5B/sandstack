@@ -49,7 +49,7 @@ type GroupRepository interface {
 	ListGroupMembers(groupID string) []domain.UserRecord
 	ListUserGroups(userID string) []domain.GroupRecord
 	VerifyExpiringMembership(record domain.ExpiringMembership) bool
-	RemoveStaleExpiringMemberships(userID, idpID string, keepGroupIDs []string)
+	RemoveStaleExpiringMemberships(userID, idpID string, keepGroupIDs []string) bool
 	ListExpiringMemberships(userID string) []domain.ExpiringMembership
 	ListExpiringMembershipUserIDs() []string
 }

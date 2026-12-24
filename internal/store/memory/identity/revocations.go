@@ -33,8 +33,10 @@ func (r *Resources) RevocationEventsFrom(issued time.Time) []domain.RevocationEv
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var events []domain.RevocationEvent
-	for i := len(r.revocations) - 1; i >= 0 && !r.revocations[i].IssuedBefore.Before(issued); i-- {
-		events = append(events, r.revocations[i].Clone())
+	for i := len(r.revocations) - 1; i >= 0 && !r.revocations[i].RevokedAt.Before(issued); i-- {
+		if !r.revocations[i].IssuedBefore.Before(issued) {
+			events = append(events, r.revocations[i].Clone())
+		}
 	}
 	return events
 }

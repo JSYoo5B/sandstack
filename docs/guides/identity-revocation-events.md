@@ -32,6 +32,8 @@ even if that user has never authenticated. Duplicate events are retained.
 | Change a password, PATCH a user with a non-null password or changed effective enabled status, revoke all user tokens, or delete a user | `user_id` |
 | Remove a group member | That member's `user_id`, even if the group has no role grants. |
 | Delete a group with role grants | One `user_id` event per member. A group without grants creates none. |
+| Change the mapped groups of an existing user in a [federated sign-in](identity-federation-authentication.md#expiring-memberships) | `user_id`, with `issued_before` one second before `revoked_at` |
+| Use a token of a disabled user that no event covers, such as one [issued through OAuth1](identity-oauth1.md#authorization-and-lifetime) after the user was disabled | `user_id` |
 | Delete a project | `project_id` |
 | Delete a domain | Events from its project and identity cleanup, followed by the domain-as-project's `project_id`. Group cleanup considers the grants remaining after project cleanup. |
 | Explicitly delete a trust | `OS-TRUST:trust_id`, including each explicitly deleted descendant trust. User-deletion trust cleanup does not invent separate trust events. |
@@ -55,6 +57,8 @@ whose issue time is [not later than it][match]. Token issue times are whole
 seconds too, so authentication in the same second as a `user_id`,
 `project_id`, or `OS-OAUTH1:consumer_id` event succeeds with `201`, but the
 token is refused when used. A token issued from the next second is accepted.
+A federated group change is the exception: its `issued_before` leaves tokens of
+the same second valid.
 A client that changes a password or re-enables a user must wait for the next
 second before it authenticates again.
 

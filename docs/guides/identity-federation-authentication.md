@@ -16,7 +16,7 @@ served. The token such a sign-in produces is accepted by the HTTP routes.
 | Require every mapped group ID to exist, then resolve group names in their domains. | `500` for an unknown group ID; `404` for an unknown domain name. Unknown group names are ignored. |
 | Complete the user from the mapped `id`, `name` or `REMOTE_USER` and the provider's domain. | `401` without an ID or a name. |
 | Find or create the shadow user for the provider, protocol and percent-encoded ID, updating its display name and `email`. | `409` when the user ID is taken. |
-| Record an expiring membership for every mapped group and remove the ones this provider no longer asserts. | None. |
+| Record an expiring membership for every mapped group and remove the ones this provider no longer asserts. A change for an existing user [revokes earlier tokens](#expiring-memberships). | None. |
 | Check every mapped role, create missing projects and grant the roles. | `404` for an unknown role; `403` for a domain role of another domain. |
 
 A mapping for a `local` user instead looks up an existing user by ID, or by
@@ -39,15 +39,20 @@ own memory; Python has no fixed limit.
 ## Federated tokens
 
 The token's auth method is the protocol ID. Only `mapped` is accepted, the
-federation method in the default `[auth] methods`; another ID is `401`. It is unscoped unless the user has a usable
-default project. An ephemeral user's token carries the mapped group IDs, the
-identity provider and the protocol, rendered as `user.OS-FEDERATION` without
-`password_expires_at`. A `local` user's token carries none of these.
+federation method in the default `[auth] methods`; another ID is `401`. An
+ephemeral user's token is unscoped even when the user has a [default
+project][default scope]. It carries the mapped group IDs, the identity
+provider and the protocol, rendered as `user.OS-FEDERATION` without
+`password_expires_at`. A `local` user's token carries none of these and is
+scoped to a usable default project.
+
+Sign-in does not check whether a shadow user is enabled. A disabled user
+receives a token that is refused, and [revoked][disabled user], when used.
 
 | With a federated token | Behavior |
 | --- | --- |
-| Project or domain scope | Roles are those of the user and of the token's groups on the target, plus their system roles. |
-| `token` method rescoping | Keeps the expiry, the federation fields and the `token` and protocol methods, and starts a new audit chain. It requires an enabled provider (`403`), its protocol and mapping (`404`) and the token's groups (`500`). |
+| Project or domain scope | Roles are those of the user and of the token's groups on the target, plus their system roles. Each entry in `roles` is the whole role, with `domain_id`, `description` and `options`. |
+| `token` method rescoping | Keeps the expiry, the federation fields and the `token` and protocol methods, and starts a new audit chain. It requires an enabled provider (`403`, without the reason), its protocol and mapping (`404`) and the token's groups (`500`). |
 | System or trust scope | The issue response carries the federation fields; the stored token does not. |
 | `/v3/auth/projects`, `/domains`, `/system` | Include what the token's groups reach. |
 | Deleted identity provider or protocol | The shadow user is deleted with it, so the token stops authenticating requests and rescoping it answers `404`. |
@@ -58,6 +63,13 @@ A membership from a mapping lasts `authorization_ttl` minutes of the identity
 provider from the latest sign-in. An unset or zero value means the default of
 `0`, so the membership is never active. A user has one expiring membership per
 group; another sign-in refreshes it.
+
+When a sign-in adds or removes a membership of a user who already existed,
+Keystone [revokes the user's earlier tokens][membership revocation], even when
+the membership is never active. The `user_id` event has an `issued_before` one
+second before `revoked_at`, so tokens issued in the second of the change,
+including the new one, stay valid. A sign-in with the same groups revokes
+nothing.
 
 | While active | Behavior |
 | --- | --- |
@@ -79,5 +91,8 @@ This step follows Keystone `f6ee80e153b7309b04bca598846431fe9c4a7249`:
 [membership expiry]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql_model.py#L467-L493
 [group queries]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L374-L452
 [federated auth route]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_federation.py#L517-L557
+[default scope]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/_shared/authentication.py#L34-L56
+[disabled user]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L215-L249
+[membership revocation]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/assignment/core.py#L1270-L1293
 [token rescoping]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/plugins/mapped.py#L72-L118
 [token roles]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/models/token_model.py#L353-L404

@@ -116,7 +116,7 @@ func TestFederatedTokenValidationRescopeAndScopeLists(t *testing.T) {
 		`{"auth":{"identity":{"methods":["token"],"token":{"id":"`+unscoped.ID+`"}}}}`)
 
 	assert.Equal(t, http.StatusForbidden, refused.Code, refused.Body.String())
-	assert.Contains(t, refused.Body.String(), "Identity Provider corp is disabled")
+	assert.Contains(t, refused.Body.String(), "You are not authorized to perform the requested action.")
 }
 
 func validatedExpiry(t *testing.T, response *httptest.ResponseRecorder) any {

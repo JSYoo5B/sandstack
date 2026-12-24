@@ -181,7 +181,7 @@ func (s *federatedSuite) TestProviderChecks() {
 	assert.EqualError(s.T(), missing, "Could not find Identity Provider identifier in environment")
 	assert.ErrorIs(s.T(), missing, app.ErrInvalidCredentials)
 	assert.ErrorIs(s.T(), foreign, app.ErrForbidden)
-	assert.EqualError(s.T(), disabled, "Identity Provider corp is disabled")
+	assert.EqualError(s.T(), disabled, "You are not authorized to perform the requested action.")
 }
 
 func (s *federatedSuite) TestExpiringMembershipFollowsAuthorizationTTL() {

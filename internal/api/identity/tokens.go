@@ -228,9 +228,14 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 		for _, role := range token.Roles {
 			response.Token.Roles = append(response.Token.Roles, map[string]any{"id": role.ID, "name": role.Name})
 		}
-		if token.Trust != nil {
+		// Keystone renders the whole role for a trust and for a federated token's groups.
+		complete := token.TrustRoles
+		if token.Trust == nil {
+			complete = token.FederatedRoles
+		}
+		if token.Trust != nil || len(complete) > 0 {
 			response.Token.Roles = response.Token.Roles[:0]
-			for _, role := range token.TrustRoles {
+			for _, role := range complete {
 				response.Token.Roles = append(response.Token.Roles, appidentity.RoleTarget(role))
 			}
 		}

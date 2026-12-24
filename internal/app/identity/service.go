@@ -25,6 +25,7 @@ type TokenStore interface {
 	Remove(id string)
 	RemoveAudit(auditID string, cascade bool)
 	RemoveUser(userID string)
+	RemoveUserIssuedBefore(userID string, limit time.Time)
 	Clear()
 }
 

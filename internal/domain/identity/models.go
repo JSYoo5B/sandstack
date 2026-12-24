@@ -57,6 +57,7 @@ type Token struct {
 	TrustProject          *Project
 	OAuth1                *OAuth1Token
 	Federation            *TokenFederation
+	FederatedRoles        []RoleRecord
 }
 
 type TokenFederation struct {

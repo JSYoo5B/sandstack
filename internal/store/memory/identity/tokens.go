@@ -59,11 +59,19 @@ func (t *Tokens) Remove(id string) {
 }
 
 func (t *Tokens) RemoveUser(userID string) {
+	t.revokeUser(userID, func(domain.TokenRecord) bool { return true })
+}
+
+func (t *Tokens) RemoveUserIssuedBefore(userID string, limit time.Time) {
+	t.revokeUser(userID, func(record domain.TokenRecord) bool { return record.IssuedAt.Before(limit) })
+}
+
+func (t *Tokens) revokeUser(userID string, affected func(domain.TokenRecord) bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
 	for id, record := range t.tokens {
-		if record.UserID == userID || record.TrustorID == userID {
+		if (record.UserID == userID || record.TrustorID == userID) && affected(record) {
 			record.Revoked = true
 			t.tokens[id] = record
 		}

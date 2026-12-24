@@ -20,13 +20,15 @@ func (r *Resources) VerifyExpiringMembership(record domain.ExpiringMembership) b
 	return true
 }
 
-func (r *Resources) RemoveStaleExpiringMemberships(userID, idpID string, keepGroupIDs []string) {
+func (r *Resources) RemoveStaleExpiringMemberships(userID, idpID string, keepGroupIDs []string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	before := len(r.expiringMemberships)
 	r.expiringMemberships = slices.DeleteFunc(r.expiringMemberships, func(m domain.ExpiringMembership) bool {
 		return m.UserID == userID && m.IdentityProviderID == idpID && !slices.Contains(keepGroupIDs, m.GroupID)
 	})
+	return len(r.expiringMemberships) != before
 }
 
 func (r *Resources) ListExpiringMemberships(userID string) []domain.ExpiringMembership {
