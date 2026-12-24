@@ -53,3 +53,22 @@ func TestAuthReceiptStorageRejectsConcurrentDuplicateIDs(t *testing.T) {
 	assert.EqualValues(t, 1, wins.Load())
 	assert.False(t, resources.CreateAuthReceipt(domain.AuthReceiptRecord{}))
 }
+
+func TestNewAuthReceiptDropsExpiredOnes(t *testing.T) {
+	resources := memory.NewResources()
+	issued := time.Date(2026, time.December, 25, 0, 0, 0, 0, time.UTC)
+	issue := func(id string, at time.Time) {
+		require.True(t, resources.CreateAuthReceipt(domain.AuthReceiptRecord{
+			ID: id, UserID: "user", IssuedAt: at, ExpiresAt: at.Add(5 * time.Minute),
+		}))
+	}
+	issue("expired", issued)
+	issue("valid", issued.Add(time.Minute))
+	issue("new", issued.Add(5*time.Minute))
+
+	_, expiredFound := resources.GetAuthReceipt("expired")
+	_, validFound := resources.GetAuthReceipt("valid")
+
+	assert.False(t, expiredFound)
+	assert.True(t, validFound)
+}

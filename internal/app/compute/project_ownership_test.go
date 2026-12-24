@@ -35,7 +35,7 @@ func (s *ServersSuite) prepareOtherProject() (imageID, networkID string) {
 
 // https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/objects/flavor.py#L277-L289
 func (s *ServersSuite) TestPublicFlavorsServeEveryProject() {
-	flavor, err := s.compute.GetFlavor(app.FixtureSmallFlavorID)
+	flavor, err := s.compute.FindFlavor(app.FlavorAccess{ProjectID: otherProject}, app.FixtureSmallFlavorID)
 
 	s.Require().NoError(err)
 	s.Equal("m1.small", flavor.Name)

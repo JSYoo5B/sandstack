@@ -45,9 +45,9 @@ func (v deviceRecordingVolumes) HoldDevices(serverID, prefix string, held []stri
 	v.Service.HoldDevices(serverID, prefix, held)
 }
 
-func (v deviceRecordingVolumes) ReleaseDevices(serverID string) {
+func (v deviceRecordingVolumes) ForgetServer(serverID string) {
 	*v.held = slices.DeleteFunc(*v.held, func(id string) bool { return id == serverID })
-	v.Service.ReleaseDevices(serverID)
+	v.Service.ForgetServer(serverID)
 }
 
 func (s *ServersSuite) serversWith(networks interferingNetworks, held *[]string) *app.Servers {
@@ -90,4 +90,20 @@ func (s *ServersSuite) TestCreateFailsWhenItsServerGroupIsDeletedMeanwhile() {
 	s.ErrorIs(err, app.ErrServerGroupNotFound)
 	s.Empty(held)
 	s.Empty(s.network.ListPorts(serverProject, appnetwork.PortListFilter{}))
+}
+
+func (s *ServersSuite) TestDeletedServerForgetsItsDevices() {
+	s.addSubnet(serverNetwork, "10.0.0.0/24")
+	var held []string
+	servers := s.serversWith(interferingNetworks{}, &held)
+	created, err := servers.Create(s.request("req-1"), app.ServerCreate{
+		Name: "web", ImageID: serverImage, FlavorID: "1",
+		Networks: []app.NetworkRequest{{NetworkID: serverNetwork}},
+	})
+	s.Require().NoError(err)
+	s.Require().Len(held, 1)
+
+	s.Require().NoError(servers.Delete(s.request("req-2"), created.Server.ID))
+
+	s.Empty(held)
 }

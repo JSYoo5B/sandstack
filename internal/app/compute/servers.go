@@ -107,7 +107,7 @@ type serverVolumes interface {
 	DeleteAttachment(projectID, attachmentID string) ([]volumedomain.Attachment, error)
 	AttachmentOwner(projectID, attachmentID string) string
 	HoldDevices(serverID, prefix string, held []string)
-	ReleaseDevices(serverID string)
+	ForgetServer(serverID string)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string, admin bool) error
@@ -263,10 +263,11 @@ func (s *Servers) scopedTo(request ActionRequest) *Servers {
 func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServer, error) {
 	s = s.scopedTo(request)
 	projectID := request.ProjectID
-	flavor, err := s.compute.FindFlavor(request.flavorAccess(), spec.FlavorID)
+	guestFlavor, err := s.compute.findInstanceFlavor(request.flavorAccess(), spec.FlavorID)
 	if err != nil {
 		return CreatedServer{}, createError(ErrFlavorNotFound, "Flavor %s could not be found.", spec.FlavorID)
 	}
+	flavor := guestFlavor.Flavor
 	minCount := max(spec.MinCount, 1)
 	maxCount := max(spec.MaxCount, minCount)
 	if err := checkMultipleNetworks(spec.Networks, maxCount); err != nil {
@@ -315,7 +316,6 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			return CreatedServer{}, createError(ErrKeyPairNotFound, "Invalid key_name provided.")
 		}
 	}
-	guestFlavor := domain.InstanceFlavor{Flavor: flavor, ExtraSpecs: s.compute.instanceFlavor(flavor.ID).ExtraSpecs}
 	constraints := newGuestConstraints(guestFlavor, bootMeta)
 	if err := constraints.checkImageProperties(); err != nil {
 		return CreatedServer{}, err
@@ -404,7 +404,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			&build.mappings, build.local)
 		s.volumes.HoldDevices(serverID, devicePrefix(names.defaultBus), names.held)
 		if err := s.reserveVolumes(request.Admin, projectID, serverID, &build.mappings); err != nil {
-			s.volumes.ReleaseDevices(serverID)
+			s.volumes.ForgetServer(serverID)
 			s.abandonBuilds(projectID, builds)
 			return CreatedServer{}, err
 		}
@@ -416,7 +416,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			build.ports, build.failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
 			if err != nil {
 				s.unreserveVolumes(projectID, serverID, build.mappings)
-				s.volumes.ReleaseDevices(serverID)
+				s.volumes.ForgetServer(serverID)
 				s.abandonBuilds(projectID, builds)
 				return CreatedServer{}, err
 			}
@@ -467,7 +467,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			UserID:           request.UserID,
 			ImageID:          source.imageID,
 			FlavorID:         flavor.ID,
-			Flavor:           s.compute.instanceFlavor(flavor.ID),
+			Flavor:           cloneInstanceFlavor(guestFlavor),
 			KeyName:          spec.KeyName,
 			AutoDiskConfig:   autoDiskConfig,
 			CreatedAt:        now,
@@ -546,7 +546,7 @@ func (s *Servers) abandonBuilds(projectID string, builds []serverBuild) {
 				_ = s.volumes.Delete(projectID, created.VolumeID)
 			}
 		}
-		s.volumes.ReleaseDevices(build.id)
+		s.volumes.ForgetServer(build.id)
 	}
 }
 
@@ -966,6 +966,7 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 				attachment.VolumeID)
 		}
 	}
+	s.volumes.ForgetServer(serverID)
 	return nil
 }
 

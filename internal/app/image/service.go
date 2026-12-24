@@ -285,6 +285,7 @@ func (s *Service) remove(image domain.Image) error {
 	delete(s.members, imageID)
 	delete(s.unavailableDetails, imageID)
 	delete(s.unavailableDownloads, imageID)
+	maps.DeleteFunc(s.tasks, func(_ string, task domain.ImportTask) bool { return task.ImageID == imageID })
 	if imageID != s.seed.ID {
 		s.deletedIDs[imageID] = struct{}{}
 	}

@@ -298,7 +298,7 @@ func (s *Service) DeleteBackup(requesterProjectID, projectID, backupID string) e
 		parent.DependentBackups--
 		s.backups[parent.ID] = parent
 	}
-	delete(s.backups, backupID)
+	s.forgetBackupLocked(backupID)
 	return nil
 }
 

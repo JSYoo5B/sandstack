@@ -309,8 +309,7 @@ func (s *Service) deleteSnapshot(projectID, snapshotID string, unmanage bool) er
 			size: snapshot.Size, snapshot: true, origin: backendVolumeName(snapshot.VolumeID),
 		}
 	}
-	delete(s.snapshots, snapshotID)
-	delete(s.unavailableSnapshotDetails, snapshotID)
+	s.forgetSnapshotLocked(snapshotID)
 	return nil
 }
 

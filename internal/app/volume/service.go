@@ -245,16 +245,35 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 		return ErrCascadeSnapshotUpdate
 	}
 	for _, id := range snapshotIDs {
-		delete(s.snapshots, id)
-		delete(s.unavailableSnapshotDetails, id)
+		s.forgetSnapshotLocked(id)
 	}
 	if unmanage && onBackend(volume) {
 		s.unmanaged[backendVolumeName(volumeID)] = unmanagedVolume{size: volume.Size}
 	}
+	s.forgetVolumeLocked(volumeID)
+	return nil
+}
+
+// forgetVolumeLocked drops a volume and what is kept beside it, which a
+// deletion in the middle of an operation would otherwise leave.
+func (s *Service) forgetVolumeLocked(volumeID string) {
 	delete(s.volumes, volumeID)
+	delete(s.extensions, volumeID)
+	delete(s.origins, volumeID)
+	delete(s.reimages, volumeID)
 	s.unavailableDetails.Delete(volumeID)
 	delete(s.staleDetails, volumeID)
-	return nil
+}
+
+func (s *Service) forgetSnapshotLocked(snapshotID string) {
+	delete(s.snapshots, snapshotID)
+	delete(s.origins, snapshotID)
+	delete(s.unavailableSnapshotDetails, snapshotID)
+}
+
+func (s *Service) forgetBackupLocked(backupID string) {
+	delete(s.backups, backupID)
+	delete(s.origins, backupID)
 }
 
 func (s *Service) startCascadeLocked(snapshotIDs []string, refused domain.Snapshot) {

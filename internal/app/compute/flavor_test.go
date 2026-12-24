@@ -93,9 +93,6 @@ func TestResetRemovesCreatedFlavorsAndRestoresSeeds(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, service.MergeFlavorExtraSpecs(admin, "1", map[string]string{"hw:cpu_policy": "dedicated"}))
 	require.NoError(t, service.DeleteFlavor(app.FixtureSmallFlavorID))
-	retired, err := service.GetFlavor(app.FixtureSmallFlavorID)
-	require.NoError(t, err)
-	assert.Equal(t, "m1.small", retired.Name)
 
 	service.Reset()
 

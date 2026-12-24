@@ -130,12 +130,14 @@ func (s *Service) HoldDevices(serverID, prefix string, held []string) {
 	s.guestDevices[serverID] = guestDevices{prefix: prefix, held: slices.Clone(held)}
 }
 
-// ReleaseDevices forgets the device names of a server that was not created.
-func (s *Service) ReleaseDevices(serverID string) {
+// ForgetServer drops the device names and the lost attachments of a server that
+// was not created or no longer exists.
+func (s *Service) ForgetServer(serverID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	delete(s.guestDevices, serverID)
+	s.orphaned = slices.DeleteFunc(s.orphaned, func(lost domain.Attachment) bool { return lost.ServerID == serverID })
 }
 
 // ReserveData reserves a boot data volume at the given or next free device.

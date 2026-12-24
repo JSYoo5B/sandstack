@@ -70,20 +70,21 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		return resizeError("Requested image %s has automatic disk resize disabled.",
 			imageMeta.Properties[baseImageRefProperty])
 	}
-	flavor, err := s.compute.FindFlavor(request.flavorAccess(), flavorID)
+	newFlavor, err := s.compute.findInstanceFlavor(request.flavorAccess(), flavorID)
 	if err != nil {
 		return resizeError("Flavor %s could not be found.", flavorID)
 	}
+	flavor := newFlavor.Flavor
 	if flavor.DiskGiB == 0 && server.Flavor.DiskGiB != 0 && server.BootVolume == nil {
 		return resizeError("Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.")
 	}
-	if s.compute.instanceFlavor(flavor.ID).InternalID == server.Flavor.InternalID {
+	if newFlavor.InternalID == server.Flavor.InternalID {
 		return resizeError("When resizing, instances must change flavor!")
 	}
 	if err := s.compute.checkUpsizeQuota(projectID, *server, server.Flavor.Flavor, flavor); err != nil {
 		return err
 	}
-	constraints := newGuestConstraints(s.compute.instanceFlavor(flavor.ID), &imageMeta)
+	constraints := newGuestConstraints(newFlavor, &imageMeta)
 	if err := checkResizeImage(request, constraints, imageMeta, server.BootVolume != nil); err != nil {
 		return err
 	}
@@ -91,17 +92,17 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	resetBaseImage(server)
 	return s.compute.perform(record, request, domain.ActionResize, taskResizePrep, func() error {
 		if s.compute.computeHost.rejection() != "" {
-			s.failResize(record, request, flavor)
+			s.failResize(record, request, newFlavor)
 			return nil
 		}
 		if err := s.compute.renewVolumes(record, true); err != nil {
-			s.failVolumeReconnection(record, request, flavor, err)
+			s.failVolumeReconnection(record, request, newFlavor, err)
 			return nil
 		}
 		oldFlavor := server.Flavor
 		server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
 		server.FlavorID = flavor.ID
-		server.Flavor = s.compute.instanceFlavor(flavor.ID)
+		server.Flavor = newFlavor
 		server.SetGuestState(server.Resize.State)
 		server.State = domain.StatusResized
 		server.AutoDiskConfig = autoDiskConfig != nil && *autoDiskConfig
@@ -113,7 +114,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		record.deactivateShares()
 		return nil
 	}, func() error {
-		s.failResize(record, request, flavor)
+		s.failResize(record, request, newFlavor)
 		return nil
 	})
 }
@@ -164,19 +165,19 @@ func (c guestConstraints) checkGuestSettings() error {
 	return c.checkPCIAliases()
 }
 
-func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {
+func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor domain.InstanceFlavor) {
 	s.recordFailedResize(record, request, flavor)
 	failMigrateEvents(record, "resize")
 	s.compute.recordFault(record, moveFault(ErrNoValidHost))
 }
 
-func (s *Servers) recordFailedResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {
+func (s *Servers) recordFailedResize(record *serverRecord, request ActionRequest, flavor domain.InstanceFlavor) {
 	server := record.server
 	s.compute.recordFailedMove(record, request, domain.ActionResize, domain.Migration{
 		UUID: s.newID(), Type: domain.MigrationTypeResize,
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
 		OldFlavorInternalID: server.Flavor.InternalID,
-		NewFlavorInternalID: s.compute.instanceFlavor(flavor.ID).InternalID,
+		NewFlavorInternalID: flavor.InternalID,
 	})
 	record.claim.returned()
 }
@@ -249,7 +250,7 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6373-L6427
 func (s *Servers) failVolumeReconnection(
-	record *serverRecord, request ActionRequest, flavor domain.Flavor, err error,
+	record *serverRecord, request ActionRequest, flavor domain.InstanceFlavor, err error,
 ) {
 	fault := volumeRenewalFault(err)
 	s.recordFailedResize(record, request, flavor)

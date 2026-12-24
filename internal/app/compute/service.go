@@ -128,7 +128,7 @@ func New(
 		attachments: attachments,
 	}
 	s.flavors.restore()
-	s.seed.Flavor = s.instanceFlavor(s.seed.FlavorID)
+	s.seed.Flavor, _ = s.findInstanceFlavor(FlavorAccess{Admin: true}, s.seed.FlavorID)
 	s.restoreSeed()
 	return s
 }

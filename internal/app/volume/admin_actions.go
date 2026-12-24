@@ -176,8 +176,7 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 		return ErrCascadeSnapshotUpdate
 	}
 	for _, id := range snapshotIDs {
-		delete(s.snapshots, id)
-		delete(s.unavailableSnapshotDetails, id)
+		s.forgetSnapshotLocked(id)
 	}
 	for id, transfer := range s.transfers {
 		if transfer.VolumeID == volumeID {
@@ -185,11 +184,7 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 		}
 	}
 	s.detachAllLocked(&volume)
-	delete(s.volumes, volumeID)
-	delete(s.extensions, volumeID)
-	delete(s.reimages, volumeID)
-	s.unavailableDetails.Delete(volumeID)
-	delete(s.staleDetails, volumeID)
+	s.forgetVolumeLocked(volumeID)
 	return nil
 }
 
@@ -223,8 +218,7 @@ func (s *Service) ForceDeleteSnapshot(projectID, snapshotID string) error {
 	if snapshot.GroupSnapshotID != "" {
 		return ErrSnapshotInGroup
 	}
-	delete(s.snapshots, snapshotID)
-	delete(s.unavailableSnapshotDetails, snapshotID)
+	s.forgetSnapshotLocked(snapshotID)
 	return nil
 }
 
@@ -269,6 +263,6 @@ func (s *Service) ForceDeleteBackup(requesterProjectID, projectID, backupID stri
 		parent.DependentBackups--
 		s.backups[parent.ID] = parent
 	}
-	delete(s.backups, backupID)
+	s.forgetBackupLocked(backupID)
 	return nil
 }

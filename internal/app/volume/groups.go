@@ -211,11 +211,7 @@ func (s *Service) removeVolumeLocked(volume domain.Volume) {
 		}
 	}
 	s.detachAllLocked(&volume)
-	delete(s.volumes, volume.ID)
-	delete(s.extensions, volume.ID)
-	delete(s.reimages, volume.ID)
-	s.unavailableDetails.Delete(volume.ID)
-	delete(s.staleDetails, volume.ID)
+	s.forgetVolumeLocked(volume.ID)
 }
 
 // UpdateGroup renames a group and moves volumes in and out of it. A change of

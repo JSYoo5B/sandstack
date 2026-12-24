@@ -161,8 +161,7 @@ func (s *Service) DeleteGroupSnapshot(id string) error {
 	}
 	for snapshotID, snapshot := range s.snapshots {
 		if snapshot.GroupSnapshotID == id {
-			delete(s.snapshots, snapshotID)
-			delete(s.unavailableSnapshotDetails, snapshotID)
+			s.forgetSnapshotLocked(snapshotID)
 		}
 	}
 	s.groupSnapshots = slices.Delete(s.groupSnapshots, index, index+1)

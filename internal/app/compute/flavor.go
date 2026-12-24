@@ -70,7 +70,6 @@ type flavorRecord struct {
 type flavorCatalog struct {
 	mu      sync.RWMutex
 	records []*flavorRecord
-	retired map[string]*flavorRecord
 	nextID  int
 	newID   func() string
 }
@@ -86,7 +85,6 @@ func (c *flavorCatalog) restore() {
 		})
 	}
 	c.nextID = len(c.records) + 1
-	c.retired = map[string]*flavorRecord{}
 }
 
 func (a FlavorAccess) sees(record *flavorRecord) bool {
@@ -99,19 +97,6 @@ func (s *Service) WithFlavorIDs(newID func() string) *Service {
 
 	s.flavors.newID = newID
 	return s
-}
-
-func (s *Service) GetFlavor(flavorID string) (domain.Flavor, error) {
-	s.flavors.mu.RLock()
-	defer s.flavors.mu.RUnlock()
-
-	if record := s.flavors.find(flavorID); record != nil {
-		return cloneFlavor(record.flavor), nil
-	}
-	if record, ok := s.flavors.retired[flavorID]; ok {
-		return cloneFlavor(record.flavor), nil
-	}
-	return domain.Flavor{}, flavorNotFound(flavorID)
 }
 
 func (s *Service) FindFlavor(access FlavorAccess, flavorID string) (domain.Flavor, error) {
@@ -192,7 +177,6 @@ func (s *Service) DeleteFlavor(flavorID string) error {
 	if index < 0 {
 		return flavorNotFound(flavorID)
 	}
-	s.flavors.retired[flavorID] = s.flavors.records[index]
 	s.flavors.records = slices.Delete(s.flavors.records, index, index+1)
 	return nil
 }
@@ -288,19 +272,21 @@ func (s *Service) DeleteFlavorExtraSpec(access FlavorAccess, flavorID, key strin
 	return nil
 }
 
-func (s *Service) instanceFlavor(flavorID string) domain.InstanceFlavor {
+// findInstanceFlavor copies what a server keeps of its flavor. A request reads
+// it once, because the flavor may be deleted before a held action finishes.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4631-L4637
+func (s *Service) findInstanceFlavor(access FlavorAccess, flavorID string) (domain.InstanceFlavor, error) {
 	s.flavors.mu.RLock()
 	defer s.flavors.mu.RUnlock()
 
-	if record := s.flavors.find(flavorID); record != nil {
-		return domain.InstanceFlavor{
-			Flavor: cloneFlavor(record.flavor), InternalID: record.internalID, ExtraSpecs: maps.Clone(record.extraSpecs),
-		}
+	record, err := s.flavors.visible(access, flavorID)
+	if err != nil {
+		return domain.InstanceFlavor{}, err
 	}
-	if record, ok := s.flavors.retired[flavorID]; ok {
-		return domain.InstanceFlavor{Flavor: cloneFlavor(record.flavor), InternalID: record.internalID}
-	}
-	return domain.InstanceFlavor{}
+	return domain.InstanceFlavor{
+		Flavor: cloneFlavor(record.flavor), InternalID: record.internalID, ExtraSpecs: maps.Clone(record.extraSpecs),
+	}, nil
 }
 
 func cloneInstanceFlavor(flavor domain.InstanceFlavor) domain.InstanceFlavor {
