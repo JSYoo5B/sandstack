@@ -179,7 +179,6 @@ func (s *Service) createFloatingIPLocked(projectID string, request FloatingIPCre
 	}
 	floatingIP.FloatingPortID = port.ID
 	s.storeFloatingIP(floatingIP)
-	s.scheduleRouterLocked(floatingIP.RouterID)
 	return cloneFloatingIP(floatingIP), nil
 }
 
@@ -290,8 +289,6 @@ func (s *Service) UpdateFloatingIP(
 	}
 	s.reviseIfChanged(original, floatingIP, &floatingIP.StandardAttributes)
 	s.storeFloatingIP(floatingIP)
-	s.scheduleRouterLocked(original.RouterID)
-	s.scheduleRouterLocked(floatingIP.RouterID)
 	return cloneFloatingIP(floatingIP), nil
 }
 
@@ -314,7 +311,6 @@ func (s *Service) DeleteFloatingIP(projectID, floatingIPID string, ifMatch ...*R
 	}
 	s.deletePort(floatingIP.FloatingPortID)
 	delete(s.floatingIPs, floatingIPID)
-	s.scheduleRouterLocked(floatingIP.RouterID)
 	delete(s.fipDetailUnavailable, floatingIPID)
 	return nil
 }
@@ -592,7 +588,6 @@ func (s *Service) checkPortFloatingIPsVisible(projectID, portID string) error {
 func (s *Service) disassociatePortFloatingIPs(portID string) {
 	for _, floatingIP := range s.floatingIPs {
 		if floatingIP.PortID == portID {
-			s.scheduleRouterLocked(floatingIP.RouterID)
 			floatingIP.PortID, floatingIP.FixedIP, floatingIP.RouterID = "", netip.Addr{}, ""
 			floatingIP.Status = domain.FloatingIPStatusDown
 			s.revise(&floatingIP.StandardAttributes)

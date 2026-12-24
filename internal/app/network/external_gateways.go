@@ -60,7 +60,7 @@ func (s *Service) ChangeExternalGateways(
 	router = change.router
 	s.reviseIfChanged(original, router, &router.StandardAttributes)
 	s.routers[routerID] = router
-	s.scheduleRouterLocked(routerID)
+	s.scheduleGatewaysLocked(original, router)
 	if err != nil {
 		return domain.Router{}, err
 	}

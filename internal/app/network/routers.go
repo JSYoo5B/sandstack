@@ -120,9 +120,7 @@ func (s *Service) createRouterLocked(
 		s.revise(&router.StandardAttributes)
 	}
 	s.routers[id] = router
-	if gateway.NetworkID != "" {
-		s.scheduleRouterLocked(id)
-	}
+	s.scheduleGatewaysLocked(domain.Router{}, router)
 	return cloneRouter(router), nil
 }
 
@@ -215,7 +213,7 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 		s.revise(&router.StandardAttributes)
 	}
 	s.routers[routerID] = router
-	s.scheduleRouterLocked(routerID)
+	s.scheduleGatewaysLocked(original, router)
 	return cloneRouter(router), nil
 }
 

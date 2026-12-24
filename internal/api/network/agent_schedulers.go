@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -145,13 +146,6 @@ func (h handler) listNetworkDHCPAgents(w http.ResponseWriter, r *http.Request, _
 	writeJSON(w, http.StatusOK, map[string]any{"agents": describeHostingAgents(agents)})
 }
 
-// routerAgentBody carries the high availability state, which is null for a
-// router without it.
-type routerAgentBody struct {
-	hostingAgentBody
-	HAState *string `json:"ha_state"`
-}
-
 func (h handler) registerL3Scheduler(router chi.Router) {
 	bindings := agentsPath + "/{agentID}/l3-routers"
 	router.Get(bindings, h.withProject(h.listL3AgentRouters))
@@ -167,11 +161,8 @@ func (h handler) listL3AgentRouters(w http.ResponseWriter, r *http.Request, _ st
 	}
 	agentID := pathParam(r, "agentID")
 	routers, err := h.service.ListL3AgentRouters(agentID)
-	if errors.Is(err, app.ErrAgentNotFound) {
-		err = app.ErrInvalidL3Agent
-	}
 	if err != nil {
-		writeL3SchedulerError(w, agentID, "", err)
+		writeL3SchedulerError(w, agentID, "", nil, err)
 		return
 	}
 	bodies := []routerBody{}
@@ -181,30 +172,68 @@ func (h handler) listL3AgentRouters(w http.ResponseWriter, r *http.Request, _ st
 	writeJSON(w, http.StatusOK, map[string]any{"routers": bodies})
 }
 
+// readHAChassisPriority reads a priority, which Neutron neither converts nor
+// validates before it compares the value with the allowed range.
+func readHAChassisPriority(w http.ResponseWriter, body map[string]any) (*int, bool) {
+	value, found := body["ha_chassis_priority"]
+	if !found || value == nil {
+		return nil, true
+	}
+	number, ok := value.(float64)
+	switch {
+	case ok && (number < app.LowestHAChassisPriority || number > app.HighestHAChassisPriority):
+		writeL3SchedulerError(w, "", "", nil, app.ErrInvalidHAChassisPriority)
+	case !ok || number != math.Trunc(number):
+		writeInternalError(w)
+	default:
+		priority := int(number)
+		return &priority, true
+	}
+	return nil, false
+}
+
 func (h handler) addL3AgentRouter(w http.ResponseWriter, r *http.Request, _ string) {
-	routerID, ok := h.readSchedulerBody(w, r, "create_l3-router", "router_id")
+	body, ok := h.decodeSchedulerBody(w, r, "create_l3-router")
+	if !ok {
+		return
+	}
+	routerID, ok := body["router_id"].(string)
+	if !ok {
+		writeInternalError(w)
+		return
+	}
+	priority, ok := readHAChassisPriority(w, body)
 	if !ok {
 		return
 	}
 	agentID := pathParam(r, "agentID")
-	if err := h.service.AddRouterToL3Agent(agentID, routerID); err != nil {
-		writeL3SchedulerError(w, agentID, routerID, err)
+	if err := h.service.AddRouterToL3Agent(agentID, routerID, priority); err != nil {
+		writeL3SchedulerError(w, agentID, routerID, priority, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, nil)
 }
 
-// updateL3AgentRouter refuses every update, as Neutron does for an L3 agent
-// before it looks up the agent or the router.
-// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_agentschedulers_db.py#L161-L169
+// updateL3AgentRouter changes only a chassis priority. Neutron looks up neither
+// the agent nor the router for a request without one.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L654-L681
 func (h handler) updateL3AgentRouter(w http.ResponseWriter, r *http.Request, _ string) {
-	if _, ok := h.decodeSchedulerBody(w, r, "update_l3-router"); !ok {
+	body, ok := h.decodeSchedulerBody(w, r, "update_l3-router")
+	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusNotImplemented, map[string]neutronError{"NotImplementedError": {
-		Type:    "NotImplementedError",
-		Message: "Updating a router in an L3 agent is not supported for this backend",
-	}})
+	priority, ok := readHAChassisPriority(w, body)
+	if !ok {
+		return
+	}
+	if priority != nil {
+		agentID, routerID := pathParam(r, "agentID"), pathParam(r, "routerID")
+		if err := h.service.SetRouterPriority(agentID, routerID, *priority); err != nil {
+			writeL3SchedulerError(w, agentID, routerID, priority, err)
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, nil)
 }
 
 func (h handler) removeL3AgentRouter(w http.ResponseWriter, r *http.Request, _ string) {
@@ -213,7 +242,7 @@ func (h handler) removeL3AgentRouter(w http.ResponseWriter, r *http.Request, _ s
 	}
 	agentID, routerID := pathParam(r, "agentID"), pathParam(r, "routerID")
 	if err := h.service.RemoveRouterFromL3Agent(agentID, routerID); err != nil {
-		writeL3SchedulerError(w, agentID, routerID, err)
+		writeL3SchedulerError(w, agentID, routerID, nil, err)
 		return
 	}
 	writeNoContent(w)
@@ -223,14 +252,17 @@ func (h handler) listRouterL3Agents(w http.ResponseWriter, r *http.Request, _ st
 	if !h.authorizeScheduler(w, r, "get_l3-agents") {
 		return
 	}
-	agents := []routerAgentBody{}
-	for _, agent := range describeHostingAgents(h.service.ListRouterL3Agents(pathParam(r, "routerID"))) {
-		agents = append(agents, routerAgentBody{hostingAgentBody: agent})
+	agents := []hostingAgentBody{}
+	for _, host := range h.service.ListRouterL3Agents(pathParam(r, "routerID")) {
+		agents = append(agents, hostingAgentBody{
+			agentBody: describeAgent(host.Agent), ResourceVersions: map[string]any{}, HAChassisPriority: &host.Priority,
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"agents": agents})
 }
 
-func writeL3SchedulerError(w http.ResponseWriter, agentID, routerID string, err error) {
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/l3agentscheduler.py#L163-L215
+func writeL3SchedulerError(w http.ResponseWriter, agentID, routerID string, priority *int, err error) {
 	switch {
 	case errors.Is(err, app.ErrRouterNotFound):
 		writeError(w, http.StatusNotFound, "RouterNotFound",
@@ -238,8 +270,21 @@ func writeL3SchedulerError(w http.ResponseWriter, agentID, routerID string, err 
 	case errors.Is(err, app.ErrInvalidL3Agent):
 		writeError(w, http.StatusNotFound, "InvalidL3Agent",
 			fmt.Sprintf("Agent %s is not a L3 Agent or has been disabled", agentID))
+	case errors.Is(err, app.ErrRouterHosted):
+		writeError(w, http.StatusConflict, "RouterHostedByL3Agent",
+			fmt.Sprintf("The router %s has been already hosted by the L3 Agent %s.", routerID, agentID))
+	case errors.Is(err, app.ErrRouterNotHostedByAgent):
+		writeError(w, http.StatusConflict, "RouterNotHostedByL3Agent",
+			fmt.Sprintf("The router %s is not hosted by the L3 Agent %s.", routerID, agentID))
+	case errors.Is(err, app.ErrInvalidHAChassisPriority):
+		writeError(w, http.StatusBadRequest, "InvalidHAChassisPriority",
+			fmt.Sprintf("HA Chassis priority must be between %d and %d",
+				app.LowestHAChassisPriority, app.HighestHAChassisPriority))
+	case errors.Is(err, app.ErrHAChassisPriorityTaken) && priority != nil:
+		writeError(w, http.StatusConflict, "HAChassisPriorityAlreadyAssigned",
+			fmt.Sprintf("HA Chassis priority %d is already assigned", *priority))
 	default:
-		writeAgentError(w, agentID, err)
+		writeInternalError(w)
 	}
 }
 

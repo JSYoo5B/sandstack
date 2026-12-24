@@ -218,6 +218,13 @@ var implementedExtensions = []extension{
 		updated:     "2012-07-20T10:00:00-00:00",
 	},
 	{
+		name:  "L3 Agent Scheduler HA Chassis Priority",
+		alias: "l3-agent-scheduler-ha-chassis-priority",
+		description: "Exposes the HA_Chassis priority in the L3 Agent Scheduler API responses and allows " +
+			"setting priority when scheduling a router to a chassis.",
+		updated: "2026-03-31T00:00:00-00:00",
+	},
+	{
 		name:        "Enable Default Route BFD",
 		alias:       "enable-default-route-bfd",
 		description: "Enables configurable BFD behavior for default routes",

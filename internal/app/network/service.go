@@ -48,7 +48,7 @@ type Service struct {
 	agents                  []domain.Agent
 	flavorState             flavorState
 	dhcpBindings            map[string]string
-	l3Bindings              map[string]string
+	l3Bindings              map[string]map[string]int
 	fipDetailUnavailable    map[string]struct{}
 	detailUnavailable       map[string]bool
 	unavailableLists        map[string]struct{}

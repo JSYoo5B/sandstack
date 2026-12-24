@@ -66,7 +66,8 @@ func TestGophercloudUsesDelegatedSubnet(t *testing.T) {
 }
 
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L826-L846
-// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/ipam_backend_mixin.py#L266-L283
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/ipam_backend_mixin.py#L87-L98
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/exceptions/__init__.py#L61-L69
 func TestDelegatedSubnetValidationWire(t *testing.T) {
 	instance := startServer(t, "")
 	token := issueAdminToken(t, instance, "").ID
@@ -97,7 +98,7 @@ func TestDelegatedSubnetValidationWire(t *testing.T) {
 				`{"subnet":{"network_id":%q,"subnetpool_id":"prefix_delegation",%s}}`, networkID, test.attributes), token)
 
 			assert.Equal(t, http.StatusBadRequest, status, "%s", data)
-			assert.JSONEq(t, neutronError("BadRequest", "Bad subnets request: "+test.message), string(data))
+			assert.JSONEq(t, neutronError("BadRequest", "Bad subnets request: "+test.message+"."), string(data))
 		})
 	}
 }

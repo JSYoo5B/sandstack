@@ -52,8 +52,8 @@ func TestAgentRequestsWire(t *testing.T) {
 		{"configurations", http.MethodGet, agentsPath + "?configurations=x", "", admin, http.StatusOK,
 			`{"agents":[]}`},
 		{"filtered fields", http.MethodGet,
-			agentsPath + "?agent_type=L3%20agent&fields=binary&fields=host&fields=alive", "", admin, http.StatusOK,
-			`{"agents":[{"binary":"neutron-l3-agent","host":"sandstack","alive":true}]}`},
+			agentsPath + "?agent_type=OVN%20Controller%20Gateway%20agent&fields=binary&fields=host&fields=alive", "", admin, http.StatusOK,
+			`{"agents":[{"binary":"ovn-controller","host":"sandstack","alive":true}]}`},
 		{"description", http.MethodPut, path, `{"agent":{"description":"d"}}`, admin, http.StatusOK, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -111,7 +111,7 @@ func TestGophercloudManagesAgents(t *testing.T) {
 	ctx := t.Context()
 	down, description := false, "drained"
 
-	pages, err := agents.List(client, agents.ListOpts{AgentType: "L3 agent"}).AllPages(ctx)
+	pages, err := agents.List(client, agents.ListOpts{AgentType: "OVN Controller Gateway agent"}).AllPages(ctx)
 	require.NoError(t, err)
 	listed, err := agents.ExtractAgents(pages)
 	require.NoError(t, err)

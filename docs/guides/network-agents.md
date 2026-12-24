@@ -8,13 +8,13 @@ HTTPNotFound` for one agent.
 
 ## Agents
 
-SandStack models one DHCP agent and one L3 agent on the single `sandstack`
-host, both enabled, alive, and in the `nova` zone. `GET /v2.0/agents` and
+SandStack models one DHCP agent and one `OVN Controller Gateway agent` on the
+single `sandstack` host, both enabled, alive, and in the `nova` zone. `GET /v2.0/agents` and
 `GET /v2.0/agents/{id}` show them. `PUT` changes `admin_state_up` and
 `description`, and `DELETE` removes an agent until a [reset](reset.md). Use
 `List`, `Get`, `Update`, and `Delete` in Gophercloud's [agents package]. The
 agents also decide the [availability zones](network-availability-zones.md).
-See the [Neutron agent plugin] and the [agent policy rules].
+See the [Neutron agent plugin], the [OVN agents], and the [agent policy rules].
 
 ## Schedule networks on the DHCP agent
 
@@ -64,65 +64,72 @@ See the [DHCP notifier] and the [DHCP scheduler].
 | A body without `network_id` | `500 HTTPInternalServerError` |
 
 `GET /v2.0/networks/{network_id}/dhcp-agents` returns an empty list for an
-unknown network, and the network list of an L3 agent is empty. A revision in
+unknown network, and the network list of the gateway agent is empty. A revision in
 `If-Match` returns `500`, as on other requests that [Neutron cannot
 constrain](network.md#make-a-write-conditional-on-a-revision). See the [DHCP
 scheduler extension] and the [scheduler database].
 
-## Schedule routers on the L3 agent
+## Schedule routers on the gateway agent
 
-The `l3_agent_scheduler` extension records which L3 agent hosts a router.
+The `l3_agent_scheduler` extension shows which gateway agent hosts a router,
+and `l3-agent-scheduler-ha-chassis-priority` adds the priority of each host.
+SandStack answers these requests as the [OVN router plugin] does.
 
 | Request | Result |
 | --- | --- |
 | `GET /v2.0/agents/{agent_id}/l3-routers` | `200` with the hosted `routers` |
 | `POST /v2.0/agents/{agent_id}/l3-routers` with `{"router_id": ...}` | `201` with `null` |
-| `PUT /v2.0/agents/{agent_id}/l3-routers/{router_id}` | `501` |
+| `PUT /v2.0/agents/{agent_id}/l3-routers/{router_id}` with `{"ha_chassis_priority": ...}` | `200` with `null` |
 | `DELETE /v2.0/agents/{agent_id}/l3-routers/{router_id}` | `204` |
 | `GET /v2.0/routers/{router_id}/l3-agents` | `200` with the hosting `agents` |
 
 Gophercloud's `ListL3Routers`, `ScheduleL3Router`, and `RemoveL3Router` send
-the list, `POST`, and `DELETE`. All five require the administrator role. The
-hosting agents
-carry the same extra attributes as DHCP agents and a `null` `ha_state`.
+the list, `POST`, and `DELETE`. It has no call for `PUT` and cannot send a
+priority. All five require the administrator role. The hosting agents carry
+the same extra attributes as DHCP agents, with a number as
+`ha_chassis_priority`.
 
-An unhosted router is bound to the L3 agent when Neutron would announce a
-change to the agents: creation with an external gateway, any update including
-extra routes, adding or removing an interface, and creating, changing, or
-deleting a floating IP on it. Creating a router without a gateway does not
-schedule it. Enabling a disabled L3 agent binds every unhosted router.
-Disabling the agent keeps its bindings and deleting it removes them. The
-default scheduler ignores availability zone hints, and so does SandStack. See
-the [L3 notifications] and the [L3 scheduler].
+### Hosts and priorities
 
-`POST` for a router the agent already hosts changes nothing. An unknown router
-returns `404 RouterNotFound`, an unknown agent `404 AgentNotFound`, and a
-disabled agent or an agent of another type `404 InvalidL3Agent`. The router
-list of an unknown agent also returns `404 InvalidL3Agent`, as
-[ML2/OVN does](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/ovn_l3/plugin.py#L535-L551). `DELETE`
-succeeds when the agent does not host an existing router. A body that is not
-JSON or lacks `router_id`, the agent list of an unknown router, and a revision
-in `If-Match` behave as for DHCP scheduling. See the [L3 scheduler extension]
-and the [L3 scheduler database].
+A router is hosted when it receives an external gateway, at priority `32767`.
+A change of its gateways, or of the zone hints of a router with a gateway,
+hosts it again at that priority, even after a `DELETE`. Other router,
+interface, and floating IP changes leave the hosts alone. Removing the gateway
+keeps the hosts, so the router still lists its agent, but the agent no longer
+lists the router. Disabling the agent changes nothing, and deleting it removes
+its routers. See the [gateway update] and the [chassis group removal].
 
-`PUT` answers `501` without looking up the agent or the router:
+`POST` accepts `ha_chassis_priority` too. Without one, the agent goes one below
+the lowest current priority, or to `32767` when the router has no host. A `PUT`
+without a priority changes nothing and looks up neither the agent nor the
+router.
 
-```json
-{"NotImplementedError":{"type":"NotImplementedError","message":"Updating a router in an L3 agent is not supported for this backend","detail":""}}
-```
+### Errors for routers
 
-The [scheduler update] of a legacy L3 agent, which the sandbox agent is,
-refuses every request. The body is decoded and the policy checked first, so
-malformed JSON answers `400` and a caller without the role `403`. The [OVN
-router plugin] changes the chassis priority of a router on an OVN gateway
-agent instead. SandStack models no such agent.
+| Condition | Response |
+| --- | --- |
+| A priority below `0` or above `32767`, before any lookup | `400 InvalidHAChassisPriority` |
+| Unknown router on `POST` | `404 RouterNotFound` |
+| Unknown agent, or the DHCP agent on `POST` | `404 InvalidL3Agent` |
+| The agent already hosts the router on `POST` | `409 RouterHostedByL3Agent` |
+| The agent does not host the router on `PUT` or `DELETE`, or the router is unknown | `409 RouterNotHostedByL3Agent` |
+| The priority is assigned, including to the same agent | `409 HAChassisPriorityAlreadyAssigned` |
+| A priority that is not an integer | `500 HTTPInternalServerError` |
+| `POST` for a router that never had a gateway | `500 HTTPInternalServerError` |
+
+A body that is not JSON or lacks `router_id`, the agent list of an unknown
+router, and a revision in `If-Match` behave as for DHCP scheduling. See the
+[L3 scheduler extension].
 
 ## Differences from Neutron
 
 - SandStack creates no `network:dhcp` port for a hosted network, so removing a
   binding reserves no port.
-- A change of a gateway subnet's gateway address does not schedule its
-  routers.
+- The host reaches every physical network, although its `bridge-mappings` name
+  only `public`, so a gateway on any external network is hosted.
+- ML2/OVN keeps the hosts of a router when only a gateway address changes and
+  no SNAT rule uses it. SandStack hosts the router again.
+- The OVN Neutron agent is not modeled.
 - Networks and routers report their availability zone hints, as
   [ML2/OVN does](network-availability-zones.md#read-zone-fields), not the zones
   of their agents.
@@ -130,15 +137,14 @@ agent instead. SandStack models no such agent.
   sandbox agents are always alive.
 
 [agents package]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/agents/requests.go
+[OVN agents]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/agent/neutron_agent.py#L31-L116
 [Neutron agent plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/agents_db.py
 [agent policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/agent.py
 [DHCP notifier]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/rpc/agentnotifiers/dhcp_rpc_agent_api.py
 [DHCP scheduler]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/scheduler/dhcp_agent_scheduler.py
 [DHCP scheduler extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/dhcpagentscheduler.py
 [scheduler database]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/agentschedulers_db.py
-[L3 notifications]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L2225-L2450
-[L3 scheduler]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/scheduler/l3_agent_scheduler.py
-[L3 scheduler extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/l3agentscheduler.py
-[scheduler update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_agentschedulers_db.py#L161-L169
-[OVN router plugin]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L654-L681
-[L3 scheduler database]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_agentschedulers_db.py
+[L3 scheduler extension]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/l3agentscheduler.py
+[OVN router plugin]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L530-L694
+[gateway update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1692-L1803
+[chassis group removal]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/commands.py#L1315-L1323

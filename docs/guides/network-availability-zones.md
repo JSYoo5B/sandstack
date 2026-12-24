@@ -10,14 +10,14 @@ and neutron-lib at commit `e80ebb3510605e7f703abffad23f2b7a8d0a9c1b`.
 ## Zone model
 
 Neutron derives its zones from agents. A DHCP agent contributes a `network`
-zone and an L3 agent contributes a `router` zone. Each agent reports the
-`[AGENT] availability_zone` option, which defaults to `nova`. A zone is
-`available` while any of its agents is administratively up. See the [Neutron
+zone and an L3 agent, or a gateway chassis under ML2/OVN, contributes a
+`router` zone. Each agent reports the `[AGENT] availability_zone` option,
+which defaults to `nova`. A zone is `available` while any of its agents is administratively up. See the [Neutron
 zone collection] and [Neutron agent zone option].
 
 SandStack models the single-host deployment that its other services use: one
-DHCP agent and one L3 agent, both up, in the default `nova` zone. This matches
-the single `nova` zone in the [Compute sandbox](compute-availability-zones.md).
+DHCP agent and one OVN gateway agent, both up, in the default `nova` zone.
+This matches the single `nova` zone in the [Compute sandbox](compute-availability-zones.md).
 Administrators can change these [agents](network-agents.md). A zone reports
 `unavailable` while its agent is disabled, and still accepts hints. Deleting
 the agent removes its zone, so a hint for that resource then returns

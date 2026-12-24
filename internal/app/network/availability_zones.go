@@ -36,14 +36,14 @@ func matchesAnyValue(values []string, value string) bool {
 	return values == nil || slices.Contains(values, value)
 }
 
-// agentAvailabilityZones derives the zones from the DHCP and L3 agents. A zone
+// agentAvailabilityZones derives the zones from the DHCP and gateway agents. A zone
 // is available while one of its agents is administratively up. The caller
 // holds the lock.
 func (s *Service) agentAvailabilityZones() []domain.AvailabilityZone {
 	zones := []domain.AvailabilityZone{}
 	for _, agent := range s.agents {
 		resource := domain.AvailabilityZoneResourceNetwork
-		if agent.Type == domain.AgentTypeL3 {
+		if agent.Type == domain.AgentTypeOVNGateway {
 			resource = domain.AvailabilityZoneResourceRouter
 		}
 		index := slices.IndexFunc(zones, func(zone domain.AvailabilityZone) bool {

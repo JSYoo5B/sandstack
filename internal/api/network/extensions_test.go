@@ -59,6 +59,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"l2_adjacency",
 		"ip-substring-filtering",
 		"router",
+		"l3-agent-scheduler-ha-chassis-priority",
 		"enable-default-route-bfd", "enable-default-route-ecmp", "ext-gw-mode",
 		"l3-ha", "external-gateway-multihoming", "l3-flavors",
 		"multi-provider",

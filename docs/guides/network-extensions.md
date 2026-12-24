@@ -61,6 +61,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
 | `l3_agent_scheduler` | L3 Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][l3_agent_scheduler] |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
+| `l3-agent-scheduler-ha-chassis-priority` | L3 Agent Scheduler HA Chassis Priority | `2026-03-31T00:00:00-00:00` | [gateway agent](network-agents.md#hosts-and-priorities) |
 | `enable-default-route-bfd` | Enable Default Route BFD | `2023-02-27T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `enable-default-route-ecmp` | Enable Default Route ECMP | `2023-02-27T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `ext-gw-mode` | Neutron L3 Configurable external gateway mode | `2013-03-28T10:00:00-00:00` | [definition][ext-gw-mode] |

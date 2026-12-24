@@ -3,8 +3,8 @@ package network
 import "time"
 
 const (
-	AgentTypeDHCP = "DHCP agent"
-	AgentTypeL3   = "L3 agent"
+	AgentTypeDHCP       = "DHCP agent"
+	AgentTypeOVNGateway = "OVN Controller Gateway agent"
 )
 
 type Agent struct {

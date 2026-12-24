@@ -10,8 +10,8 @@ import (
 var ErrAgentNotFound = errors.New("agent not found")
 
 const (
-	dhcpAgentID = "00000000-0000-4000-8000-00000000d0c9"
-	l3AgentID   = "00000000-0000-4000-8000-0000000000f3"
+	dhcpAgentID    = "00000000-0000-4000-8000-00000000d0c9"
+	gatewayAgentID = "00000000-0000-4000-8000-0000000000f3"
 )
 
 type AgentUpdate struct {
@@ -52,11 +52,13 @@ func (s *Service) restoreAgents() {
 	s.agents = []domain.Agent{
 		agent(dhcpAgentID, domain.AgentTypeDHCP, "neutron-dhcp-agent", "dhcp_agent",
 			map[string]any{"dhcp_driver": "neutron.agent.linux.dhcp.Dnsmasq"}),
-		agent(l3AgentID, domain.AgentTypeL3, "neutron-l3-agent", "l3_agent",
-			map[string]any{"agent_mode": "legacy"}),
+		agent(gatewayAgentID, domain.AgentTypeOVNGateway, "ovn-controller", "n/a", map[string]any{
+			"chassis_name": gatewayAgentID, "bridge-mappings": domain.PublicPhysicalNetwork + ":br-ex",
+		}),
 	}
+	s.agents[1].Description = new(string)
 	s.dhcpBindings = make(map[string]string)
-	s.l3Bindings = make(map[string]string)
+	s.l3Bindings = make(map[string]map[string]int)
 	for _, network := range s.networks {
 		if len(network.SubnetIDs) > 0 {
 			s.scheduleDHCPLocked(network.ID)
@@ -135,9 +137,6 @@ func (s *Service) UpdateAgent(id string, changes AgentUpdate, ifMatch ...*Revisi
 	s.agents[index] = agent
 	if enabled && agent.Type == domain.AgentTypeDHCP {
 		s.resyncDHCPLocked()
-	}
-	if enabled && agent.Type == domain.AgentTypeL3 {
-		s.resyncL3Locked()
 	}
 	return s.reportedAgent(agent), nil
 }

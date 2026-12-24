@@ -86,7 +86,6 @@ func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subne
 			updated.SetFixedIPs(append(updated.FixedIPs(), added))
 			s.revise(&updated.StandardAttributes)
 			s.ports[updated.ID] = updated
-			s.scheduleRouterLocked(routerID)
 			view := clonePort(updated)
 			view.SetFixedIPs([]domain.FixedIP{added})
 			return view, nil
@@ -134,13 +133,11 @@ func checkRouterSubnetAddressMode(subnet domain.Subnet) error {
 	return nil
 }
 
-// reviseRouter records an interface change, which Neutron also announces to
-// the L3 agents.
+// reviseRouter records an interface change.
 func (s *Service) reviseRouter(routerID string) {
 	router := s.routers[routerID]
 	s.revise(&router.StandardAttributes)
 	s.routers[routerID] = router
-	s.scheduleRouterLocked(routerID)
 }
 
 func (s *Service) RemoveRouterInterface(projectID, routerID, subnetID string) (domain.Port, error) {
@@ -173,7 +170,6 @@ func (s *Service) RemoveRouterInterfaceAs(caller Caller, projectID, routerID, su
 			}))
 			s.revise(&port.StandardAttributes)
 			s.ports[id] = port
-			s.scheduleRouterLocked(routerID)
 			return removed, nil
 		}
 		if err := s.trunkPortDeletion(id); err != nil {

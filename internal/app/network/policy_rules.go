@@ -1304,6 +1304,13 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "agent.py",
 	},
 	{
+		Name:       "update_l3-router",
+		Check:      "rule:admin_only",
+		ScopeTypes: projectScope,
+		Source: "https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/" +
+			"neutron/conf/policies/agent.py#L193-L209",
+	},
+	{
 		Name:       "delete_l3-router",
 		Check:      "rule:admin_only",
 		ScopeTypes: projectScope,
