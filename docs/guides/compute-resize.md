@@ -58,8 +58,8 @@ Nova checks the request in this order:
 | Flavor extra specs that conflict with the image's [guest settings](compute-servers.md#flavor-and-image-guest-settings) | `400` with Nova's message |
 | A malformed CPU list, an unknown memory encryption model, or an `img_config_drive` other than `optional` or `mandatory` on an image-backed server | `400` `Invalid instance image.` |
 | `hw:numa_mem.N` that is not a number, or a PCI alias without a count | `500` naming `ValueError` |
-| Two flavors with an emulated TPM, one of them with `hw:tpm_secret_security` `deployment` | `400` `Resize between 'deployment' TPM secret security and other TPM secret security modes is not supported.` |
 | A conflicting `hw:pmu` or `hw:vif_multiqueue_enabled` | `500` naming `NotImplementedError`, because the server keeps no image name for the message |
+| Two flavors with an emulated TPM, one of them with `hw:tpm_secret_security` `deployment` | `400` `Resize between 'deployment' TPM secret security and other TPM secret security modes is not supported.` |
 
 An image-backed server's `img_config_drive` is checked before `min_ram`, and its
 packed ring before `min_disk`. A volume-backed server's guest settings are
