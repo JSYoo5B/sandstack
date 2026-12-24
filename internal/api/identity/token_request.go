@@ -13,7 +13,7 @@ import (
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
 
-const maxTokenRequestBytes = 64 * 1024
+const maxTokenRequestBytes = 112 * 1024
 
 var (
 	errScopedApplicationCredentialAuth = errors.New("application credentials cannot request a scope")

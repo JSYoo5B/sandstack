@@ -28,10 +28,16 @@ and restart the sequence at one.
 
 ## Request body size
 
-Compute and Block Storage routes that read a JSON body accept up to 114,688
-bytes, the default `max_request_body_size` of the `sizelimit` filter in the
-[Nova pipeline] and [Cinder pipeline], and answer `413` to a longer body.
+Compute, Block Storage, and Identity accept request bodies of up to 114,688
+bytes, the default `max_request_body_size` of the [size limit filter] in the
+[Nova pipeline], [Cinder pipeline], and [Keystone middleware]. A request whose
+`Content-Length` is larger receives `413` before its token is checked. The body
+follows `Accept` as a WebOb error does and explains `Request is too large.
+Larger than max_request_body_size (%s).`; the filter leaves the placeholder
+unfilled. A longer chunked body is refused when the operation reads it.
 
+[size limit filter]: https://github.com/openstack/oslo.middleware/blob/464357252b64453aafec004b8c08983907ac7c86/oslo_middleware/sizelimit.py
+[Keystone middleware]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/core.py#L42-L62
 [Nova pipeline]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini
 [Cinder pipeline]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/etc/cinder/api-paste.ini
 
@@ -47,6 +53,7 @@ from the path the client sent. Assert on the served template:
 | `/network/v2.0/security_groups` | `/network/v2.0/security-groups` |
 | `/image/v2.9/images` | `/image/v2/images` |
 | `/compute/v2.1/`, `/identity/v3/` | `/compute/v2.1`, `/identity/v3` |
+| `/identity/v3/users/` | `/identity/v3/users` |
 
 See [other spellings of a Networking path](network.md#other-spellings-of-a-path).
 Compute and Block Storage paths with and without a project ID are separate
@@ -70,8 +77,9 @@ field or record. Keystone responses carry the header too. See the
 [Cinder](volume-request-ids.md), and [Neutron](network-request-ids.md)
 response-ID guides for their supported boundaries.
 
-The journal reads the outgoing response header. It does not collect
-arbitrary incoming request IDs or other request headers, bodies, query
+The journal reads the outgoing response header, which in Image can
+[repeat the client's ID](image-request-ids.md#incoming-request-ids). It does not
+collect other incoming request IDs or other request headers, bodies, query
 strings, or resource path values. This diagnostic API is a SandStack
 control, not an OpenStack endpoint. Recording an ID does not change the
 operation, its fault, or the service's header coverage.

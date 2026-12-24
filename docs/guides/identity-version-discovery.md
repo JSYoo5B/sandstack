@@ -13,7 +13,12 @@ request. Explicit `/identity/v3` endpoints remain supported.
 `versions.values` containing the supported v3 version. `Location` points
 to the same version's self link. `GET /identity/v3` and
 `GET /identity/v3/` return `200` with that record in a `version` member.
-These are direct responses, without trailing-slash redirects.
+These are direct responses, without trailing-slash redirects. Every other
+Identity path also drops its trailing slashes before routing and before
+[access rules](identity-application-credentials.md#enforcement-by-the-services)
+are matched, as [Keystone's URL normalization] does.
+
+[Keystone's URL normalization]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/request_processing/middleware/url_normalize.py
 
 The metadata follows Keystone
 `f6ee80e153b7309b04bca598846431fe9c4a7249`:

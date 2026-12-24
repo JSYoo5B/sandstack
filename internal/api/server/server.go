@@ -177,7 +177,8 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	endpointURL := func(r *http.Request, path string) string {
 		return resolveEndpointURL(publicURL, r, path)
 	}
-	authToken := authTokenMiddleware(identityService, endpointURL)
+	authenticate := authTokenMiddleware(identityService, endpointURL)
+	authToken := func(next http.Handler) http.Handler { return limitDeclaredBodies(authenticate(next)) }
 	services := router.With(guardSandboxState(state), recordServiceRequests(journal), authToken)
 	identityRouter := chi.NewRouter()
 	identityRouter.Use(
@@ -252,11 +253,12 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		unrouted(apivolume.Path, apivolume.Unrouted(identityService.TokenContext, openstackRequestID), true),
 	)
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
+	identityHandler := apiidentity.NormalizeURLs(identityRouter)
 	serviceRouter := apiimage.AnswerPreflight(
 		apiimage.NegotiateVersion(apinetwork.AcceptJSONSuffix(apinetwork.AcceptPathAliases(router))))
 	return healthcheck.Mount(answerPreflight(identityPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
-			identityRouter.ServeHTTP(w, r)
+			identityHandler.ServeHTTP(w, r)
 			return
 		}
 		serviceRouter.ServeHTTP(w, r)

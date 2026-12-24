@@ -9,7 +9,7 @@ import (
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
-const maxPasswordChangeBytes = 64 * 1024
+const maxPasswordChangeBytes = 112 * 1024
 
 var passwordChangeSchema = pyDict{
 	{key: "type", value: "object"},

@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -333,7 +334,8 @@ func (h handler) withScope(
 		pathProject := pathParam(r, "projectID")
 		if pathProject != "" && pathProject != projectID {
 			writeFault(w, http.StatusBadRequest, "badRequest",
-				"The URL project does not match the token's project.")
+				"Malformed request URL: URL's project_id '"+pathProject+
+					"' doesn't match Context's project_id '"+cmp.Or(projectID, "None")+"'")
 			return
 		}
 		credentials := policyCredentials(context)

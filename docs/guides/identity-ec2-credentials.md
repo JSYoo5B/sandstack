@@ -65,8 +65,9 @@ not-found messages].
 
 Keystone checks only that the project exists, not that the user has a role
 on it, so SandStack also creates a credential for another fixture's
-project. The role check happens when the credential is exchanged for
-a token through [`ec2tokens`](identity-ec2-token-exchange.md). SandStack
+project. A domain ID is accepted as well, because the [Keystone project
+lookup] also finds the project that acts as the domain. The role check
+happens when the credential is exchanged for a token through [`ec2tokens`](identity-ec2-token-exchange.md). SandStack
 returns `400` for a `tenant_id` that is not a string or `null`; Keystone
 would pass such a value to its project lookup. Keystone's per-user
 credential limit is unset by default, and SandStack applies none. See the
@@ -146,6 +147,7 @@ ordering of the checks, generator failures, and removal by user and
 project. These checks run against SandStack; no reference OpenStack
 deployment was run for this scenario.
 
+[Keystone project lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/resource/backends/sql.py#L41-L49
 [Keystone EC2 handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L435-L548
 [Keystone EC2 policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/ec2_credential.py#L48-L102
 [Keystone policy check strings]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/base.py#L51-L68

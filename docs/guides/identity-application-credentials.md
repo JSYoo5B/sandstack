@@ -36,9 +36,13 @@ one of which is not whitespace. Each role names exactly one of `id` or
 Success returns `201` with `id`, `name`, `description`, `expires_at`,
 `project_id`, `roles`, `unrestricted`, `links`, `user_id`, `system`, and
 `secret`. `links.self` is `/identity/v3/application_credentials/{id}`, as
-Keystone renders it. Each role has `id`, `name`, `domain_id` and
-`description` set to `null`, and `options` with `immutable: true`, as for
-bootstrap roles. The ID is a
+Keystone renders it. Each role has `id`, `name`, `domain_id`,
+`description`, `options`, and any extra attributes of the role. Keystone
+[resolves the roles] on every create, read, and list, so a renamed role shows
+its current name. Deleting a role removes the credentials of users who hold
+it directly on a project. A credential that relied on a group grant stays,
+and reading it or listing the user's credentials then returns `404` with
+`Could not find role: {role_id}.`. The ID is a
 32-digit hexadecimal UUID. The secret appears only in this response, and
 SandStack stores a salted PBKDF2-SHA512 hash of it. Without a secret, the
 generated secret is 64 random bytes in unpadded URL-safe base64, which is
@@ -59,7 +63,9 @@ fixture users, and any role ID. A role name that no role has returns `404`
 with `Role {name} is not defined`, and one that several roles share returns
 `400` with the role ambiguity message. Selecting one role twice returns the
 same `409` as a name the user already uses. `expires_at` is an ISO 8601 time in UTC, with or without a trailing
-`Z`, such as `2026-12-31T00:00:00.000000`. A time that cannot be parsed or
+`Z`, such as `2026-12-31T00:00:00.000000`, `2026-12-31T00:00`, or
+`20261231T000000Z`. A date without a time and a time with an offset such as
+`+09:00` cannot be parsed. A time that cannot be parsed or
 that has already passed returns `400`, the latter with Keystone's
 `The 'expires_at' must not be before now.` message. Responses write it in UTC with
 microseconds and no zone, or `null` when the credential does not expire.
@@ -155,7 +161,10 @@ Each rule has an optional `id`, a `service` type such as `compute`, a
 user by `id` reuses it, and a rule with the same service, path, and method
 as an existing rule of the user reuses that rule; otherwise a new rule is
 stored, with the given `id` or a generated one. An `id` that belongs to
-another user returns `404` with `Could not find Access Rule: {id}.`. The
+another user returns `404` with `Could not find Access Rule: {id}.`. A rule
+that omits `service`, `path`, or `method` and names no existing rule returns
+`500` and stores nothing, because the schema does not require these members
+and Keystone [reads them unconditionally]. The
 credential lists its rules in `access_rules` as `id`, `service`, `path`,
 and `method`, and omits the field when it has none. Gophercloud v2.15.0
 sends rules with `CreateOpts.AccessRules`. See the [Keystone access rule
@@ -219,7 +228,10 @@ Compute, Networking, and Block Storage give the same `401` to a request
 without a token or with an invalid one, whatever the route. Compute also
 serves its [version roots] `/compute/v2.1` and `/compute/v2` without a token.
 A repeated `X-Auth-Token` or `X-Service-Token` header is read as one
-comma-joined value, which names no token.
+comma-joined value, which names no token. Without `X-Auth-Token`,
+`X-Storage-Token` [supplies the user token].
+
+[supplies the user token]: https://github.com/openstack/keystonemiddleware/blob/284b2e41f076bba1c776de4cc86d79d223bca824/keystonemiddleware/auth_token/_request.py#L134-L139
 
 [version roots]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini
 
@@ -282,6 +294,8 @@ upstream commit at verification. Unchanged scenarios retain their source
 pins. These checks run against SandStack; no reference OpenStack deployment
 was run for this scenario.
 
+[resolves the roles]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/application_credential/core.py#L104-L123
+[reads them unconditionally]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/application_credential/backends/sql.py#L169-L189
 [Application credentials reference]: https://docs.openstack.org/api-ref/identity/v3/#application-credentials
 [Keystone create handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L769-L821
 [collection limit]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L972-L1004
@@ -289,7 +303,7 @@ was run for this scenario.
 [Keystone secret generation]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L683-L690
 [Keystone secret storage]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/application_credential/backends/sql.py#L150-L153
 [Keystone role selection]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/users.py#L692-L739
-[Keystone expiration parsing]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/utils.py#L361-L370
+[Keystone expiration parsing]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/utils.py#L361-L370
 [Keystone read and delete handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L834-L867
 [Gophercloud's application credential request]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/auth_options.go#L219-L281
 [Keystone authentication request]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/api-ref/source/v3/application-credentials.inc#L105-L177

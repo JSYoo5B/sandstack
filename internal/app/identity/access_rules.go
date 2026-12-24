@@ -38,10 +38,10 @@ func blockDelegatedApplicationCredentials(current session) error {
 }
 
 func (s *Service) resolveAccessRules(
-	userID string, requested []domain.AccessRule,
+	userID string, request domain.ApplicationCredentialRequest,
 ) ([]domain.AccessRule, []domain.AccessRule, error) {
 	var resolved, created []domain.AccessRule
-	for _, rule := range requested {
+	for index, rule := range request.AccessRules {
 		rule.UserID = userID
 		if rule.ID == "" {
 			id, err := s.newResourceID()
@@ -58,6 +58,9 @@ func (s *Service) resolveAccessRules(
 		}
 		if found && existing.UserID != userID {
 			return nil, nil, NotFoundError{Kind: "Access Rule", ID: rule.ID}
+		}
+		if !found && slices.Contains(request.IncompleteAccessRules, index) {
+			return nil, nil, ErrUnexpected
 		}
 		if !found {
 			existing, found = s.findAccessRule(rule, created)

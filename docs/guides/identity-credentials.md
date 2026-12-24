@@ -18,7 +18,7 @@ live in memory for that server instance. Behavior follows Keystone
 | `DELETE /identity/v3/credentials/{credential_id}` | `204` | `credentials.Delete` |
 
 `GET` routes also accept `HEAD`. A credential has `id`, `user_id`,
-`project_id` (`null` when unset), `type`, `blob`, `links`, and any other
+`project_id` (`null` when unset, `""` when sent as `""`), `type`, `blob`, `links`, and any other
 members sent on create, with `:` and `-` in their names replaced by `_`.
 
 ## Create and update
@@ -44,7 +44,9 @@ with ID {id}.`.
 `400`. For an EC2 credential the new blob is checked as above, and changing
 `trust_id`, `app_cred_id`, `access_token_id`, or `access_id` returns `400`
 with `{key} can not be updated for credential`. The ID stays the same when
-`access` changes.
+`access` changes. For any other type, an empty `blob` returns `500` with
+`An unexpected error prevented the server from fulfilling your request.` and
+is stored all the same, because [Keystone's update] fails after its write.
 
 ## Reads, lists, and policy
 
@@ -82,6 +84,7 @@ creates a run-named domain and has run only with SandStack on both sides.
 These checks follow the Keystone source; no reference OpenStack deployment
 was run for this unit.
 
+[Keystone's update]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/credential/core.py#L146-L183
 [Keystone credential handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/credentials.py
 [Keystone credential schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/credential/schema.py
 [Keystone credential policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/credential.py

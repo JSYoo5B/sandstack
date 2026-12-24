@@ -172,6 +172,7 @@ func (h handler) registerMetadataItems(
 
 func (h handler) withProject(next projectHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		h.identifyResponse(w)
 		tokens := r.Header.Values("X-Auth-Token")
 		if len(tokens) != 1 || tokens[0] == "" {
 			writeUnauthorized(w)
@@ -198,17 +199,23 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 		}
 		urlProject, inPath := routeProject(r)
 		if inPath && urlProject != projectID {
-			writeFault(w, http.StatusBadRequest, "badRequest", "The URL project does not match the token's project.")
+			writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request url")
 			return
 		}
 		if inPath {
 			r = withLinkProject(r, projectID)
 		}
-		requestID := h.newRequestID()
-		w.Header().Set("X-Openstack-Request-Id", requestID)
-		w.Header().Set("X-Compute-Request-Id", requestID)
 		next(w, r, projectID)
 	}
+}
+
+// The request ID filter precedes authentication, and faults repeat its ID.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/etc/cinder/api-paste.ini#L15
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L1326-L1372
+func (h handler) identifyResponse(w http.ResponseWriter) {
+	requestID := h.newRequestID()
+	w.Header().Set("X-Openstack-Request-Id", requestID)
+	w.Header().Set("X-Compute-Request-Id", requestID)
 }
 
 func (h handler) requestUser(w http.ResponseWriter, r *http.Request) (string, bool) {

@@ -111,7 +111,8 @@ the negotiated version and `Vary: OpenStack-API-Version`. A `406` echoes
 the requested version in the same headers unless it contains `1.0` or
 `2.0`; the `400` and `500` negotiation faults carry neither header.
 Authentication and project scope are checked first, and the URL project
-comparison follows negotiation.
+comparison follows negotiation. A mismatch returns `400` `badRequest` with
+`Malformed request url`.
 
 These rules follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`,
 verified as the latest upstream commit when added. See the [Cinder

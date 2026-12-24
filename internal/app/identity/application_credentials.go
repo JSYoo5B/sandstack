@@ -95,7 +95,7 @@ func (s *Service) CreateApplicationCredential(
 	if request.ExpiresAt != nil && request.ExpiresAt.Before(s.now()) {
 		return domain.ApplicationCredential{}, "", ErrExpiredApplicationCredential
 	}
-	rules, created, err := s.resolveAccessRules(session.userID(), request.AccessRules)
+	rules, created, err := s.resolveAccessRules(session.userID(), request)
 	if err != nil {
 		return domain.ApplicationCredential{}, "", err
 	}
@@ -142,7 +142,8 @@ func (s *Service) CreateApplicationCredential(
 	for _, rule := range created {
 		s.credentials.AddAccessRule(rule)
 	}
-	return credential, secret, nil
+	credential, err = s.withRoleRecords(credential)
+	return credential, secret, err
 }
 
 func (s *Service) ListApplicationCredentials(
@@ -192,6 +193,11 @@ func (s *Service) ListApplicationCredentialsPage(
 	credentials := slices.DeleteFunc(s.credentials.List(userID, name), func(credential domain.ApplicationCredential) bool {
 		return !matches(credential)
 	})
+	for i, credential := range credentials {
+		if credentials[i], err = s.withRoleRecords(credential); err != nil {
+			return nil, ListPage{}, err
+		}
+	}
 	return credentials, ListPage{Limit: size}, nil
 }
 
@@ -200,7 +206,22 @@ func (s *Service) GetApplicationCredential(token, userID, id string) (domain.App
 	defer s.mu.Unlock()
 
 	_, credential, err := s.ownedCredential(token, userID, id, "identity:get_application_credential")
-	return credential, err
+	if err != nil {
+		return domain.ApplicationCredential{}, err
+	}
+	return s.withRoleRecords(credential)
+}
+
+func (s *Service) withRoleRecords(credential domain.ApplicationCredential) (domain.ApplicationCredential, error) {
+	credential.RoleRecords = make([]domain.RoleRecord, 0, len(credential.Roles))
+	for _, reference := range credential.Roles {
+		role, found := s.resources.GetRole(reference.ID)
+		if !found {
+			return domain.ApplicationCredential{}, NotFoundError{Kind: "role", ID: reference.ID}
+		}
+		credential.RoleRecords = append(credential.RoleRecords, role)
+	}
+	return credential, nil
 }
 
 func (s *Service) DeleteApplicationCredential(token, userID, id string) error {

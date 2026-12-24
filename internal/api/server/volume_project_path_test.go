@@ -91,9 +91,9 @@ func TestEncodedVolumeProjectGatePreservesOrderingAndTenantIsolation(t *testing.
 		{"unscoped before version and project", wrong, unscoped.Token(), "volume 3.1", 403, "A project-scoped token is required."},
 		{"version before project mismatch", wrong, provider.Token(), "volume 3.72", 406, "Version 3.72 is not supported by the API. Minimum is 3.0 and maximum is 3.71."},
 		{"malformed version before project mismatch", wrong, provider.Token(), "volume malformed", 400, "API Version String malformed is of invalid format. Must be of format MajorNum.MinorNum."},
-		{"wrong project", wrong, provider.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},
-		{"double encoded project", volumePath + "/" + strings.Replace(encodedProject, "%", "%25", 1) + "/volumes/" + fixtureVolumeID, provider.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},
-		{"foreign token mismatched prefix", equivalent, secondary.Token(), "volume 3.0", 400, "The URL project does not match the token's project."},
+		{"wrong project", wrong, provider.Token(), "volume 3.0", 400, "Malformed request url"},
+		{"double encoded project", volumePath + "/" + strings.Replace(encodedProject, "%", "%25", 1) + "/volumes/" + fixtureVolumeID, provider.Token(), "volume 3.0", 400, "Malformed request url"},
+		{"foreign token mismatched prefix", equivalent, secondary.Token(), "volume 3.0", 400, "Malformed request url"},
 		{"foreign volume under own encoded prefix", volumePath + "/" + encodedSecond + "/volumes/" + fixtureVolumeID, secondary.Token(), "volume 3.0", 404, "Volume " + fixtureVolumeID + " could not be found."},
 	} {
 		t.Run(test.name, func(t *testing.T) {

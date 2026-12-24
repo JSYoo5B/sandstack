@@ -22,8 +22,9 @@ callback.
 ## Supported boundary
 
 SandStack adds both headers on its registered Cinder routes, with or
-without the project ID, after accepting authentication, API version, and
-the URL project's match with the scoped token when the URL names one.
+without the project ID, including a rejected API version and a URL project
+that differs from the token's. A `401` carries only
+`X-Openstack-Request-Id`.
 The supported version remains `3.0`. Handler errors retain both headers,
 including the sandbox's injected detail failure. The [request
 journal](requests.md) records the standard response header as
@@ -42,12 +43,9 @@ and [Cinder volume delete response]. A DevStack run at Cinder
 the [Block Storage reference run](volume.md#reference-run).
 
 This scenario sends no incoming request ID. Inbound and global request-ID
-propagation, discovery, authentication and scope errors, rejected API
-versions, mismatched URL projects, unknown routes, and unsupported methods
-are outside its compatibility claims. The native Cinder pipeline installs
-request-ID middleware before authentication and discovery and therefore
-has broader coverage than this bounded implementation. See [Cinder API
-pipeline].
+propagation is outside its compatibility claims. The native Cinder pipeline
+installs request-ID middleware before authentication and discovery. See
+[Cinder API pipeline].
 
 ## Source and verification
 

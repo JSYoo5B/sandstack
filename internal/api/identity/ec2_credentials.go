@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	maxEC2CredentialRequestBytes = 64 * 1024
+	maxEC2CredentialRequestBytes = 112 * 1024
 	malformedJSONMessage         = "Expecting to find valid JSON in request body. The server could not comply " +
 		"with the request since it is either malformed or otherwise incorrect. The client is assumed to be in error."
 )

@@ -203,7 +203,8 @@ Endpoint: computeEndpoint}`. The unscoped token has no service catalog.
 Flavor detail and server creation require project scope. Exchange the
 unscoped token for the discovered project before reading a flavor by ID
 or creating a server. A project-prefixed URL with an unscoped token returns
-`400` because its project does not match the token's absent project.
+`400` `Malformed request URL: URL's project_id '{id}' doesn't match Context's
+project_id 'None'`. A scoped token's project ID takes the place of `None`.
 
 This discovery flow follows Nova
 `1163791aba29c321054c0e08f053d2e0fb6d763b`, verified as the latest upstream

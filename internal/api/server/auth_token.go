@@ -42,7 +42,7 @@ func authTokenMiddleware(
 	compute.AnonymousPaths = []string{"/v2", "/v2/", "/v2.1", "/v2.1/"}
 	compute.GuardedPrefixes = []string{"/v2/", "/v2.1/"}
 	identity := service("identity", apiidentity.KeystoneCatalogEntry().Path)
-	identity.VersionsAreAnonymous, identity.Refuse = false, refuse
+	identity.VersionsAreAnonymous, identity.TrimsSlashes, identity.Refuse = false, true, refuse
 	return authtoken.Middleware(identityService.AuthorizeServiceRequest,
 		identity,
 		compute,

@@ -23,7 +23,7 @@ func Unrouted(
 			writeUnauthorized(w, r)
 			return
 		}
-		w.Header().Set("X-Openstack-Request-Id", newRequestID())
+		w.Header().Set("X-Openstack-Request-Id", responseRequestID(r, newRequestID))
 		writeUnmatched(w, r)
 	}
 }

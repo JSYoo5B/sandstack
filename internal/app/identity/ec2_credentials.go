@@ -64,7 +64,7 @@ func (s *Service) CreateEC2Credential(token, userID string, projectID *string) (
 		return domain.EC2Credential{}, ErrProjectNotFound
 	}
 	project, found := s.resources.GetProject(*projectID)
-	if !found || project.IsDomain {
+	if !found {
 		return domain.EC2Credential{}, ErrProjectNotFound
 	}
 	if current.delegated() {

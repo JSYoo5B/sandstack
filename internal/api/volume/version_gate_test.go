@@ -83,7 +83,7 @@ func TestFromVersionRunsAfterAuthenticationNegotiationAndProjectCheck(t *testing
 			`{"computeFault":{"code":406,"message":"Version 3.45 is not supported by the API. ` +
 				`Minimum is 3.0 and maximum is 3.44."}}`},
 		{"other project", "project-token", "volume 3.0", "/other/gated", http.StatusBadRequest,
-			`{"badRequest":{"code":400,"message":"The URL project does not match the token's project."}}`},
+			`{"badRequest":{"code":400,"message":"Malformed request url"}}`},
 		{"below minimum", "project-token", "volume 3.39", "/project/gated", http.StatusNotFound,
 			genericNotFoundBody},
 		{"default version", "project-token", "", "/project/gated", http.StatusNotFound,

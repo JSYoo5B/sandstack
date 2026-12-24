@@ -72,7 +72,10 @@ an implied role. The response body:
 `roles_links` omits `OS-TRUST/trusts`, as Keystone builds it. Unknown
 members of `trust` are stored and returned. A list returns the same objects
 without `roles` and `roles_links`. An `expires_at` without a time zone is
-read as UTC.
+read as UTC. Keystone [appends `Z` before parsing], so `2030-01-01T00:00` and
+`20300101T000000Z` are accepted, while a date without a time or a time with
+an offset such as `+09:00` returns `400` with `Timestamp not in expected
+format.`.
 
 | Request | Response |
 | --- | --- |
@@ -189,6 +192,7 @@ a trust-scoped token, and removes them at the end. It has run only with
 SandStack on both sides. These checks follow the Keystone source; no
 reference OpenStack deployment was run for trusts.
 
+[appends `Z` before parsing]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/utils.py#L361-L370
 [Keystone trust handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/trusts.py
 [Keystone trust manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/trust/core.py
 [Keystone trust schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/trust/schema.py

@@ -144,6 +144,10 @@ type ApplicationCredential struct {
 	AccessRules  []AccessRule
 	SecretSalt   []byte
 	SecretHash   []byte
+
+	// RoleRecords are the current roles behind Roles. The service resolves
+	// them for each response; the store does not hold them.
+	RoleRecords []RoleRecord
 }
 
 func (c ApplicationCredential) Restricted() bool {
@@ -159,6 +163,10 @@ type ApplicationCredentialRequest struct {
 	Roles             []Selector
 	AccessRules       []AccessRule
 	InvalidExpiration bool
+
+	// IncompleteAccessRules holds the indexes of the AccessRules that omit a
+	// service, path, or method. Only a stored rule's ID can complete them.
+	IncompleteAccessRules []int
 }
 
 type ApplicationCredentialAuth struct {

@@ -12,9 +12,11 @@ type CredentialRecord struct {
 	ID        string
 	UserID    string
 	ProjectID string
-	Type      string
-	Blob      string
-	Extra     Attributes
+	// EmptyProjectID tells a project ID given as "" from an absent one.
+	EmptyProjectID bool
+	Type           string
+	Blob           string
+	Extra          Attributes
 }
 
 func (c CredentialRecord) Clone() CredentialRecord {

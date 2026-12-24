@@ -57,12 +57,10 @@ func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) writeVersions(w http.ResponseWriter, r *http.Request, status int) {
+	h.identifyResponse(w)
 	if _, ok := acceptVersion(w, r, h.maxVersion); !ok {
 		return
 	}
-	requestID := h.newRequestID()
-	w.Header().Set("X-Openstack-Request-Id", requestID)
-	w.Header().Set("X-Compute-Request-Id", requestID)
 	writeJSON(w, status, struct {
 		Versions []versionDocument `json:"versions"`
 	}{Versions: []versionDocument{{

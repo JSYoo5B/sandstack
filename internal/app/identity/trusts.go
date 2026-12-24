@@ -6,6 +6,7 @@ import (
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 )
 
 const (
@@ -287,8 +288,8 @@ func (s *Service) parseExpiration(value string) (time.Time, error) {
 	if !strings.HasSuffix(value, "Z") {
 		value += "Z"
 	}
-	expiresAt, ok := parseISOTime(value)
-	if !ok {
+	expiresAt, err := isotime.Parse(value)
+	if err != nil {
 		return time.Time{}, ValidationError{Message: timestampFormatMessage}
 	}
 	if expiresAt.Before(s.now()) {

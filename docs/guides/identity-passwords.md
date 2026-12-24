@@ -78,7 +78,7 @@ lost on reset or process restart.
 | --- | --- |
 | Wrong original password or unknown user ID | `401` with `The request you have made requires authentication.`, as Keystone renders its security errors without detail. |
 | `user` not an object, or missing, null, non-string or extra fields inside it | `400` with the first `jsonschema` error of Keystone's password change schema. A missing `user` is read as `{}`. |
-| Request body larger than 64 KiB | `413` with `The password change request is too large.` |
+| Request body larger than 114,688 bytes | `413`, as for [every Identity request](requests.md#request-body-size). |
 | Disabled user or `lock_password` option | See [Users](identity-users.md#change-a-password). |
 
 Failures preserve the password and existing tokens. Validation errors quote the

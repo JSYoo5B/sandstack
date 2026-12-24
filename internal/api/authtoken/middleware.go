@@ -15,9 +15,12 @@ type Service struct {
 	Mount string
 	// Anonymous version documents are served outside the auth_token pipeline.
 	VersionsAreAnonymous bool
-	AnonymousPaths       []string
-	GuardedPrefixes      []string
-	Refuse               http.HandlerFunc
+	// TrimsSlashes is set when the service drops trailing slashes from the path
+	// before auth_token sees it.
+	TrimsSlashes    bool
+	AnonymousPaths  []string
+	GuardedPrefixes []string
+	Refuse          http.HandlerFunc
 }
 
 func (s Service) guards(path string) bool {
@@ -43,7 +46,10 @@ func Middleware(
 				if !service.guards(path) {
 					continue
 				}
-				r = joinRepeated(r, "X-Auth-Token", "X-Service-Token")
+				if service.TrimsSlashes {
+					path = strings.TrimRight(path, "/")
+				}
+				r = withStorageToken(joinRepeated(r, "X-Auth-Token", "X-Service-Token"))
 				token, err := authorize(appidentity.ServiceRequest{
 					Token:        r.Header.Get("X-Auth-Token"),
 					ServiceToken: r.Header.Get("X-Service-Token"),
@@ -69,6 +75,16 @@ func withToken(r *http.Request, token string) *http.Request {
 	replaced := r.Clone(r.Context())
 	replaced.Header.Set("X-Auth-Token", token)
 	return replaced
+}
+
+// withStorageToken reads X-Storage-Token in the absence of X-Auth-Token.
+// https://github.com/openstack/keystonemiddleware/blob/284b2e41f076bba1c776de4cc86d79d223bca824/keystonemiddleware/auth_token/_request.py#L134-L139
+func withStorageToken(r *http.Request) *http.Request {
+	token := r.Header.Get("X-Storage-Token")
+	if token == "" || len(r.Header.Values("X-Auth-Token")) > 0 {
+		return r
+	}
+	return withToken(r, token)
 }
 
 func joinRepeated(r *http.Request, names ...string) *http.Request {

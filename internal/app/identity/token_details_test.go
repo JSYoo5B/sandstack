@@ -137,6 +137,8 @@ func TestGetTokenAcceptsApplicationCredentialSubjectsAndCallersWithoutExposingSt
 
 	again, err := getToken(f.service, f.password.ID, subject.ID, false)
 	require.NoError(t, err)
+	// Only application credential responses resolve the role records.
+	credential.RoleRecords = nil
 	assert.Equal(t, credential, *again.ApplicationCredential)
 	_, err = f.service.AuthenticateApplicationCredential(domain.ApplicationCredentialAuth{ID: credential.ID, Secret: secret})
 	assert.NoError(t, err)

@@ -8,7 +8,8 @@ the [Image sandbox](image.md).
 Keep the result from `images.Get` before calling `Extract`. Read
 `result.Header.Get("X-Openstack-Request-Id")` on both successful results and
 errors. The header contains one `req-` prefix followed by a UUID4. Each
-request receives a fresh ID; retrying a failed read receives another ID.
+request without an ID of its own receives a fresh one; retrying a failed
+read receives another ID.
 Gophercloud retains the response headers even when the request returns an
 error. See [Gophercloud response parsing].
 
@@ -27,12 +28,17 @@ well as successful responses, including metadata and list reads, schemas,
 image creation and deletion, uploads, and full or partial downloads.
 The [request journal](requests.md) records this response ID as `request_id`.
 
-This scenario supplies no incoming request ID. Inbound or global request-ID
-propagation, authentication and scope errors, public version discovery,
-unknown routes, and unsupported methods are outside its compatibility
-claims. Native Glance can accept an incoming `X-Openstack-Request-ID` as
-its context request ID; SandStack currently generates a fresh local ID.
-See [Glance context construction].
+Authentication and scope errors, public version discovery, unknown routes,
+and unsupported methods are outside its compatibility claims.
+
+## Incoming request IDs
+
+An `X-Openstack-Request-ID` sent with an authenticated request becomes the
+response's request ID, with `req-` added in front when it is missing. This is
+where Glance differs from the other services, which keep such a value as a
+global request ID and answer with an ID of their own. See
+[Glance context construction] and the [response hook]. Glance fails on an ID
+of more than 64 characters; SandStack ignores it and generates one.
 
 ## Source and verification
 

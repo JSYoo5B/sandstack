@@ -95,7 +95,8 @@ func (s *Service) CreateCredential(token string, request map[string]any) (domain
 		case "user_id":
 			record.UserID, _ = value.(string)
 		case "project_id":
-			record.ProjectID, _ = value.(string)
+			projectID, given := value.(string)
+			record.ProjectID, record.EmptyProjectID = projectID, given && projectID == ""
 		case "type":
 			record.Type, _ = value.(string)
 		case "blob":
@@ -163,6 +164,11 @@ func (s *Service) UpdateCredential(token, credentialID string, request map[strin
 	}
 	record.Blob = blob
 	s.credentialRecords.Update(record)
+	// Keystone stores an empty blob and then fails to build its answer.
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/credential/core.py#L146-L183
+	if blob == "" {
+		return domain.CredentialRecord{}, ErrUnexpected
+	}
 	return record, nil
 }
 
@@ -229,6 +235,9 @@ func CredentialTarget(record domain.CredentialRecord) map[string]any {
 	target["id"] = record.ID
 	target["user_id"] = record.UserID
 	target["project_id"] = nilIfEmpty(record.ProjectID)
+	if record.EmptyProjectID {
+		target["project_id"] = ""
+	}
 	target["type"] = record.Type
 	target["blob"] = record.Blob
 	return target

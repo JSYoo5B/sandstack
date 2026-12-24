@@ -8,6 +8,7 @@ import (
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	domainidentity "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 )
 
 const applicationCredentialTimeLayout = "2006-01-02T15:04:05.000000"
@@ -25,7 +26,7 @@ type applicationCredentialBody struct {
 	Description  *string          `json:"description"`
 	ExpiresAt    *string          `json:"expires_at"`
 	ProjectID    *string          `json:"project_id"`
-	Roles        []credentialRole `json:"roles"`
+	Roles        []map[string]any `json:"roles"`
 	Unrestricted *bool            `json:"unrestricted"`
 	AccessRules  []accessRuleBody `json:"access_rules,omitempty"`
 	Links        credentialLinks  `json:"links"`
@@ -40,14 +41,6 @@ type storedApplicationCredential struct {
 	applicationCredentialBody
 	UserID string  `json:"user_id"`
 	System *string `json:"system"`
-}
-
-type credentialRole struct {
-	ID          string          `json:"id"`
-	Name        string          `json:"name"`
-	DomainID    *string         `json:"domain_id"`
-	Description *string         `json:"description"`
-	Options     map[string]bool `json:"options"`
 }
 
 type credentialLinks struct {
@@ -201,6 +194,8 @@ func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.
 	case errors.Is(err, appidentity.ErrApplicationCredentialExists):
 		h.writeError(w, r, http.StatusConflict,
 			"Conflict occurred attempting to store application_credential - Duplicate entry.")
+	case errors.Is(err, appidentity.ErrUnexpected):
+		h.writeError(w, r, http.StatusInternalServerError, unexpectedMessage)
 	default:
 		h.writeError(w, r, http.StatusInternalServerError, "Unable to process the application credential.")
 	}
@@ -209,11 +204,9 @@ func (h handler) writeApplicationCredentialError(w http.ResponseWriter, r *http.
 func (h handler) applicationCredentialBody(
 	r *http.Request, credential domainidentity.ApplicationCredential,
 ) applicationCredentialBody {
-	roles := make([]credentialRole, 0, len(credential.Roles))
-	for _, role := range credential.Roles {
-		roles = append(roles, credentialRole{
-			ID: role.ID, Name: role.Name, Options: map[string]bool{"immutable": true},
-		})
+	roles := make([]map[string]any, 0, len(credential.RoleRecords))
+	for _, role := range credential.RoleRecords {
+		roles = append(roles, appidentity.RoleTarget(role))
 	}
 	var expiresAt *string
 	if credential.ExpiresAt != nil {
@@ -267,8 +260,14 @@ func applicationCredentialRequest(values map[string]any) domainidentity.Applicat
 			domainidentity.Selector{ID: text(role, "id"), Name: text(role, "name")})
 	}
 	rules, _ := values["access_rules"].([]any)
-	for _, item := range rules {
+	for index, item := range rules {
 		rule, _ := item.(map[string]any)
+		for _, key := range []string{"service", "path", "method"} {
+			if _, present := rule[key]; !present {
+				request.IncompleteAccessRules = append(request.IncompleteAccessRules, index)
+				break
+			}
+		}
 		request.AccessRules = append(request.AccessRules, domainidentity.AccessRule{
 			ID: text(rule, "id"), Service: text(rule, "service"),
 			Path: text(rule, "path"), Method: text(rule, "method"),
@@ -285,12 +284,8 @@ func applicationCredentialRequest(values map[string]any) domainidentity.Applicat
 }
 
 func parseExpiration(value string) (time.Time, error) {
-	if len(value) > 10 && value[10] == ' ' {
-		value = value[:10] + "T" + value[11:]
-	}
 	if !strings.HasSuffix(value, "Z") {
 		value += "Z"
 	}
-	expiresAt, err := time.Parse(time.RFC3339Nano, value)
-	return expiresAt.UTC(), err
+	return isotime.Parse(value)
 }

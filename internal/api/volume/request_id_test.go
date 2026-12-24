@@ -14,7 +14,7 @@ import (
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
-func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t *testing.T) {
+func TestVolumeRequestIDFactoryRunsBeforeAuthenticationVersionAndProjectGuards(t *testing.T) {
 	generated, handled := 0, 0
 	h := handler{
 		projectForToken: func(token string) (string, error) {
@@ -44,7 +44,8 @@ func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t 
 			writeFault(w, http.StatusBadRequest, "badRequest", "handler failure")
 		},
 	))
-	for _, test := range []struct {
+	const refusals = 7
+	for i, test := range []struct {
 		tokens  []string
 		version string
 		project string
@@ -68,10 +69,11 @@ func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t 
 		router.ServeHTTP(response, request)
 
 		assert.Equal(t, test.status, response.Code)
-		assert.Empty(t, response.Header().Values("X-Openstack-Request-Id"))
-		assert.Empty(t, response.Header().Values("X-Compute-Request-Id"))
+		want := []string{fmt.Sprintf("injected-request-%d", i+1)}
+		assert.Equal(t, want, response.Header().Values("X-Openstack-Request-Id"))
+		assert.Equal(t, want, response.Header().Values("X-Compute-Request-Id"))
 	}
-	require.Zero(t, generated)
+	require.Equal(t, refusals, generated)
 	require.Zero(t, handled)
 	for i, version := range []string{"", "volume 3.0", "volume latest"} {
 		request := httptest.NewRequest(http.MethodGet, Path+"/project/volumes/detail", nil)
@@ -84,11 +86,11 @@ func TestVolumeRequestIDFactoryRunsAfterAuthenticationVersionAndProjectGuards(t 
 		router.ServeHTTP(response, request)
 
 		assert.Equal(t, http.StatusBadRequest, response.Code)
-		assert.Equal(t, []string{fmt.Sprintf("injected-request-%d", i+1)},
+		assert.Equal(t, []string{fmt.Sprintf("injected-request-%d", refusals+i+1)},
 			response.Header().Values("X-Openstack-Request-Id"))
-		assert.Equal(t, []string{fmt.Sprintf("injected-request-%d", i+1)},
+		assert.Equal(t, []string{fmt.Sprintf("injected-request-%d", refusals+i+1)},
 			response.Header().Values("X-Compute-Request-Id"))
-		assert.Equal(t, i+1, generated)
+		assert.Equal(t, refusals+i+1, generated)
 		assert.Equal(t, i+1, handled)
 	}
 }
