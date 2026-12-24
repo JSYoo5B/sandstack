@@ -192,6 +192,10 @@ over a limit returns `403`.
 - Private keys in the OpenSSH or DSA formats, or encrypted other than with
   AES-CBC and PBKDF2 or OpenSSL's traditional scheme, are not compared with their
   certificate.
+- One request spends at most 4,000,000 rounds of PBKDF2 on encrypted keys. A key
+  that needs more than are left is not compared either.
+- A certificate with an elliptic curve other than the NIST ones, such as
+  `secp256k1`, is refused.
 - An unreadable client CA or revocation list is refused with SandStack's own
   explanation of the error.
 - Octavia's user is not added to the access lists of secrets and containers.

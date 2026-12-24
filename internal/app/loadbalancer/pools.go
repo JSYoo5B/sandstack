@@ -121,7 +121,7 @@ func (s *Service) CreatePool(caller Credentials, request PoolCreate) (PoolView, 
 	if err := s.mutableBalancer(balancer.ID); err != nil {
 		return PoolView{}, err
 	}
-	pool, err := s.addPool(caller, balancer, request)
+	pool, err := s.addPool(s.newTLSCheck(caller), balancer, request)
 	if err != nil {
 		return PoolView{}, err
 	}
@@ -140,15 +140,15 @@ func (s *Service) CreatePool(caller Credentials, request PoolCreate) (PoolView, 
 }
 
 func (s *Service) addPool(
-	caller Credentials, balancer *domain.LoadBalancer, request PoolCreate,
+	tls *tlsCheck, balancer *domain.LoadBalancer, request PoolCreate,
 ) (*domain.Pool, error) {
 	if request.CRLContainerRef != "" && request.CAContainerRef == "" {
 		return nil, invalid("A CA certificate reference is required to specify a revocation list.")
 	}
-	if err := s.checkCertificates(caller, request.TLSContainerRef, nil); err != nil {
+	if err := tls.serverCertificates(request.TLSContainerRef, nil); err != nil {
 		return nil, err
 	}
-	if err := s.checkClientCA(caller, request.CAContainerRef, request.CRLContainerRef); err != nil {
+	if err := tls.clientCA(request.CAContainerRef, request.CRLContainerRef); err != nil {
 		return nil, err
 	}
 	if err := checkCiphers(request.Ciphers); err != nil {
@@ -292,7 +292,7 @@ func (s *Service) checkPoolUpdate(caller Credentials, pool *domain.Pool, update 
 			return invalid("A CA reference is required to specify a certificate revocation list.")
 		}
 	}
-	if err := s.checkPoolCertificates(caller, pool, update); err != nil {
+	if err := s.newTLSCheck(caller).poolUpdate(pool, update); err != nil {
 		return err
 	}
 	return update.TLS.check()

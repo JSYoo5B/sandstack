@@ -52,16 +52,21 @@ func parseCertificate(data []byte) (*x509.Certificate, error) {
 	return certificate, nil
 }
 
-func parseRevocationList(data []byte) (*x509.RevocationList, error) {
+// signedRevocationList reports whether the authority signed a revocation list.
+func signedRevocationList(authority *x509.Certificate, data []byte) (bool, error) {
 	block := findPEM(data, "X509 CRL")
 	if block == nil {
-		return nil, errNoRevocationList
+		return false, errNoRevocationList
 	}
-	list, err := x509.ParseRevocationList(block.Bytes)
-	if err != nil {
-		return nil, errNoRevocationList
+	if list, err := x509.ParseRevocationList(block.Bytes); err == nil {
+		return authority.CheckSignature(list.SignatureAlgorithm, list.RawTBSRevocationList, list.Signature) == nil, nil
 	}
-	return list, nil
+	// OpenSSL writes version 1 by default, which only these older functions read.
+	list, err := x509.ParseDERCRL(block.Bytes) //nolint:staticcheck // no replacement reads version 1
+	if err != nil || list.TBSCertList.Version != 0 {
+		return false, errNoRevocationList
+	}
+	return authority.CheckCRLSignature(list) == nil, nil //nolint:staticcheck // no replacement reads version 1
 }
 
 const (
@@ -118,9 +123,10 @@ func readablePKCS7(data []byte) bool {
 }
 
 // keyMatches reports whether a key belongs to a certificate. Octavia compares
-// numbers that Ed25519 and Ed448 keys do not have, so it refuses those.
-func keyMatches(certificate *x509.Certificate, data, passphrase []byte) bool {
-	key, err := parsePrivateKey(data, passphrase)
+// numbers that Ed25519 and Ed448 keys do not have, so it refuses those. Deriving
+// a key from the passphrase takes from the rounds that are left.
+func keyMatches(certificate *x509.Certificate, data, passphrase []byte, rounds *int) bool {
+	key, err := parsePrivateKey(data, passphrase, rounds)
 	if errors.Is(err, errUnknownKeyFormat) {
 		return true
 	}
@@ -139,7 +145,7 @@ func keyMatches(certificate *x509.Certificate, data, passphrase []byte) bool {
 
 // parsePrivateKey reads a PEM key. A passphrase for a key that is not encrypted
 // is an error, as it is in Python's cryptography package.
-func parsePrivateKey(data, passphrase []byte) (crypto.PrivateKey, error) {
+func parsePrivateKey(data, passphrase []byte, rounds *int) (crypto.PrivateKey, error) {
 	block := findPEM(data, "PRIVATE KEY")
 	if block == nil {
 		return nil, errUnreadableKey
@@ -155,7 +161,7 @@ func parsePrivateKey(data, passphrase []byte) (crypto.PrivateKey, error) {
 	if encrypted {
 		var err error
 		if block.Type == "ENCRYPTED PRIVATE KEY" {
-			der, err = decryptPKCS8(der, passphrase)
+			der, err = decryptPKCS8(der, passphrase, rounds)
 		} else {
 			// Only this function reads the older encryption that OpenSSL still writes.
 			der, err = x509.DecryptPEMBlock(block, passphrase) //nolint:staticcheck // no replacement exists
@@ -192,12 +198,9 @@ var (
 	}
 )
 
-// maxDerivationRounds keeps a request from occupying the service for long.
-const maxDerivationRounds = 10_000_000
-
 // decryptPKCS8 reads PBES2 with PBKDF2 and AES-CBC, which OpenSSL and Barbican
 // write by default.
-func decryptPKCS8(der, passphrase []byte) ([]byte, error) {
+func decryptPKCS8(der, passphrase []byte, rounds *int) ([]byte, error) {
 	var info struct {
 		Scheme struct {
 			Algorithm  asn1.ObjectIdentifier
@@ -233,13 +236,14 @@ func decryptPKCS8(der, passphrase []byte) ([]byte, error) {
 		return nil, errUnreadableKey
 	}
 	digest, known := derivationHashes[derivation.PRF.Algorithm.String()]
-	if !known || derivation.Rounds > maxDerivationRounds {
+	if !known || derivation.Rounds > *rounds {
 		return nil, errUnknownKeyFormat
 	}
 	if derivation.Rounds < 1 || len(vector) != aes.BlockSize ||
 		len(info.Data) == 0 || len(info.Data)%aes.BlockSize != 0 {
 		return nil, errUnreadableKey
 	}
+	*rounds -= derivation.Rounds
 	key, err := pbkdf2.Key(digest, string(passphrase), derivation.Salt, derivation.Rounds, size)
 	if err != nil {
 		return nil, errUnreadableKey

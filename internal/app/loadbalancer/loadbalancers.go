@@ -188,9 +188,9 @@ func (s *Service) populate(
 	if err := s.checkQuota(balancer.ProjectID, poolResource, len(pools)); err != nil {
 		return err
 	}
-	poolIDs := make(map[string]string)
+	tls, poolIDs := s.newTLSCheck(caller), make(map[string]string)
 	for _, request := range pools {
-		pool, err := s.populatePool(caller, balancer, request)
+		pool, err := s.populatePool(tls, balancer, request)
 		if err != nil {
 			return err
 		}
@@ -206,7 +206,7 @@ func (s *Service) populate(
 		if err := s.checkDefaultPool(balancer.ID, request.DefaultPoolID, request.Protocol); err != nil {
 			return err
 		}
-		listener, err := s.addListener(caller, balancer, request)
+		listener, err := s.addListener(tls, balancer, request)
 		if err != nil {
 			return err
 		}
@@ -239,7 +239,7 @@ func inlinePools(listeners []ListenerCreate) []*PoolCreate {
 }
 
 func (s *Service) populatePool(
-	caller Credentials, balancer *domain.LoadBalancer, request PoolCreate,
+	tls *tlsCheck, balancer *domain.LoadBalancer, request PoolCreate,
 ) (*domain.Pool, error) {
 	for _, attribute := range []struct{ name, value string }{
 		{"protocol", request.Protocol}, {"lb_algorithm", request.Algorithm},
@@ -248,7 +248,7 @@ func (s *Service) populatePool(
 			return nil, invalid("Pool definition for '%s' missing required attribute: %s", request.Name, attribute.name)
 		}
 	}
-	pool, err := s.addPool(caller, balancer, request)
+	pool, err := s.addPool(tls, balancer, request)
 	if err != nil {
 		return nil, err
 	}
