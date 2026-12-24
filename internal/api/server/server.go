@@ -289,7 +289,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		handler:     guardSandboxState(state)(apicompute.VersionChoices(endpointURL)),
 		ownsMethods: true,
 	}
-	extensions, preflightMounts := []unroutedService{}, []string{}
+	extensions, preflightMounts := []unroutedService{}, keys.preflightMounts()
 	if config.LoadBalancer {
 		extensions = append(extensions, unrouted(
 			apiloadbalancer.CatalogPath, apiloadbalancer.Unrouted(loadBalancers, openstackRequestID), true))

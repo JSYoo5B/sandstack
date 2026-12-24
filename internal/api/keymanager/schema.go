@@ -65,6 +65,10 @@ func (c *call) readBody(name string, rules schema) (map[string]any, error) {
 	if err != nil {
 		return nil, abort(http.StatusBadRequest, "Malformed JSON")
 	}
+	// Python refuses invalid UTF-8, which Go's decoder would replace in a payload.
+	if !utf8.Valid(data) {
+		return nil, abort(http.StatusBadRequest, "Malformed JSON")
+	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var body any

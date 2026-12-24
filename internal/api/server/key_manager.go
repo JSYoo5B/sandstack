@@ -69,6 +69,13 @@ func (k keyManager) healthServices() []healthcheck.Service {
 	return []healthcheck.Service{{Mount: apikeymanager.Path + "/healthcheck", Reasons: []string{"OK"}}}
 }
 
+func (k keyManager) preflightMounts() []string {
+	if !k.enabled {
+		return nil
+	}
+	return []string{apikeymanager.Path}
+}
+
 func (k keyManager) registerControls(router chi.Router) {
 	if !k.enabled {
 		return

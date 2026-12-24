@@ -69,7 +69,11 @@ A project's members use its secrets and containers. Other projects receive
 - `users` names users of any project who may read the secret and its payload.
   `GET /secrets?acl_only=true` lists the secrets shared with the caller.
 - `project-access: false` limits access to the creator and the project's
-  administrators.
+  administrators. The lists of the project still show the resource to its
+  other members.
+
+The `admin` role in any project is enough to read a secret's description and to
+delete the secret, but not to read its payload.
 
 ## Orders
 
@@ -99,6 +103,15 @@ They return `204`. The order controls return `404` for an unknown order and
 - Certificate authorities, transport keys, quotas, secret store administration
   and secret migration between stores are not served. Their paths return `404`,
   and no quota limits creation.
+- A file extension in a path, such as `/secrets.json`, is not a request for that
+  media type. Collections then return `404` and an ID with an extension is
+  invalid, where [Pecan][extensions] drops the extension.
+- `GET /key-manager/` with `Accept: application/json-home` returns the version
+  list, where Barbican [redirects][json-home] to `/v1/`.
+- Requests that Barbican opens to [every media type][media types], such as
+  reading or deleting a secret, accept any `Accept` value. Barbican returns
+  `406` for a type that Python's `mimetypes` does not know. Reading a payload in
+  such a type returns `406` here too, with a different description.
 - Extra path segments below a container or an order return `404`, where
   Barbican may fail with `500`.
 - Secret metadata is JSON for every `Accept` value, where Barbican fails for
@@ -106,3 +119,6 @@ They return `204`. The order controls return `404` for an unknown order and
 - Image and Block Storage do not read their encryption keys from this service.
 
 [barbican]: https://github.com/openstack/barbican/tree/a65b3799cde32cba7aadba1b3dc16861518636e6
+[extensions]: https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L434-L448
+[json-home]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/versions.py#L209-L226
+[media types]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/utils.py#L46-L64
