@@ -375,5 +375,5 @@ func TestNovaRebuildChecksGuestSettingsWire(t *testing.T) {
 	fixture.setImage(t, specs{"hw_numa_cpus.0": "3-1"})
 	status, _, body = rebuild()
 	assert.Equal(t, http.StatusInternalServerError, status)
-	assert.Contains(t, string(body), "<class 'nova.exception.Invalid'>")
+	assert.Contains(t, novaFaultMessage(t, body, "computeFault"), "<class 'nova.exception.Invalid'>")
 }
