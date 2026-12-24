@@ -256,7 +256,7 @@ func (h handler) acceptManagedSnapshot(
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	default:
-		writeJSON(w, http.StatusAccepted, snapshotResponse{Snapshot: describeSnapshotView(snapshot, volumeVersion(r))})
+		writeJSON(w, http.StatusAccepted, map[string]any{"snapshot": describeSnapshot(snapshot)})
 	}
 }
 

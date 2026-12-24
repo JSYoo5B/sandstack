@@ -56,6 +56,8 @@ func TestManageUnmanagedVolumeAndSnapshotWire(t *testing.T) {
 	managed := w.asAdmin(http.MethodPost, "/os-snapshot-manage",
 		`{"snapshot":{"volume_id":"`+volumeID+`","ref":{"source-name":"`+snapshotName+`"}}}`,
 		http.StatusAccepted)["snapshot"].(map[string]any)
+	assert.ElementsMatch(t, []string{"id", "created_at", "updated_at", "name", "description", "volume_id",
+		"status", "size", "metadata"}, mapKeys(managed))
 	snapshot := w.asAdmin(http.MethodGet, "/snapshots/"+managed["id"].(string), "",
 		http.StatusOK)["snapshot"].(map[string]any)
 	assert.Equal(t, "available", snapshot["status"])

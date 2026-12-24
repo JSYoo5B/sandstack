@@ -79,8 +79,12 @@ A request that passes every check returns `202`. A volume has status
 `creating`, size 0, and the request's name and description (trimmed),
 metadata and `bootable`. It belongs to the caller's project and counts in
 the volume quota; an exhausted quota returns `413`. A snapshot belongs to
-the caller's project and takes the volume's size. See the [Cinder volume
+the caller's project and takes the volume's size. Its response uses the
+[Cinder base snapshot view], which at every microversion omits
+`group_snapshot_id`, `user_id` and `consumes_quota`. See the [Cinder volume
 manage controller flow] and [Cinder snapshot manage controller flow].
+
+[Cinder base snapshot view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/views/snapshots.py#L46-L74
 
 The request then waits for a control:
 
