@@ -48,6 +48,7 @@ starts from the fixtures.
 | `SANDSTACK_COMPLETE_VOLUME_OPERATIONS` | `true` [finishes volume operations](#held-states) at once. Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_RECLAIM_INSTANCE_INTERVAL` | Seconds that a deleted server stays [`SOFT_DELETED`](docs/guides/compute-servers.md#soft-deletion). Unset, empty or `0` deletes servers at once; any other value that is not a whole number of seconds stops startup. |
 | `SANDSTACK_KEY_MANAGER` | `true` serves the [Key Manager API](docs/guides/key-manager.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
+| `SANDSTACK_LOAD_BALANCER` | `true` serves the [Load Balancer API](docs/guides/load-balancer.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 
 The token's catalog lists the service endpoints: `/identity/v3`,
 `/compute/v2.1/{project_id}`, `/network`, `/image` and
@@ -76,7 +77,7 @@ injected faults still apply.
 ## Not served
 
 SandStack is a control-plane emulator: it runs no instances, network traffic
-or storage. It also serves no LBaaS, VPNaaS, FWaaS, BGP or metering APIs, no
+or storage. It also serves no VPNaaS, FWaaS, BGP or metering APIs, no
 Glance `web-download` import or image location registration, and no federated
 sign-in route; it trusts no identity from request headers.
 
@@ -123,6 +124,8 @@ covers provisioning, metadata, and errors, with separate
 [attachments](docs/guides/volume-attachments.md),
 [image upload](docs/guides/volume-upload-image.md), and
 [policy](docs/guides/volume-policy.md) guides.
+The [Load Balancer guide](docs/guides/load-balancer.md) covers the optional
+Octavia API.
 The [resource control guide](docs/guides/resource-controls.md) describes shared
 admin-token and resource-ID behavior for fault controls.
 [Unknown paths and unsupported methods](docs/guides/unmatched-requests.md)

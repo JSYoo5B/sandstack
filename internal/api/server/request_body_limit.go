@@ -6,6 +6,7 @@ import (
 
 	apicompute "github.com/JSYoo5B/sandstack/internal/api/compute"
 	apiidentity "github.com/JSYoo5B/sandstack/internal/api/identity"
+	apiloadbalancer "github.com/JSYoo5B/sandstack/internal/api/loadbalancer"
 	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
@@ -23,6 +24,7 @@ const (
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/etc/nova/api-paste.ini#L31-L37
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/etc/cinder/api-paste.ini#L15
 // https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/core.py#L42-L62
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/app.py#L88-L134
 func limitDeclaredBodies(next http.Handler) http.Handler {
 	compute := []string{"X-Compute-Request-Id", "X-Openstack-Request-Id"}
 	pipelines := []struct {
@@ -32,6 +34,7 @@ func limitDeclaredBodies(next http.Handler) http.Handler {
 		{prefix: mountPath(apiidentity.KeystoneCatalogEntry().Path) + "/"},
 		{prefix: apicompute.Path + "/", requestIDs: compute},
 		{prefix: apicompute.RootPath + "/v2/", requestIDs: compute},
+		{prefix: apiloadbalancer.CatalogPath + "/"},
 		{prefix: apivolume.Path + "/", requestIDs: []string{"X-Openstack-Request-Id"}},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

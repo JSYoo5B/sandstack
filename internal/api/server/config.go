@@ -11,6 +11,7 @@ import (
 
 // Config describes the primary project-scoped fixture and the control
 // endpoint. PublicURL, if set, is the externally reachable HTTP or HTTPS origin.
+// LoadBalancer serves Octavia and adds it to the catalog.
 type Config struct {
 	Username      string
 	Password      string
@@ -22,6 +23,7 @@ type Config struct {
 	CompleteVolumeOperations bool
 	ReclaimInstanceInterval  time.Duration
 	KeyManager               bool
+	LoadBalancer             bool
 }
 
 func (c Config) validate() error {

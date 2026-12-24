@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/api/healthcheck"
 	apiidentity "github.com/JSYoo5B/sandstack/internal/api/identity"
 	apiimage "github.com/JSYoo5B/sandstack/internal/api/image"
+	apiloadbalancer "github.com/JSYoo5B/sandstack/internal/api/loadbalancer"
 	apinetwork "github.com/JSYoo5B/sandstack/internal/api/network"
 	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
@@ -90,7 +92,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			Name:          "cinder",
 			Path:          apivolume.Path,
 			ProjectScoped: true,
-		}}, keys.catalog()...),
+		}}, slices.Concat(keys.catalog(), loadBalancerCatalog(config))...),
 	}, time.Hour, now, randomID, memoryidentity.NewResources(), memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader)
 	if err != nil {
@@ -176,11 +178,15 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	servers := appcompute.NewServers(
 		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
 	).WithReclaimInterval(config.ReclaimInstanceInterval)
+	loadBalancers, err := newLoadBalancers(networkService, now)
+	if err != nil {
+		return nil, err
+	}
 	journal := sandbox.NewRequestJournal(128)
 	state := sandbox.NewState(
 		identityService.Reset,
 		computeService.Reset, keyPairs.Reset, networkService.Reset, imageService.Reset, volumeService.Reset,
-		shareService.Reset, keys.service.Reset, journal.Reset,
+		shareService.Reset, keys.service.Reset, loadBalancers.Reset, journal.Reset,
 	)
 
 	router := chi.NewRouter()
@@ -234,6 +240,10 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	if err := keys.register(services, now, identityService, endpointURL); err != nil {
 		return nil, err
 	}
+	if config.LoadBalancer {
+		apiloadbalancer.Register(
+			services, loadBalancers, identityService.TokenContext, endpointURL, openstackRequestID)
+	}
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
@@ -244,6 +254,11 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			registerShareControls(r, shareService, fixture.Project.ID, identityService.HasProject)
 		},
 		keys.registerControls,
+		func(r chi.Router) {
+			if config.LoadBalancer {
+				registerLoadBalancerControls(r, loadBalancers)
+			}
+		},
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
 	unrouted := func(path string, handler http.Handler, ownsMethods bool) unroutedService {
@@ -260,13 +275,19 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		handler:     guardSandboxState(state)(apicompute.VersionChoices(endpointURL)),
 		ownsMethods: true,
 	}
-	registerUnrouted(router,
+	extensions, preflightMounts := []unroutedService{}, []string{}
+	if config.LoadBalancer {
+		extensions = append(extensions, unrouted(
+			apiloadbalancer.CatalogPath, apiloadbalancer.Unrouted(openstackRequestID), true))
+		preflightMounts = append(preflightMounts, apiloadbalancer.CatalogPath)
+	}
+	registerUnrouted(router, append(extensions,
 		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),
 		choices,
 		network,
 		image,
 		unrouted(apivolume.Path, apivolume.Unrouted(identityService.TokenContext, openstackRequestID), true),
-	)
+	)...)
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
 	identityHandler := apiidentity.NormalizeURLs(identityRouter)
 	serviceRouter := apiimage.AnswerPreflight(
@@ -277,7 +298,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			return
 		}
 		serviceRouter.ServeHTTP(w, r)
-	})), append(healthServices(identityPath), keys.healthServices()...)...), nil
+	}), preflightMounts...), append(healthServices(identityPath), keys.healthServices()...)...), nil
 }
 
 // reclaimDeletedServers stands in for Nova's periodic reclaim task. It runs

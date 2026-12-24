@@ -22,7 +22,8 @@ the bootstrap resources and the primary fixture with their fixed IDs. Reset also
 empty access lists and extra specs, stops holding
 server builds, [server actions](compute-actions.md#hold-server-actions), and
 [server snapshots](compute-snapshots.md), removes
-[share fixtures](share-fixtures.md), and clears volume attachments, server locks,
+[share fixtures](share-fixtures.md) and
+[load balancers with their quotas and held operations](load-balancer.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), remote console tokens, service faults,
 stale detail snapshots, [Nova quota limits](compute-quotas.md#reset),

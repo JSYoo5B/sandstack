@@ -86,6 +86,15 @@ func loadConfig(getenv func(string) string) (server.Config, error) {
 		}
 		config.CompleteVolumeOperations = complete
 	}
+	const loadBalancerVariable = "SANDSTACK_LOAD_BALANCER"
+	if value := getenv(loadBalancerVariable); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return server.Config{}, fmt.Errorf(
+				"%s must be a boolean such as true or false, not %q", loadBalancerVariable, value)
+		}
+		config.LoadBalancer = enabled
+	}
 	const reclaimVariable = "SANDSTACK_RECLAIM_INSTANCE_INTERVAL"
 	if value := getenv(reclaimVariable); value != "" {
 		seconds, err := strconv.ParseUint(value, 10, 31)

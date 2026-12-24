@@ -34,9 +34,10 @@ func (r *preflightAnswer) Write(data []byte) (int, error) {
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/etc/neutron/api-paste.ini#L7-L15
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/etc/cinder/api-paste.ini#L11-L16
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/core.py#L37-L44
-func answerPreflight(identityPath string, next http.Handler) http.Handler {
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/app.py#L88-L134
+func answerPreflight(identityPath string, next http.Handler, more ...string) http.Handler {
 	volumePath := mountPath(apivolume.Path)
-	mounts := []string{identityPath, mountPath(apicompute.Path), apinetwork.CatalogPath, volumePath}
+	mounts := append([]string{identityPath, mountPath(apicompute.Path), apinetwork.CatalogPath, volumePath}, more...)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		under := func(mount string) bool {
 			return r.URL.Path == mount || strings.HasPrefix(r.URL.Path, mount+"/")

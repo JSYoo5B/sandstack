@@ -1,0 +1,258 @@
+package loadbalancer
+
+import (
+	app "github.com/JSYoo5B/sandstack/internal/app/loadbalancer"
+	domain "github.com/JSYoo5B/sandstack/internal/domain/loadbalancer"
+)
+
+const (
+	defaultConnectionLimit      = -1
+	defaultTimeoutClientData    = 50000
+	defaultTimeoutMemberConnect = 5000
+	defaultTimeoutMemberData    = 50000
+	defaultTimeoutTCPInspect    = 0
+	defaultWeight               = 1
+	defaultMaxRetriesDown       = 3
+)
+
+func settings(given object) app.Settings {
+	return app.Settings{
+		Name: or(given, "name", ""), Description: or(given, "description", ""),
+		// A null admin_state_up means false; only a missing one means true.
+		Enabled: or(given, "admin_state_up", !given.has("admin_state_up")),
+		Tags:    given.texts("tags"),
+	}
+}
+
+func settingsUpdate(given object) app.SettingsUpdate {
+	return app.SettingsUpdate{
+		Name: changed(given, "name", ""), Description: changed(given, "description", ""),
+		Enabled: changed(given, "admin_state_up", false), Tags: given.changedTexts("tags", nil),
+	}
+}
+
+func balancerCreateRequest(given object) app.LoadBalancerCreate {
+	request := app.LoadBalancerCreate{
+		Settings: settings(given), ProjectID: given.project(),
+		VIP: app.VIPRequest{
+			Address: or(given, "vip_address", ""), PortID: or(given, "vip_port_id", ""),
+			SubnetID: or(given, "vip_subnet_id", ""), NetworkID: or(given, "vip_network_id", ""),
+			QoSPolicyID:      changed(given, "vip_qos_policy_id", ""),
+			SecurityGroupIDs: given.texts("vip_sg_ids"),
+		},
+		Provider: or(given, "provider", ""), FlavorID: or(given, "flavor_id", ""),
+		AvailabilityZone: or(given, "availability_zone", ""),
+	}
+	for _, vip := range given.objects("additional_vips") {
+		request.AdditionalVIPs = append(request.AdditionalVIPs, domain.AdditionalVIP{
+			SubnetID: or(vip, "subnet_id", ""), Address: or(vip, "ip_address", ""),
+		})
+	}
+	for _, listener := range given.objects("listeners") {
+		request.Listeners = append(request.Listeners, listenerCreateRequest(listener))
+	}
+	for _, pool := range given.objects("pools") {
+		request.Pools = append(request.Pools, poolCreateRequest(pool))
+	}
+	return request
+}
+
+func tlsSettingsOf(given object) domain.TLS {
+	return domain.TLS{
+		Ciphers: or(given, "tls_ciphers", ""), Versions: given.texts("tls_versions"),
+		ALPNProtocols: given.texts("alpn_protocols"),
+	}
+}
+
+func tlsUpdate(given object) app.TLSUpdate {
+	defaults := domain.DefaultTLS()
+	return app.TLSUpdate{
+		Ciphers:       changed(given, "tls_ciphers", defaults.Ciphers),
+		Versions:      given.changedTexts("tls_versions", defaults.Versions),
+		ALPNProtocols: given.changedTexts("alpn_protocols", defaults.ALPNProtocols),
+	}
+}
+
+func listenerCreateRequest(given object) app.ListenerCreate {
+	request := app.ListenerCreate{
+		Settings:       settings(given),
+		LoadBalancerID: or(given, "loadbalancer_id", ""), DefaultPoolID: or(given, "default_pool_id", ""),
+		Protocol: or(given, "protocol", ""), ProtocolPort: or(given, "protocol_port", 0),
+		ConnectionLimit:      or(given, "connection_limit", defaultConnectionLimit),
+		InsertHeaders:        or(given, "insert_headers", map[string]string(nil)),
+		AllowedCIDRs:         given.texts("allowed_cidrs"),
+		TimeoutClientData:    or(given, "timeout_client_data", defaultTimeoutClientData),
+		TimeoutMemberConnect: or(given, "timeout_member_connect", defaultTimeoutMemberConnect),
+		TimeoutMemberData:    or(given, "timeout_member_data", defaultTimeoutMemberData),
+		TimeoutTCPInspect:    or(given, "timeout_tcp_inspect", defaultTimeoutTCPInspect),
+
+		TLS:                    tlsSettingsOf(given),
+		DefaultTLSContainerRef: or(given, "default_tls_container_ref", ""),
+		SNIContainerRefs:       given.texts("sni_container_refs"),
+		ClientCAContainerRef:   or(given, "client_ca_tls_container_ref", ""),
+		ClientCRLContainerRef:  or(given, "client_crl_container_ref", ""),
+		ClientAuthentication:   or(given, "client_authentication", domain.ClientAuthNone),
+		HSTSMaxAge:             given.number("hsts_max_age"),
+		HSTSIncludeSubdomains:  or(given, "hsts_include_subdomains", false),
+		HSTSPreload:            or(given, "hsts_preload", false),
+	}
+	if policies, ok := given["l7policies"].([]any); ok {
+		request.L7Policies = make([]struct{}, len(policies))
+	}
+	if pool, ok := given["default_pool"].(object); ok && len(pool) > 0 {
+		defined := poolCreateRequest(pool)
+		// Octavia takes a pool with nothing but these attributes for a
+		// reference to one of the request's pools.
+		defined.Reference = len(except(attributesOf(pool), "name", "admin_state_up", "tls_enabled")) == 0
+		request.DefaultPool = &defined
+	}
+	return request
+}
+
+func attributesOf(given object) []attribute {
+	attributes := []attribute{}
+	for name := range given {
+		attributes = append(attributes, attribute{name: name})
+	}
+	return attributes
+}
+
+func listenerUpdateRequest(given object) app.ListenerUpdate {
+	update := app.ListenerUpdate{
+		SettingsUpdate:       settingsUpdate(given),
+		DefaultPoolID:        changed(given, "default_pool_id", ""),
+		ConnectionLimit:      changed(given, "connection_limit", defaultConnectionLimit),
+		InsertHeaders:        changed(given, "insert_headers", map[string]string(nil)),
+		AllowedCIDRs:         given.changedTexts("allowed_cidrs", nil),
+		TimeoutClientData:    changed(given, "timeout_client_data", defaultTimeoutClientData),
+		TimeoutMemberConnect: changed(given, "timeout_member_connect", defaultTimeoutMemberConnect),
+		TimeoutMemberData:    changed(given, "timeout_member_data", defaultTimeoutMemberData),
+		TimeoutTCPInspect:    changed(given, "timeout_tcp_inspect", defaultTimeoutTCPInspect),
+
+		TLS:                    tlsUpdate(given),
+		DefaultTLSContainerRef: changed(given, "default_tls_container_ref", ""),
+		SNIContainerRefs:       given.changedTexts("sni_container_refs", nil),
+		ClientCAContainerRef:   changed(given, "client_ca_tls_container_ref", ""),
+		ClientCRLContainerRef:  changed(given, "client_crl_container_ref", ""),
+		ClientAuthentication:   changed(given, "client_authentication", domain.ClientAuthNone),
+		HSTSIncludeSubdomains:  changed(given, "hsts_include_subdomains", false),
+		HSTSPreload:            changed(given, "hsts_preload", false),
+	}
+	if given.has("hsts_max_age") {
+		maxAge := given.number("hsts_max_age")
+		update.HSTSMaxAge = &maxAge
+	}
+	return update
+}
+
+func persistenceOf(given object) *domain.SessionPersistence {
+	persistence, ok := given["session_persistence"].(object)
+	if !ok {
+		return nil
+	}
+	return &domain.SessionPersistence{
+		Type: or(persistence, "type", ""), CookieName: or(persistence, "cookie_name", ""),
+		Timeout: persistence.number("persistence_timeout"), Granularity: or(persistence, "persistence_granularity", ""),
+	}
+}
+
+func poolCreateRequest(given object) app.PoolCreate {
+	request := app.PoolCreate{
+		Settings:       settings(given),
+		LoadBalancerID: or(given, "loadbalancer_id", ""), ListenerID: or(given, "listener_id", ""),
+		Protocol: or(given, "protocol", ""), Algorithm: or(given, "lb_algorithm", ""),
+		SessionPersistence: persistenceOf(given),
+		TLS:                tlsSettingsOf(given), TLSEnabled: or(given, "tls_enabled", false),
+		TLSContainerRef: or(given, "tls_container_ref", ""),
+		CAContainerRef:  or(given, "ca_tls_container_ref", ""),
+		CRLContainerRef: or(given, "crl_container_ref", ""),
+	}
+	for _, member := range given.objects("members") {
+		request.Members = append(request.Members, memberCreateRequest(member))
+	}
+	if monitor, ok := given["healthmonitor"].(object); ok && len(monitor) > 0 {
+		defined := monitorCreateRequest(monitor)
+		request.Monitor = &defined
+	}
+	return request
+}
+
+func poolUpdateRequest(given object) app.PoolUpdate {
+	update := app.PoolUpdate{
+		SettingsUpdate: settingsUpdate(given), Algorithm: changed(given, "lb_algorithm", ""),
+		TLS: tlsUpdate(given), TLSEnabled: changed(given, "tls_enabled", false),
+		TLSContainerRef: changed(given, "tls_container_ref", ""),
+		CAContainerRef:  changed(given, "ca_tls_container_ref", ""),
+		CRLContainerRef: changed(given, "crl_container_ref", ""),
+	}
+	if given.has("session_persistence") {
+		persistence := persistenceOf(given)
+		update.SessionPersistence = &persistence
+	}
+	return update
+}
+
+func memberCreateRequest(given object) app.MemberCreate {
+	return app.MemberCreate{
+		Settings: settings(given),
+		Address:  or(given, "address", ""), ProtocolPort: or(given, "protocol_port", 0),
+		Weight: or(given, "weight", defaultWeight), Backup: or(given, "backup", false),
+		SubnetID:       or(given, "subnet_id", ""),
+		MonitorAddress: or(given, "monitor_address", ""), MonitorPort: or(given, "monitor_port", 0),
+		RequestSRIOV: or(given, "request_sriov", false),
+		NameGiven:    given.has("name"), SubnetGiven: given.has("subnet_id"), TagsGiven: given.has("tags"),
+	}
+}
+
+func memberUpdateRequest(given object) app.MemberUpdate {
+	return app.MemberUpdate{
+		SettingsUpdate: settingsUpdate(given),
+		Weight:         changed(given, "weight", defaultWeight), Backup: changed(given, "backup", false),
+		MonitorAddress: changed(given, "monitor_address", ""), MonitorPort: changed(given, "monitor_port", 0),
+	}
+}
+
+func monitorCreateRequest(given object) app.MonitorCreate {
+	return app.MonitorCreate{
+		Settings: settings(given), PoolID: or(given, "pool_id", ""), Type: or(given, "type", ""),
+		Delay: or(given, "delay", 0), Timeout: or(given, "timeout", 0),
+		MaxRetries: or(given, "max_retries", 0), MaxRetriesDown: or(given, "max_retries_down", defaultMaxRetriesDown),
+		HTTPMethod: or(given, "http_method", ""), URLPath: or(given, "url_path", ""),
+		ExpectedCodes: or(given, "expected_codes", ""), HTTPVersion: or(given, "http_version", 0.0),
+		DomainName: or(given, "domain_name", ""),
+	}
+}
+
+func monitorUpdateRequest(given object) (app.MonitorUpdate, error) {
+	for _, name := range []string{"delay", "max_retries", "timeout"} {
+		if value, present := given[name]; present && value == nil {
+			return app.MonitorUpdate{}, &clientError{message: "None is not a valid option for " + name}
+		}
+	}
+	return app.MonitorUpdate{
+		SettingsUpdate: settingsUpdate(given),
+		Delay:          changed(given, "delay", 0), Timeout: changed(given, "timeout", 0),
+		MaxRetries:     changed(given, "max_retries", 0),
+		MaxRetriesDown: changed(given, "max_retries_down", defaultMaxRetriesDown),
+		HTTPMethod:     changed(given, "http_method", "GET"), URLPath: changed(given, "url_path", "/"),
+		ExpectedCodes: changed(given, "expected_codes", "200"),
+		HTTPVersion:   changed(given, "http_version", 0.0), DomainName: changed(given, "domain_name", ""),
+	}, nil
+}
+
+func quotaUpdateRequest(given object) app.QuotaUpdate {
+	limit := func(names ...string) *int {
+		for _, name := range names {
+			if value := changed(given, name, domain.Unlimited); value != nil {
+				return value
+			}
+		}
+		return nil
+	}
+	return app.QuotaUpdate{
+		LoadBalancer: limit("loadbalancer", "load_balancer"), Listener: limit("listener"),
+		Pool: limit("pool"), Member: limit("member"),
+		HealthMonitor: limit("healthmonitor", "health_monitor"),
+		L7Policy:      limit("l7policy"), L7Rule: limit("l7rule"),
+	}
+}

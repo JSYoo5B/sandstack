@@ -79,7 +79,7 @@ func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (string, error
 // reports its own token errors.
 func rejectsUnconfirmedTokens(serviceType string) bool {
 	switch serviceType {
-	case "compute", "network", "block-storage", "key-manager":
+	case "compute", "network", "block-storage", "key-manager", "load-balancer":
 		return true
 	default:
 		return false
