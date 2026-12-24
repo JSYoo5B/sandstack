@@ -56,6 +56,21 @@ func (s *Service) CreateRouterWithOptions(
 	return s.createRouterLocked(projectID, name, description, adminStateUp, gateway, availabilityZoneHints, options)
 }
 
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_hamode_db.py#L97-L156
+func (s *Service) freeHAVRIDLocked(projectID string) int {
+	used := map[int]bool{}
+	for _, router := range s.routers {
+		if router.ProjectID == projectID {
+			used[router.HAVRID] = true
+		}
+	}
+	id := 1
+	for used[id] {
+		id++
+	}
+	return id
+}
+
 func (s *Service) createRouterLocked(
 	projectID, name, description string,
 	adminStateUp bool,
@@ -85,6 +100,7 @@ func (s *Service) createRouterLocked(
 	}
 	router := domain.Router{
 		ID:                    id,
+		HAVRID:                s.freeHAVRIDLocked(projectID),
 		ProjectID:             projectID,
 		Name:                  name,
 		Description:           description,

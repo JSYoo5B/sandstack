@@ -13,12 +13,13 @@ func (h handler) changeRouterRoutes(action string, change func(string, string, [
 		if !ok {
 			return
 		}
-		unreadable := routerRouteActionUnreadable(data)
-		routes, err := parseRouterRouteAction(data)
-		if err != nil && !unreadable {
-			writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
+		fields, shape := readActionBody(data, "router")
+		if shape == actionBodyMalformed {
+			writeError(w, http.StatusBadRequest, "BadRequest",
+				"routes must be an array of destination CIDRs and next-hop addresses")
 			return
 		}
+		routes, readable := parseRouterRouteAction(fields, action == "add_extraroutes")
 		w, ifMatch, ok := constrainRevision(w, r)
 		if !ok {
 			return
@@ -28,7 +29,7 @@ func (h handler) changeRouterRoutes(action string, change func(string, string, [
 		if !ok {
 			return
 		}
-		if unreadable {
+		if shape != actionBodyObject || !readable {
 			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 				"Request Failed: internal server error while processing your request.")
 			return
@@ -38,6 +39,6 @@ func (h handler) changeRouterRoutes(action string, change func(string, string, [
 			writeRouterError(w, routerID, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router, h.policyCaller(r))})
+		writeJSON(w, http.StatusOK, h.describeActedRouter(router, h.policyCaller(r)))
 	}
 }

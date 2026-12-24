@@ -58,7 +58,7 @@ func parseRouterGateway(data json.RawMessage) (*app.RouterGatewayUpdate, error) 
 	provided := slices.Sorted(maps.Keys(fields))
 	if _, ok := fields["network_id"]; !ok {
 		return nil, routerGatewayFieldError{reason: "Validation of dictionary's keys failed. " +
-			"Expected keys: {'network_id'} Provided keys: {'" + strings.Join(provided, "', '") + "'}"}
+			"Expected keys: {'network_id'} Provided keys: " + pythonKeySet(provided)}
 	}
 	unexpected := slices.DeleteFunc(provided, func(field string) bool {
 		return field == "network_id" || field == "enable_snat" || field == "external_fixed_ips" || field == qosPolicyIDField
@@ -265,40 +265,56 @@ func parseRouterFields(data []byte, changes *app.RouterUpdate, create *createRou
 	return nil
 }
 
-var errInvalidRouterRouteRequest = errors.New("routes must be an array of destination CIDRs and next-hop addresses")
-
 type routerRouteFieldError struct{ reason string }
 
 func (e routerRouteFieldError) Error() string {
 	return "Invalid input for routes. Reason: " + e.reason + "."
 }
 
-func routerRouteActionUnreadable(data []byte) bool {
-	if len(bytes.TrimSpace(data)) == 0 {
-		return true
-	}
-	body, err := readObject(data)
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/extraroute_db.py#L140-L253
+func parseRouterRouteAction(body map[string]json.RawMessage, add bool) ([]domain.RouterRoute, bool) {
+	router, err := readObject(body["router"])
 	if err != nil {
-		return false
+		return nil, false
 	}
-	raw, found := body["router"]
-	if !found {
-		return true
+	raw, found := router["routes"]
+	if !found || isNull(raw) {
+		return nil, false
 	}
-	router, err := readObject(raw)
-	return err == nil && router != nil && len(router) == 0
+	var entries []json.RawMessage
+	if json.Unmarshal(raw, &entries) != nil {
+		empty := string(bytes.TrimSpace(raw))
+		return nil, !add && (empty == "{}" || empty == `""`)
+	}
+	routes := make([]domain.RouterRoute, 0, len(entries))
+	for _, entry := range entries {
+		fields, err := readObject(entry)
+		if err != nil {
+			return nil, false
+		}
+		destination, hasDestination := fields["destination"]
+		nextHop, hasNextHop := fields["nexthop"]
+		if !hasDestination || !hasNextHop || isContainer(destination) || isContainer(nextHop) {
+			return nil, false
+		}
+		pair, err := json.Marshal(map[string]json.RawMessage{"destination": destination, "nexthop": nextHop})
+		if err != nil {
+			return nil, false
+		}
+		route, err := parseRouterRoute(pair)
+		switch {
+		case err == nil:
+			routes = append(routes, route)
+		case add:
+			return nil, false
+		}
+	}
+	return routes, true
 }
 
-func parseRouterRouteAction(data []byte) ([]domain.RouterRoute, error) {
-	fields, err := readCreateFields(data, "router")
-	if err != nil || len(fields) != 1 || bytes.Equal(fields["routes"], []byte("null")) {
-		return nil, errInvalidRouterRouteRequest
-	}
-	routes, err := parseRouterRoutes(fields["routes"], false)
-	if err != nil {
-		return nil, errInvalidRouterRouteRequest
-	}
-	return routes, nil
+func isContainer(value json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(value)
+	return len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[')
 }
 
 func parseRouterRoutes(data json.RawMessage, unique bool) ([]domain.RouterRoute, error) {
@@ -333,8 +349,8 @@ func parseRouterRoute(entry json.RawMessage) (domain.RouterRoute, error) {
 	_, hasNextHop := fields["nexthop"]
 	if len(fields) != 2 || !hasDestination || !hasNextHop {
 		return domain.RouterRoute{}, routerRouteFieldError{reason: "Validation of dictionary's keys failed. " +
-			"Expected keys: {'destination', 'nexthop'} Provided keys: {'" +
-			strings.Join(slices.Sorted(maps.Keys(fields)), "', '") + "'}"}
+			"Expected keys: {'destination', 'nexthop'} Provided keys: " +
+			pythonKeySet(slices.Sorted(maps.Keys(fields)))}
 	}
 	var destination, nextHop string
 	invalidDestination := routerRouteFieldError{reason: "'" + pythonText(fields["destination"]) + "' is not a valid CIDR"}
@@ -357,4 +373,11 @@ func parseRouterRoute(entry json.RawMessage) (domain.RouterRoute, error) {
 		return domain.RouterRoute{}, invalidNextHop
 	}
 	return domain.RouterRoute{Destination: prefix, NextHop: address}, nil
+}
+
+func pythonKeySet(keys []string) string {
+	if len(keys) == 0 {
+		return "set()"
+	}
+	return "{'" + strings.Join(keys, "', '") + "'}"
 }

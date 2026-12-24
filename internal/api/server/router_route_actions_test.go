@@ -119,7 +119,7 @@ func TestRouterRouteActionsWire(t *testing.T) {
 		t.Helper()
 		got := readRouter(body)
 		assert.JSONEq(t, string(want.Routes), string(got.Routes))
-		got.Routes = want.Routes
+		got.Routes, got.GatewayPortID = want.Routes, want.GatewayPortID
 		assert.Equal(t, want, got)
 	}
 	status, headers, body := request(t, instance, http.MethodGet, path, "", auth)
@@ -152,12 +152,11 @@ func TestRouterRouteActionsWire(t *testing.T) {
 			`{"router":{"routes":null}}`,
 			`{"router":{"routes":{"destination":"192.0.2.0/24"}}}`,
 			`{"router":{"routes":[{"destination":"192.0.2.0/24"}]}}`,
-			`{"router":{"routes":[],"name":"must not change"}}`,
 		} {
 			status, headers, body = request(t, instance, http.MethodPut, action, bad, auth)
-			require.Equal(t, http.StatusBadRequest, status, "%s %s: %s", action, bad, body)
+			require.Equal(t, http.StatusInternalServerError, status, "%s %s: %s", action, bad, body)
 			requireJSON(t, headers)
-			assertPortNeutronError(t, body, "BadRequest")
+			assertPortNeutronError(t, body, "HTTPInternalServerError")
 		}
 	}
 	status, headers, body = request(t, instance, http.MethodGet, path, "", auth)

@@ -27,6 +27,7 @@ func TestScopedRouterLifecycleUsesSharedNetworkIDs(t *testing.T) {
 	assert.Equal(t, domain.Router{
 		StandardAttributes: first.StandardAttributes,
 		ID:                 fixtureID(8), ProjectID: seed.ProjectID, Name: "private router", Description: "description",
+		HAVRID: 1,
 	}, first)
 	network, err := service.Create(seed.ProjectID, "network", false)
 	require.NoError(t, err)

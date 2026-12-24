@@ -18,6 +18,7 @@ type Router struct {
 	ExtraGateways         []RouterGateway
 	DefaultRouteBFD       bool
 	DefaultRouteECMP      bool
+	HAVRID                int
 }
 
 type RouterGateway struct {

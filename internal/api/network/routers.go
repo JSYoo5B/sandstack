@@ -61,6 +61,27 @@ type routerResponse struct {
 	Router routerBody `json:"router"`
 }
 
+type actedRouterBody struct {
+	routerBody
+	Distributed   bool    `json:"distributed"`
+	GatewayPortID *string `json:"gw_port_id"`
+	HA            bool    `json:"ha"`
+	HAVRID        int     `json:"ha_vr_id"`
+}
+
+type actedRouterResponse struct {
+	Router actedRouterBody `json:"router"`
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L258-L272
+func (h handler) describeActedRouter(router domain.Router, caller policyCaller) actedRouterResponse {
+	body := actedRouterBody{routerBody: h.describeRouter(router, caller), HA: true, HAVRID: router.HAVRID}
+	if router.Gateway != nil {
+		body.GatewayPortID = &router.Gateway.PortID
+	}
+	return actedRouterResponse{Router: body}
+}
+
 func (h handler) describeRouter(router domain.Router, caller policyCaller) routerBody {
 	routes := make([]routerRouteBody, len(router.Routes))
 	for i, route := range router.Routes {

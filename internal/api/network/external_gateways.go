@@ -13,14 +13,20 @@ import (
 var errMalformedGateways = errors.New("malformed external gateway action body")
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_extra_gws_db.py#L493-L628
-func parseExternalGateways(items []map[string]json.RawMessage) ([]app.RouterGatewayUpdate, error) {
+func parseExternalGateways(
+	items []map[string]json.RawMessage, action app.ExternalGatewayAction,
+) ([]app.RouterGatewayUpdate, error) {
 	gateways := make([]app.RouterGatewayUpdate, len(items))
 	for i, item := range items {
 		value, found := item["network_id"]
-		if !found {
+		switch {
+		case found:
+		case action == app.RemoveExternalGateways:
+			gateways[i].NetworkMissing = true
+		case action != app.AddExternalGateways || item == nil || len(item) > 0:
 			return nil, errMalformedGateways
 		}
-		if !falsyJSON(value) {
+		if found && !falsyJSON(value) {
 			gateways[i].NetworkID = pythonText(value)
 		}
 		if value, found := item["external_fixed_ips"]; found {
@@ -101,7 +107,7 @@ func (h handler) changeExternalGateways(name string, action app.ExternalGatewayA
 			!caller.authorizeCreate(w, name, attributes, target) {
 			return
 		}
-		gateways, err := parseExternalGateways(items)
+		gateways, err := parseExternalGateways(items, action)
 		if malformed || err != nil {
 			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 				"Request Failed: internal server error while processing your request.")
@@ -113,10 +119,15 @@ func (h handler) changeExternalGateways(name string, action app.ExternalGatewayA
 			}
 		}
 		router, err := h.service.ChangeExternalGateways(acting, routerID, action, gateways, ifMatch)
+		if errors.Is(err, app.ErrGatewayNetworkMissing) {
+			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+				"Request Failed: internal server error while processing your request.")
+			return
+		}
 		if err != nil {
 			writeRouterError(w, routerID, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, routerResponse{Router: h.describeRouter(router, h.policyCaller(r))})
+		writeJSON(w, http.StatusOK, h.describeActedRouter(router, h.policyCaller(r)))
 	}
 }

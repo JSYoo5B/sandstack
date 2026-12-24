@@ -189,23 +189,31 @@ Use `PUT /network/v2.0/routers/{router_id}/add_extraroutes` with Gophercloud's
 `extraroutes.Add` or `PUT /network/v2.0/routers/{router_id}/remove_extraroutes`
 with `extraroutes.Remove`. Supply a pointer to a `[]routers.Route` in
 `extraroutes.Opts.Routes`. Both requests require a `routes` array inside the
-`router` object. As Neutron does, an empty body, a body without `router`, or
-an empty `router` object returns `500` `HTTPInternalServerError`; see the
-[Neutron extra route member actions]. An empty array is a no-op. Each response returns `200` with
-a `router` object containing the resulting routes. See the
+`router` object. As Neutron does, a missing `routes` value, a route without
+`destination` or `nexthop`, and any body or `router` value that is not an
+object return `500` `HTTPInternalServerError`; see the
+[Neutron extra route member actions]. Other keys are ignored. An empty array
+is a no-op. Each response returns `200` with a `router` object containing the
+resulting routes. See the
 [add extra routes reference] and [remove extra routes reference].
 
+The responses of the extra route and external gateway actions also carry
+`distributed`, `gw_port_id`, `ha` and `ha_vr_id` for every caller, because
+these actions skip the [Neutron member action] attribute filter. `ha_vr_id`
+is the lowest number free among the project's routers at creation.
+
 The action URL decodes only its router ID. Route destinations and next
-hops in JSON still require CIDR and IP syntax; percent-encoded strings
-such as `192.0.2.0%2F24` return `400`. See the URI rules above and
+hops in JSON still require CIDR and IP syntax. `add_extraroutes` returns
+`500` for percent-encoded strings such as `192.0.2.0%2F24`, and
+`remove_extraroutes` matches no route with them. See the URI rules above and
 [Neutron atomic extra route actions].
 
 The actions match each route by its destination and next hop and preserve
 unrelated routes. Adding a pair that already exists or removing an absent
 pair succeeds without a change. Multiple routes can share a destination if
 their next hops differ. The same route validation applies to the resulting
-set. An invalid request returns `400` and leaves the router's previous
-routes intact. See [Neutron extra route member actions].
+set. A resulting set that fails validation returns `400` and leaves the
+router's previous routes intact. See [Neutron extra route member actions].
 
 ## Set an external gateway
 
@@ -349,7 +357,9 @@ cannot be removed (`409 RouterExternalGatewayInUseByFloatingIp`). Removing
 the `external_gateway_info` port, with any floating IP on the router
 refused, promotes the next gateway. Each port changes on its own, so a
 later refusal keeps the earlier changes. Malformed bodies answer `500`, and
-a body without `external_gateways` changes nothing. Members may use all
+a body without `external_gateways` changes nothing. An `{}` entry adds no
+gateway; `remove_external_gateways` answers it with `500`, typed
+`UnableToRemoveGateways` on a router without a gateway. Members may use all
 three actions; `enable_snat` and `external_fixed_ips` require an
 administrator for add and update.
 
@@ -387,6 +397,10 @@ follows the [OVN router driver].
 [OVN router driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/l3_router/service_providers/driver_controller.py
 
 ## Attach and remove a router interface
+
+A body that is not a JSON object, or a `router` value that is not one,
+returns `500`. A `null` or empty body returns `400` on
+`add_router_interface` and `500` on `remove_router_interface`.
 
 Use the router's project token or an administrator token for both actions.
 The request fields are top-level `subnet_id` and `port_id`; other fields are
@@ -668,3 +682,5 @@ listed above and run against SandStack without a reference deployment.
 [Neutron automatic addresses]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/ipam_pluggable_backend.py#L295-L350
 [Neutron owner check]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py
 [router-enable-snat definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py
+
+[Neutron member action]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L225-L272

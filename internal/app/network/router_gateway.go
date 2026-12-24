@@ -32,6 +32,7 @@ type RouterGatewayUpdate struct {
 	EnableSNAT       *bool
 	ExternalFixedIPs []FixedIPRequest
 	QoS              *QoSAttachment
+	NetworkMissing   bool
 }
 
 func (u RouterGatewayUpdate) snat() bool {

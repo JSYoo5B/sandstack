@@ -1,6 +1,7 @@
 package network
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -8,6 +9,8 @@ import (
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
+
+var ErrGatewayNetworkMissing = errors.New("external gateway names no network")
 
 type GatewayError struct {
 	Kind    string
@@ -239,6 +242,9 @@ func (c *gatewayChange) remove(gateways []RouterGatewayUpdate) error {
 		if err := c.validate(update); err != nil {
 			return err
 		}
+	}
+	if slices.ContainsFunc(gateways, func(g RouterGatewayUpdate) bool { return g.NetworkMissing }) {
+		return ErrGatewayNetworkMissing
 	}
 	partial, _, unmatched, err := c.match(gateways, true)
 	if err != nil {

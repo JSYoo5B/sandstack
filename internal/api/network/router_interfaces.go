@@ -33,8 +33,8 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 		if !ok {
 			return
 		}
-		fields, err := readObject(data)
-		if err != nil {
+		fields, shape := readActionBody(data, "router")
+		if shape == actionBodyMalformed {
 			writeError(w, http.StatusBadRequest, "BadRequest", "the router interface request must be one JSON object")
 			return
 		}
@@ -49,6 +49,11 @@ func (h handler) changeRouterInterface(action routerInterfaceAction) projectHand
 		}
 		projectID, ok = h.authorizeRouterAction(w, r, projectID, routerID, policyAction)
 		if !ok {
+			return
+		}
+		if shape == actionBodyUnreadable || shape == actionBodyAbsent && action == removeRouterInterface {
+			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+				"Request Failed: internal server error while processing your request.")
 			return
 		}
 		portID, subnetID, err := parseRouterInterface(fields, action)
