@@ -210,6 +210,7 @@ func (s *ServersSuite) TestAbortedVolumeBuildReleasesRootVolume() {
 
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/conductor/manager.py#L1650-L1655
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/manager.py#L2963-L2969
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1703-L1712
 func (s *ServersSuite) TestHeldVolumeBuildsPrepareRootVolumeOnCompletion() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	rootID := s.bootableVolume()
@@ -259,9 +260,15 @@ func (s *ServersSuite) TestHeldVolumeBuildsPrepareRootVolumeOnCompletion() {
 	s.Empty(errored.Ports)
 	s.Empty(errored.AttachedVolumeIDs)
 	s.Len(s.volumes.List(serverProject, appvolume.ListFilter{}), 3)
-	s.Len(s.network.ListPorts(serverProject, appnetwork.PortListFilter{
+	unscheduled, err := s.servers.Get(serverProject, reserved.Server.ID)
+	s.Require().NoError(err)
+	s.Equal(domain.StatusError, unscheduled.Status())
+	s.Empty(unscheduled.Ports)
+	ports := s.network.ListPorts(serverProject, appnetwork.PortListFilter{
 		DeviceOwners: []string{networkdomain.DeviceOwnerCompute},
-	}), 2)
+	})
+	s.Require().Len(ports, 1)
+	s.Equal(completed.Server.ID, ports[0].DeviceID)
 
 	s.Require().NoError(s.servers.Delete(s.request("req-delete"), reserved.Server.ID))
 

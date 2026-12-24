@@ -541,8 +541,11 @@ does. Actions that require a `vm_state` return `409` for `vm_state
 building`. The server can be deleted.
 `complete-create` makes it `ACTIVE`. `fail-create` makes it `ERROR` with a
 code `500` fault and Nova's scheduler message `No valid host was found.
-There are not enough hosts available.` Each control returns `204`, also
-when it repeats the outcome. Requesting the other outcome afterwards
+There are not enough hosts available.` It also deletes the ports created
+for the server and unbinds the supplied ones, because [Nova stops at the
+scheduler](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1703-L1712)
+before it allocates networks. Each control returns `204`, also when it
+repeats the outcome. Requesting the other outcome afterwards
 returns `409`, and an unknown server returns `404`. Send `DELETE` to
 `hold-builds` to complete later builds immediately again. See the [Nova
 build state], [Nova address hiding], and [Nova scheduler failure].
