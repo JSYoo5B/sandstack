@@ -21,7 +21,7 @@ type MetadefPropertyFields struct {
 	Undecodable bool
 }
 
-const metadefUndecodable = "Error decoding your request. Either the URL or the request body " +
+const UndecodableRequest = "Error decoding your request. Either the URL or the request body " +
 	"contained characters that could not be decoded by Glance"
 
 var metadefPropertyTextOrder = []string{"name", "type", "title", "description", "default", "pattern"}
@@ -239,7 +239,7 @@ func checkPropertyText(fields MetadefPropertyFields, refusal string) error {
 		return &MetadefError{Kind: MetadefInvalid, Message: message}
 	}
 	if fields.Undecodable {
-		return refuse(metadefUndecodable)
+		return refuse(UndecodableRequest)
 	}
 	fourBytes := func(value any) bool {
 		text, ok := value.(string)

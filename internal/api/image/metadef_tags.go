@@ -78,7 +78,11 @@ func metadefTagPath(w http.ResponseWriter, r *http.Request) (string, string, boo
 }
 
 func (h handler) listMetadefTags(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	values := readImageListParams(r.URL.RawQuery).values
+	params, ok := decodeImageQuery(w, r)
+	if !ok {
+		return
+	}
+	values := params.values
 	query := app.MetadefTagQuery{Marker: values.Get("marker"), SortKey: "created_at", SortDir: "desc"}
 	if values.Has("sort_key") {
 		query.SortKey = values.Get("sort_key")

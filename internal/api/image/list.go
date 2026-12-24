@@ -19,7 +19,10 @@ type imageListBody struct {
 }
 
 func (h handler) listImages(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	params := readImageListParams(r.URL.RawQuery)
+	params, ok := decodeImageQuery(w, r)
+	if !ok {
+		return
+	}
 	options, err := parseImageListRequest(params)
 	if err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)

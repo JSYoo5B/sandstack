@@ -15,13 +15,17 @@ import (
 const storeSelectionMessage = "Store selection for download is not available when multiple backends are not enabled."
 
 func (h handler) downloadImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
+	params, ok := decodeImageQuery(w, r)
+	if !ok {
+		return
+	}
 	imageID := pathParam(r, "imageID")
 	state, err := h.service.CheckDownload(caller, imageID)
 	if err != nil {
 		writeDownloadError(w, r, err)
 		return
 	}
-	if prefersStores(r) {
+	if prefersStores(params) {
 		if err := h.service.CheckStoreSelection(caller, imageID); err != nil {
 			writeDownloadError(w, r, err)
 			return
@@ -51,8 +55,8 @@ func (h handler) downloadImage(w http.ResponseWriter, r *http.Request, caller ap
 	writeImageData(w, data, checksum, selection)
 }
 
-func prefersStores(r *http.Request) bool {
-	values := readImageListParams(r.URL.RawQuery).values["prefer"]
+func prefersStores(params imageListParams) bool {
+	values := params.values["prefer"]
 	if len(values) == 0 {
 		return false
 	}

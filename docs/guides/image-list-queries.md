@@ -47,7 +47,10 @@ format or size sorts before any value. Markers compare the same key tuple.
 
 ## Check order
 
-Glance checks `visibility`, `changes-since`, `member_status`, `limit`, the sort
+A query with a name or value that is not UTF-8, such as `name=%FF`, returns
+`400` with `Error decoding your request. Either the URL or the request body
+contained characters that could not be decoded by Glance` before any other
+check. Glance then checks `visibility`, `changes-since`, `member_status`, `limit`, the sort
 keys, `os_hidden` and `protected` before the `get_images` policy. The other
 filters are read after it, in the order their names appear, and the marker
 comes last. A marker that does not exist returns `400` with
@@ -60,6 +63,7 @@ Names compare by byte order rather than by a database collation.
 
 ## Sources
 
+[Query decoding](https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/wsgi.py#L518-L522),
 [Parameter checks](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1781-L1922),
 [Filter conditions](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L467-L585),
 [sort parsing](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1832-L1887),

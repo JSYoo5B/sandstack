@@ -217,8 +217,10 @@ such as `bytes 0-3/*` and returns `206`. A malformed or out-of-bounds value
 returns `416`, and a `*` range returns `500`. A `prefer` query parameter that
 names a store returns `400` with `Store selection for download is not
 available when multiple backends are not enabled.`, after the
-`download_from_store` policy. Other query parameters are ignored. Ranged
-uploads are outside this scope.
+`download_from_store` policy. Other query parameters are ignored, but a query
+that is not UTF-8 returns `400` before the image lookup, as in the
+[image list](image-list-queries.md#check-order). Ranged uploads are outside
+this scope.
 
 An image without data returns `204`. A queued image has no size, so Glance
 fails a `Range` or `Content-Range` request for it with `500`, and SandStack

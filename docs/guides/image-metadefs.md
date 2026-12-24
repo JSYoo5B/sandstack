@@ -187,7 +187,7 @@ refused rule returns `403`, or `404` when the caller also fails
 | Repeated property name | `409` | `A metadata definition property with name=<name> already exists in namespace=<namespace>.` |
 | Rename to a used property name | `409` | `Invalid update. It would result in a duplicate metadata definition property with the same name=<name> in namespace=<namespace>.` |
 | Delete of a protected property | `403` | `Metadata definition property <name> is protected and cannot be deleted.` |
-| Non-ASCII property `default` | `400` | `Error decoding your request. Either the URL or the request body contained characters that could not be decoded by Glance` |
+| Non-ASCII property `default`, or a query that is not UTF-8 | `400` | `Error decoding your request. Either the URL or the request body contained characters that could not be decoded by Glance` |
 | Missing namespace on an object route | `404` | `Metadata definition namespace=<name> was not found.` |
 | Invisible namespace on an object route | `404` | `Namespace <name> not found` |
 | Missing object | `404` | `Could not find metadata object <name>` |

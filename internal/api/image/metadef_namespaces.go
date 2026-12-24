@@ -101,7 +101,11 @@ func writeMetadefError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (h handler) listMetadefNamespaces(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	query, status, message := parseMetadefNamespaceQuery(r.URL.RawQuery)
+	params, ok := decodeImageQuery(w, r)
+	if !ok {
+		return
+	}
+	query, status, message := parseMetadefNamespaceQuery(params.values)
 	if status != 0 {
 		writeError(w, r, message, status)
 		return
@@ -134,9 +138,8 @@ func (h handler) listMetadefNamespaces(w http.ResponseWriter, r *http.Request, c
 	writeJSON(w, http.StatusOK, response)
 }
 
-func parseMetadefNamespaceQuery(raw string) (app.MetadefNamespaceQuery, int, string) {
+func parseMetadefNamespaceQuery(values url.Values) (app.MetadefNamespaceQuery, int, string) {
 	query := app.MetadefNamespaceQuery{Limit: defaultImagePageLimit, SortKey: "created_at", SortDir: "desc"}
-	values := readImageListParams(raw).values
 	if values.Has("limit") {
 		text, ok := integers.Parse(values.Get("limit"))
 		if !ok {
@@ -181,7 +184,11 @@ func parseMetadefNamespaceQuery(raw string) (app.MetadefNamespaceQuery, int, str
 }
 
 func (h handler) showMetadefNamespace(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	values := readImageListParams(r.URL.RawQuery).values
+	params, ok := decodeImageQuery(w, r)
+	if !ok {
+		return
+	}
+	values := params.values
 	if visibility := values["visibility"]; len(visibility) != 0 {
 		last := visibility[len(visibility)-1]
 		if last != "" && last != domain.VisibilityPublic && last != domain.VisibilityPrivate {

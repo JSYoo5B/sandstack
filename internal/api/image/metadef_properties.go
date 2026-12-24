@@ -234,7 +234,11 @@ func (h handler) listMetadefProperties(w http.ResponseWriter, r *http.Request, c
 }
 
 func (h handler) showMetadefProperty(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	values := readImageListParams(r.URL.RawQuery).values
+	params, ok := decodeImageQuery(w, r)
+	if !ok {
+		return
+	}
+	values := params.values
 	namespace, name, ok := metadefPropertyPath(w, r)
 	if !ok {
 		return

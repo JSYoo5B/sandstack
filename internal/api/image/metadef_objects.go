@@ -180,7 +180,11 @@ func parseMetadefLimit(text string) (int, string) {
 }
 
 func (h handler) listMetadefObjects(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	values := readImageListParams(r.URL.RawQuery).values
+	params, ok := decodeImageQuery(w, r)
+	if !ok {
+		return
+	}
+	values := params.values
 	message := checkMetadefContentQuery(values)
 	if message == "" && values.Has("limit") {
 		var limit int

@@ -195,7 +195,7 @@ func checkObjectText(fields MetadefObjectFields, refusal string) error {
 	if slices.ContainsFunc(fields.Properties, func(property MetadefPropertyFields) bool {
 		return property.Undecodable
 	}) {
-		return refuse(metadefUndecodable)
+		return refuse(UndecodableRequest)
 	}
 	required := strings.Join(fields.Required, ",")
 	for _, text := range []struct {

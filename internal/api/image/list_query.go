@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"maps"
 	"math/big"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -43,6 +45,15 @@ func ParseListOptions(query url.Values) (app.PageOptions, error) {
 type imageListParams struct {
 	keys   []string
 	values url.Values
+}
+
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/wsgi.py#L518-L522
+func decodeImageQuery(w http.ResponseWriter, r *http.Request) (imageListParams, bool) {
+	if !utf8.ValidString(unquoteImageQuery(r.URL.RawQuery)) {
+		writeError(w, r, app.UndecodableRequest, http.StatusBadRequest)
+		return imageListParams{}, false
+	}
+	return readImageListParams(r.URL.RawQuery), true
 }
 
 func readImageListParams(raw string) imageListParams {
