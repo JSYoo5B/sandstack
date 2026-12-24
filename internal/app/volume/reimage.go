@@ -140,8 +140,10 @@ func (s *Service) finishReimageLocked(volumeID string, failed bool) error {
 	return nil
 }
 
-// ReimageRoot applies an image to a server's root volume during a rebuild. A
-// refused image leaves the volume reserved for the server.
+// ReimageRoot applies an image to a server's root volume, which the rebuild has
+// reserved. Cinder refuses a volume that another server also uses.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2726-L2775
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3733-L3803
 func (s *Service) ReimageRoot(projectID, volumeID, imageID string, admin bool) error {
 	image, err := s.reimageImage(projectID, admin, imageID)
@@ -154,8 +156,10 @@ func (s *Service) ReimageRoot(projectID, volumeID, imageID string, admin bool) e
 	if !ok {
 		return ErrVolumeNotFound
 	}
+	if len(volume.Attachments) > 1 || volume.State != domain.StateReserved {
+		return ErrVolumeStateConflict
+	}
 	if err := checkReimageImage(image, volume.Size); err != nil {
-		s.updateState(volume, domain.StateReserved)
 		return err
 	}
 	volume.Bootable = true

@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -20,11 +21,18 @@ const multiattachSwapMessage = "Swapping multi-attach volumes with more than one
 	"is not supported."
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5260-L5299
-func checkVolumeNotAttached(volume volumedomain.Volume, serverID string) error {
+func (a *Attachments) checkVolumeNotAttached(volume volumedomain.Volume, serverID string) error {
 	var servers []string
 	for _, attachment := range volume.Attachments {
 		if attachment.Compute() {
 			servers = append(servers, attachment.ServerID)
+		}
+	}
+	// A server keeps its mapping when Cinder loses the attachment.
+	for _, id := range slices.Sorted(maps.Keys(a.compute.servers)) {
+		if !slices.Contains(servers, id) &&
+			a.compute.servers[id].orphans(a.volumes.OrphanedAttachments(id), volume.ID) {
+			servers = append(servers, id)
 		}
 	}
 	switch {

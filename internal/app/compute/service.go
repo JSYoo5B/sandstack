@@ -62,8 +62,8 @@ type serverRecord struct {
 	finished          *finishedAction
 	rotation          *backupRotation
 	softDeletedAt     time.Time
-	// claimRestored is set after a migration handed the allocation back.
-	claimRestored bool
+	claim             hostClaim
+	sourceClaim       hostClaim
 	// claimAborted tells that the last build or unshelve failed on the host.
 	claimAborted bool
 }
@@ -102,7 +102,8 @@ func (r *serverRecord) orphans(orphaned []volumedomain.Attachment, volumeID stri
 type attachmentLookup interface {
 	ListAttachments(serverID string) []volumedomain.Attachment
 	OrphanedAttachments(serverID string) []volumedomain.Attachment
-	RenewAttachments(serverID string, mapped []volumedomain.Attachment, reconnect bool) error
+	RenewAttachments(serverID string, mapped []volumedomain.Attachment) ([]volumedomain.Attachment, error)
+	ConnectAttachments(mapped []volumedomain.Attachment) error
 }
 
 // ServerDetail is the server and the resources visible at the time of the read.

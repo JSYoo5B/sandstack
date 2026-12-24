@@ -128,6 +128,10 @@ func (r *recordedAttachments) GetAttachment(_, volumeID string) (volumedomain.At
 	return volumedomain.Attachment{}, errAttachmentMissing
 }
 
+func (r *recordedAttachments) ReleaseAttachment(serverID, volumeID string) error {
+	return r.Detach(serverID, volumeID)
+}
+
 func (r *recordedAttachments) Detach(_, volumeID string) error {
 	r.detached = append(r.detached, volumeID)
 	return nil

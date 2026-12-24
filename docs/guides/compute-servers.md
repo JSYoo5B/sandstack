@@ -763,6 +763,7 @@ Nova checks the request in this order:
 | Flavor without a root disk, for a member | `403` `Only volume-backed servers are allowed for flavors with zero disk.` |
 | [Guest settings](#flavor-and-image-guest-settings) that conflict | `400` |
 | A server volume is not `in-use` | `400` `Invalid volume: volume '{volume_id}' status must be 'in-use'. Currently in '{status}' status` |
+| A server volume that was deleted after Cinder lost its attachment | `500` naming `nova.exception.VolumeNotFound` |
 | Another image that changes the [NUMA topology](#flavor-and-image-guest-settings) | `400` `An instance's NUMA topology cannot be changed as part of a rebuild. The image provided is invalid for this instance.` |
 
 A volume-backed server compares the image `min_disk` with its root volume
@@ -776,6 +777,21 @@ completes the rebuild before it answers, as it does for
 [builds](#wait-for-the-server) and [resizes](compute-resize.md), so later
 reads report the final `ACTIVE` or `SHUTOFF` status. Wait with
 `servers.WaitForStatus` for `ACTIVE` or `SHUTOFF`.
+
+### Rebuilds that fail after acceptance
+
+A rebuild that is [held](compute-actions.md) can meet volumes that changed
+after the request. Nova [reserves each volume
+again](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4261-L4300)
+in mapping order and stops at the first that Cinder refuses:
+
+- The server goes to `ERROR` with Cinder's refusal under fault code `400`, or
+  `404` for a deleted volume. The `compute_rebuild_instance` event fails.
+- The volumes before the refused one are `reserved` with new attachments. The
+  others keep theirs. A volume whose attachment Cinder lost gets a new one.
+- The server keeps its host, ports and launch time. [Placement](placement.md)
+  drops its allocation, as for [every failed
+  rebuild](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4050-L4058).
 
 ## Change a server's security groups
 
@@ -1089,7 +1105,7 @@ does so; create and rebuild do.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
 as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)
-does: the server keeps its state and the action records an error. Fields added
+does: the server goes to `ERROR` with fault code `400`. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
 `hostname`, also return `400` below their microversion, as Nova does. On
 rebuild, SandStack does not verify image signatures against trusted

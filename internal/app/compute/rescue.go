@@ -76,7 +76,11 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 		}
 		properties = image.Properties
 	}
-	if refusal := s.volumeNotInUse(request.Admin, projectID, *server); refusal != "" {
+	refusal, err := s.volumeNotInUse(request.Admin, projectID, *server)
+	if err != nil {
+		return err
+	}
+	if refusal != "" {
 		return &RescueVolumeError{Message: refusal}
 	}
 	if server.BootVolume != nil {
@@ -140,9 +144,12 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 }
 
 // volumeNotInUse returns Nova's refusal for the first of the server's volumes
-// that is not in use, or "".
+// that is not in use, or "". A volume that Cinder no longer has is an error,
+// which Nova's rebuild, rescue and live migration do not expect.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4039-L4048
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py#L383-L388
-func (s *Servers) volumeNotInUse(admin bool, projectID string, server domain.Server) string {
+func (s *Servers) volumeNotInUse(admin bool, projectID string, server domain.Server) (string, error) {
 	var volumeIDs []string
 	if server.BootVolume != nil {
 		volumeIDs = append(volumeIDs, server.BootVolume.VolumeID)
@@ -152,13 +159,15 @@ func (s *Servers) volumeNotInUse(admin bool, projectID string, server domain.Ser
 	}
 	for _, volumeID := range volumeIDs {
 		volume, err := s.volumes.Lookup(volumeAccess(s.volumes, admin, projectID, volumeID), volumeID)
-		if err != nil || volume.State == volumedomain.StateInUse {
-			continue
+		if err != nil {
+			return "", err
 		}
-		return fmt.Sprintf("Invalid volume: volume '%s' status must be 'in-use'. Currently in '%s' status",
-			volumeID, volume.State)
+		if volume.State != volumedomain.StateInUse {
+			return fmt.Sprintf("Invalid volume: volume '%s' status must be 'in-use'. Currently in '%s' status",
+				volumeID, volume.State), nil
+		}
 	}
-	return ""
+	return "", nil
 }
 
 func hasBlockDeviceMapping(properties map[string]string) bool {

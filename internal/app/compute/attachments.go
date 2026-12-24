@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	computedomain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -45,6 +46,7 @@ type attachmentVolumes interface {
 	AttachUnnamed(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	GetAttachment(serverID, volumeID string) (volumedomain.Attachment, error)
 	Detach(serverID, volumeID string) error
+	ReleaseAttachment(serverID, volumeID string) error
 	Delete(projectID, volumeID string) error
 	BeginDetaching(projectID, volumeID string) error
 	RollDetaching(projectID, volumeID string) error
@@ -117,18 +119,9 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if err := checkIdleServerState(ErrServerAttachmentState, "attach_volume", record.server, allowed); err != nil {
 		return ServerVolume{}, err
 	}
-	if record.server.Status() == computedomain.StatusShelvedOffloaded &&
-		slices.ContainsFunc(record.retained, func(kept volumedomain.Attachment) bool {
-			return kept.VolumeID == spec.VolumeID
-		}) {
-		return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf("volume %s already attached", spec.VolumeID)}
-	}
-	if record.orphans(a.volumes.OrphanedAttachments(serverID), spec.VolumeID) {
-		return ServerVolume{}, &InvalidVolumeError{Reason: fmt.Sprintf("volume %s already attached", spec.VolumeID)}
-	}
 	owner := volumeAccess(a.volumes, request.Admin, request.ProjectID, spec.VolumeID)
 	if volume, err := a.volumes.Lookup(owner, spec.VolumeID); err == nil {
-		if err := checkVolumeNotAttached(volume, serverID); err != nil {
+		if err := a.checkVolumeNotAttached(volume, serverID); err != nil {
 			return ServerVolume{}, err
 		}
 		offloaded := record.server.Status() == computedomain.StatusShelvedOffloaded
@@ -155,6 +148,11 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if errors.Is(err, appvolume.ErrVolumeStateConflict) {
 		if volume, lookupErr := a.volumes.Lookup(owner, spec.VolumeID); lookupErr == nil &&
 			volume.State != volumedomain.StateAvailable && volume.State != volumedomain.StateDownloading {
+			if strings.Contains(string(volume.State), "error") {
+				return ServerVolume{}, &VolumeInputError{Reason: appvolume.AttachmentErrorStateError{
+					Operation: "created", VolumeID: volume.ID, State: volume.State,
+				}.Error()}
+			}
 			allowed := "available or downloading"
 			if volume.Multiattach {
 				allowed = "available, in-use or downloading"
@@ -284,19 +282,30 @@ func (a *Attachments) DetachVolume(
 		}
 		return ErrServiceUnavailable
 	}
-	if orphaned {
+	if server.Status() == computedomain.StatusShelvedOffloaded {
 		if _, err := a.volumes.Lookup(owner, volumeID); err != nil {
 			return err
 		}
-		return notDetachable()
-	}
-	if server.Status() != computedomain.StatusShelvedOffloaded && !retained {
-		if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil && !retained && !orphaned {
 			return err
 		}
-	}
-	if err := a.volumes.Detach(serverID, volumeID); err != nil && !retained {
-		return err
+		// Nova only deletes the attachment here and ignores a failure.
+		_ = a.volumes.ReleaseAttachment(serverID, volumeID)
+	} else {
+		if orphaned {
+			if _, err := a.volumes.Lookup(owner, volumeID); err != nil {
+				return err
+			}
+			return notDetachable()
+		}
+		if !retained {
+			if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
+				return err
+			}
+		}
+		if err := a.volumes.Detach(serverID, volumeID); err != nil && !retained {
+			return err
+		}
 	}
 	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5408-L5435
 	if server.Status() == computedomain.StatusShelvedOffloaded &&

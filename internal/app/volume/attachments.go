@@ -291,15 +291,61 @@ func (e MissingVolumeError) Error() string { return "Volume " + e.VolumeID + " c
 
 func (e MissingVolumeError) Unwrap() error { return ErrVolumeNotFound }
 
+// LostAttachmentError reports a mapped attachment that Cinder no longer has.
+type LostAttachmentError struct {
+	AttachmentID string
+}
+
+func (e LostAttachmentError) Error() string {
+	return "Volume attachment " + e.AttachmentID + " could not be found."
+}
+
 // RenewAttachments reserves each mapped volume for the server again and then
-// deletes its old attachment, which may already be gone. It stops at the first
-// volume that Cinder refuses and keeps the renewed attachments of the volumes
-// before it. With reconnect, a server whose volumes were all renewed connects
-// them again.
+// deletes its old attachment, which may already be gone. It returns the new
+// attachments. It stops at the first volume that Cinder refuses and keeps the
+// renewed attachments of the volumes before it.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6461-L6487
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2420-L2510
-func (s *Service) RenewAttachments(serverID string, mapped []domain.Attachment, reconnect bool) error {
+func (s *Service) RenewAttachments(serverID string, mapped []domain.Attachment) ([]domain.Attachment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var renewed []domain.Attachment
+	for _, attachment := range mapped {
+		volume, ok := s.volumes[attachment.VolumeID]
+		if !ok {
+			return renewed, MissingVolumeError{VolumeID: attachment.VolumeID}
+		}
+		if err := reservationRefusal(volume, serverID); err != nil {
+			return renewed, err
+		}
+		_, live := volume.FindAttachment(attachment.ID)
+		state := reservedState(volume)
+		volume, err := s.replaceAttachmentLocked(volume, attachment, domain.AttachStatusReserved)
+		if err != nil {
+			return renewed, err
+		}
+		if live {
+			state = detachedState(volume)
+		} else {
+			s.forgetOrphanLocked(serverID, volume.ID)
+		}
+		s.updateState(volume, state)
+		reserved, _ := volume.ServerAttachment(serverID)
+		renewed = append(renewed, reserved)
+	}
+	return renewed, nil
+}
+
+// ConnectAttachments connects the mapped volumes to the server's host and marks
+// them in use. It stops at the first volume that Cinder refuses and leaves the
+// volumes before it in use.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/block_device.py#L686-L810
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2524-L2585
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/attachments.py#L289-L305
+func (s *Service) ConnectAttachments(mapped []domain.Attachment) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -308,35 +354,24 @@ func (s *Service) RenewAttachments(serverID string, mapped []domain.Attachment, 
 		if !ok {
 			return MissingVolumeError{VolumeID: attachment.VolumeID}
 		}
-		if err := reservationRefusal(volume, serverID); err != nil {
-			return err
+		connected, ok := volume.FindAttachment(attachment.ID)
+		if !ok {
+			return LostAttachmentError{AttachmentID: attachment.ID}
 		}
-		_, live := volume.FindAttachment(attachment.ID)
-		state := reservedState(volume)
-		volume, err := s.replaceAttachmentLocked(volume, attachment, domain.AttachStatusReserved)
-		if err != nil {
-			return err
+		if strings.Contains(string(volume.State), "error") {
+			return AttachmentErrorStateError{Operation: "updated", VolumeID: volume.ID, State: volume.State}
 		}
-		if live {
-			state = detachedState(volume)
-		} else {
-			s.orphaned = slices.DeleteFunc(s.orphaned, func(lost domain.Attachment) bool {
-				return lost.ServerID == serverID && lost.VolumeID == volume.ID
-			})
-		}
-		s.updateState(volume, state)
-	}
-	if !reconnect {
-		return nil
-	}
-	for _, attachment := range mapped {
-		volume := s.volumes[attachment.VolumeID]
-		connected, _ := volume.ServerAttachment(serverID)
-		connected.Status = domain.AttachStatusAttached
+		connected.Status, connected.Unconnected = domain.AttachStatusAttached, false
 		volume.PutAttachment(connected)
 		s.updateState(volume, domain.StateInUse)
 	}
 	return nil
+}
+
+func (s *Service) forgetOrphanLocked(serverID, volumeID string) {
+	s.orphaned = slices.DeleteFunc(s.orphaned, func(lost domain.Attachment) bool {
+		return lost.ServerID == serverID && lost.VolumeID == volumeID
+	})
 }
 
 // ListAttachments returns the server's attachments ordered by volume ID.
@@ -393,6 +428,7 @@ func (s *Service) ReleaseAttachment(serverID, volumeID string) error {
 	}
 	attachment, ok := volume.ServerAttachment(serverID)
 	if !ok {
+		s.forgetOrphanLocked(serverID, volumeID)
 		return ErrAttachmentNotFound
 	}
 	s.removeAttachment(volume, attachment.ID)

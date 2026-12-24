@@ -106,6 +106,66 @@ func (s *Service) hostAggregates() []string {
 	return uuids
 }
 
+// hostClaim is how a server's allocation on the host differs from the one its
+// flavor and its place on the host imply.
+type hostClaim struct {
+	state claimState
+	// typed marks an allocation that Nova moved back from a migration.
+	typed bool
+	// flavor replaces the server's flavor.
+	flavor *domain.InstanceFlavor
+}
+
+type claimState int
+
+const (
+	claimFollowsServer claimState = iota
+	// claimDropped is a server whose failed rebuild deleted its allocation. Nova
+	// makes another only when it schedules the server again.
+	//
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4050-L4058
+	claimDropped
+	// claimLeft is an offloaded server whose unshelve failed before the step that
+	// deletes the scheduler's allocation.
+	//
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7443-L7514
+	claimLeft
+)
+
+// returned records that a refused move gave the allocation back to the server.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/tasks/migrate.py#L95-L125
+func (c *hostClaim) returned() {
+	if c.state != claimDropped {
+		c.typed = true
+	}
+}
+
+// revertClaim gives the server the allocation that its migration holds. Without
+// one, the server keeps that of the new flavor.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5825-L5856
+func (r *serverRecord) revertClaim() {
+	if r.sourceClaim.state == claimDropped {
+		flavor := r.server.Flavor
+		r.claim.flavor = &flavor
+		return
+	}
+	r.claim = r.sourceClaim
+	r.claim.returned()
+}
+
+// strandClaim keeps what the migration of an unfinished resize holds, when
+// neither a confirmation nor a revert will release it.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5636-L5735
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/resource_tracker.py#L1812-L1868
+func (s *Service) strandClaim(record *serverRecord) {
+	if claim, ok := s.sourceClaim(record); ok {
+		s.strandedClaims = append(s.strandedClaims, claim)
+	}
+}
+
 // placementClaims lists what each server on the host holds. Until a resize is
 // confirmed or reverted, its migration holds what the old flavor takes.
 //
@@ -116,46 +176,46 @@ func (s *Service) placementClaims() []placement.Claim {
 	})
 	var claims []placement.Claim
 	for _, record := range records {
-		server := record.server
-		if !server.Placed {
+		if source, ok := s.sourceClaim(record); ok {
+			claims = append(claims, source)
+		}
+		holds := record.server.Placed && record.claim.state != claimDropped
+		if !holds && record.claim.state != claimLeft {
 			continue
 		}
-		claim := placement.Claim{ConsumerUUID: server.ID, ProjectID: server.ProjectID, UserID: server.UserID}
-		if moved, ok := s.migrationClaim(server); ok {
-			claims = append(claims, moved)
-		}
-		if record.claimRestored {
+		claim := record.allocation(record.claim, record.server.Flavor)
+		if record.claim.typed {
 			claim.Type = instanceConsumer
 		}
-		claim.Resources = claimedResources(server.Flavor, server.BootVolume != nil)
 		claims = append(claims, claim)
 	}
 	return append(claims, s.strandedClaims...)
 }
 
-func (s *Service) migrationClaim(server domain.Server) (placement.Claim, bool) {
-	if server.Resize == nil {
+func (r *serverRecord) allocation(claim hostClaim, flavor domain.InstanceFlavor) placement.Claim {
+	if claim.flavor != nil {
+		flavor = *claim.flavor
+	}
+	return placement.Claim{
+		ConsumerUUID: r.server.ID, ProjectID: r.server.ProjectID, UserID: r.server.UserID,
+		Resources: claimedResources(flavor, r.server.BootVolume != nil),
+	}
+}
+
+// sourceClaim is what the server's resize migration holds.
+func (s *Service) sourceClaim(record *serverRecord) (placement.Claim, bool) {
+	server := record.server
+	if !server.Placed || server.Resize == nil || record.sourceClaim.state == claimDropped {
 		return placement.Claim{}, false
 	}
 	for _, migration := range slices.Backward(s.migrations) {
-		if migration.ServerID == server.ID {
-			return placement.Claim{
-				ConsumerUUID: migration.UUID, ProjectID: server.ProjectID, UserID: server.UserID,
-				Type: migrationConsumer, Resources: claimedResources(server.Resize.Flavor, server.BootVolume != nil),
-			}, migration.Status == domain.MigrationStatusFinished
+		if migration.ServerID == server.ID && migration.Status == domain.MigrationStatusFinished {
+			claim := record.allocation(record.sourceClaim, server.Resize.Flavor)
+			claim.ConsumerUUID, claim.Type = migration.UUID, migrationConsumer
+			return claim, true
 		}
 	}
 	return placement.Claim{}, false
-}
-
-// strandClaim keeps what the migration of an unfinished resize holds, when
-// neither a confirmation nor a revert will release it.
-//
-// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5630-L5682
-func (s *Service) strandClaim(server domain.Server) {
-	if claim, ok := s.migrationClaim(server); ok {
-		s.strandedClaims = append(s.strandedClaims, claim)
-	}
 }
 
 var resourceSpec = regexp.MustCompile(`^resources(?:[a-zA-Z0-9_-]{1,64})?:(.+)$`)

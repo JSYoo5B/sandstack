@@ -1064,6 +1064,9 @@ When Cinder would refuse the image, for one larger than the volume, the
 request still returns `202`. The server goes to `ERROR` with the fault `Build
 of instance {id} aborted: Failed to rebuild volume backed instance.`, its
 `rebuild` action has the message `Error`, and its volumes stay `reserved`.
+Cinder also refuses to re-image a `multiattach` root volume that another server
+uses, with the same fault. A root volume that it does not reserve fails the
+rebuild [earlier](compute-servers.md#rebuilds-that-fail-after-acceptance).
 
 At every microversion, an accepted rebuild gives each of the server's volumes
 a new attachment ID, as the [Nova rebuild attachments] do. The device and the

@@ -29,7 +29,7 @@ func (s *Servers) ResetState(request ActionRequest, serverID string, target doma
 	}
 	server.State = target
 	record.held, server.TaskState = nil, ""
-	s.compute.strandClaim(*server)
+	s.compute.strandClaim(record)
 	server.Resize = nil
 	if target == domain.StatusActive {
 		server.ClearFault()

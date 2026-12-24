@@ -82,8 +82,9 @@ func (s *Servers) offload(record *serverRecord, request ActionRequest, action st
 		return nil
 	}
 	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
+	record.claim = hostClaim{}
 	server.SetGuestState(domain.StatusShelvedOffloaded)
-	server.Placed, record.claimRestored = false, false
+	server.Placed = false
 	server.AvailabilityZone = ""
 	server.UpdatedAt = s.compute.now().UTC()
 	s.compute.recordAction(record, request, action)
@@ -228,20 +229,20 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			setEvents(record, rejection, append(names, eventScheduling)...)
 			return nil
 		}
-		attachments := s.volumes.ListAttachments(serverID)
-		if missing := missingAttachment(record.retained, attachments); missing != "" &&
-			server.Status() == domain.StatusShelvedOffloaded {
-			message := fmt.Sprintf("Volume attachment %s could not be found.", missing)
-			s.compute.recordFault(record, domain.Fault{Code: 404, Message: message})
+		if err := s.volumes.NameDevices(serverID); err != nil {
+			return err
+		}
+		// Nova connects the volumes before the step that would release the claim.
+		if err := s.volumes.ConnectAttachments(s.compute.retainedVolumes(record)); err != nil {
+			fault := connectionFault(err)
+			s.compute.recordFault(record, fault)
 			names := []string{eventScheduling, eventUnshelve}
 			if server.ShelvedImageID != "" {
 				names = append([]string{eventImageInfo}, names...)
 			}
-			setEvents(record, message, names...)
+			setEvents(record, fault.Message, names...)
+			record.claim = hostClaim{state: claimLeft}
 			return nil
-		}
-		if err := s.volumes.NameDevices(serverID); err != nil {
-			return err
 		}
 		if s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost) != nil {
 			return s.failUnshelve(record)
@@ -250,10 +251,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			s.dropShelvedImage(request, server.ShelvedImageID)
 			server.ShelvedImageID = ""
 		}
-		for _, attachment := range attachments {
-			_ = s.volumes.CompleteReservation(serverID, attachment.VolumeID)
-		}
-		record.retained, record.claimAborted = nil, false
+		record.retained, record.claim, record.claimAborted = nil, hostClaim{}, false
 		server.SetGuestState(domain.StatusActive)
 		server.Placed = true
 		server.AvailabilityZone = s.compute.hostZone()
@@ -301,6 +299,7 @@ func (s *Servers) failUnshelve(record *serverRecord) error {
 		return err
 	}
 	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
+	record.claim = hostClaim{}
 	server.AutoDiskConfig = false
 	record.claimAborted = true
 	s.compute.recordFault(record, domain.Fault{Code: 500, Message: failure})
@@ -312,13 +311,18 @@ func (s *Servers) failUnshelve(record *serverRecord) error {
 	return nil
 }
 
-func missingAttachment(mapped, live []volumedomain.Attachment) string {
-	for _, attachment := range mapped {
-		if !slices.ContainsFunc(live, func(found volumedomain.Attachment) bool { return found.ID == attachment.ID }) {
-			return attachment.ID
+// retainedVolumes lists the volumes of an offloaded server under the attachments
+// that its mappings name, even if Cinder has replaced them since.
+func (s *Service) retainedVolumes(record *serverRecord) []volumedomain.Attachment {
+	mapped := s.mappedVolumes(record)
+	for i, attachment := range mapped {
+		index := slices.IndexFunc(record.retained,
+			func(kept volumedomain.Attachment) bool { return kept.VolumeID == attachment.VolumeID })
+		if index >= 0 {
+			mapped[i] = record.retained[index]
 		}
 	}
-	return ""
+	return mapped
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4753-L4763

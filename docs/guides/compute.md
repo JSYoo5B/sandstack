@@ -618,7 +618,9 @@ is not `available`, such as one in `creating` or `extending`, returns `400`
 available or downloading to reserve, but the current status is {status}.
 (HTTP 400)`, as Nova relays [Cinder's reservation
 refusal](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2416-L2469).
-A multiattach volume also allows `in-use`, and the message names it. From
+A multiattach volume also allows `in-use`, and the message names it. For a
+status with `error` in it, Cinder says instead that attachments [can not be
+created](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2476-L2500). From
 2.101 the request is accepted and the volume is left unchanged. A
 `downloading` volume, which Cinder can reserve, returns `409` here.
 
@@ -630,7 +632,11 @@ detaching](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d8
 does. Deleting a server releases its volumes in any status, and they become
 `available`. A volume that a server already attached returns `400` `Invalid
 volume: volume {volume_id} is already attached to instances: {server_id}`,
-because Nova finds its block device mapping before it asks Cinder. See the
+because Nova finds its block device mapping before it asks Cinder, also when
+Cinder lost the attachment. A `SHELVED_OFFLOADED` server releases a volume in
+any status, as [Nova only deletes the
+attachment](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5408-L5436).
+See the
 [Nova duplicate attachment check]. Server and volume IDs are scoped to the
 authenticated project, except for administrators.
 

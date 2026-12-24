@@ -68,7 +68,6 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 		return &UnknownComputeHostError{Host: host}
 	}
 	fail := func() error {
-		record.claimRestored = true
 		s.compute.recordFailedMove(record, request, domain.ActionMigrate, domain.Migration{
 			UUID: s.newID(), Type: domain.MigrationTypeCold,
 			SourceCompute: ComputeHost, SourceNode: ComputeHost,
@@ -76,6 +75,7 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 		})
 		failMigrateEvents(record, "cold migrate")
 		s.compute.recordFault(record, moveFault(ErrNoValidHost))
+		record.claim.returned()
 		return nil
 	}
 	resetBaseImage(&record.server)
@@ -113,7 +113,11 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 	if spec.Host != "" && spec.Host != ComputeHost {
 		return nil, &UnknownComputeHostError{Host: spec.Host}
 	}
-	if s.volumeNotInUse(request.Admin, request.ProjectID, server) != "" {
+	refusal, err := s.volumeNotInUse(request.Admin, request.ProjectID, server)
+	if err != nil {
+		return nil, err
+	}
+	if refusal != "" {
 		return nil, ErrMigrateVolumeNotInUse
 	}
 	migration := domain.Migration{
@@ -128,7 +132,7 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 	if s.compute.computeHost.down() {
 		failure = ErrComputeServiceUnavailable
 	} else {
-		record.claimRestored = true
+		record.claim.returned()
 	}
 	s.compute.recordFailedMove(record, request, domain.ActionLiveMigrate, migration)
 	event := eventMigrateServer

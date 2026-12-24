@@ -52,7 +52,8 @@ is forced down. Below 2.34 the request returns that text with `400`. See the
 [Nova live migration task].
 
 When Cinder does not report an attached volume `in-use`, `os-migrateLive`
-returns `500` naming `nova.exception.InvalidVolume` and records nothing. Nova's
+returns `500` naming `nova.exception.InvalidVolume`, or
+`nova.exception.VolumeNotFound` for a deleted volume, and records nothing. Nova's
 handler does not expect that refusal. See the [Nova live migration checks].
 
 `evacuate` is admin only and needs a forced-down compute service; otherwise it

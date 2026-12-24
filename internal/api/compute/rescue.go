@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requestScope, data []byte) {
@@ -37,6 +38,8 @@ func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requ
 			invalidStateFault(pathParam(r, "serverID"), "rescue"))
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr), errors.As(err, &volumeErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.Is(err, appvolume.ErrVolumeNotFound):
+		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
 	case errors.Is(err, appcompute.ErrImageMetadata):
 		writeUnexpectedFault(w, "ValueError")
 	case errors.Is(err, appcompute.ErrCPUSetExpression):

@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
+	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 var ErrInvalidRebuild = errors.New("the rebuild request is invalid")
@@ -115,6 +117,12 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		return ServerDetail{}, rebuildError(ErrCertificateValidation,
 			"Image certificate validation is not supported for volume-backed servers.")
 	}
+	if root := server.BootVolume; root != nil {
+		if _, err := s.volumes.Lookup(
+			volumeAccess(s.volumes, request.Admin, projectID, root.VolumeID), root.VolumeID); err != nil {
+			return ServerDetail{}, err
+		}
+	}
 	if server.BootVolume != nil && !spec.ReimageBootVolume &&
 		s.rootVolumeImage(request.Admin, projectID, *server.BootVolume) != spec.ImageID {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild,
@@ -134,7 +142,11 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if err := checkRebuildImage(request, image, constraints, server.BootVolume); err != nil {
 		return ServerDetail{}, err
 	}
-	if refusal := s.volumeNotInUse(request.Admin, projectID, *server); refusal != "" {
+	refusal, err := s.volumeNotInUse(request.Admin, projectID, *server)
+	if err != nil {
+		return ServerDetail{}, err
+	}
+	if refusal != "" {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "%s", refusal)
 	}
 	originalImage := server.ImageID
@@ -188,11 +200,10 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		server.TrustedCerts = slices.Clone(spec.TrustedCerts)
 	}
 	effect := func() error {
-		if spec.PreserveEphemeral {
-			s.compute.failPreservingRebuild(record, request)
+		if fault := s.rebuildFault(request, record, spec, image.ID); fault != nil {
+			s.compute.failAction(record, request, domain.ActionRebuild, *fault)
 			return nil
 		}
-		previousPower := server.PowerState
 		if server.Status() != domain.StatusShutoff {
 			server.SetGuestState(domain.StatusActive)
 		}
@@ -201,32 +212,62 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		server.LaunchedAt = server.UpdatedAt
 		applyImageConfigDrive(server)
 		s.compute.recordAction(record, request, domain.ActionRebuild)
-		reimageFailed := false
-		if server.BootVolume != nil && spec.ReimageBootVolume {
-			if err := s.volumes.ReimageRoot(
-				volumeAccess(s.volumes, request.Admin, projectID, server.BootVolume.VolumeID),
-				server.BootVolume.VolumeID, image.ID, request.Admin); err != nil {
-				server.State, server.PowerState = domain.StatusError, previousPower
-				server.Fault = &domain.Fault{
-					Code: 500,
-					Message: fmt.Sprintf(
-						"Build of instance %s aborted: Failed to rebuild volume backed instance.", server.ID),
-					CreatedAt: server.UpdatedAt,
-					Exception: "BuildAbortException",
-				}
-				setEvents(record, server.Fault.Message, eventRebuildServer, eventRebuild)
-				reimageFailed = true
-			}
-		}
-		if err := s.volumes.ReplaceAttachments(server.ID, reimageFailed); err != nil {
-			return err
-		}
 		return nil
 	}
 	if err := s.compute.perform(record, request, domain.ActionRebuild, taskRebuilding, effect, nil); err != nil {
 		return ServerDetail{}, err
 	}
 	return s.compute.liveDetail(record), nil
+}
+
+// rebuildFault replaces the server's volume attachments and writes the image to
+// its root volume. It returns the fault of the first step that is refused.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3733-L3901
+func (s *Servers) rebuildFault(
+	request ActionRequest, record *serverRecord, spec ServerRebuild, imageID string,
+) *domain.Fault {
+	if spec.PreserveEphemeral {
+		return &domain.Fault{
+			Code: http.StatusBadRequest, Exception: "PreserveEphemeralNotSupported",
+			Message: "The current driver does not support preserving ephemeral partitions.",
+		}
+	}
+	root := record.server.BootVolume
+	mapped := s.compute.mappedVolumes(record)
+	if root != nil && spec.ReimageBootVolume {
+		// Nova renews the root volume after the others.
+		slices.SortStableFunc(mapped, func(a, b volumedomain.Attachment) int {
+			return cmp.Compare(rootLast(a.VolumeID, root), rootLast(b.VolumeID, root))
+		})
+	}
+	renewed, err := s.volumes.RenewAttachments(record.server.ID, mapped)
+	if err != nil {
+		fault := volumeRenewalFault(err)
+		return &fault
+	}
+	if root != nil && spec.ReimageBootVolume {
+		owner := volumeAccess(s.volumes, request.Admin, request.ProjectID, root.VolumeID)
+		if err := s.volumes.ReimageRoot(owner, root.VolumeID, imageID, request.Admin); err != nil {
+			return &domain.Fault{
+				Code: http.StatusInternalServerError, Exception: "BuildAbortException",
+				Message: fmt.Sprintf(
+					"Build of instance %s aborted: Failed to rebuild volume backed instance.", record.server.ID),
+			}
+		}
+	}
+	if err := s.volumes.ConnectAttachments(renewed); err != nil {
+		fault := connectionFault(err)
+		return &fault
+	}
+	return nil
+}
+
+func rootLast(volumeID string, root *domain.VolumeMapping) int {
+	if volumeID == root.VolumeID {
+		return 1
+	}
+	return 0
 }
 
 func (s *Servers) rootVolumeImage(admin bool, projectID string, bootVolume domain.VolumeMapping) string {
@@ -304,18 +345,6 @@ func checkRebuildDisk(
 				"Flavor disk is %d bytes, minimum size is %d bytes.", size, minDisk)
 	}
 	return nil
-}
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814
-func (s *Service) failPreservingRebuild(record *serverRecord, request ActionRequest) {
-	const message = "The current driver does not support preserving ephemeral partitions."
-	server := &record.server
-	server.UpdatedAt = s.now().UTC()
-	if server.Status() == domain.StatusError {
-		server.Fault = &domain.Fault{Code: 400, Message: message, CreatedAt: server.UpdatedAt}
-	}
-	s.recordAction(record, request, domain.ActionRebuild)
-	setEvents(record, message, eventRebuildServer, eventRebuild)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/arch.py#L16-L65

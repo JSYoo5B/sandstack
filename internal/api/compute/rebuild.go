@@ -8,6 +8,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
@@ -88,6 +89,8 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrImageConfigDrive):
 		writeUnexpectedFault(w, "nova.exception.InvalidImageConfigDrive")
+	case errors.Is(err, appvolume.ErrVolumeNotFound):
+		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
 	case errors.Is(err, appcompute.ErrExtraSpecNumber):
 		writeUnexpectedFault(w, "ValueError")
 	case errors.Is(err, appcompute.ErrCPUSetExpression), errors.Is(err, appcompute.ErrSoundModel):

@@ -98,7 +98,6 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 			s.failVolumeReconnection(record, request, flavor, err)
 			return nil
 		}
-		record.claimRestored = false
 		oldFlavor := server.Flavor
 		server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
 		server.FlavorID = flavor.ID
@@ -108,6 +107,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		server.AutoDiskConfig = autoDiskConfig != nil && *autoDiskConfig
 		server.UpdatedAt = s.compute.now().UTC()
 		server.LaunchedAt = server.UpdatedAt
+		record.sourceClaim, record.claim = record.claim, hostClaim{}
 		s.compute.recordAction(record, request, domain.ActionResize)
 		s.compute.recordResizeMigration(request, *server, oldFlavor, s.newID())
 		record.deactivateShares()
@@ -172,13 +172,13 @@ func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor
 
 func (s *Servers) recordFailedResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {
 	server := record.server
-	record.claimRestored = true
 	s.compute.recordFailedMove(record, request, domain.ActionResize, domain.Migration{
 		UUID: s.newID(), Type: domain.MigrationTypeResize,
 		SourceCompute: ComputeHost, SourceNode: ComputeHost,
 		OldFlavorInternalID: server.Flavor.InternalID,
 		NewFlavorInternalID: s.compute.instanceFlavor(flavor.ID).InternalID,
 	})
+	record.claim.returned()
 }
 
 // ConfirmResize keeps the new flavor and returns the server to the power
@@ -227,10 +227,10 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 				s.failAction(record, request, action, volumeRenewalFault(err))
 				return nil
 			}
+			record.revertClaim()
 			server.FlavorID = server.Resize.FlavorID
 			server.Flavor = server.Resize.Flavor
 			migrationStatus = domain.MigrationStatusReverted
-			record.claimRestored = true
 		}
 		server.SetGuestState(server.Resize.State)
 		server.Resize = nil

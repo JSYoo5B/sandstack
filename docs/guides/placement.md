@@ -79,8 +79,10 @@ A server on the host holds the resources of its flavor under its own UUID:
 - If a revert fails, or an administrator resets the state of a resized server,
   the migration keeps its allocation, as Nova leaves it. It stays after the
   server is deleted, until a client deletes it or SandStack is reset.
+- A [failed rebuild](compute-servers.md#rebuilds-that-fail-after-acceptance)
+  deletes the server's allocation until a resize or an unshelve claims again.
 - Offloading a shelved server and deleting a server release everything.
-  Unshelving claims again.
+  Unshelving claims again, and keeps the claim if a volume then fails it.
 
 Compute does not ask Placement for room. Allocations, inventories, traits and
 aggregates that a client changes do not affect where or whether a server is

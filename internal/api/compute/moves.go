@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
 
 const (
@@ -270,6 +271,8 @@ func writeMoveResult(w http.ResponseWriter, r *http.Request, action string, err 
 	case errors.As(err, &unknownHost), errors.Is(err, appcompute.ErrMigrateToSameHost),
 		errors.Is(err, appcompute.ErrComputeServiceBusy):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, appvolume.ErrVolumeNotFound):
+		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
 	case errors.Is(err, appcompute.ErrMigrateVolumeNotInUse):
 		writeUnexpectedFault(w, "nova.exception.InvalidVolume")
 	case errors.Is(err, appcompute.ErrForbiddenWithShare):

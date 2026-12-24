@@ -143,6 +143,12 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	if _, err := a.volumes.GetAttachment(serverID, oldVolumeID); err != nil {
 		return ErrVolumeBDMNotFound
 	}
+	if err := a.checkVolumeNotAttached(replacement, serverID); err != nil {
+		if rollErr := a.volumes.RollDetaching(oldOwner, oldVolumeID); rollErr != nil {
+			return rollErr
+		}
+		return err
+	}
 	if replacement.State != volumedomain.StateAvailable {
 		return ErrSwapVolumeUnavailable
 	}

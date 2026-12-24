@@ -137,8 +137,14 @@ Nova can still fail after it accepts the request:
 | The `-shelved` image no longer exists | `ERROR` with fault code `404` and `Unshelve attempted but the image {image_id} cannot be found.` |
 | Another member of the server's anti-affinity group holds the host | The server stays `SHELVED_OFFLOADED` |
 | A port of the server has no [active binding](network-port-binding.md#several-bindings-of-one-port) | The server stays `SHELVED_OFFLOADED` with its image, and the action fails with `PortNotFoundClient` |
+| A volume of the server is in an `error` status, was deleted, or lost its attachment | The server stays `SHELVED_OFFLOADED` with its image, and `compute_unshelve_instance` fails |
 
-After the last one, ports that were bound before the failure stay bound, and
+Nova connects the volumes in mapping order before the ports, so the volumes
+before the refused one are left `in-use`. [Placement](placement.md) keeps the
+allocation that the scheduler [made for this
+attempt](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7443-L7514).
+
+After a port failure, ports that were bound before it stay bound, and
 `OS-DCF:diskConfig` becomes `MANUAL`, because [Nova clears
 it](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7430-L7535)
 before the spawn. Create
