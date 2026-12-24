@@ -60,6 +60,9 @@ func (h handler) signedTokenEndpoint(
 			map[string]string{"message": "The method is not allowed for the requested URL."})
 		return
 	}
+	if !h.acceptSubject(w, r, appidentity.SubjectAlways) {
+		return
+	}
 	token, err := authenticate(authToken(r), func() (ec2sign.Object, error) {
 		return signedExchangeCredentials(body)
 	})

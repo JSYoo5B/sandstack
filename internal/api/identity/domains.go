@@ -22,13 +22,15 @@ type domainResponse struct {
 }
 
 func registerDomains(router chi.Router, h handler) {
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
+	list := router.With(h.checkSubject(appidentity.SubjectUnlessDomainScoped))
 	domainsPath := identityPath + "/domains"
 	domainPath := domainsPath + "/{domainID}"
-	getAndHead(router, domainsPath, h.listDomains)
-	router.Post(domainsPath, h.createDomain)
+	getAndHead(list, domainsPath, h.listDomains)
+	subject.Post(domainsPath, h.createDomain)
 	getAndHead(router, domainPath, h.getDomain)
-	router.Patch(domainPath, h.updateDomain)
-	router.Delete(domainPath, h.deleteDomain)
+	subject.Patch(domainPath, h.updateDomain)
+	subject.Delete(domainPath, h.deleteDomain)
 }
 
 func (h handler) listDomains(w http.ResponseWriter, r *http.Request) {

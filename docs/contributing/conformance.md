@@ -105,8 +105,10 @@ project named with the run ID in the `default` domain through
 
 The Compute, Block Storage, Networking, and Image administrator scenarios
 are safe to run against a shared cloud. They act only on resources they
-create and name with the run ID: flavors, key pairs, volume types, volumes,
-networks, floating IPs, images, and servers. Quota changes target only a
+create and name with the run ID: flavors, key pairs, volume types, group types,
+volume groups, volumes, networks, floating IPs, QoS policies, metadata
+namespaces, images, and servers. Hosts, services, agents, and storage pools are
+read without being recorded or changed. Quota changes target only a
 project from `env.AdminProject`, never an existing project. Lists that an
 administrator sees across projects are filtered by the scenario's own names
 or IDs. A floating IP created with `floating_ip_address` takes the highest
@@ -122,9 +124,9 @@ following Gophercloud waiter observes the transition.
 
 Some scenarios depend on optional services of a reference cloud:
 
-- `network-trunks` and `network-port-forwarding` skip on both sides when a
-  cloud without the SandStack controls does not load the `trunk` or
-  `floating-ip-port-forwarding` extension.
+- `network-trunks`, `network-port-forwarding`, and `network-admin-qos` skip on
+  both sides when a cloud without the SandStack controls does not load the
+  `trunk`, `floating-ip-port-forwarding`, or `qos` extension.
 - `volume-backups` needs a running `cinder-backup` service, and
   `compute-remote-console` needs the noVNC proxy enabled in Nova. Without them
   the scenario fails.

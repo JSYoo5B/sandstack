@@ -44,14 +44,16 @@ var (
 )
 
 func registerGroups(router chi.Router, h handler) {
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
+	list := router.With(h.checkSubject(appidentity.SubjectUnlessDomainScoped))
 	groupsPath := identityPath + "/groups"
 	groupPath := groupsPath + "/{groupID}"
 	memberPath := groupPath + "/users/{userID}"
-	getAndHead(router, groupsPath, h.listGroups)
+	getAndHead(list, groupsPath, h.listGroups)
 	router.Post(groupsPath, h.createGroup)
 	getAndHead(router, groupPath, h.getGroup)
 	router.Patch(groupPath, h.updateGroup)
-	router.Delete(groupPath, h.deleteGroup)
+	subject.Delete(groupPath, h.deleteGroup)
 	getAndHead(router, groupPath+"/users", h.listGroupUsers)
 	getAndHead(router, memberPath, h.checkGroupMember)
 	router.Put(memberPath, h.addGroupMember)

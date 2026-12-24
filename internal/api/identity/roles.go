@@ -82,21 +82,22 @@ type roleInferenceResponse struct {
 }
 
 func registerRoles(router chi.Router, h handler) {
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
 	rolesPath := identityPath + "/roles"
 	rolePath := rolesPath + "/{roleID}"
 	impliesPath := rolesPath + "/{priorRoleID}/implies"
 	impliedPath := impliesPath + "/{impliedRoleID}"
-	getAndHead(router, rolesPath, h.listRoles)
+	getAndHead(subject, rolesPath, h.listRoles)
 	router.Post(rolesPath, h.createRole)
-	getAndHead(router, rolePath, h.getRole)
-	router.Patch(rolePath, h.updateRole)
-	router.Delete(rolePath, h.deleteRole)
+	getAndHead(subject, rolePath, h.getRole)
+	subject.Patch(rolePath, h.updateRole)
+	subject.Delete(rolePath, h.deleteRole)
 	getAndHead(router, impliesPath, h.listImpliedRoles)
 	router.Get(impliedPath, h.getImpliedRole)
 	router.Head(impliedPath, h.checkImpliedRole)
 	router.Put(impliedPath, h.createImpliedRole)
 	router.Delete(impliedPath, h.deleteImpliedRole)
-	getAndHead(router, identityPath+"/role_inferences", h.listRoleInferences)
+	getAndHead(subject, identityPath+"/role_inferences", h.listRoleInferences)
 }
 
 func (h handler) listRoles(w http.ResponseWriter, r *http.Request) {
@@ -199,6 +200,9 @@ func (h handler) createRole(w http.ResponseWriter, r *http.Request) {
 		if domainID, _ := role["domain_id"].(string); domainID != "" {
 			action = "identity:create_domain_role"
 		}
+	}
+	if action == "identity:create_role" && !h.acceptSubject(w, r, appidentity.SubjectAlways) {
+		return
 	}
 	role, err := h.service.CreateRole(token, body)
 	if err != nil {

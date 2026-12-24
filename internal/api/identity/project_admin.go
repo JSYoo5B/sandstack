@@ -13,9 +13,10 @@ import (
 )
 
 func registerProjectAdministration(router chi.Router, h handler) {
+	list := router.With(h.checkSubject(appidentity.SubjectUnlessDomainScoped))
 	projectsPath := identityPath + "/projects"
 	projectPath := projectsPath + "/{projectID}"
-	getAndHead(router, projectsPath, h.listProjects)
+	getAndHead(list, projectsPath, h.listProjects)
 	router.Patch(projectPath, h.updateProject)
 	router.Put(projectPath+"/tags", h.replaceProjectTags)
 	router.Delete(projectPath+"/tags", h.clearProjectTags)

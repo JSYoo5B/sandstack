@@ -40,7 +40,7 @@ func Register(
 	router = router.With(keystoneResponseHeaders(newRequestID))
 	for _, register := range []func(chi.Router, handler){
 		registerVersions,
-		registerRevocations,
+		withSubjectCheck(registerRevocations),
 		registerRetiredPKI,
 		registerAuth,
 		registerProjects,
@@ -51,24 +51,24 @@ func Register(
 		registerApplicationCredentials,
 		registerAccessRules,
 		registerCredentials,
-		registerRegions,
-		registerCatalog,
+		withSubjectCheck(registerRegions),
+		withSubjectCheck(registerCatalog),
 		registerRoles,
 		registerGrants,
 		registerRoleAssignments,
-		registerEndpointFilter,
-		registerPolicies,
+		withSubjectCheck(registerEndpointFilter),
+		withSubjectCheck(registerPolicies),
 		registerTrusts,
-		registerRegisteredLimits,
+		withSubjectCheck(registerRegisteredLimits),
 		registerLimits,
-		registerDomainConfigs,
-		registerConsumers,
+		withSubjectCheck(registerDomainConfigs),
+		withSubjectCheck(registerConsumers),
 		registerOAuth1,
 		registerOAuth2,
 		registerSignedTokens,
-		registerMappings,
-		registerFederationProviders,
-		registerFederationServiceProviders,
+		withSubjectCheck(registerMappings),
+		withSubjectCheck(registerFederationProviders),
+		withSubjectCheck(registerFederationServiceProviders),
 		registerSAML2Metadata,
 		registerFederationAuth,
 	} {
@@ -82,16 +82,17 @@ func getAndHead(router chi.Router, path string, handle http.HandlerFunc) {
 }
 
 func registerAuth(router chi.Router, h handler) {
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
 	authPath := identityPath + "/auth"
 	router.Post(authPath+"/tokens", h.issueToken)
 	getAndHead(router, authPath+"/tokens", h.getToken)
 	router.Delete(authPath+"/tokens", h.revokeToken)
-	getAndHead(router, authPath+"/catalog", h.getCatalog)
-	getAndHead(router, authPath+"/projects", h.listTokenProjects)
-	getAndHead(router, authPath+"/domains", h.listTokenDomains)
-	getAndHead(router, identityPath+"/OS-FEDERATION/projects", h.listTokenProjects)
-	getAndHead(router, identityPath+"/OS-FEDERATION/domains", h.listTokenDomains)
-	getAndHead(router, authPath+"/system", h.listTokenSystem)
+	getAndHead(subject, authPath+"/catalog", h.getCatalog)
+	getAndHead(subject, authPath+"/projects", h.listTokenProjects)
+	getAndHead(subject, authPath+"/domains", h.listTokenDomains)
+	getAndHead(subject, identityPath+"/OS-FEDERATION/projects", h.listTokenProjects)
+	getAndHead(subject, identityPath+"/OS-FEDERATION/domains", h.listTokenDomains)
+	getAndHead(subject, authPath+"/system", h.listTokenSystem)
 }
 
 func registerProjects(router chi.Router, h handler) {
@@ -104,10 +105,11 @@ func registerProjects(router chi.Router, h handler) {
 }
 
 func registerUsers(router chi.Router, h handler) {
+	list := router.With(h.checkSubject(appidentity.SubjectUnlessDomainScoped))
 	usersPath := identityPath + "/users"
 	userPath := usersPath + "/{userID}"
 	router.Post(usersPath, h.createUser)
-	getAndHead(router, usersPath, h.listUsers)
+	getAndHead(list, usersPath, h.listUsers)
 	getAndHead(router, userPath, h.getUser)
 	router.Patch(userPath, h.updateUser)
 	router.Delete(userPath, h.deleteUser)
@@ -119,22 +121,24 @@ func registerUsers(router chi.Router, h handler) {
 }
 
 func registerApplicationCredentials(router chi.Router, h handler) {
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
 	credentialsPath := identityPath + "/users/{userID}/application_credentials"
-	router.Post(credentialsPath, h.createApplicationCredential)
-	getAndHead(router, credentialsPath, h.listApplicationCredentials)
+	subject.Post(credentialsPath, h.createApplicationCredential)
+	getAndHead(subject, credentialsPath, h.listApplicationCredentials)
 	getAndHead(router, credentialsPath+"/{credentialID}", h.getApplicationCredential)
 	router.Delete(credentialsPath+"/{credentialID}", h.deleteApplicationCredential)
 }
 
 func registerCredentials(router chi.Router, h handler) {
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
 	ec2Path := identityPath + "/users/{userID}/credentials/OS-EC2"
 	router.Post(ec2Path, h.createEC2Credential)
-	getAndHead(router, ec2Path, h.listEC2Credentials)
+	getAndHead(subject, ec2Path, h.listEC2Credentials)
 	getAndHead(router, ec2Path+"/{credentialID}", h.getEC2Credential)
 	router.Delete(ec2Path+"/{credentialID}", h.deleteEC2Credential)
 	credentialPath := identityPath + "/credentials"
 	router.Post(credentialPath, h.createCredential)
-	getAndHead(router, credentialPath, h.listCredentials)
+	getAndHead(router.With(h.checkSubject(appidentity.SubjectWhenSystemScoped)), credentialPath, h.listCredentials)
 	getAndHead(router, credentialPath+"/{credentialID}", h.getCredential)
 	router.Patch(credentialPath+"/{credentialID}", h.updateCredential)
 	router.Delete(credentialPath+"/{credentialID}", h.deleteCredential)

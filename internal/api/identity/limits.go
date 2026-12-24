@@ -34,13 +34,14 @@ type embeddedLimit struct {
 }
 
 func registerLimits(router chi.Router, h handler) {
-	getAndHead(router, limitsPath, h.listLimits)
-	router.Post(limitsPath, h.createLimits)
-	getAndHead(router, limitsPath+"/model", h.getLimitModel)
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
+	getAndHead(subject, limitsPath, h.listLimits)
+	subject.Post(limitsPath, h.createLimits)
+	getAndHead(subject, limitsPath+"/model", h.getLimitModel)
 	memberPath := limitsPath + "/{limitID}"
 	getAndHead(router, memberPath, h.getLimit)
-	router.Patch(memberPath, h.updateLimit)
-	router.Delete(memberPath, h.deleteLimit)
+	subject.Patch(memberPath, h.updateLimit)
+	subject.Delete(memberPath, h.deleteLimit)
 }
 
 func (h handler) listLimits(w http.ResponseWriter, r *http.Request) {

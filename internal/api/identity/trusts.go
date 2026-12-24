@@ -85,6 +85,10 @@ func (h handler) listTrusts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
+	if query.Get("trustor_user_id") == "" && query.Get("trustee_user_id") == "" &&
+		!h.acceptSubject(w, r, appidentity.SubjectAlways) {
+		return
+	}
 	trusts, err := h.service.ListTrusts(token, appidentity.TrustFilter{
 		Present:       len(query) > 0,
 		TrustorUserID: query.Get("trustor_user_id"),

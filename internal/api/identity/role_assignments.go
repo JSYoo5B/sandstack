@@ -34,7 +34,8 @@ type roleAssignmentList struct {
 }
 
 func registerRoleAssignments(router chi.Router, h handler) {
-	getAndHead(router, identityPath+"/role_assignments", h.listRoleAssignments)
+	list := router.With(h.checkSubject(appidentity.SubjectUnlessDomainScoped))
+	getAndHead(list, identityPath+"/role_assignments", h.listRoleAssignments)
 }
 
 func (h handler) listRoleAssignments(w http.ResponseWriter, r *http.Request) {

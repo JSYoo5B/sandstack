@@ -144,6 +144,21 @@ tokens do not distinguish. Fixture users support their own
 project scope and [unscoped authentication](identity-unscoped.md), within
 [ADR 0012](../decisions/0012-runtime-fixture-identities.md).
 
+## Subject tokens on other routes
+
+Keystone also validates `X-Subject-Token` while it enforces a policy that has
+no target data, such as listing services or roles, changing a region, or
+reading `/v3/auth/projects`. An unusable subject then returns the `404` of the
+table above although the route does not use the token, and a usable one changes
+nothing. The lists of projects, users, groups, domains, and role assignments
+do so unless the caller is domain-scoped, the credential list only for a
+system-scoped caller, and the trust list only without a trustor or trustee.
+Routes that enforce against a resource, such as `GET /v3/users/{user_id}`,
+ignore the header. See the [Keystone target data] step. SandStack checks the
+subject before the request body, the query, and the resource of the path,
+except when creating a role or exchanging an EC2 or S3 signature, so a request
+that is wrong in both ways can report the subject instead.
+
 ## Verification
 
 The sources are pinned to Keystone
@@ -167,6 +182,7 @@ rejected expired subjects. No reference OpenStack deployment was observed.
 [Keystone expiry checks]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/token/provider.py#L197-L218
 [Keystone application credential lookup]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/application_credential/core.py#L155-L167
 [Keystone subject enforcement]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/rbac_enforcer/enforcer.py#L258-L293
+[Keystone target data]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/rbac_enforcer/enforcer.py#L432-L473
 [Keystone token-not-found error]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/exception.py#L519-L520
 [Keystone token revocation handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L338-L357
 [Keystone token revocation]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/token/provider.py#L406-L417

@@ -34,18 +34,19 @@ var oauth1AuthorizeSchema = pyDict{
 }
 
 func registerOAuth1(router chi.Router, h handler) {
+	subject := router.With(h.checkSubject(appidentity.SubjectAlways))
 	router.Post(oauth1Path+"/request_token", h.createOAuth1RequestToken)
 	refusePostOnlyRead(router, oauth1Path+"/request_token")
-	router.Put(oauth1Path+"/authorize/{requestTokenID}", h.authorizeOAuth1RequestToken)
+	subject.Put(oauth1Path+"/authorize/{requestTokenID}", h.authorizeOAuth1RequestToken)
 	router.Post(oauth1Path+"/access_token", h.createOAuth1AccessToken)
 	refusePostOnlyRead(router, oauth1Path+"/access_token")
 	collectionPath := identityPath + "/users/{userID}/OS-OAUTH1/access_tokens"
 	memberPath := collectionPath + "/{accessTokenID}"
-	getAndHead(router, collectionPath, h.listOAuth1AccessTokens)
-	getAndHead(router, memberPath, h.getOAuth1AccessToken)
+	getAndHead(subject, collectionPath, h.listOAuth1AccessTokens)
+	getAndHead(subject, memberPath, h.getOAuth1AccessToken)
 	router.Delete(memberPath, h.deleteOAuth1AccessToken)
-	getAndHead(router, memberPath+"/roles", h.listOAuth1AccessTokenRoles)
-	getAndHead(router, memberPath+"/roles/{roleID}", h.getOAuth1AccessTokenRole)
+	getAndHead(subject, memberPath+"/roles", h.listOAuth1AccessTokenRoles)
+	getAndHead(subject, memberPath+"/roles/{roleID}", h.getOAuth1AccessTokenRole)
 }
 
 func (h handler) createOAuth1RequestToken(w http.ResponseWriter, r *http.Request) {
