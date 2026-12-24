@@ -9,12 +9,10 @@ import (
 )
 
 func (c call) routePorts() error {
-	missing := func(call) error { return invalid("Missing mandatory parameter: port_ident") }
 	switch {
 	case len(c.path) == 0:
 		return c.choose(methods{
-			"GET": call.listPorts, "POST": call.createPort, "PATCH": missing,
-			"DELETE": func(call) error { return invalid("Missing mandatory parameter: port_uuid") },
+			"GET": call.listPorts, "POST": call.createPort, "PATCH": missingPortIdent, "DELETE": missingPortUUID,
 		})
 	case len(c.path) == 1 && c.path[0] == "detail":
 		return c.choose(methods{"GET": call.listPorts})
@@ -24,6 +22,10 @@ func (c call) routePorts() error {
 		return abort(http.StatusNotFound)
 	}
 }
+
+func missingPortIdent(call) error { return invalid("Missing mandatory parameter: port_ident") }
+
+func missingPortUUID(call) error { return invalid("Missing mandatory parameter: port_uuid") }
 
 func (c call) renderPort(port domain.Port) map[string]any {
 	view := app.PortAttributes(port)

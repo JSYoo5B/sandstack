@@ -160,7 +160,7 @@ func (s *Service) DeleteChassis(caller Caller, uuid string) error {
 	}
 	for _, node := range s.nodes {
 		if matchesText(&uuid, node.ChassisUUID) {
-			return invalid("Cannot complete the requested action because chassis %d contains nodes.", chassis.ID)
+			return invalid("Cannot complete the requested action because chassis %s contains nodes.", chassis.UUID)
 		}
 	}
 	delete(s.chassis, uuid)

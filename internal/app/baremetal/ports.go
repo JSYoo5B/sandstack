@@ -476,7 +476,7 @@ func (s *Service) Ports(caller Caller, filter PortFilter, page Page) ([]domain.P
 		return nil, refuse(KindNotFound, "Port %s could not be found.", page.Marker)
 	}
 	given := 0
-	for _, used := range []bool{filter.Node != "", filter.Portgroup != "", filter.Shards != nil} {
+	for _, used := range []bool{filter.Node != "", filter.Portgroup != "", len(filter.Shards) > 0} {
 		if used {
 			given++
 		}
@@ -484,7 +484,7 @@ func (s *Service) Ports(caller Caller, filter PortFilter, page Page) ([]domain.P
 	switch {
 	case given > 1:
 		return nil, refuse(KindForbidden, "Operation not permitted.")
-	case filter.ConductorGroups != nil && (filter.Node != "" || filter.Portgroup != "" || filter.Address != nil):
+	case len(filter.ConductorGroups) > 0 && (filter.Node != "" || filter.Portgroup != "" || filter.Address != nil):
 		return nil, invalid("Filtering by conductor_groups cannot be combined with node_ident, portgroup_ident, " +
 			"or node address filters.")
 	}
@@ -525,8 +525,8 @@ func (s *Service) Ports(caller Caller, filter PortFilter, page Page) ([]domain.P
 
 func (f PortFilter) matches(node *domain.Node, port *domain.Port) bool {
 	return matchesText(f.Address, &port.Address) &&
-		(f.Shards == nil || node.Shard != nil && slices.Contains(f.Shards, *node.Shard)) &&
-		(f.ConductorGroups == nil || slices.Contains(f.ConductorGroups, node.ConductorGroup)) &&
+		(len(f.Shards) == 0 || node.Shard != nil && slices.Contains(f.Shards, *node.Shard)) &&
+		(len(f.ConductorGroups) == 0 || slices.Contains(f.ConductorGroups, node.ConductorGroup)) &&
 		(f.DescriptionContains == nil || port.Description != nil &&
 			strings.Contains(strings.ToLower(*port.Description), strings.ToLower(*f.DescriptionContains)))
 }

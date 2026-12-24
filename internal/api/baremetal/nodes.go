@@ -86,7 +86,9 @@ func (c call) routeNodeChild(child string, rest []string) error {
 	case child == "vendor_passthru" && len(rest) <= 1:
 		return c.callVendor(rest)
 	case child == "ports" && len(rest) == 0:
-		return c.choose(methods{"GET": call.listNodePorts, "POST": malformed})
+		return c.choose(methods{
+			"GET": call.listNodePorts, "POST": malformed, "PATCH": missingPortIdent, "DELETE": missingPortUUID,
+		})
 	case child == "ports" && named && rest[0] == "detail":
 		return c.choose(methods{"GET": call.listNodePorts})
 	case child == "ports" && named:
@@ -133,6 +135,8 @@ func (c call) routeNodeChild(child string, rest []string) error {
 		return c.choose(methods{
 			"GET": call.showVirtualMedia, "POST": call.attachVirtualMedia, "DELETE": call.detachVirtualMedia,
 		})
+	case child == "vmedia" && named && c.request.Method == http.MethodDelete:
+		return c.detachVirtualMedia()
 	default:
 		return abort(http.StatusNotFound)
 	}

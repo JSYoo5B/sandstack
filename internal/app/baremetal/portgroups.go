@@ -441,8 +441,8 @@ func (s *Service) Portgroups(caller Caller, filter PortgroupFilter, page Page) (
 		visible := project == "" || matchesText(&project, node.Owner) || matchesText(&project, node.Lessee)
 		if group.UUID == page.Marker ||
 			visible && (nodeUUID == "" || node.UUID == nodeUUID) && matchesText(filter.Address, group.Address) &&
-				(filter.Shards == nil || node.Shard != nil && slices.Contains(filter.Shards, *node.Shard)) &&
-				(filter.ConductorGroups == nil || slices.Contains(filter.ConductorGroups, node.ConductorGroup)) {
+				(len(filter.Shards) == 0 || node.Shard != nil && slices.Contains(filter.Shards, *node.Shard)) &&
+				(len(filter.ConductorGroups) == 0 || slices.Contains(filter.ConductorGroups, node.ConductorGroup)) {
 			matched = append(matched, group)
 		}
 	}

@@ -21,11 +21,15 @@ func (c call) routeChassis() error {
 		})
 	}
 	uuid := c.path[0]
+	missingNode := func(call) error { return invalid("Missing mandatory parameter: node_ident") }
 	switch {
 	case uuid == "detail" && len(c.path) == 1:
 		return c.choose(methods{"GET": func(c call) error { return c.listChassis(true) }})
 	case uuid == "nodes" && len(c.path) == 1:
-		return c.choose(methods{"GET": func(call) error { return invalid("Chassis id not specified.") }})
+		return c.choose(methods{
+			"GET":  func(call) error { return invalid("Chassis id not specified.") },
+			"POST": malformed, "PATCH": missingNode, "DELETE": missingNode,
+		})
 	case len(c.path) == 1:
 		return c.choose(methods{
 			"PATCH": call.updateChassis,
@@ -47,7 +51,9 @@ func (c call) routeChassis() error {
 	}
 	switch {
 	case len(c.path) == 2:
-		return c.choose(methods{"GET": nodes("nodes"), "POST": malformed})
+		return c.choose(methods{
+			"GET": nodes("nodes"), "POST": malformed, "PATCH": missingNode, "DELETE": missingNode,
+		})
 	case c.path[2] == "detail":
 		return c.choose(methods{"GET": nodes("nodes/detail")})
 	default:

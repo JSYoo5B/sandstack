@@ -111,6 +111,9 @@ func (c call) attachVirtualMedia() error {
 
 func (c call) detachVirtualMedia() error {
 	arguments := c.arguments()
+	if len(c.path) == 3 {
+		arguments.values["device_types"] = c.path[2]
+	}
 	devices := arguments.list("device_types")
 	if arguments.err != nil {
 		return arguments.err

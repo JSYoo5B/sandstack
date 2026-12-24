@@ -241,15 +241,30 @@ func (a *arguments) address(name string) *string {
 	return &lowered
 }
 
-// list is a comma-separated value in lower case without repetitions.
+// list is a comma-separated value in lower case without repetitions. The items
+// of a repeated argument stay as they are.
+//
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/args.py#L122-L142
 func (a *arguments) list(name string) []string {
+	if repeated, ok := a.values[name].([]any); ok {
+		items := make([]string, len(repeated))
+		for i, item := range repeated {
+			text, ok := item.(string)
+			if !ok {
+				a.refuse(invalid("Expected string for %s: %s", name, app.Repr(item)))
+				return nil
+			}
+			items[i] = text
+		}
+		return items
+	}
 	given := a.text(name)
 	if given == nil {
 		return nil
 	}
 	items := []string{}
 	for _, item := range strings.Split(*given, ",") {
-		if item = strings.ToLower(strings.TrimSpace(item)); !slices.Contains(items, item) {
+		if item = strings.ToLower(strings.TrimSpace(item)); item != "" && !slices.Contains(items, item) {
 			items = append(items, item)
 		}
 	}
@@ -335,7 +350,7 @@ func (c call) collection(
 	document := map[string]any{name: items}
 	if len(items) > 0 && len(items) == limit {
 		parameters := append([]pair{{"sort_key", page.SortKey}, {"sort_dir", page.SortDir}}, extra...)
-		if fields != nil {
+		if len(fields) > 0 {
 			parameters = append(parameters, pair{"fields", strings.Join(fields, ",")})
 		}
 		parameters = append(parameters, pair{"limit", fmt.Sprint(limit)}, pair{"marker", markers[len(markers)-1]})

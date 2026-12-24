@@ -55,7 +55,9 @@ func (c call) routePortgroups(node string) error {
 	}
 	switch {
 	case len(c.path) == 2:
-		return c.choose(methods{"GET": ports, "POST": malformed})
+		return c.choose(methods{
+			"GET": ports, "POST": malformed, "PATCH": missingPortIdent, "DELETE": missingPortUUID,
+		})
 	case c.path[2] == "detail":
 		return c.choose(methods{"GET": ports})
 	default:
