@@ -23,38 +23,39 @@ func imageAdminMetadefs(t *testing.T, env *Env) {
 	path := func(client *gophercloud.ServiceClient, parts ...string) string {
 		return client.ServiceURL(append([]string{"metadefs", "namespaces", name}, parts...)...)
 	}
-	created := &gophercloud.RequestOpts{OkCodes: []int{http.StatusCreated}}
-	replaced := &gophercloud.RequestOpts{OkCodes: []int{http.StatusOK}}
-	removed := &gophercloud.RequestOpts{OkCodes: []int{http.StatusNoContent}}
+	// A client call stores its body in the options, so each request needs new ones.
+	expecting := func(code int) *gophercloud.RequestOpts {
+		return &gophercloud.RequestOpts{OkCodes: []int{code}}
+	}
 	body := map[string]any{
 		"namespace": name, "display_name": "Conformance", "visibility": "public",
 	}
 	var result map[string]any
 
-	_, err := member.Post(ctx, namespaces(member), body, &result, created)
+	_, err := member.Post(ctx, namespaces(member), body, &result, expecting(http.StatusCreated))
 
 	assertStatusCode(t, err, http.StatusForbidden)
 
-	_, err = admin.Post(ctx, namespaces(admin), body, &result, created)
+	_, err = admin.Post(ctx, namespaces(admin), body, &result, expecting(http.StatusCreated))
 	require.NoError(t, err)
 	env.Cleanup("metadata namespace "+name, func(ctx context.Context) error {
-		_, err := admin.Delete(ctx, path(admin), removed)
+		_, err := admin.Delete(ctx, path(admin), expecting(http.StatusNoContent))
 		return err
 	})
-	_, err = admin.Post(ctx, namespaces(admin), body, &result, created)
+	_, err = admin.Post(ctx, namespaces(admin), body, &result, expecting(http.StatusCreated))
 
 	assertStatusCode(t, err, http.StatusConflict)
 
 	property := map[string]any{
 		"name": "sscf_level", "title": "Level", "type": "integer", "minimum": 1, "maximum": 5,
 	}
-	_, err = admin.Post(ctx, path(admin, "properties"), property, &result, created)
+	_, err = admin.Post(ctx, path(admin, "properties"), property, &result, expecting(http.StatusCreated))
 	require.NoError(t, err)
 	_, err = admin.Post(ctx, path(admin, "objects"), map[string]any{
 		"name": "sscf_object", "description": "conformance object",
-	}, &result, created)
+	}, &result, expecting(http.StatusCreated))
 	require.NoError(t, err)
-	_, err = admin.Post(ctx, path(admin, "tags", "sscf-tag"), nil, &result, created)
+	_, err = admin.Post(ctx, path(admin, "tags", "sscf-tag"), nil, &result, expecting(http.StatusCreated))
 	require.NoError(t, err)
 
 	var detail struct {
@@ -72,7 +73,7 @@ func imageAdminMetadefs(t *testing.T, env *Env) {
 	assert.Len(t, detail.Tags, 1)
 
 	property["title"] = "Service level"
-	_, err = admin.Put(ctx, path(admin, "properties", "sscf_level"), property, &result, replaced)
+	_, err = admin.Put(ctx, path(admin, "properties", "sscf_level"), property, &result, expecting(http.StatusOK))
 	require.NoError(t, err)
 	var read map[string]any
 	_, err = member.Get(ctx, path(member, "properties", "sscf_level"), &read, nil)
@@ -82,15 +83,15 @@ func imageAdminMetadefs(t *testing.T, env *Env) {
 
 	_, err = admin.Put(ctx, path(admin), map[string]any{
 		"namespace": name, "display_name": "Renamed", "visibility": "private",
-	}, &result, replaced)
+	}, &result, expecting(http.StatusOK))
 	require.NoError(t, err)
 	_, err = member.Get(ctx, path(member), nil, nil)
 
 	assertStatusCode(t, err, http.StatusNotFound)
 
-	_, err = admin.Delete(ctx, path(admin, "objects", "sscf_object"), removed)
+	_, err = admin.Delete(ctx, path(admin, "objects", "sscf_object"), expecting(http.StatusNoContent))
 	require.NoError(t, err)
-	_, err = admin.Delete(ctx, path(admin), removed)
+	_, err = admin.Delete(ctx, path(admin), expecting(http.StatusNoContent))
 	require.NoError(t, err)
 	_, err = admin.Get(ctx, path(admin), nil, nil)
 

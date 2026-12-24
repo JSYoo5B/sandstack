@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -168,6 +169,29 @@ func TestCatalogEntriesAreComparedByType(t *testing.T) {
 	require.Len(t, differences, 1)
 	assert.Equal(t, KindMissingField, differences[0].Kind)
 	assert.Equal(t, "response.body.catalog[type=compute_legacy]", differences[0].Field)
+}
+
+func TestSecurityGroupRulesAreComparedWithoutTheirOrder(t *testing.T) {
+	const (
+		ipv4 = `{"id":"%s","created_at":"%s","direction":"egress","ethertype":"IPv4","protocol":null}`
+		ipv6 = `{"id":"%s","created_at":"%s","direction":"egress","ethertype":"IPv6","protocol":null}`
+		low  = "11111111-1111-4111-8111-111111111111"
+		high = "22222222-2222-4222-8222-222222222222"
+	)
+	transcript := func(rules ...string) Transcript {
+		body := `{"security_group":{"id":"33333333-3333-4333-8333-333333333333","security_group_rules":[` +
+			strings.Join(rules, ",") + `]}}`
+		return NewNormalizer().Transcript("network", "test", []Raw{
+			rawExchange(http.MethodPost, "http://192.0.2.10/v2.0/security-groups", http.StatusCreated, body),
+		})
+	}
+	subject := transcript(
+		fmt.Sprintf(ipv4, low, "2026-12-04T01:02:04Z"), fmt.Sprintf(ipv6, high, "2026-12-04T01:02:03Z"))
+	reference := transcript(
+		fmt.Sprintf(ipv6, low, "2026-12-04T01:02:04Z"), fmt.Sprintf(ipv4, high, "2026-12-04T01:02:03Z"))
+
+	assert.Empty(t, Compare(subject, reference))
+	assert.NotEmpty(t, Compare(subject, transcript(fmt.Sprintf(ipv4, low, "2026-12-04T01:02:04Z"))))
 }
 
 func TestMessageDifferencesAreLabelled(t *testing.T) {

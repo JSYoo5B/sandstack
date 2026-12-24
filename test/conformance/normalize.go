@@ -87,7 +87,10 @@ var (
 		"projects":        true,
 		"role_inferences": true,
 		"roles":           true,
-		"tags":            true,
+		// Neutron reads the rules of a group without an order.
+		// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/models/securitygroup.py#L96-L99
+		"security_group_rules": true,
+		"tags":                 true,
 	}
 	catalogServices = map[string]string{
 		"block-storage": "volume",
@@ -507,6 +510,9 @@ func sortKey(value any) string {
 		encoded, _ := json.Marshal(value)
 		return string(encoded)
 	}
+	if _, ok := object["ethertype"]; ok {
+		return securityGroupRuleSortKey(object)
+	}
 	if prior, ok := object["prior_role"].(map[string]any); ok {
 		if name, ok := prior["name"].(string); ok {
 			return name
@@ -520,6 +526,17 @@ func sortKey(value any) string {
 	}
 	encoded, _ := json.Marshal(object)
 	return string(encoded)
+}
+
+// The key leaves out the identifiers and times that differ between targets.
+func securityGroupRuleSortKey(rule map[string]any) string {
+	var key strings.Builder
+	for _, field := range []string{
+		"direction", "ethertype", "protocol", "port_range_min", "port_range_max", "remote_ip_prefix", "description",
+	} {
+		fmt.Fprintf(&key, "%v\x00", rule[field])
+	}
+	return key.String()
 }
 
 func (n *Normalizer) key(key string) string {

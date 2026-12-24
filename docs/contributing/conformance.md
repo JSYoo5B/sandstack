@@ -196,6 +196,9 @@ deployment:
 - The `catalog`, `endpoints`, `projects`, and `roles` arrays are compared
   as sets keyed by type, interface, or name, so an entry present on one side
   is reported as `catalog[type=placement]` or `roles[name=reader]`.
+- `security_group_rules` arrays are sorted by direction, ethertype, protocol,
+  ports, prefix, and description, because Neutron returns the rules of a group
+  in no defined order. Rule IDs that first appear there become `{uuid}`.
 
 ### Endpoint layout
 
