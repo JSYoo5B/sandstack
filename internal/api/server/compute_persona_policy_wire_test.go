@@ -130,7 +130,7 @@ func personaOperations(projectID, groupID, floating string) []personaOperation {
 		{"os-keypairs:show", levelAdmin, "GET", "/os-keypairs/k?user_id=someone", "", "2.10"},
 		{"os-keypairs:delete", levelAdmin, "DELETE", "/os-keypairs/k?user_id=someone", "", "2.10"},
 		{"limits", levelAny, "GET", "/limits", "", ""},
-		{"os-migrations:index", levelManager, "GET", "/os-migrations?project_id=" + projectID, "", ""},
+		{"os-migrations:index", levelManager, "GET", "/os-migrations?project_id=" + projectID, "", "2.80"},
 		{"os-networks:list", levelReader, "GET", "/os-networks", "", ""},
 		{"os-networks:show", levelReader, "GET", "/os-networks/n", "", ""},
 		{"os-quota-class-sets:show", levelAdmin, "GET", "/os-quota-class-sets/default", "", ""},

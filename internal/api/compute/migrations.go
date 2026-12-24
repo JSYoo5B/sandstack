@@ -2,8 +2,10 @@ package compute
 
 import (
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
@@ -132,7 +134,13 @@ func (h handler) listMigrations(w http.ResponseWriter, r *http.Request, scope re
 		}
 		return nil
 	}
-	projectID := last("project_id")
+	// Nova strips the parameters outside its schema before the handler reads them.
+	//
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/schemas/migrations.py#L20-L32
+	var userID, projectID *string
+	if scope.version.atLeast(migrationUserProjectMicroversion) {
+		userID, projectID = last("user_id"), last("project_id")
+	}
 	if (projectID == nil || *projectID == "" || *projectID != scope.projectID) &&
 		!h.authorize(w, scope, "os_compute_api:os-migrations:index:all_projects", own) {
 		return
@@ -141,11 +149,7 @@ func (h handler) listMigrations(w http.ResponseWriter, r *http.Request, scope re
 	filter := appcompute.MigrationFilter{
 		Status: last("status"), Host: last("host"), SourceCompute: last("source_compute"),
 		Type: last("migration_type"), ServerID: last("instance_uuid"),
-		UserID: last("user_id"), ProjectID: projectID,
-	}
-	if !paged {
-		filter.Node = last("node")
-		filter.UUID = last("uuid")
+		UserID: userID, ProjectID: projectID,
 	}
 	limit := maxServerListLimit
 	if paged {
@@ -203,11 +207,7 @@ func parseMigrationChanges(query url.Values, version microversion) (*time.Time, 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/migrations.py#L18-L27
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L415-L445
 func (h handler) migrationListLinks(r *http.Request, pathProject, marker string) []resourceLink {
-	query := url.Values{}
-	for key, values := range r.URL.Query() {
-		query.Set(key, values[len(values)-1])
-	}
-	query.Set("marker", marker)
+	query := nextLinkQuery(r.URL.Query(), marker, slices.Collect(maps.Keys(r.URL.Query()))...)
 	href := h.endpointURL(r, Path+computeProjectPath(pathProject)+"/os-migrations") + "?" + query.Encode()
 	return []resourceLink{{Rel: "next", Href: href}}
 }

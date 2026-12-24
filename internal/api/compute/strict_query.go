@@ -2,6 +2,7 @@ package compute
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 )
@@ -26,6 +27,22 @@ func unexpectedQueryFault(rawQuery string, allowed []string) string {
 	default:
 		return "Additional properties are not allowed (" + strings.Join(unexpected, ", ") + " were unexpected)"
 	}
+}
+
+// nextLinkQuery repeats a list query in its next link. Nova drops parameters
+// outside its schema and keeps the greatest value of a repeated one.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L351-L376
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/common.py#L388-L396
+func nextLinkQuery(given url.Values, marker string, names ...string) url.Values {
+	query := url.Values{}
+	for _, name := range names {
+		if values := given[name]; len(values) > 0 {
+			query.Set(name, slices.Max(values))
+		}
+	}
+	query.Set("marker", marker)
+	return query
 }
 
 func strictQuery(

@@ -181,11 +181,7 @@ func nonNegativeQueryFault(query url.Values, name string) string {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L388-L396
 func (h handler) keyPairListLinks(r *http.Request, pathProject, marker string) []resourceLink {
-	query := url.Values{}
-	for key, values := range r.URL.Query() {
-		query.Set(key, values[len(values)-1])
-	}
-	query.Set("marker", marker)
+	query := nextLinkQuery(r.URL.Query(), marker, "user_id", "limit")
 	href := h.endpointURL(r, Path+computeProjectPath(pathProject)+"/os-keypairs") + "?" + query.Encode()
 	return []resourceLink{{Rel: "next", Href: href}}
 }

@@ -362,9 +362,9 @@ From 2.35, `GET /os-keypairs` reads `limit` and `marker`. Key pairs are
 sorted by name, and the page starts after the key pair named by
 `marker`. A missing limit selects 1,000, and larger limits cap to 1,000.
 When the page holds exactly `limit` key pairs, the response adds
-`keypairs_links` with a `next` link that repeats the query with the last
-name as `marker`. A `limit` that is not digits returns `400` with the
-schema message, and an unknown marker, including an empty one, returns
+`keypairs_links` with a `next` link that repeats `limit` and `user_id` with
+the last name as `marker`; other parameters are dropped. A `limit` that is
+not digits returns `400` with the schema message, and an unknown marker, including an empty one, returns
 `400` `Marker {marker} could not be found.` Below 2.35 both are ignored.
 See the [Nova key pair list], [Nova key pair query], and [Nova collection
 links].

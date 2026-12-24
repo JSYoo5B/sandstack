@@ -104,15 +104,12 @@ func (h handler) listSecurityGroupProxy(
 	w http.ResponseWriter, r *http.Request, caller appcompute.SecurityGroupCaller,
 ) {
 	query := r.URL.Query()
+	if fault := integerQueryFault(query, "limit", "offset"); fault != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", fault)
+		return
+	}
 	page := map[string]int{"offset": 0, "limit": 0}
 	for name := range page {
-		for _, text := range query[name] {
-			if strings.Trim(text, "0123456789") != "" {
-				writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input for query parameters "+name+
-					". Value: "+text+". "+pythonRepr(text)+" does not match '^[0-9]*$'")
-				return
-			}
-		}
 		if values := query[name]; len(values) > 0 {
 			number, err := strconv.Atoi(values[len(values)-1])
 			if err != nil {

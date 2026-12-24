@@ -92,14 +92,13 @@ in-progress live migrations, which SandStack does not have. 2.59 adds
 
 Below 2.59 the list is in creation order and accepts `status`, `host`
 (source or destination compute), `source_compute` (ignored with `host`),
-`node`, `migration_type`, `instance_uuid`, `uuid`, `user_id`, and
-`project_id` as exact matches, using the last value of a repeated
-parameter. Other parameters, `changes-since`, and `changes-before` are
-ignored. From 2.59 the list is newest first by `created_at` and `id`, and
-accepts `limit`, capped at `1000`, `marker`, a migration UUID, and
+`migration_type`, and `instance_uuid` as exact matches, using the last
+value of a repeated parameter. Nova drops every other parameter before it
+reads the query, including `user_id`, `project_id`, `changes-since`, and
+`changes-before`; see [Nova dropped query parameters]. From 2.59 the list
+is newest first by `created_at` and `id`, and accepts `limit`, capped at `1000`, `marker`, a migration UUID, and
 `changes-since`; 2.66 adds `changes-before`, and 2.80 adds `user_id` and
-`project_id`. `node` and `uuid` are then refused with the other unknown
-parameters. Both time filters compare `updated_at`, and
+`project_id`. Both time filters compare `updated_at`, and
 `changes-since` later than `changes-before` returns `400` `The value of
 changes-since must be less than or equal to changes-before.`. `limit=0`
 returns an empty list, an unknown marker returns `400` `Marker {marker}
@@ -111,7 +110,7 @@ See the [Nova migration query schemas], [Nova migration filters], and
 [Nova collection links].
 
 `os_compute_api:os-migrations:index` defaults to `project_manager_or_admin`.
-Unless `project_id` names the token's project,
+Unless `project_id` names the token's project, which is possible from 2.80,
 `os_compute_api:os-migrations:index:all_projects`, which defaults to
 `context_is_admin`, is also required. Without
 `os_compute_api:os-migrations:index:host`, also `context_is_admin`, the
@@ -151,6 +150,7 @@ migration policies].
 [Nova migration list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/migrations.py#L40-L250
 [Nova migration query schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/migrations.py#L20-L58
 [Nova migration filters]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L3363-L3434
+[Nova dropped query parameters]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L351-L376
 [Nova collection links]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L415-L445
 [Nova migration policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/migrations.py
 [Nova server migrations]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L120-L191

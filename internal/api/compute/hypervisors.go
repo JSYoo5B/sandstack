@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -294,24 +293,24 @@ func (h handler) listHypervisors(w http.ResponseWriter, r *http.Request, scope r
 		response.Hypervisors[i] = describeHypervisor(hypervisor, view)
 	}
 	if paged && limit > 0 && len(response.Hypervisors) == limit {
-		response.Links = h.hypervisorListLinks(r, scope.pathProject, detail, response.Hypervisors[limit-1].ID)
+		response.Links = h.hypervisorListLinks(r, scope, detail, response.Hypervisors[limit-1].ID)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/hypervisors.py#L19-L27
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L388-L396
-func (h handler) hypervisorListLinks(r *http.Request, pathProject string, detail bool, marker any) []resourceLink {
-	query := url.Values{}
-	for key, values := range r.URL.Query() {
-		query.Set(key, values[len(values)-1])
+func (h handler) hypervisorListLinks(r *http.Request, scope requestScope, detail bool, marker any) []resourceLink {
+	names := []string{"limit"}
+	if scope.version.atLeast(hypervisorUUIDMicroversion) {
+		names = append(names, "with_servers")
 	}
-	query.Set("marker", fmt.Sprint(marker))
+	query := nextLinkQuery(r.URL.Query(), fmt.Sprint(marker), names...)
 	collection := "/os-hypervisors"
 	if detail {
 		collection += "/detail"
 	}
-	href := h.endpointURL(r, Path+computeProjectPath(pathProject)+collection) + "?" + query.Encode()
+	href := h.endpointURL(r, Path+computeProjectPath(scope.pathProject)+collection) + "?" + query.Encode()
 	return []resourceLink{{Rel: "next", Href: href}}
 }
 

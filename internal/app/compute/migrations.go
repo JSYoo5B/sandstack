@@ -23,10 +23,8 @@ type MigrationFilter struct {
 	Status        *string
 	Host          *string
 	SourceCompute *string
-	Node          *string
 	Type          *string
 	ServerID      *string
-	UUID          *string
 	UserID        *string
 	ProjectID     *string
 	Since         *time.Time
@@ -155,9 +153,6 @@ func (f MigrationFilter) matches(migration domain.Migration) bool {
 	if f.Host == nil && !equal(f.SourceCompute, migration.SourceCompute) {
 		return false
 	}
-	if f.Node != nil && migration.SourceNode != *f.Node && migration.DestNode != *f.Node {
-		return false
-	}
 	if f.Since != nil && (migration.UpdatedAt == nil || stored(*migration.UpdatedAt).Before(*f.Since)) {
 		return false
 	}
@@ -165,8 +160,8 @@ func (f MigrationFilter) matches(migration domain.Migration) bool {
 		return false
 	}
 	return equal(f.Status, migration.Status) && equal(f.Type, migration.Type) &&
-		equal(f.ServerID, migration.ServerID) && equal(f.UUID, migration.UUID) &&
-		equal(f.UserID, migration.UserID) && equal(f.ProjectID, migration.ProjectID)
+		equal(f.ServerID, migration.ServerID) && equal(f.UserID, migration.UserID) &&
+		equal(f.ProjectID, migration.ProjectID)
 }
 
 func compareNewestMigration(a, b domain.Migration) int {

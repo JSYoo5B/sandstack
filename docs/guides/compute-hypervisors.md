@@ -61,7 +61,8 @@ From 2.33, both lists accept `limit` and `marker`. `limit` is capped at
 ID or UUID at any microversion, and another marker returns `400`
 `marker [{marker}] not found`. When the page holds `limit` nodes, or
 `1000` without a limit, the response adds `hypervisors_links` with a
-`next` link whose `marker` is the last `id`. From 2.53 the lists also
+`next` link whose `marker` is the last `id`; below 2.53 the link drops
+parameters other than `limit`. From 2.53 the lists also
 accept `hypervisor_hostname_pattern` and `with_servers`, and the show
 route accepts `with_servers`. The pattern is a case-insensitive SQL
 `LIKE` substring match in which `_` matches one character, `%` any run,

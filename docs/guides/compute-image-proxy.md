@@ -23,7 +23,10 @@ The lists accept `name`, `status`, `changes-since`, `server`, `type`,
 Image default order, newest first. Nova strips the characters of `property-` from the front of a
 `property-*` name, not the prefix, so `property-os_distro` filters on
 `s_distro`; SandStack does the same. `images_links` has a `next` link
-when a page holds `limit` images, or 1000 without a limit.
+when a page holds `limit` images, or 1000 without a limit, and repeats only
+the parameters Nova knows. `limit`, `page_size`, and `offset` must be at
+least `1`; `0`, an empty value, or a non-digit gets `400`. See the
+[Nova image query schema].
 
 A metadata write replaces the image's properties and is limited by the
 `metadata_items` quota, which returns `403` `Image metadata limit
@@ -33,6 +36,7 @@ See the [Nova image proxy], [Nova image metadata], [Nova Glance client],
 and [python-glanceclient list].
 
 [Nova image proxy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/images.py
+[Nova image query schema]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/schemas/images.py#L27-L55
 [Nova image metadata]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/image_metadata.py
 [Nova Glance client]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L774-L813
 [python-glanceclient list]: https://github.com/openstack/python-glanceclient/blob/616dbd4bba8b36100dae6e3307426376af814d2b/glanceclient/v2/images.py#L84-L181

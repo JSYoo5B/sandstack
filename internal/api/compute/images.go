@@ -249,6 +249,10 @@ func (h handler) listImages(
 	w http.ResponseWriter, r *http.Request, scope requestScope, caller appimage.Caller, detailed bool,
 ) {
 	query := r.URL.Query()
+	if fault := checkQuerySchema(r, proxyImageListQuery); fault != "" {
+		writeFault(w, http.StatusBadRequest, "badRequest", fault)
+		return
+	}
 	options, limit, fault := proxyImageListOptions(query)
 	if fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
@@ -287,15 +291,38 @@ func (h handler) listImages(
 	}
 	response := map[string]any{"images": images}
 	if limit > 0 && len(page.Images) == min(limit, maxImageCollectionItems) {
-		next := url.Values{}
-		for key, values := range query {
-			next.Set(key, values[len(values)-1])
-		}
-		next.Set("marker", page.Images[len(page.Images)-1].ID)
+		next := nextLinkQuery(query, page.Images[len(page.Images)-1].ID, proxyImageQueryNames(query)...)
 		path := Path + computeProjectPath(scope.pathProject) + "/" + collection
 		response["images_links"] = []resourceLink{{Rel: "next", Href: h.endpointURL(r, path) + "?" + next.Encode()}}
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/parameter_types.py#L222-L227
+var positiveIntegerParameter = schema{
+	typeRule("integer", "string"),
+	patternRule(anchoredPattern("^[0-9]*$", `^[0-9]*$`)),
+	minimumRule(1, "1"),
+	minLengthRule(1),
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/schemas/images.py#L27-L55
+var proxyImageListQuery = schema{propertiesRule(
+	property{"limit", multiParam(positiveIntegerParameter)},
+	property{"page_size", multiParam(positiveIntegerParameter)},
+	property{"offset", multiParam(positiveIntegerParameter)},
+)}
+
+func proxyImageQueryNames(query url.Values) []string {
+	names := []string{
+		"name", "status", "changes-since", "server", "type", "minRam", "minDisk", "limit", "page_size", "offset",
+	}
+	for name := range query {
+		if strings.HasPrefix(name, "property-") {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 var positiveIntegerText = regexp.MustCompile(`^[0-9]*$`)
@@ -306,10 +333,6 @@ var positiveIntegerText = regexp.MustCompile(`^[0-9]*$`)
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/images.py#L45-L76
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L774-L813
 func proxyImageListOptions(query url.Values) (appimage.PageOptions, int, string) {
-	if fault := integerQueryFault(query, "limit", "page_size", "offset"); fault != "" {
-		return appimage.PageOptions{}, 0, fault
-	}
-
 	forwarded := url.Values{}
 	properties := map[string]string{}
 	var minRAM, minDisk *int
