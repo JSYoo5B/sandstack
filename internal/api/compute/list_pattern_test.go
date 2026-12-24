@@ -19,6 +19,7 @@ func TestListPatternsCountRepetitions(t *testing.T) {
 	}
 	for _, pattern := range []string{
 		strings.Repeat("a", maxListPatternSize+1), strings.Repeat("(a?){1000}", 10), "((abcdefghijk){100}){10}",
+		"(?:" + strings.Repeat("a{1000}", 11) + "){0,}",
 	} {
 		_, err := compileListPattern(pattern)
 

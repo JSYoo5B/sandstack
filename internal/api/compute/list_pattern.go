@@ -37,7 +37,11 @@ func listPatternSize(pattern *syntax.Regexp) int {
 		size += listPatternSize(part)
 	}
 	if pattern.Op == syntax.OpRepeat {
-		size *= max(pattern.Min, pattern.Max)
+		copies := max(pattern.Min, pattern.Max)
+		if pattern.Max < 0 {
+			copies = max(pattern.Min, 1)
+		}
+		size *= copies
 	}
 	return size + 1
 }
