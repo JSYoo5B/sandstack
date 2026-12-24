@@ -38,6 +38,9 @@ var createSecret = action{
 		if err != nil {
 			return err
 		}
+		if err := c.service.CheckQuota(c.caller.ProjectID, domain.QuotaSecrets); err != nil {
+			return err
+		}
 		secret.ProjectID, secret.CreatorID = c.caller.ProjectID, c.caller.UserID
 		ref := c.ref("secrets", c.service.CreateSecret(secret).ID)
 		c.w.Header().Set("Location", ref)

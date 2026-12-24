@@ -78,6 +78,8 @@ var serviceFaults = []struct {
 	{app.ErrConsumerOwnershipMismatch, abort(http.StatusForbidden,
 		"Not Allowed. Sorry, only the creator of a consumer can delete it.")},
 	{app.ErrOrderNotFound, abort(http.StatusNotFound, "Order not found.")},
+	{app.ErrProjectQuotasNotFound, abort(http.StatusNotFound, "Project quotas not found.")},
+	{app.ErrQuotaReached, raise(http.StatusForbidden, "Creation not allowed because a quota has been reached")},
 }
 
 func (c *call) fail(operation string, err error) {

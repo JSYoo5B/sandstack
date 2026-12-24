@@ -37,6 +37,9 @@ func (c *call) orderView(order domain.Order) map[string]any {
 	if order.SecretID != "" {
 		view["secret_ref"] = c.ref("secrets", order.SecretID)
 	}
+	if order.ContainerID != "" {
+		view["container_ref"] = c.ref("containers", order.ContainerID)
+	}
 	for name, value := range map[string]string{
 		"creator_id":         order.CreatorID,
 		"error_status_code":  order.ErrorStatusCode,
@@ -74,6 +77,9 @@ var createOrder = action{
 		}
 		order, err := c.parseOrder(textValue(body, "type"), body["meta"].(map[string]any))
 		if err != nil {
+			return err
+		}
+		if err := c.service.CheckQuota(c.caller.ProjectID, domain.QuotaOrders); err != nil {
 			return err
 		}
 		ref := c.ref("orders", c.service.CreateOrder(order).ID)
@@ -119,7 +125,31 @@ func (c *call) parseOrder(kind string, meta map[string]any) (domain.Order, error
 		Name: secret.Name, Algorithm: *secret.Algorithm, BitLength: *secret.BitLength, Mode: secret.Mode,
 		Expiration: secret.Expiration, ContentType: normalizeContentType(textValue(meta, "payload_content_type")),
 	}
+	switch passphrase := meta["passphrase"].(type) {
+	case string:
+		order.Spec.Passphrase = domain.Payload(passphrase)
+	default:
+		order.Spec.UnusablePassphrase = !isEmptyValue(passphrase)
+	}
 	return order, nil
+}
+
+// isEmptyValue reports whether Python treats a JSON value other than text as false.
+func isEmptyValue(value any) bool {
+	switch value := value.(type) {
+	case nil:
+		return true
+	case bool:
+		return !value
+	case json.Number:
+		number, err := value.Float64()
+		return err == nil && number == 0
+	case []any:
+		return len(value) == 0
+	case map[string]any:
+		return len(value) == 0
+	}
+	return false
 }
 
 func validBitLength(algorithm string, bits int) bool {

@@ -17,12 +17,16 @@ func (s *Service) CreateContainer(container domain.Container) (domain.Container,
 			return domain.Container{}, &ReferencedSecretError{Name: reference.Name}
 		}
 	}
+	return s.addContainer(container), nil
+}
+
+func (s *Service) addContainer(container domain.Container) domain.Container {
 	container = container.Clone()
 	container.ID = s.newID()
 	container.CreatedAt = s.timestamp()
 	container.UpdatedAt = container.CreatedAt
 	s.containers = append(s.containers, &container)
-	return container.Clone(), nil
+	return container.Clone()
 }
 
 // Container returns a container of any project.

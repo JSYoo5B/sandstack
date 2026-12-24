@@ -21,6 +21,9 @@ func acceptable(r *http.Request, offers []string) bool {
 	if len(offers) == 0 {
 		offers = jsonOnly
 	}
+	if hasJSONSuffix(r) {
+		return offersJSON(offers)
+	}
 	accept := acceptHeader(r)
 	if accept == "" || accept == "*/*" || slices.Equal(offers, anyMedia) {
 		return true

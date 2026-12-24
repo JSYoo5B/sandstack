@@ -14,8 +14,11 @@ const (
 	StatusPending = "PENDING"
 	StatusError   = "ERROR"
 
-	SecretTypeOpaque    = "opaque"
-	SecretTypeSymmetric = "symmetric"
+	SecretTypeOpaque     = "opaque"
+	SecretTypeSymmetric  = "symmetric"
+	SecretTypePrivate    = "private"
+	SecretTypePublic     = "public"
+	SecretTypePassphrase = "passphrase"
 
 	ContainerGeneric     = "generic"
 	ContainerRSA         = "rsa"
@@ -144,7 +147,7 @@ func (c Container) Clone() Container {
 	return c
 }
 
-// KeySpec describes the secret that an order generates.
+// KeySpec describes the secrets that an order generates.
 type KeySpec struct {
 	Name        *string
 	Algorithm   string
@@ -152,6 +155,12 @@ type KeySpec struct {
 	Mode        *string
 	Expiration  *time.Time
 	ContentType string
+
+	// Passphrase encrypts the private key of a key pair.
+	Passphrase Payload
+	// UnusablePassphrase marks one that is not text. Barbican accepts such an
+	// order and fails to process it.
+	UnusablePassphrase bool
 }
 
 type Order struct {
@@ -164,7 +173,9 @@ type Order struct {
 	// Meta is the validated request metadata, returned as it was sent.
 	Meta map[string]any
 
+	// A key order generates a secret, and an asymmetric one a container.
 	SecretID         string
+	ContainerID      string
 	ErrorStatusCode  string
 	ErrorReason      string
 	SubStatus        string

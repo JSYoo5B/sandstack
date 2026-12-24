@@ -87,6 +87,9 @@ var createContainerConsumer = action{
 		if err != nil {
 			return err
 		}
+		if err := c.service.CheckContainerConsumerQuota(c.caller.ProjectID); err != nil {
+			return err
+		}
 		container, err := c.service.AddContainerConsumer(c.container.ID, consumer)
 		if err != nil {
 			return err
@@ -136,6 +139,9 @@ var createSecretConsumer = action{
 	serve: func(c *call) error {
 		consumer, err := c.readSecretConsumer()
 		if err != nil {
+			return err
+		}
+		if err := c.service.CheckSecretConsumerQuota(c.caller.ProjectID); err != nil {
 			return err
 		}
 		secret, err := c.service.AddSecretConsumer(c.secret.ID, consumer)

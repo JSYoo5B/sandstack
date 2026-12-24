@@ -26,13 +26,27 @@ var (
 		"aes", "des", "desede", "hmacsha1", "hmacsha256", "hmacsha384", "hmacsha512",
 		"diffie_hellman", "dsa", "rsa", "ec", "mldsa", "mlkem",
 	}
-	symmetricAlgorithms = []string{"aes", "des", "hmacsha1", "hmacsha256", "hmacsha384", "hmacsha512"}
-	symmetricKeyLengths = []int{64, 128, 192, 256}
+	symmetricAlgorithms  = []string{"aes", "des", "hmacsha1", "hmacsha256", "hmacsha384", "hmacsha512"}
+	symmetricKeyLengths  = []int{64, 128, 192, 256}
+	asymmetricAlgorithms = []string{"rsa", "dsa", "ec", "mldsa", "mlkem"}
 )
 
 // CreateOrder processes the order at once unless orders are held, in which
 // case it stays PENDING until FinishOrder.
 func (s *Service) CreateOrder(order domain.Order) domain.Order {
+	created, held := s.addOrder(order)
+	if held {
+		return created
+	}
+	// The order may be deleted or finished while its keys are generated.
+	_ = s.process(created.ID)
+	if processed, err := s.Order(created.ProjectID, created.ID); err == nil {
+		return processed
+	}
+	return created
+}
+
+func (s *Service) addOrder(order domain.Order) (domain.Order, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -42,10 +56,7 @@ func (s *Service) CreateOrder(order domain.Order) domain.Order {
 	order.CreatedAt = s.timestamp()
 	order.UpdatedAt = order.CreatedAt
 	s.orders = append(s.orders, &order)
-	if !s.holdOrders {
-		s.process(&order)
-	}
-	return order.Clone()
+	return order.Clone(), s.holdOrders
 }
 
 // Order returns an order of the project.
@@ -83,7 +94,7 @@ func (s *Service) Orders(projectID string) []domain.Order {
 	return cloneAll(listed)
 }
 
-// DeleteOrder deletes an order and keeps the secret it generated.
+// DeleteOrder deletes an order and keeps what it generated.
 func (s *Service) DeleteOrder(projectID, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -107,6 +118,15 @@ func (s *Service) HoldOrders(hold bool) {
 
 // FinishOrder processes a pending order, or fails it as an unexpected error would.
 func (s *Service) FinishOrder(id string, failed bool) error {
+	if !failed {
+		return s.process(id)
+	}
+	return s.changePendingOrder(id, func(order *domain.Order) {
+		s.failOrder(order, unexpectedFailure)
+	})
+}
+
+func (s *Service) changePendingOrder(id string, change func(*domain.Order)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -117,51 +137,126 @@ func (s *Service) FinishOrder(id string, failed bool) error {
 	if order.Status != domain.StatusPending {
 		return ErrOrderNotPending
 	}
-	if failed {
-		s.failOrder(order, http.StatusInternalServerError, orderFailure)
-		return nil
-	}
-	s.process(order)
+	change(order)
 	return nil
 }
 
-func (s *Service) process(order *domain.Order) {
+// orderFault is the reason that Barbican records for a failed order.
+type orderFault struct {
+	status int
+	reason string
+}
+
+var (
+	unexpectedFailure    = &orderFault{http.StatusInternalServerError, orderFailure}
+	unsupportedGenerator = &orderFault{http.StatusBadRequest, orderIssue + storeUnsupported + "."}
+	unsupportedAlgorithm = &orderFault{http.StatusBadRequest, orderIssue + keyUnsupported + "."}
+)
+
+// process generates the keys without the lock, because a large key pair takes
+// seconds.
+func (s *Service) process(id string) error {
+	var order domain.Order
+	if err := s.changePendingOrder(id, func(pending *domain.Order) { order = pending.Clone() }); err != nil {
+		return err
+	}
+	keys, fault := s.generate(order)
+	return s.changePendingOrder(id, func(order *domain.Order) {
+		if fault != nil {
+			s.failOrder(order, fault)
+			return
+		}
+		s.completeOrder(order, keys)
+	})
+}
+
+type generatedKey struct {
+	secretType string
+	// reference names the key in the container of a key pair.
+	reference string
+	payload   domain.Payload
+}
+
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/plugin/store_crypto.py
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/plugin/crypto/simple_crypto.py#L300-L322
+func (s *Service) generate(order domain.Order) ([]generatedKey, *orderFault) {
 	spec := order.Spec
 	algorithm := strings.ToLower(spec.Algorithm)
+	generated := symmetricAlgorithms
+	if order.Type == domain.OrderAsymmetric {
+		generated = asymmetricAlgorithms
+	}
 	switch {
-	case order.Type != domain.OrderKey, !slices.Contains(storeAlgorithms, algorithm):
-		s.failOrder(order, http.StatusBadRequest, orderIssue+storeUnsupported+".")
-		return
-	case !slices.Contains(symmetricAlgorithms, algorithm):
-		s.failOrder(order, http.StatusBadRequest, orderIssue+keyUnsupported+".")
-		return
-	case !slices.Contains(symmetricKeyLengths, effectiveBits(spec)):
-		s.failOrder(order, http.StatusInternalServerError, orderFailure)
-		return
+	case !slices.Contains(storeAlgorithms, algorithm):
+		return nil, unsupportedGenerator
+	case !slices.Contains(generated, algorithm):
+		return nil, unsupportedAlgorithm
+	}
+	if order.Type == domain.OrderAsymmetric {
+		return s.generateKeyPair(algorithm, spec)
+	}
+	if !slices.Contains(symmetricKeyLengths, effectiveBits(spec)) {
+		return nil, unexpectedFailure
 	}
 	key := make([]byte, spec.BitLength/8)
 	if _, err := io.ReadFull(s.random, key); err != nil {
-		s.failOrder(order, http.StatusInternalServerError, orderFailure)
-		return
+		return nil, unexpectedFailure
 	}
+	return []generatedKey{{secretType: domain.SecretTypeSymmetric, payload: key}}, nil
+}
+
+func (s *Service) generateKeyPair(algorithm string, spec domain.KeySpec) ([]generatedKey, *orderFault) {
+	if spec.UnusablePassphrase {
+		return nil, unexpectedFailure
+	}
+	pair, err := generateKeyPair(s.random, algorithm, spec.BitLength, spec.Passphrase)
+	if err != nil {
+		return nil, unexpectedFailure
+	}
+	keys := []generatedKey{
+		{domain.SecretTypePrivate, "private_key", pair.private},
+		{domain.SecretTypePublic, "public_key", pair.public},
+	}
+	if len(spec.Passphrase) > 0 {
+		keys = append(keys, generatedKey{domain.SecretTypePassphrase, "private_key_passphrase", spec.Passphrase})
+	}
+	return keys, nil
+}
+
+// completeOrder stores the generated keys. The secrets of a key pair share the
+// order's name, algorithm, length and content type.
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/plugin/resources.py#L203-L261
+func (s *Service) completeOrder(order *domain.Order, keys []generatedKey) {
+	spec := order.Spec
 	contentType := spec.ContentType
 	if contentType == "" {
 		contentType = defaultContentType
 	}
-	secret := s.addSecret(domain.Secret{
-		ProjectID:   order.ProjectID,
-		CreatorID:   order.CreatorID,
-		Name:        spec.Name,
-		Type:        domain.SecretTypeSymmetric,
-		Algorithm:   &spec.Algorithm,
-		Mode:        spec.Mode,
-		BitLength:   &spec.BitLength,
-		Expiration:  spec.Expiration,
-		ContentType: contentType,
-		Payload:     key,
-	})
+	references := make([]domain.SecretReference, len(keys))
+	for i, key := range keys {
+		secret := s.addSecret(domain.Secret{
+			ProjectID:   order.ProjectID,
+			CreatorID:   order.CreatorID,
+			Name:        spec.Name,
+			Type:        key.secretType,
+			Algorithm:   &spec.Algorithm,
+			Mode:        spec.Mode,
+			BitLength:   &spec.BitLength,
+			Expiration:  spec.Expiration,
+			ContentType: contentType,
+			Payload:     key.payload,
+		})
+		references[i] = domain.SecretReference{Name: &key.reference, SecretID: secret.ID}
+	}
+	if order.Type == domain.OrderAsymmetric {
+		order.ContainerID = s.addContainer(domain.Container{
+			ProjectID: order.ProjectID, CreatorID: order.CreatorID,
+			Name: spec.Name, Type: strings.ToLower(spec.Algorithm), Secrets: references,
+		}).ID
+	} else {
+		order.SecretID = references[0].SecretID
+	}
 	order.Status = domain.StatusActive
-	order.SecretID = secret.ID
 	order.SubStatus, order.SubStatusMessage = orderSubStatus, orderSubStatus
 	order.UpdatedAt = s.timestamp()
 }
@@ -177,9 +272,9 @@ func effectiveBits(spec domain.KeySpec) int {
 	return spec.BitLength / 2
 }
 
-func (s *Service) failOrder(order *domain.Order, status int, reason string) {
+func (s *Service) failOrder(order *domain.Order, fault *orderFault) {
 	order.Status = domain.StatusError
-	order.ErrorStatusCode = strconv.Itoa(status)
-	order.ErrorReason = reason
+	order.ErrorStatusCode = strconv.Itoa(fault.status)
+	order.ErrorReason = fault.reason
 	order.UpdatedAt = s.timestamp()
 }

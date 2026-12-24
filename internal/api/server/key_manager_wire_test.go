@@ -349,7 +349,7 @@ func TestSecretValidationWire(t *testing.T) {
 		"Unexpected content type. Expected content types are: ['application/json']",
 		map[string]string{"Content-Type": "text/plain"})
 	k.refuse(t, http.MethodPatch, "/secrets", "{}", http.StatusMethodNotAllowed, "")
-	k.refuse(t, http.MethodGet, "/quotas", "", http.StatusNotFound, "")
+	k.refuse(t, http.MethodGet, "/transport_keys", "", http.StatusNotFound, "")
 }
 
 func TestSecretExpiresWire(t *testing.T) {
@@ -596,7 +596,7 @@ func TestOrdersWire(t *testing.T) {
 		http.StatusBadRequest, "Provided field value is not supported")
 	k.refuse(t, http.MethodPut, "/orders", `{}`, http.StatusMethodNotAllowed, "Order update is not supported.")
 
-	failed := k.read(t, k.create(t, "/orders", `{"type":"asymmetric","meta":{"algorithm":"rsa","bit_length":2048}}`))
+	failed := k.read(t, k.create(t, "/orders", `{"type":"asymmetric","meta":{"algorithm":"aes","bit_length":256}}`))
 	assert.Equal(t, "ERROR", failed["status"])
 	assert.Equal(t, "400", failed["error_status_code"])
 

@@ -125,6 +125,11 @@ func Register(
 	route("/orders/{orderID}", findOrder, methods{
 		http.MethodGet: showOrder, http.MethodDelete: deleteOrder,
 	})
+	route("/quotas", nil, methods{http.MethodGet: showQuotas})
+	route("/project-quotas", nil, methods{http.MethodGet: listProjectQuotas})
+	route("/project-quotas/{projectID}", nil, methods{
+		http.MethodGet: showProjectQuotas, http.MethodPut: setProjectQuotas, http.MethodDelete: deleteProjectQuotas,
+	})
 	router.HandleFunc(v1Path+"/secrets/{secretID}/*", h.authenticated(refuseSecretPath, nil))
 	router.HandleFunc(v1Path+"/*", h.authenticated(refusePath, nil))
 }
@@ -146,7 +151,7 @@ func refusePath(c *call) error {
 		return undescribed(http.StatusNotFound)
 	}
 	if !acceptable(c.r, versionTypes) {
-		return undescribed(http.StatusNotAcceptable)
+		return refuseMedia(c.r)
 	}
 	return abort(http.StatusNotFound, "")
 }
@@ -220,7 +225,7 @@ func (m methods) others() action {
 
 func (a action) run(c *call) error {
 	if !acceptable(c.r, a.offers) {
-		return undescribed(http.StatusNotAcceptable)
+		return refuseMedia(c.r)
 	}
 	if a.allowed != nil && !a.allowed(c) {
 		return &fault{status: http.StatusForbidden, kind: refused}

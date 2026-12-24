@@ -311,7 +311,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
 	identityHandler := apiidentity.NormalizeURLs(identityRouter)
 	serviceRouter := apiimage.AnswerPreflight(
-		apiimage.NegotiateVersion(apinetwork.AcceptJSONSuffix(apinetwork.AcceptPathAliases(router))))
+		apiimage.NegotiateVersion(apinetwork.AcceptJSONSuffix(apinetwork.AcceptPathAliases(keys.acceptJSONSuffix(router)))))
 	return healthcheck.Mount(answerPreflight(identityPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
 			identityHandler.ServeHTTP(w, r)

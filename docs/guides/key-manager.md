@@ -8,7 +8,7 @@ in the catalog. [ADR 0017](../decisions/0017-key-manager.md) records the design.
 **This service gives no protection.** It is a test double that keeps payloads
 unencrypted in the memory of the process. Use only made-up test data. Payloads
 are not written to disk, logs or error messages, and
-`POST /_sandstack/reset` removes every secret, container and order.
+`POST /_sandstack/reset` removes every secret, container, order and quota.
 
 Behavior follows Barbican's default configuration at the
 [pinned commit][barbican].
@@ -30,6 +30,9 @@ Behavior follows Barbican's default configuration at the
 | `/containers/{id}/secrets` | `POST`, `DELETE` |
 | `/orders` | `GET`, `POST` |
 | `/orders/{id}` | `GET`, `DELETE` |
+| `/quotas` | `GET` |
+| `/project-quotas` | `GET` |
+| `/project-quotas/{project_id}` | `GET`, `PUT`, `DELETE` |
 
 `OpenStack-API-Version: key-manager 1.x` selects a microversion from `1.0`, the
 default, to `1.3`. From `1.1` a secret shows its `consumers`. From `1.2`
@@ -38,6 +41,11 @@ deleting a secret that has consumers returns `400` without `?force=true`. In
 
 Lists return 10 records unless `limit` asks for up to 100, with `next` and
 `previous` links.
+
+A `.json` suffix on a path selects JSON in place of `Accept`, so `/secrets.json`
+lists the secrets. A method or resource that does not answer in JSON returns
+`404` for it. A `GET` of `/key-manager/` that prefers `application/json-home`
+is redirected to `/key-manager/v1/` with `302`.
 
 ## Payloads
 
@@ -81,8 +89,25 @@ A `key` order generates a symmetric key for the algorithms `aes`, `des` and
 `hmacsha1`, `hmacsha256`, `hmacsha384` and `hmacsha512` with 64, 128, 192 or
 256 bits. It finishes before the response is sent, so the first read shows
 `ACTIVE` and a `secret_ref`. Other algorithms and lengths end in `ERROR` with
-Barbican's status code and reason. An `asymmetric` order always ends in
-`ERROR`, because SandStack generates no key pairs.
+Barbican's status code and reason.
+
+An `asymmetric` order generates a key pair and shows a `container_ref`. The
+container has the type of the algorithm, and holds the secrets `private_key` and
+`public_key`:
+
+| Algorithm | `bit_length` | Payload |
+| --- | --- | --- |
+| `rsa` | 1024, 2048, 4096 | PEM |
+| `ec` | 256, 384, 521 | PEM |
+| `dsa` | 1024, 2048, 4096 | DER |
+| `mlkem` | 768, 1024 | PEM |
+
+A private key is in PKCS #8 form and a public key in X.509 form. The member
+`passphrase` of `meta` encrypts the private key and adds the secret
+`private_key_passphrase`. As in Barbican, the order itself keeps showing the
+passphrase in its `meta`. The secrets have the name, content type and expiration
+of the order, and belong to the user who sent it. Key pairs differ on every run.
+A 4096-bit `dsa` order can take many seconds, during which it is `PENDING`.
 
 Hold orders to test polling. The controls take the SandStack administrator
 token:
@@ -97,17 +122,37 @@ token:
 They return `204`. The order controls return `404` for an unknown order and
 `409` for one that is not pending.
 
+## Quotas
+
+`GET /quotas` shows the limits of the caller's project. Every limit is `-1`,
+which means unlimited, until an administrator sets one:
+
+```sh
+curl -sS -X PUT "$SANDSTACK/key-manager/v1/project-quotas/$PROJECT_ID" \
+  -H "X-Auth-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"project_quotas":{"secrets":10,"orders":0}}'
+```
+
+`secrets`, `orders`, `containers`, `consumers` and `cas` can be limited. `0`
+allows no creation. A `PUT` keeps the limits that it does not name, and `DELETE`
+restores the defaults. A creation beyond a limit returns `403`. The secrets and
+the container that an order generates are not refused, but count for later
+requests. The consumers of secrets and of containers are counted separately
+against `consumers`.
+
 ## Differences from Barbican
 
 - A validation error for a payload does not quote the value.
-- Certificate authorities, transport keys, quotas, secret store administration
-  and secret migration between stores are not served. Their paths return `404`,
-  and no quota limits creation.
-- A file extension in a path, such as `/secrets.json`, is not a request for that
-  media type. Collections then return `404` and an ID with an extension is
-  invalid, where [Pecan][extensions] drops the extension.
-- `GET /key-manager/` with `Accept: application/json-home` returns the version
-  list, where Barbican [redirects][json-home] to `/v1/`.
+- Certificate authorities, transport keys, secret store administration and
+  secret migration between stores are not served. Their paths return `404`.
+- An `mldsa` order ends in `ERROR` with code `500`, as in a Barbican whose
+  cryptography library lacks the algorithm. SandStack uses only Go's standard
+  library, which has no ML-DSA in the Go version that it supports.
+- The consumers of a deleted secret or container no longer count toward the
+  `consumers` quota. Barbican keeps counting them.
+- Extensions other than `.json` are part of the path. [Pecan][extensions] also
+  drops those that Python's `mimetypes` knows, which depends on the Python
+  version and the host.
 - Requests that Barbican opens to [every media type][media types], such as
   reading or deleting a secret, accept any `Accept` value. Barbican returns
   `406` for a type that Python's `mimetypes` does not know. Reading a payload in
@@ -120,5 +165,4 @@ They return `204`. The order controls return `404` for an unknown order and
 
 [barbican]: https://github.com/openstack/barbican/tree/a65b3799cde32cba7aadba1b3dc16861518636e6
 [extensions]: https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L434-L448
-[json-home]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/versions.py#L209-L226
 [media types]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/utils.py#L46-L64

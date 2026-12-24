@@ -74,6 +74,8 @@ func NewPolicy() (*Policy, error) {
 			"(rule:container_project_member and rule:container_is_not_private) or rule:container_acl_read",
 			"consumer:get"),
 		actions("rule:order_project_member", "order:get", "order:delete"),
+		actions("role:reader", "quotas:get"),
+		actions("role:admin", "project_quotas:get", "project_quotas:put", "project_quotas:delete"),
 	))
 	if err != nil {
 		return nil, err

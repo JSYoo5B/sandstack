@@ -85,6 +85,9 @@ var createContainer = action{
 		if err != nil {
 			return err
 		}
+		if err := c.service.CheckQuota(c.caller.ProjectID, domain.QuotaContainers); err != nil {
+			return err
+		}
 		container, err := c.service.CreateContainer(domain.Container{
 			ProjectID: c.caller.ProjectID, CreatorID: c.caller.UserID,
 			Name: optionalText(body, "name"), Type: textValue(body, "type"), Secrets: references,

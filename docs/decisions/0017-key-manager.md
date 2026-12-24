@@ -29,12 +29,15 @@ adds one service to them.
 - Follow Barbican's default configuration at commit
   `a65b3799cde32cba7aadba1b3dc16861518636e6`, including the policy defaults
   that apply with `enforce_scope` and `enforce_new_defaults`.
-- Read generated keys from an injected random source, so that tests can repeat
-  them ([ADR 0006](0006-runtime-determinism.md)).
-- Generate symmetric keys only. Go's key pair generation does not take its
-  randomness from an injected source, so an asymmetric order ends in `ERROR`.
-- Leave out certificate authorities, transport keys, secret store
-  administration and quotas.
+- Read generated symmetric keys from an injected random source, so that tests
+  can repeat them ([ADR 0006](0006-runtime-determinism.md)).
+- Generate key pairs with the standard library and hand it the same source. Go
+  does not promise to use that source for every algorithm, so key pairs are not
+  repeatable and tests check their properties instead of their bytes. ML-DSA
+  stays out until the supported Go version has it.
+- Keep quotas per project and check them before a creation.
+- Leave out certificate authorities, transport keys and secret store
+  administration.
 - Keep the encryption key IDs of Image and Block Storage opaque. They do not
   refer to Key Manager secrets.
 
@@ -45,4 +48,5 @@ adds one service to them.
 - Tests that depend on the protection of a secret need a real Barbican.
 - An order normally finishes before its creation response is sent. A
   `/_sandstack` control holds orders so that a client's polling can be tested.
-- Adding asymmetric orders needs a decision on repeatable key pairs.
+- A large key pair takes seconds to generate, and its order stays `PENDING` for
+  other requests in the meantime.

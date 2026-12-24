@@ -69,6 +69,13 @@ func (k keyManager) healthServices() []healthcheck.Service {
 	return []healthcheck.Service{{Mount: apikeymanager.Path + "/healthcheck", Reasons: []string{"OK"}}}
 }
 
+func (k keyManager) acceptJSONSuffix(next http.Handler) http.Handler {
+	if !k.enabled {
+		return next
+	}
+	return apikeymanager.AcceptJSONSuffix(next)
+}
+
 func (k keyManager) preflightMounts() []string {
 	if !k.enabled {
 		return nil

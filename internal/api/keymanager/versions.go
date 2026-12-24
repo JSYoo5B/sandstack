@@ -25,7 +25,9 @@ const (
 		"it is either malformed or otherwise incorrect.\r\n"
 )
 
-var versionTypes = []string{"application/json", "application/json-home"}
+const jsonHome = "application/json-home"
+
+var versionTypes = []string{"application/json", jsonHome}
 
 // negotiateVersion returns the minor version that the request selects, 1.0
 // without one. It answers the request itself when the version is not served,
@@ -144,13 +146,33 @@ func (h *handler) versionInfo(r *http.Request, minor int) versionView {
 // client that accepts neither text form.
 // https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L683-L704
 func refuseRootMedia(w http.ResponseWriter, r *http.Request) {
-	accept := acceptHeader(r)
-	if webob.Accepts(accept, "application/json") && !webob.Accepts(accept, "text/plain") &&
-		!webob.Accepts(accept, "text/html") {
+	if acceptsOnlyJSON(r) {
 		writeFault(w, &fault{status: http.StatusNotAcceptable, kind: bare}, "")
 		return
 	}
 	writeNotAcceptable(w, r, "")
+}
+
+func acceptsOnlyJSON(r *http.Request) bool {
+	accept := acceptHeader(r)
+	return webob.Accepts(accept, "application/json") && !webob.Accepts(accept, "text/plain") &&
+		!webob.Accepts(accept, "text/html")
+}
+
+// redirectToVersion sends a client that prefers the JSON home format to the
+// v1 root, which answers with its version document.
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/versions.py#L209-L226
+// https://github.com/Pylons/webob/blob/c0d70f985ff6f04dcc59822ca5216cfd0ada666c/src/webob/exc.py#L538-L543
+func (h *handler) redirectToVersion(w http.ResponseWriter, r *http.Request) {
+	location := h.endpointURL(r, v1Path+"/")
+	w.Header().Set("Location", location)
+	if acceptsOnlyJSON(r) {
+		writeFault(w, &fault{status: http.StatusFound, kind: bare}, "")
+		return
+	}
+	const format = "The resource was found at <a href=\"%[1]s\">%[1]s</a>;\nyou should be redirected automatically.\n\n"
+	webob.WriteBody(w, r, http.StatusFound, fmt.Sprintf(format, location),
+		fmt.Sprintf(format, webob.EscapeHTML(location)))
 }
 
 func (h *handler) registerVersions(router chi.Router) {
@@ -172,6 +194,10 @@ func (h *handler) registerVersions(router chi.Router) {
 			w.Header().Set("Allow", http.MethodGet)
 			webob.WriteBody(w, r, http.StatusMethodNotAllowed, "The method "+r.Method+refusal,
 				"The method "+webob.EscapeHTML(r.Method)+refusal)
+			return
+		}
+		if webob.BestMatch(acceptHeader(r), versionTypes...) == jsonHome {
+			h.redirectToVersion(w, r)
 			return
 		}
 		info := h.versionInfo(r, minor)

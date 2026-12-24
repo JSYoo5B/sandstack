@@ -26,6 +26,8 @@ var (
 	ErrConsumerOwnershipMismatch = errors.New("consumer belongs to another project")
 	ErrOrderNotFound             = errors.New("order not found")
 	ErrOrderNotPending           = errors.New("order is not pending")
+	ErrProjectQuotasNotFound     = errors.New("project quotas not found")
+	ErrQuotaReached              = errors.New("quota reached")
 )
 
 // ReferencedSecretError names the container reference whose secret the caller's
@@ -44,20 +46,22 @@ type Service struct {
 	secrets    []*domain.Secret
 	containers []*domain.Container
 	orders     []*domain.Order
+	quotas     []*domain.ProjectQuotas
 	holdOrders bool
 }
 
-// New creates an empty service. Generated keys are read from random.
+// New creates an empty service. Generated keys take their randomness from
+// random, which concurrent orders read at the same time.
 func New(now func() time.Time, newID func() string, random io.Reader) *Service {
 	return &Service{now: now, newID: newID, random: random}
 }
 
-// Reset drops every secret, container and order and stops holding orders.
+// Reset drops every secret, container, order and quota and stops holding orders.
 func (s *Service) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.secrets, s.containers, s.orders, s.holdOrders = nil, nil, nil, false
+	s.secrets, s.containers, s.orders, s.quotas, s.holdOrders = nil, nil, nil, nil, false
 }
 
 // Database timestamps keep microseconds.

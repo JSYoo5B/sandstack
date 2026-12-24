@@ -67,9 +67,17 @@ func TestOrdersThatBarbicanCannotProcessEndInError(t *testing.T) {
 			domain.Order{Type: domain.OrderKey, Spec: domain.KeySpec{Algorithm: "aes", BitLength: 192, Mode: &xts}},
 			"500", "Process TypeOrder failure seen - please contact site administrator.",
 		},
-		"key pair": {
-			domain.Order{Type: domain.OrderAsymmetric, Spec: domain.KeySpec{Algorithm: "rsa", BitLength: 2048}},
-			"400", unsupported,
+		"symmetric key pair": {
+			domain.Order{Type: domain.OrderAsymmetric, Spec: domain.KeySpec{Algorithm: "aes", BitLength: 256}},
+			"400", "Process TypeOrder issue seen - Requested algorithm is not supported.",
+		},
+		"key pair length": {
+			domain.Order{Type: domain.OrderAsymmetric, Spec: domain.KeySpec{Algorithm: "rsa", BitLength: 1536}},
+			"500", "Process TypeOrder failure seen - please contact site administrator.",
+		},
+		"ML-DSA key pair": {
+			domain.Order{Type: domain.OrderAsymmetric, Spec: domain.KeySpec{Algorithm: "mldsa", BitLength: 44}},
+			"500", "Process TypeOrder failure seen - please contact site administrator.",
 		},
 	}
 	for name, test := range tests {
@@ -82,6 +90,7 @@ func TestOrdersThatBarbicanCannotProcessEndInError(t *testing.T) {
 			assert.Equal(t, test.code, order.ErrorStatusCode)
 			assert.Equal(t, test.reason, order.ErrorReason)
 			assert.Empty(t, order.SecretID)
+			assert.Empty(t, order.ContainerID)
 		})
 	}
 }
