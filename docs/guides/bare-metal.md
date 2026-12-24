@@ -1,0 +1,130 @@
+# Bare Metal sandbox
+
+SandStack can serve Ironic's v1 API. It is off by default. Start SandStack with
+`SANDSTACK_BAREMETAL=true` to serve it at `/baremetal` and to add a `baremetal`
+entry to the catalog. Gophercloud v2.15.0 reaches it with
+`openstack.NewBareMetalV1`. The behavior follows Ironic's [controllers],
+[conductor], [state machine], and [policy rules].
+
+SandStack stands in for the hardware. No management controller, image server, or
+other address in a request is ever contacted.
+
+Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
+`GET /baremetal/v1` describe the versions without a token.
+
+| Request | Result |
+| --- | --- |
+| `GET`, `POST /nodes` and `GET /nodes/detail` | Lists nodes, or enrolls one. |
+| `GET`, `PATCH`, `DELETE /nodes/{node}` | Shows, changes with a JSON Patch, or removes a node by UUID or name. |
+| `GET /nodes/{node}/validate`, `/nodes/validate?node={node}` | Reports the result of each interface. |
+| `PUT`, `DELETE /nodes/{node}/maintenance` | Sets or clears maintenance. |
+| `GET /nodes/{node}/states` | Shows the power and provision states. |
+| `PUT /nodes/{node}/states/power` | Changes the power state and returns `202`. |
+| `PUT /nodes/{node}/states/provision` | Starts a provision state change and returns `202`. |
+| `PUT /nodes/{node}/states/raid` | Stores a target RAID configuration. |
+| `PUT /nodes/{node}/states/boot_mode`, `/secure_boot` | Returns `202`, then records in `last_error` that the driver lacks the operation. |
+| `GET`, `PUT /nodes/{node}/management/boot_device` | Reads or sets the boot device, which is always `pxe`. `/supported` lists it. |
+| `PUT /nodes/{node}/management/inject_nmi` | Returns `400`, since the driver lacks the operation. |
+| `GET`, `PUT`, `DELETE /nodes/{node}/traits` and `PUT`, `DELETE /nodes/{node}/traits/{trait}` | Manages traits. |
+| `GET`, `POST /nodes/{node}/vifs` and `DELETE /nodes/{node}/vifs/{vif}` | Accepts attachments and lists none, as `noop` networking does. |
+| `GET /nodes/{node}/vendor_passthru/methods` | Lists no methods. Calling one returns `400`. |
+| `GET /nodes/{node}/bios`, `/firmware` | Lists no settings and no components. |
+| `GET /nodes/{node}/inventory` | Returns `404`, since inspection finds no data. |
+| `GET /nodes/{node}/ports` | Lists the ports of a node. |
+| `GET`, `DELETE /nodes/{node}/allocation` | Shows or removes the allocation of a node. |
+| `GET`, `POST /ports`, `GET /ports/detail`, and `GET`, `PATCH`, `DELETE /ports/{port}` | Manages ports. |
+| `GET`, `POST /allocations` and `GET`, `PATCH`, `DELETE /allocations/{allocation}` | Manages allocations. |
+| `GET /drivers` and `GET /drivers/{driver}` | Describes `fake-hardware`, the only driver. `/properties` and `/raid/logical_disk_properties` are below it. |
+| `GET /conductors` and `GET /conductors/{host}` | Describes the conductor `sandstack`. |
+
+## Microversions
+
+`X-OpenStack-Ironic-API-Version` or `OpenStack-API-Version: baremetal` selects a
+microversion from 1.1 to 1.115, or `latest`. The default is 1.1. Fields, filters,
+and paths that are newer than the microversion are hidden or refused as in
+Ironic.
+
+## Provision states
+
+A new node is in `enroll` from microversion 1.11 and in `available` before it.
+These targets are accepted, each only in the states from which Ironic allows it.
+
+| Target | From | To |
+| --- | --- | --- |
+| `manage` | `enroll`, `available`, or a failed clean, inspection, or adoption | `manageable` |
+| `inspect` | `manageable`, `inspect failed` | `manageable` |
+| `clean`, `provide` | `manageable` | `manageable`, `available` |
+| `adopt` | `manageable`, `adopt failed` | `active` |
+| `active` | `available`, `deploy failed` | `active` |
+| `rebuild` | `active`, `deploy failed`, `error` | `active` |
+| `rescue`, `unrescue` | `active`, `rescue`, or a failed one of the two | `rescue`, `active` |
+| `service` | `active`, `service failed`, `service hold` | `active` |
+| `deleted` | `active`, `rescue`, a waiting state, or a failed one | `available` |
+| `abort` | a waiting or held state, `service failed` | the failed state, or `active` |
+| `unhold` | a held state | the waiting state |
+
+A request in another state returns `400`, and one for a locked node returns
+`409`. A node in maintenance refuses `active` and `rebuild`. The state change
+finishes before the next request.
+
+Manual cleaning knows the steps of the `fake` BIOS and firmware interfaces. A
+step that the driver lacks leaves the node in `clean failed`. No service step
+exists apart from Ironic's reserved ones, so any other ends in `service failed`.
+
+## Hold and fail operations
+
+Hold operations to observe the transitional states. The controls take
+`SANDSTACK_ADMIN_TOKEN` in the `X-SandStack-Admin-Token` header. `{node}` is a
+UUID.
+
+| Request | Result |
+| --- | --- |
+| `PUT /_sandstack/bare-metal/hold-operations` | Holds later provision and power operations. |
+| `DELETE /_sandstack/bare-metal/hold-operations` | Stops holding later operations. |
+| `PUT /_sandstack/bare-metal/nodes/{node}/complete-operation` | Finishes the held operation. |
+| `PUT /_sandstack/bare-metal/nodes/{node}/fail-operation` | Fails the held operation and records it in `last_error`. |
+| `PUT /_sandstack/bare-metal/nodes/{node}/await-callback` | Moves held work to its waiting state, such as `wait call-back`. |
+| `PUT /_sandstack/bare-metal/nodes/{node}/enter-hold` | Moves held work to its held state, such as `clean hold`. |
+
+A held operation keeps the node locked: `reservation` is `sandstack`, and other
+changes return `409`. The waiting and held states release the lock, so that
+`abort`, `unhold`, and `deleted` can be tested. The last four controls return
+`404` for an unknown node and `409` for one without an operation that can reach
+the outcome. Completing a held `deleted` starts a held cleaning, which needs a
+second completion. [Reset](reset.md) removes everything and stops holding.
+
+## Allocations
+
+`POST /allocations` answers in state `allocating`, and the next request shows
+`active` with a node or `error` with a reason in `last_error`. A node is
+suitable when it is `available`, has the resource class and traits, has no
+instance, is not in maintenance, and has a known power state. SandStack knows
+the power state only after a power request.
+
+## Access
+
+A token for the whole system reads and manages every node. A project sees the
+nodes whose `owner` or `lessee` it is, and a project administrator can enroll
+nodes that the project then owns. Drivers and conductors need a system-scoped
+token. Ironic answers a project token there with `500`, and so does SandStack.
+
+Passwords and other secrets in `driver_info` and `instance_info` are shown as
+`******`.
+
+## Differences from Ironic
+
+- `abort` ends an inspection that waits, although Ironic's `fake` inspection
+  refuses it.
+- The deeper structure of `network_data` and of a configuration drive is not
+  checked.
+- Messages that quote a request body list its members in alphabetical order, and
+  some schema messages are shorter.
+- Every error is JSON, whatever the `Accept` header asks for.
+- Chassis, port groups, volume targets, deploy templates, runbooks, inspection
+  rules, history, shards, children, indicators, virtual media, and the calls of a
+  ramdisk return `404`.
+
+[controllers]: https://github.com/openstack/ironic/tree/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1
+[conductor]: https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/conductor/manager.py
+[state machine]: https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/states.py
+[policy rules]: https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/policy.py

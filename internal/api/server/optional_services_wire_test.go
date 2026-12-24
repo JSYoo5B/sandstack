@@ -15,6 +15,7 @@ func TestOptionalServicesAnswerNotFoundWhileDisabledWire(t *testing.T) {
 	for _, path := range []string{
 		"/load-balancer/", "/load-balancer/v2.0/lbaas/loadbalancers",
 		"/dns/", "/dns/v2/zones",
+		"/baremetal/", "/baremetal/v1/nodes",
 		"/key-manager/", "/key-manager/v1/secrets",
 		"/placement/", "/placement/resource_providers",
 	} {

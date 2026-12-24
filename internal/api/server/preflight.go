@@ -36,6 +36,7 @@ func (r *preflightAnswer) Write(data []byte) (int, error) {
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/core.py#L37-L44
 // https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/app.py#L88-L134
 // https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/etc/designate/api-paste.ini
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/app.py
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/etc/barbican/barbican-api-paste.ini#L7-L17
 func answerPreflight(identityPath string, next http.Handler, more ...string) http.Handler {
 	volumePath := mountPath(apivolume.Path)

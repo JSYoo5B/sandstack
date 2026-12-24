@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	apibaremetal "github.com/JSYoo5B/sandstack/internal/api/baremetal"
 	apicompute "github.com/JSYoo5B/sandstack/internal/api/compute"
 	apidns "github.com/JSYoo5B/sandstack/internal/api/dns"
 	"github.com/JSYoo5B/sandstack/internal/api/healthcheck"
@@ -24,6 +25,7 @@ import (
 	apinetwork "github.com/JSYoo5B/sandstack/internal/api/network"
 	apiplacement "github.com/JSYoo5B/sandstack/internal/api/placement"
 	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
+	appbaremetal "github.com/JSYoo5B/sandstack/internal/app/baremetal"
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appdns "github.com/JSYoo5B/sandstack/internal/app/dns"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
@@ -97,7 +99,8 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			Path:          apivolume.Path,
 			ProjectScoped: true,
 		}}, slices.Concat(
-			keys.catalog(), loadBalancerCatalog(config), dnsCatalog(config), placement.catalog())...),
+			keys.catalog(), loadBalancerCatalog(config), dnsCatalog(config), placement.catalog(),
+			bareMetalCatalog(config))...),
 	}, time.Hour, now, randomID, memoryidentity.NewResources(), memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader)
 	if err != nil {
@@ -192,12 +195,16 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	bareMetal, err := appbaremetal.New(now, randomUUID, randomIndex)
+	if err != nil {
+		return nil, err
+	}
 	journal := sandbox.NewRequestJournal(128)
 	state := sandbox.NewState(
 		identityService.Reset,
 		computeService.Reset, keyPairs.Reset, networkService.Reset, imageService.Reset, volumeService.Reset,
 		shareService.Reset, keys.service.Reset, loadBalancers.Reset, dnsService.Reset,
-		placement.service.Reset, journal.Reset,
+		placement.service.Reset, bareMetal.Reset, journal.Reset,
 	)
 
 	router := chi.NewRouter()
@@ -263,6 +270,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	if err := placement.register(services, now, identityService, endpointURL); err != nil {
 		return nil, err
 	}
+	if config.BareMetal {
+		apibaremetal.Register(services, bareMetal, identityService.TokenContext, endpointURL, openstackRequestID)
+	}
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
@@ -281,6 +291,11 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		func(r chi.Router) {
 			if config.DNS {
 				registerDNSControls(r, dnsService)
+			}
+		},
+		func(r chi.Router) {
+			if config.BareMetal {
+				registerBareMetalControls(r, bareMetal)
 			}
 		},
 		func(r chi.Router) { registerRequestJournal(r, journal) },
@@ -314,6 +329,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	if placement.enabled {
 		extensions = append(extensions, unrouted(
 			apiplacement.Path, apiplacement.Unrouted(openstackRequestID), true))
+	}
+	if config.BareMetal {
+		preflightMounts = append(preflightMounts, apibaremetal.CatalogPath)
 	}
 	registerUnrouted(router, append(extensions,
 		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),

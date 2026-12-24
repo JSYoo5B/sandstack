@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
+	apibaremetal "github.com/JSYoo5B/sandstack/internal/api/baremetal"
 	apicompute "github.com/JSYoo5B/sandstack/internal/api/compute"
 	apidns "github.com/JSYoo5B/sandstack/internal/api/dns"
 	apiidentity "github.com/JSYoo5B/sandstack/internal/api/identity"
@@ -49,6 +50,10 @@ func authTokenMiddleware(
 	identity.VersionsAreAnonymous, identity.TrimsSlashes, identity.Refuse = false, true, refuse
 	placement := identified("placement", apiplacement.Path, "X-Openstack-Request-Id")
 	placement.VersionsAreAnonymous, placement.AnonymousPaths = false, []string{"", "/"}
+	bareMetal := identified(
+		"baremetal", apibaremetal.CatalogPath, "X-Openstack-Request-Id", "Openstack-Request-Id")
+	bareMetal.VersionsAreAnonymous = false
+	bareMetal.AnonymousPaths = []string{"", "/", "/v1", "/v1/"}
 	return authtoken.Middleware(identityService.AuthorizeServiceRequest,
 		identity,
 		compute,
@@ -59,6 +64,7 @@ func authTokenMiddleware(
 		service("load-balancer", apiloadbalancer.CatalogPath),
 		identified("dns", apidns.CatalogPath, "X-Openstack-Request-Id"),
 		placement,
+		bareMetal,
 	)
 }
 

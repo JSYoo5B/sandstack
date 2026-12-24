@@ -47,6 +47,7 @@ starts from the fixtures.
 | `SANDSTACK_PUBLIC_URL` | HTTP or HTTPS origin that clients use to reach SandStack. |
 | `SANDSTACK_COMPLETE_VOLUME_OPERATIONS` | `true` [finishes volume operations](#held-states) at once. Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_RECLAIM_INSTANCE_INTERVAL` | Seconds that a deleted server stays [`SOFT_DELETED`](docs/guides/compute-servers.md#soft-deletion). Unset, empty or `0` deletes servers at once; any other value that is not a whole number of seconds stops startup. |
+| `SANDSTACK_BAREMETAL` | `true` serves the [Bare Metal API](docs/guides/bare-metal.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_DNS` | `true` serves the [DNS API](docs/guides/dns.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_KEY_MANAGER` | `true` serves the [Key Manager API](docs/guides/key-manager.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_LOAD_BALANCER` | `true` serves the [Load Balancer API](docs/guides/load-balancer.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
@@ -128,6 +129,7 @@ covers provisioning, metadata, and errors, with separate
 [policy](docs/guides/volume-policy.md) guides.
 The [Load Balancer guide](docs/guides/load-balancer.md) covers the optional
 Octavia API, and the [DNS guide](docs/guides/dns.md) the optional Designate API.
+The [Bare Metal guide](docs/guides/bare-metal.md) covers the optional Ironic API.
 The [resource control guide](docs/guides/resource-controls.md) describes shared
 admin-token and resource-ID behavior for fault controls.
 [Unknown paths and unsupported methods](docs/guides/unmatched-requests.md)
