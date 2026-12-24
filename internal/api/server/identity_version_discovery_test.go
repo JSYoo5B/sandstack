@@ -115,6 +115,11 @@ func TestIdentityDiscoveryRetainsGlobalJSONBodyPrecheck(t *testing.T) {
 		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodDelete, http.MethodOptions} {
 			status, headers, body := request(t, instance, method, path, "{",
 				map[string]string{"X-Auth-Token": "invalid-token", "Content-Type": "application/json"})
+			if method == http.MethodOptions {
+				assert.Equal(t, http.StatusOK, status, path)
+				assert.Empty(t, body, path)
+				continue
+			}
 			require.Equal(t, http.StatusBadRequest, status, "%s %s: %s", method, path, body)
 			requireJSON(t, headers)
 			if method == http.MethodHead {

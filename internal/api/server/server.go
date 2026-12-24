@@ -254,13 +254,13 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	identityPath := strings.TrimSuffix(apiidentity.KeystoneCatalogEntry().Path, "/v3")
 	serviceRouter := apiimage.AnswerPreflight(
 		apiimage.NegotiateVersion(apinetwork.AcceptJSONSuffix(apinetwork.AcceptPathAliases(router))))
-	return healthcheck.Mount(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return healthcheck.Mount(answerPreflight(identityPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == identityPath || strings.HasPrefix(r.URL.Path, identityPath+"/") {
 			identityRouter.ServeHTTP(w, r)
 			return
 		}
 		serviceRouter.ServeHTTP(w, r)
-	}), healthServices(identityPath)...), nil
+	})), healthServices(identityPath)...), nil
 }
 
 // healthServices lists the services whose upstream API mounts a health check.

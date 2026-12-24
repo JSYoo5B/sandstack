@@ -49,6 +49,11 @@ func TestIdentityJSONBodyPrecheckPrecedesPolicyLookupAndMethodDispatch(t *testin
 				t.Run(payload.name, func(t *testing.T) {
 					status, headers, body := request(t, instance, route.method, route.path, payload.body,
 						map[string]string{"X-Auth-Token": route.caller, "Content-Type": payload.contentType})
+					if route.method == http.MethodOptions {
+						assert.Equal(t, http.StatusOK, status)
+						assert.Empty(t, body)
+						return
+					}
 					require.Equal(t, http.StatusBadRequest, status, "%s", body)
 					requireJSON(t, headers)
 					if route.method == http.MethodHead {

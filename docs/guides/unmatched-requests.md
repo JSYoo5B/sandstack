@@ -4,8 +4,11 @@ Under the Compute, Block Storage, Image and Networking version paths, a request
 that matches no operation is authenticated first. Without a valid token it
 receives that service's `401`.
 
-Image `OPTIONS` requests are the exception: they return an empty `200` without
-authentication, as described in [the image guide](image.md#version-prefixes-unserved-methods-and-the-image-cache).
+`OPTIONS` requests are the exception, because every service loads the CORS
+filter ahead of authentication. Compute, Block Storage, Networking and Identity
+keep a successful answer and turn every other one into an empty `200`, with or
+without a token. Image answers an empty `200` as described in
+[the image guide](image.md#version-prefixes-unserved-methods-and-the-image-cache).
 
 With a valid token:
 
