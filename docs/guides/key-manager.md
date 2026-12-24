@@ -55,10 +55,11 @@ is redirected to `/key-manager/v1/` with `302`.
 
 ## Payloads
 
-Create a secret with its payload in one step:
+Create a secret with its payload in one step. `TOKEN` is a
+[project token](identity.md#configuration):
 
 ```sh
-curl -sS -X POST "$SANDSTACK/key-manager/v1/secrets" \
+curl -sS -X POST http://127.0.0.1:8080/key-manager/v1/secrets \
   -H "X-Auth-Token: $TOKEN" -H 'Content-Type: application/json' \
   -d '{"name":"example","payload":"made-up value","payload_content_type":"text/plain"}'
 ```
@@ -136,10 +137,11 @@ They return `204`. The order controls return `404` for an unknown order and
 ## Quotas
 
 `GET /quotas` shows the limits of the caller's project. Every limit is `-1`,
-which means unlimited, until an administrator sets one:
+which means unlimited, until an administrator sets one. `ADMIN_TOKEN` is an
+[administrator token](identity.md#administrator-tokens):
 
 ```sh
-curl -sS -X PUT "$SANDSTACK/key-manager/v1/project-quotas/$PROJECT_ID" \
+curl -sS -X PUT "http://127.0.0.1:8080/key-manager/v1/project-quotas/$PROJECT_ID" \
   -H "X-Auth-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"project_quotas":{"secrets":10,"orders":0}}'
 ```
@@ -157,7 +159,7 @@ An administrator registers a transport key for a plugin name, and every project
 can read it:
 
 ```sh
-curl -sS -X POST "$SANDSTACK/key-manager/v1/transport_keys" \
+curl -sS -X POST http://127.0.0.1:8080/key-manager/v1/transport_keys \
   -H "X-Auth-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"plugin_name":"example.Plugin","transport_key":"made-up key"}'
 ```

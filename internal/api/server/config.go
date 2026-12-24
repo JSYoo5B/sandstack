@@ -65,7 +65,7 @@ func publicOrigin(rawURL string) (*url.URL, error) {
 		origin.Hostname() == "" || origin.User != nil || origin.ForceQuery ||
 		origin.RawQuery != "" || strings.Contains(rawURL, "#") ||
 		(origin.EscapedPath() != "" && origin.EscapedPath() != "/") {
-		return nil, errors.New("public URL must be an HTTP or HTTPS origin")
+		return nil, errors.New("public URL must be an HTTP or HTTPS origin such as http://127.0.0.1:8080")
 	}
 	return origin, nil
 }

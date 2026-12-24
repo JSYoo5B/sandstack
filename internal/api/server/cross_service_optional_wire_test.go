@@ -23,7 +23,7 @@ func startOptionalServices(t *testing.T, change func(*server.Config)) *httptest.
 }
 
 func enableEveryService(config *server.Config) {
-	config.LoadBalancer, config.DNS, config.KeyManager = true, true, true
+	config.LoadBalancer, config.DNS, config.KeyManager, config.Placement = true, true, true, true
 }
 
 func TestOptionalServicesAnswerTheSameAloneAndTogether(t *testing.T) {
@@ -38,6 +38,7 @@ func TestOptionalServicesAnswerTheSameAloneAndTogether(t *testing.T) {
 			func(c *server.Config) { c.LoadBalancer = true }},
 		{"/dns", []string{"/v2/zones", "/v2/limits"}, func(c *server.Config) { c.DNS = true }},
 		{"/key-manager", []string{"/v1/secrets", "/v1/orders"}, func(c *server.Config) { c.KeyManager = true }},
+		{"/placement", nil, func(c *server.Config) { c.Placement = true }},
 	} {
 		alone := startOptionalServices(t, service.enable)
 		aloneToken, _ := primaryComputeToken(t, alone)

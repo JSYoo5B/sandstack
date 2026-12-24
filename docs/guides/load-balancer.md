@@ -57,7 +57,8 @@ the same address, and ends in `ERROR` when that address is taken. See Octavia's
 `POST /loadbalancers` accepts `listeners` and `pools`, with members and a health
 monitor inside a pool and L7 policies with their rules inside a listener. A
 listener's `default_pool` and a policy's `redirect_pool` are either a full
-definition or the name of a pool in the same request. A refused request creates
+definition or the name of a pool in the same request. Every pool in the request
+needs a `name`, also one defined inside a listener or a policy. A refused request creates
 nothing.
 
 ## Flavors and availability zones

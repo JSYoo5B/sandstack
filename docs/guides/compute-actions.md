@@ -162,7 +162,7 @@ To observe the statuses a server passes through during an action, hold
 actions with the administrator token. The control is off by default.
 
 ```sh
-controls="${SANDSTACK_URL}/_sandstack/compute"
+controls="http://127.0.0.1:8080/_sandstack/compute"
 token="X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}"
 
 curl --fail -X PUT -H "$token" "$controls/hold-actions"

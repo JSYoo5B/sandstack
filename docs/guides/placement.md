@@ -13,11 +13,12 @@ Behavior follows Placement's default configuration at the
 `GET /placement` shows the versions without a token. Everything else needs a
 token with the `admin` or `service` role. A project reader may also read
 `/usages` of their own project, and only the `service` role may use `/reshaper`.
-The configured project user has neither, so set an
-[administrator password](identity.md#bootstrap) and use the `admin` user:
+The configured project user has neither. Use an
+[administrator token](identity.md#administrator-tokens), or set an
+[administrator password](identity.md#bootstrap) and sign in as `admin`:
 
 ```sh
-curl -sS "$SANDSTACK/placement/resource_providers" \
+curl -sS http://127.0.0.1:8080/placement/resource_providers \
   -H "X-Auth-Token: $ADMIN_TOKEN" -H 'OpenStack-API-Version: placement 1.39'
 ```
 

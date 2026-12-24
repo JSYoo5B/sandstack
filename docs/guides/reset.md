@@ -24,7 +24,10 @@ server builds, [server actions](compute-actions.md#hold-server-actions),
 [server snapshots](compute-snapshots.md), and
 [image imports](image-import.md#hold-an-import), removes
 [share fixtures](share-fixtures.md) and
-[load balancers with their quotas and held operations](load-balancer.md), and clears volume attachments, server locks,
+[load balancers with their quotas and held operations](load-balancer.md),
+everything that the [DNS](dns.md) and [Key Manager](key-manager.md) services
+store with their held changes and orders, what clients changed in
+[Placement](placement.md), every [Bare Metal](bare-metal.md) resource, and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), remote console tokens, service faults,
 stale detail snapshots, [Nova quota limits](compute-quotas.md#reset),

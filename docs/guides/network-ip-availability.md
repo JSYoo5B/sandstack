@@ -10,7 +10,7 @@ addresses of each network and subnet are allocated, as the Neutron
 
 ```sh
 curl -sS -H "X-Auth-Token: $ADMIN_TOKEN" \
-  "$NEUTRON_URL/v2.0/network-ip-availabilities/$NETWORK_ID"
+  "http://127.0.0.1:8080/network/v2.0/network-ip-availabilities/$NETWORK_ID"
 ```
 
 The response carries `network_id`, `network_name`, `tenant_id`, `project_id`,

@@ -12,6 +12,20 @@ Start the server with the fixture variables shown in the
 separate admin token. Tokens expire after one hour and live in memory for
 that server instance.
 
+Get a project token with the fixture password. The response carries it in
+`X-Subject-Token`:
+
+```sh
+TOKEN=$(curl --fail -s -D - -o /dev/null -X POST -H "Content-Type: application/json" \
+  -d '{"auth": {
+    "identity": {"methods": ["password"], "password": {"user": {
+      "name": "fixture-user", "domain": {"id": "default"}, "password": "fixture-password"}}},
+    "scope": {"project": {"name": "fixture-project", "domain": {"id": "default"}}}}}' \
+  http://127.0.0.1:8080/identity/v3/auth/tokens |
+  awk 'tolower($1) == "x-subject-token:" {print $2}' | tr -d '\r')
+curl --fail -H "X-Auth-Token: $TOKEN" http://127.0.0.1:8080/identity/v3/auth/catalog
+```
+
 ## Bootstrap
 
 At startup and on every [sandbox reset](reset.md), SandStack runs the

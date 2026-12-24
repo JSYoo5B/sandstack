@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -31,6 +32,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := requireVariables(os.Getenv); err != nil {
+		return err
+	}
 	handler, err := server.New(config)
 	if err != nil {
 		return err
@@ -42,7 +46,7 @@ func run(ctx context.Context) error {
 	}
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
-		return err
+		return fmt.Errorf("cannot listen on %q, set SANDSTACK_LISTEN_ADDR to a free host:port: %w", address, err)
 	}
 
 	httpServer := &http.Server{
@@ -67,6 +71,23 @@ func run(ctx context.Context) error {
 		defer cancel()
 		return httpServer.Shutdown(shutdown)
 	}
+}
+
+// requireVariables names every missing variable at once, because the server's
+// own validation knows only the settings.
+func requireVariables(getenv func(string) string) error {
+	var missing []string
+	for _, name := range []string{
+		"SANDSTACK_USERNAME", "SANDSTACK_PASSWORD", "SANDSTACK_PROJECT", "SANDSTACK_ADMIN_TOKEN",
+	} {
+		if getenv(name) == "" {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("required environment variables are not set: %s", strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 func loadConfig(getenv func(string) string) (server.Config, error) {

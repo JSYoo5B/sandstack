@@ -55,7 +55,9 @@ starts from the fixtures.
 
 The token's catalog lists the service endpoints: `/identity/v3`,
 `/compute/v2.1/{project_id}`, `/network`, `/image` and
-`/volume/v3/{project_id}`. SandStack controls are under `/_sandstack` and
+`/volume/v3/{project_id}`, and `/baremetal`, `/dns`, `/key-manager`,
+`/load-balancer` and `/placement` when those services are on. To try the API with `curl`, get a token as in the
+[Identity guide](docs/guides/identity.md#configuration). SandStack controls are under `/_sandstack` and
 take `SANDSTACK_ADMIN_TOKEN` in the `X-SandStack-Admin-Token` header.
 
 ## Held states
@@ -128,8 +130,10 @@ covers provisioning, metadata, and errors, with separate
 [image upload](docs/guides/volume-upload-image.md), and
 [policy](docs/guides/volume-policy.md) guides.
 The [Load Balancer guide](docs/guides/load-balancer.md) covers the optional
-Octavia API, and the [DNS guide](docs/guides/dns.md) the optional Designate API.
-The [Bare Metal guide](docs/guides/bare-metal.md) covers the optional Ironic API.
+Octavia API, the [DNS guide](docs/guides/dns.md) the optional Designate API,
+the [Key Manager guide](docs/guides/key-manager.md) the optional Barbican API,
+the [Placement guide](docs/guides/placement.md) the optional Placement API, and
+the [Bare Metal guide](docs/guides/bare-metal.md) the optional Ironic API.
 The [resource control guide](docs/guides/resource-controls.md) describes shared
 admin-token and resource-ID behavior for fault controls.
 [Unknown paths and unsupported methods](docs/guides/unmatched-requests.md)
