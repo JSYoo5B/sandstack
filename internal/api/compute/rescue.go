@@ -37,6 +37,10 @@ func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requ
 			invalidStateFault(pathParam(r, "serverID"), "rescue"))
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr), errors.As(err, &volumeErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.Is(err, appcompute.ErrImageMetadata):
+		writeUnexpectedFault(w, "ValueError")
+	case errors.Is(err, appcompute.ErrCPUSetExpression):
+		writeUnexpectedFault(w, "nova.exception.Invalid")
 	case errors.As(err, &rescueErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case err != nil:

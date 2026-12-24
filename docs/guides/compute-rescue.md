@@ -53,6 +53,7 @@ After the schema, Nova checks these conditions in order:
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
 | `rescue_image_ref` names no visible image, or an image with a `block_device_mapping` property | `400` `Requested rescue image '{image_id}' is not supported` |
 | The root volume or an attached volume is not `in-use` | `409` `Invalid volume: volume '{volume_id}' status must be 'in-use'. Currently in '{status}' status` |
+| `rescue_image_ref` names an image with a [property value Nova cannot read](compute-servers.md#image-property-values) | `500` naming `ValueError`, or `nova.exception.Invalid` for a malformed `hw_numa_cpus.N`. See the [rescue image check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5030-L5060). |
 | Volume-backed server below 2.87, or a rescue image without `hw_rescue_bus` and `hw_rescue_device` | `400` `Instance {server_id} cannot be rescued: Cannot rescue a volume-backed instance` |
 
 `{state}` is, for example, `paused`, `suspended`, `resized`,
@@ -180,9 +181,7 @@ SandStack does not run a hypervisor driver or placement, so the vTPM and
 vDPA rejections, driver failures during rescue, and a disabled
 `enable_instance_password` are absent. `hw_rescue_bus` and
 `hw_rescue_device` decide only whether a volume-backed server can be
-rescued. The guest's rescue disk is not modeled, and any property value is
-accepted, while Nova returns `500` for a rescue image whose value is not a
-known [disk bus][Nova disk buses] or [device type][Nova device types]. A
+rescued. The guest's rescue disk is not modeled. A
 generated password is drawn only after the request is accepted.
 
 ## Verification
@@ -255,8 +254,6 @@ run against SandStack without a reference OpenStack deployment.
 [Nova volume-backed rescue tests]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/tests/functional/test_server_rescue.py#L106-L168
 [Nova rescue and unrescue on compute]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4886-L4981
 [Nova volume detach states]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5452-L5462
-[Nova disk buses]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/fields.py#L346-L362
-[Nova device types]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/fields.py#L250-L259
 [Nova boot base image]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2182-L2191
 [Nova rebuild base image]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3964-L3971
 [Nova resize base image]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4469-L4475

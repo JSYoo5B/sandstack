@@ -189,9 +189,6 @@ func (s *Servers) checkBootImage(
 		return createError(ErrImageNotActive, "Image %s is not active.", source.label)
 	}
 	if meta != nil {
-		if option, ok := meta.Properties["img_config_drive"]; ok && option != "optional" && option != "mandatory" {
-			return createError(ErrImageConfigDrive, "Image's config drive option '%s' is invalid", option)
-		}
 		if flavor.RAMMiB < meta.MinRAMMiB {
 			return createError(ErrFlavorTooSmall, "Flavor's memory is too small for requested image.")
 		}

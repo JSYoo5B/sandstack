@@ -83,16 +83,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if err := s.compute.checkUpsizeQuota(projectID, *server, server.Flavor.Flavor, flavor); err != nil {
 		return err
 	}
-	if flavor.RAMMiB < imageMeta.MinRAMMiB {
-		return resizeError("Flavor's memory is too small for requested image.")
-	}
-	if server.BootVolume == nil && flavor.DiskGiB == 0 && !request.Admin {
-		return ErrZeroDiskFlavor
-	}
-	if server.BootVolume == nil && flavor.DiskGiB != 0 && imageMeta.MinDiskGiB > flavor.DiskGiB {
-		return resizeError("Flavor's disk is smaller than the minimum size specified in image metadata. "+
-			"Flavor disk is %d bytes, minimum size is %d bytes.",
-			flavor.DiskGiB*gibibyte, imageMeta.MinDiskGiB*gibibyte)
+	constraints := newGuestConstraints(s.compute.instanceFlavor(flavor.ID), &imageMeta)
+	if err := checkResizeImage(request, constraints, imageMeta, server.BootVolume != nil); err != nil {
+		return err
 	}
 
 	resetBaseImage(server)
@@ -118,6 +111,52 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		s.failResize(record, request, flavor)
 		return nil
 	})
+}
+
+// checkResizeImage compares the new flavor with the image properties the server
+// kept. They hold neither the name nor the size of the image.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4532-L4558
+func checkResizeImage(
+	request ActionRequest, constraints guestConstraints, meta domain.ImageMeta, volumeBacked bool,
+) error {
+	flavor := constraints.flavor
+	if volumeBacked {
+		if err := constraints.checkGuestSettings(); err != nil {
+			return err
+		}
+	} else if option, ok := meta.Properties["img_config_drive"]; ok && option != "optional" && option != "mandatory" {
+		return ErrImageConfigDrive
+	}
+	if flavor.RAMMiB < meta.MinRAMMiB {
+		return resizeError("Flavor's memory is too small for requested image.")
+	}
+	if volumeBacked {
+		return nil
+	}
+	if err := constraints.checkPackedRing(); err != nil {
+		return err
+	}
+	if flavor.DiskGiB == 0 && !request.Admin {
+		return ErrZeroDiskFlavor
+	}
+	if flavor.DiskGiB != 0 && meta.MinDiskGiB > flavor.DiskGiB {
+		return resizeError("Flavor's disk is smaller than the minimum size specified in image metadata. "+
+			"Flavor disk is %d bytes, minimum size is %d bytes.",
+			flavor.DiskGiB*gibibyte, meta.MinDiskGiB*gibibyte)
+	}
+	return constraints.checkGuestSettings()
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L919-L952
+func (c guestConstraints) checkGuestSettings() error {
+	if err := c.checkGuestDevices(nil); err != nil {
+		return err
+	}
+	if _, err := c.numaConstraints(); err != nil {
+		return err
+	}
+	return c.checkPCIAliases()
 }
 
 func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {

@@ -1,6 +1,11 @@
 package network
 
-import domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+import (
+	"maps"
+	"slices"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+)
 
 // PortBindingUpdate holds the binding attributes a request changes.
 type PortBindingUpdate struct {
@@ -28,14 +33,30 @@ func bindDeviceHost(port *domain.Port, deviceOwner string) {
 	}
 }
 
-// RebindDevicePorts moves the binding of a server's ports to the host and keeps
-// the device on them. An empty host unbinds them.
-func (s *Service) RebindDevicePorts(projectID, deviceID, host string) {
+// RebindDevicePorts moves the binding of a server's ports to the host in port
+// ID order and keeps the device on them. An empty host unbinds them. Neutron
+// refuses to update a port without an active binding: Nova skips it when it
+// unbinds the ports and stops there when it binds them.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L604-L698
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L3773-L3897
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L1968-L1971
+func (s *Service) RebindDevicePorts(projectID, deviceID, host string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	for id, port := range s.ports {
-		if port.ProjectID != projectID || port.DeviceID != deviceID || port.Binding.Host == host {
+	for _, id := range slices.Sorted(maps.Keys(s.ports)) {
+		port := s.ports[id]
+		if port.ProjectID != projectID || port.DeviceID != deviceID {
+			continue
+		}
+		if port.ActiveBindingDeleted {
+			if host == "" {
+				continue
+			}
+			return ErrPortNotFound
+		}
+		if port.Binding.Host == host && (host == "" || port.Binding.VIFType() != domain.VIFTypeUnbound) {
 			continue
 		}
 		bindPortTo(&port, host)
@@ -44,4 +65,5 @@ func (s *Service) RebindDevicePorts(projectID, deviceID, host string) {
 		s.ports[id] = port
 		s.replugTrunk(before)
 	}
+	return nil
 }

@@ -65,6 +65,12 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 	var properties map[string]string
 	if spec.ImageID != "" {
 		image, err := s.images.Get(projectID, spec.ImageID)
+		if err == nil {
+			err := guestConstraints{properties: image.Properties}.checkImageProperties()
+			if err != nil {
+				return err
+			}
+		}
 		if err != nil || hasBlockDeviceMapping(image.Properties) {
 			return &RescueError{Message: fmt.Sprintf("Requested rescue image '%s' is not supported", spec.ImageID)}
 		}

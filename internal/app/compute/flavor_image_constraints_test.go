@@ -34,16 +34,17 @@ func TestGuestConstraintsCombineCPUPolicies(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			choice, err := newGuestConstraints(
+			topology, err := newGuestConstraints(
 				flavorWithSpecs(test.flavor), imageWithProperties(test.image)).numaConstraints()
 
 			require.NoError(t, err)
-			assert.Equal(t, test.want, choice)
+			require.NotNil(t, topology)
+			assert.Equal(t, test.want, topology.policies)
 		})
 	}
 }
 
-func TestCheckRebuildPinning(t *testing.T) {
+func TestCheckRebuildTopology(t *testing.T) {
 	const refusal = "An instance's NUMA topology cannot be changed as part of a rebuild. " +
 		"The image provided is invalid for this instance."
 	plain := imageWithProperties(nil)
@@ -54,10 +55,10 @@ func TestCheckRebuildPinning(t *testing.T) {
 	})
 	unset := flavorWithSpecs(nil)
 
-	assert.EqualError(t, checkRebuildPinning(unset, dedicated, plain), refusal)
-	assert.EqualError(t, checkRebuildPinning(unset, dedicated, isolated), refusal)
-	assert.NoError(t, checkRebuildPinning(unset, nil, shared))
-	assert.NoError(t, checkRebuildPinning(unset, dedicated, dedicated))
-	assert.NoError(t, checkRebuildPinning(
+	assert.EqualError(t, checkRebuildTopology(unset, dedicated, plain), refusal)
+	assert.EqualError(t, checkRebuildTopology(unset, dedicated, isolated), refusal)
+	assert.NoError(t, checkRebuildTopology(unset, nil, shared))
+	assert.NoError(t, checkRebuildTopology(unset, dedicated, dedicated))
+	assert.NoError(t, checkRebuildTopology(
 		flavorWithSpecs(map[string]string{"hw:cpu_policy": "dedicated"}), plain, dedicated))
 }

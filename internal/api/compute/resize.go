@@ -62,8 +62,16 @@ func writeResizeResult(w http.ResponseWriter, r *http.Request, err error, succes
 		writeServerNotFound(w, r)
 	case errors.Is(err, appcompute.ErrInvalidResize), errors.Is(err, appcompute.ErrNotResized):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, appcompute.ErrImageConfigDrive), errors.Is(err, appcompute.ErrCPUSetExpression):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid instance image.")
+	case errors.Is(err, appcompute.ErrExtraSpecNumber):
+		writeUnexpectedFault(w, "ValueError")
+	case errors.Is(err, appcompute.ErrImageNameMissing):
+		writeUnexpectedFault(w, "NotImplementedError")
 	case errors.Is(err, appcompute.ErrQuotaExceeded), errors.Is(err, appcompute.ErrZeroDiskFlavor):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.As(err, new(*appcompute.CreateError)):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.As(err, &lockedErr), errors.As(err, &stateErr), errors.Is(err, appcompute.ErrServiceUnavailable):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case err != nil:

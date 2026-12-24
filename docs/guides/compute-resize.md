@@ -53,6 +53,15 @@ Nova checks the request in this order:
 | The current flavor | `400` `When resizing, instances must change flavor!` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | Image-backed server whose image `min_disk` exceeds the flavor's root disk | `400` with both sizes in bytes |
+| Flavor extra specs that conflict with the image's [guest settings](compute-servers.md#flavor-and-image-guest-settings) | `400` with Nova's message |
+| A malformed CPU list, or an `img_config_drive` other than `optional` or `mandatory` on an image-backed server | `400` `Invalid instance image.` |
+| `hw:numa_mem.N` that is not a number, or a PCI alias without a count | `500` naming `ValueError` |
+| A conflicting `hw:pmu` or `hw:vif_multiqueue_enabled` | `500` naming `NotImplementedError`, because the server keeps no image name for the message |
+
+The guest settings come from the image properties that the server kept when it
+was built or rebuilt. See [Nova's resize image
+checks](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4532-L4558)
+and [resize errors](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L1175-L1211).
 
 The current flavor is the one the server was built or resized with, not its
 ID. A flavor created again under the ID of a deleted one is a change. See the

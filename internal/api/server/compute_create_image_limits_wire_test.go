@@ -3,7 +3,6 @@ package server_test
 import (
 	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -22,7 +21,7 @@ func TestNovaCreateChecksImageAgainstFlavorWire(t *testing.T) {
 		{`[{"op":"replace","path":"/min_disk","value":2}]`, "Flavor's disk is smaller than the minimum size " +
 			"specified in image metadata. Flavor disk is 1073741824 bytes, minimum size is 2147483648 bytes."},
 		{`[{"op":"add","path":"/img_config_drive","value":"always"}]`,
-			"Image's config drive option 'always' is invalid"},
+			"Invalid image metadata. Error: Field value always is invalid"},
 	}
 	undo := []string{
 		`[{"op":"replace","path":"/min_ram","value":0}]`,
@@ -39,13 +38,8 @@ func TestNovaCreateChecksImageAgainstFlavorWire(t *testing.T) {
 
 		status, _, body := computeVersionCall(t, instance, member, "2.1", http.MethodPost, "/servers", create)
 
-		if strings.HasPrefix(test.message, "Image's config drive") {
-			require.Equal(t, http.StatusInternalServerError, status, "%s", body)
-			assert.Contains(t, string(body), "nova.exception.InvalidImageConfigDrive")
-		} else {
-			require.Equal(t, http.StatusBadRequest, status, "%s", body)
-			assert.JSONEq(t, fmt.Sprintf(`{"badRequest":{"code":400,"message":%q}}`, test.message), string(body))
-		}
+		require.Equal(t, http.StatusBadRequest, status, "%s", body)
+		assert.JSONEq(t, fmt.Sprintf(`{"badRequest":{"code":400,"message":%q}}`, test.message), string(body))
 		patch(undo[i])
 	}
 	status, _, body := computeVersionCall(t, instance, member, "2.1", http.MethodPost, "/servers", create)

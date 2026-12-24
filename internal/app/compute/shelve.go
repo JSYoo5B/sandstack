@@ -57,7 +57,9 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 			s.completeImage(server, imageID, containerFormat)
 			server.ShelvedImageID = imageID
 		}
-		s.networks.RebindDevicePorts(projectID, serverID, "")
+		if err := s.networks.RebindDevicePorts(projectID, serverID, ""); err != nil {
+			return err
+		}
 		if err := s.volumes.OffloadAttachments(serverID); err != nil {
 			return err
 		}
@@ -195,13 +197,15 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			setEvents(record, message, names...)
 			return nil
 		}
+		if err := s.volumes.NameDevices(serverID); err != nil {
+			return err
+		}
+		if s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost) != nil {
+			return s.failUnshelve(record)
+		}
 		if server.ShelvedImageID != "" {
 			s.dropShelvedImage(request, server.ShelvedImageID)
 			server.ShelvedImageID = ""
-		}
-		s.networks.RebindDevicePorts(projectID, serverID, networkdomain.BindingHost)
-		if err := s.volumes.NameDevices(serverID); err != nil {
-			return err
 		}
 		for _, attachment := range attachments {
 			_ = s.volumes.CompleteReservation(serverID, attachment.VolumeID)
@@ -213,6 +217,27 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		server.LaunchedAt = now
 		return nil
 	}, nil)
+}
+
+// failUnshelve leaves the server offloaded after Neutron refused to bind one of
+// its ports. Nova has connected the volumes by then, so it reserves them again,
+// and it keeps the ports that it bound before.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7402-L7535
+func (s *Servers) failUnshelve(record *serverRecord) error {
+	const failure = "PortNotFoundClient"
+	server := &record.server
+	if err := s.volumes.OffloadAttachments(server.ID); err != nil {
+		return err
+	}
+	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
+	s.compute.recordFault(record, domain.Fault{Code: 500, Message: failure})
+	var names []string
+	if server.ShelvedImageID != "" {
+		names = []string{eventImageInfo}
+	}
+	setEvents(record, failure, append(names, eventScheduling, eventUnshelve)...)
+	return nil
 }
 
 func missingAttachment(mapped, live []volumedomain.Attachment) string {

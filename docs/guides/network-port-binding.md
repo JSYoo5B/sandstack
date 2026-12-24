@@ -110,7 +110,9 @@ report. An unbound port has an `ACTIVE` binding with an empty `host`.
 - Deleting the `ACTIVE` binding removes the `binding:` attributes from the port,
   and updates of the port return `404 PortNotFound` until a create adds an
   `ACTIVE` binding. A server that detaches a given port or is deleted meanwhile
-  cannot [clear the port], which keeps its `device_id` and `device_owner`.
+  cannot [clear the port], which keeps its `device_id` and `device_owner`. A
+  shelve offload leaves the port as it is, and an
+  [unshelve](compute-shelve.md) then fails.
 - An existing host returns `409 PortBindingAlreadyExists`, an active one
   `409 PortBindingAlreadyActive`, and an unknown one `404 PortBindingNotFound`.
 

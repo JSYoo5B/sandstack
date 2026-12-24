@@ -98,9 +98,10 @@ port when it rejects one.
 | Server group with 10 servers of the same user | `403` |
 
 See the [Nova create errors], [Nova create checks], [Nova network
-checks], and [Nova image status check]. An unknown architecture answers
-`Invalid image metadata. Error: Architecture name '{name}' is not valid`, as in
-the [Nova image metadata check]. An unknown kernel or ramdisk answers `Can not
+checks], and [Nova image status check]. An image property
+with a [value Nova cannot read](#image-property-values) answers `Invalid image
+metadata. Error: {reason}`, as in the [Nova image metadata check]. An unknown
+kernel or ramdisk answers `Can not
 find requested image`, as an unknown image does; see [Nova's kernel and ramdisk
 check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L608-L651).
 Ports over the quota, which a lowered quota leaves, answer `The number of
@@ -112,8 +113,10 @@ does.
 
 A server reports `config_drive` as `"True"` when it was requested or when
 it is built from an image whose `img_config_drive` property is `mandatory`,
-and as `""` otherwise. SandStack creates no drive. Create and rebuild fail
-other `img_config_drive` values with `500`, as Nova does. See the [Nova config
+and as `""` otherwise. SandStack creates no drive. For other
+`img_config_drive` values create answers `400`, because it [reads the image
+properties](#image-property-values) first, and rebuild answers `500`.
+See the [Nova config
 drive request check] and [Nova config drive requirement].
 
 ## Access IP addresses
@@ -436,7 +439,6 @@ or the image metadata of a boot volume, against the flavor:
 | --- | --- |
 | `imageRef` naming an image with `cinder_encryption_key_id` | `400` `Image {id} is unacceptable: Direct booting of an image uploaded from an encrypted volume is unsupported.` |
 | Image not `active` | `400` `Image {id} is not active.` |
-| `img_config_drive` other than `optional` or `mandatory` | `500` naming `nova.exception.InvalidImageConfigDrive` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | `hw:virtio_packed_ring` and `hw_virtio_packed_ring` with different values | `400` |
 | Image size above the flavor's root disk | `400` `Flavor's disk is too small for requested image.` with both sizes in bytes |
@@ -448,6 +450,26 @@ The two size checks and the root disk check do not apply to a volume root
 disk, and the two size checks do not apply to a flavor without a root disk.
 See the [Nova flavor and image checks].
 
+### Image property values
+
+Create and rebuild refuse an image, or the metadata of a boot volume, that has a
+known property with a value Nova cannot read. The answer is `400` with
+`Invalid image metadata. Error: {reason}`:
+
+| Property | Reason |
+| --- | --- |
+| A choice, such as `hw_disk_bus`, `hw_cpu_policy`, or `os_type` | `Field value {value} is invalid` |
+| A number, such as `hw_cpu_cores` or `hw_video_ram` | `invalid literal for int() with base 10: '{value}'` |
+| `hw_architecture`, `hw_emulation_architecture` | `Architecture name '{value}' is not valid` |
+| `hw_vm_mode` | `Virtual machine mode '{value}' is not valid` |
+| `img_hv_type` | `Hypervisor virt type '{value}' is not valid` |
+| `img_hv_requested_version` | `Version {value} is not a valid predicate in field img_hv_requested_version` |
+
+Older names, such as `architecture` and `vmware_adaptertype`, are read the same
+way. Text and boolean properties take any value. See [Nova's image
+properties](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/image_meta.py#L342-L702)
+and [their fields](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/fields.py#L119-L892).
+
 ### Flavor and image guest settings
 
 SandStack runs no guest, but it compares the flavor's extra specs with the
@@ -456,7 +478,7 @@ The metadata of a boot volume counts as image properties. Below microversion
 2.86 a flavor can store [extra specs with invalid
 values](compute-flavors.md#extra-spec-validation), which are then refused here.
 
-These settings are checked after the key pair and the architecture, as [Nova's
+These settings are checked after the key pair and the image property values, as [Nova's
 topology check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2387-L2600)
 does:
 
@@ -482,16 +504,21 @@ The others keep their own status: a malformed CPU list answers `500` naming
 alias without a count `500` naming `ValueError`, an unknown
 `hw:pci_numa_affinity_policy` `500` naming
 `nova.exception.InvalidPCINUMAAffinity`, and an image that changes that policy
-`403`.
+`403`. The metadata of a boot volume has no image name, which the refusal of an
+`hw:pmu` or `hw:vif_multiqueue_enabled` conflict
+[needs](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2130-L2227),
+so such a conflict answers `500` naming `NotImplementedError`.
 
 A [rebuild](#rejected-rebuild-requests) uses the extra specs the server was
 built or resized with. It makes the packed ring and device checks and then the
 others, except for the PCI alias and `hw:pci_numa_affinity_policy`, as [Nova's
 shared check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L780-L952)
-does. With another image it also fails when the resulting CPU policy would
-start, stop, or change `dedicated` or `mixed` pinning. [Nova's NUMA rebuild
-check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091)
-compares the whole NUMA topology.
+does. With another image it also fails when the resulting NUMA topology differs:
+the nodes with their CPUs and memory, the dedicated CPUs, the page size, or the
+CPU policies. Settings that lead to the same topology, such as page sizes of
+`2MB` and `2048`, are accepted. A [resize](compute-resize.md#rejected-resize-requests)
+compares the new flavor with the properties the server kept. See [Nova's NUMA
+rebuild check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091).
 
 ### Server volumes
 
@@ -730,7 +757,7 @@ Nova checks the request in this order:
 | Flavor without a root disk, for a member | `403` `Only volume-backed servers are allowed for flavors with zero disk.` |
 | [Guest settings](#flavor-and-image-guest-settings) that conflict | `400` |
 | A server volume is not `in-use` | `400` `Invalid volume: volume '{volume_id}' status must be 'in-use'. Currently in '{status}' status` |
-| Another image that adds, removes, or changes CPU pinning | `400` `An instance's NUMA topology cannot be changed as part of a rebuild. The image provided is invalid for this instance.` |
+| Another image that changes the [NUMA topology](#flavor-and-image-guest-settings) | `400` `An instance's NUMA topology cannot be changed as part of a rebuild. The image provided is invalid for this instance.` |
 
 A volume-backed server compares the image `min_disk` with its root volume
 size instead of the flavor. A rejected request leaves the server unchanged
@@ -1047,11 +1074,8 @@ placement, and a non-empty array of group IDs returns `400`.
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
 
-Create and rebuild ignore image properties whose own value is invalid, such as an unknown
-`hw_cpu_policy`, apart from `hw_architecture`, `hw_numa_cpus.N`, and
-`hw_numa_mem.N`, and do not check memory encryption settings. Create does not
-report `hw_pmu` or `hw_vif_multiqueue_enabled` conflicts for a boot volume.
-Resize does not compare the new flavor with the image's guest settings.
+Create, rebuild, and resize do not check memory encryption settings or compare
+`hw:sound_model` with the image.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
 as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)
@@ -1059,7 +1083,7 @@ does: the server keeps its state and the action records an error. Fields added
 after v2.1, such as `description`, `key_name`, `user_data`, and
 `hostname`, also return `400` below their microversion, as Nova does. On
 rebuild, SandStack does not verify image signatures against trusted
-certificates or compare the NUMA topology beyond CPU pinning.
+certificates.
 
 The security group actions answer the duplicate and connection state
 cases with the Neutron message alone. Nova appends the Neutron request IDs

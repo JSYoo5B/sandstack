@@ -142,7 +142,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		originalImage = s.rootVolumeImage(request.Admin, projectID, *server.BootVolume)
 	}
 	if originalImage != spec.ImageID {
-		if err := checkRebuildPinning(server.Flavor, server.ImageMeta, &imageMeta); err != nil {
+		if err := checkRebuildTopology(server.Flavor, server.ImageMeta, &imageMeta); err != nil {
 			return ServerDetail{}, err
 		}
 	}

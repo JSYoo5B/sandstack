@@ -16,6 +16,7 @@ var (
 	ErrFlavorImageConstraint = errors.New("flavor and image properties are inconsistent")
 	ErrExtraSpecNumber       = errors.New("extra spec is not a number")
 	ErrPCINUMAAffinity       = errors.New("invalid PCI NUMA affinity policy")
+	ErrImageNameMissing      = errors.New("image metadata has no name")
 	ErrPCINUMAAffinityImage  = errors.New("image overrides the PCI NUMA affinity policy")
 )
 
@@ -111,57 +112,44 @@ func (c guestConstraints) checkGuestTopology() error {
 	return c.checkPCIRequests()
 }
 
-// numaConstraints validates the guest NUMA topology and returns its CPU policies.
+// numaConstraints validates the guest NUMA topology and returns it, or nil for
+// a guest without one.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2387-L2600
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/image_meta.py#L704-L731
-func (c guestConstraints) numaConstraints() (cpuPolicyChoice, error) {
+func (c guestConstraints) numaConstraints() (*guestTopology, error) {
 	imageCPUs, imageMemory, err := c.imageNodes()
 	if err != nil {
-		return cpuPolicyChoice{}, err
+		return nil, err
 	}
 	choice, err := c.cpuPolicy()
 	if err != nil {
-		return cpuPolicyChoice{}, err
+		return nil, err
 	}
 	nodes, err := c.nodeCount()
 	if err != nil {
-		return cpuPolicyChoice{}, err
+		return nil, err
 	}
-	paged, err := c.pageSize()
+	pages, err := c.pageSize()
 	if err != nil {
-		return cpuPolicyChoice{}, err
+		return nil, err
 	}
 	if err := c.checkLockedMemory(); err != nil {
-		return cpuPolicyChoice{}, err
+		return nil, err
 	}
 	persistentMemory := strings.Trim(c.spec("pmem"), ", \t\r\n") != ""
-	if nodes > 0 || paged || persistentMemory || choice.pinned() {
-		if err := c.checkNodes(max(nodes, 1), imageCPUs, imageMemory); err != nil {
-			return cpuPolicyChoice{}, err
-		}
+	if nodes == 0 && !pages.requested && !persistentMemory && !choice.pinned() {
+		return nil, nil
 	}
-	return choice, nil
-}
-
-// checkRebuildPinning refuses an image that changes the CPU pinning, which is
-// part of the NUMA topology a server keeps across a rebuild.
-//
-// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091
-func checkRebuildPinning(flavor domain.InstanceFlavor, before, after *domain.ImageMeta) error {
-	current, err := newGuestConstraints(flavor, before).numaConstraints()
+	dedicated, err := c.pinnedCPUs(choice.policy)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	requested, err := newGuestConstraints(flavor, after).numaConstraints()
+	cells, err := c.guestCells(max(nodes, 1), dedicated, imageCPUs, imageMemory)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if (current.pinned() || requested.pinned()) && current != requested {
-		return refuseConstraint("An instance's NUMA topology cannot be changed as part of a rebuild. " +
-			"The image provided is invalid for this instance.")
-	}
-	return nil
+	return &guestTopology{cells: cells, pages: pages, policies: choice}, nil
 }
 
 func (c guestConstraints) imageNodes() ([]cpuSet, []int, error) {
@@ -447,39 +435,25 @@ func refuseNUMAOverride(property string) error {
 		"the flavor", property)
 }
 
-// pageSize reports whether the guest asks for a memory page size.
+// pageSize returns the memory page size the guest asks for.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1549-L1602
-func (c guestConstraints) pageSize() (bool, error) {
+func (c guestConstraints) pageSize() (memoryPages, error) {
 	flavor, image := c.spec("mem_page_size"), c.property("mem_page_size")
 	if flavor == "" {
 		if image != "" {
-			return false, refuseConstraint("Page size %s forbidden against '<empty>'", image)
+			return memoryPages{}, refuseConstraint("Page size %s forbidden against '<empty>'", image)
 		}
-		return false, nil
+		return memoryPages{}, nil
 	}
 	requested, err := parsePageSize(flavor)
 	if err != nil || image == "" {
 		return requested, err
 	}
 	if flavor != "any" && flavor != "large" {
-		return false, refuseConstraint("Page size %s forbidden against '%s'", image, flavor)
+		return memoryPages{}, refuseConstraint("Page size %s forbidden against '%s'", image, flavor)
 	}
 	return parsePageSize(image)
-}
-
-func parsePageSize(value string) (requested bool, err error) {
-	if value == "any" || value == "large" || value == "small" {
-		return true, nil
-	}
-	if digits, ok := integers.NormalizeDecimalDigits(value); ok && digits != "" {
-		return strings.Trim(digits, "0") != "", nil
-	}
-	match := byteSize.FindStringSubmatch(value)
-	if match == nil {
-		return false, refuseConstraint("Invalid memory page size '%s'", value)
-	}
-	return strings.Trim(match[1], "+-.0") != "", nil
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1617-L1680
@@ -497,7 +471,9 @@ func (c guestConstraints) checkLockedMemory() error {
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1683-L1744
-func (c guestConstraints) checkNodes(nodes int, imageCPUs []cpuSet, imageMemory []int) error {
+func (c guestConstraints) guestCells(
+	nodes int, dedicated cpuSet, imageCPUs []cpuSet, imageMemory []int,
+) ([]guestCell, error) {
 	var cpus []cpuSet
 	for node := range numaNodesMax {
 		value, ok := c.flavor.ExtraSpecs["hw:numa_cpus."+strconv.Itoa(node)]
@@ -506,14 +482,14 @@ func (c guestConstraints) checkNodes(nodes int, imageCPUs []cpuSet, imageMemory 
 		}
 		set, err := parseCPUSet(value)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		cpus = append(cpus, set)
 	}
 	if cpus == nil {
 		cpus = imageCPUs
 	} else if imageCPUs != nil {
-		return refuseNUMAOverride("hw_numa_cpus")
+		return nil, refuseNUMAOverride("hw_numa_cpus")
 	}
 	var memory []int
 	for node := range numaNodesMax {
@@ -523,57 +499,57 @@ func (c guestConstraints) checkNodes(nodes int, imageCPUs []cpuSet, imageMemory 
 		}
 		size, valid := pythonInt(value)
 		if !valid {
-			return ErrExtraSpecNumber
+			return nil, ErrExtraSpecNumber
 		}
 		memory = append(memory, size)
 	}
 	if memory == nil {
 		memory = imageMemory
 	} else if imageMemory != nil {
-		return refuseNUMAOverride("hw_numa_mem")
+		return nil, refuseNUMAOverride("hw_numa_mem")
 	}
 
 	if cpus == nil && memory == nil {
 		if c.flavor.VCPUs%nodes > 0 || c.flavor.RAMMiB%nodes > 0 {
-			return refuseConstraint("Instance CPUs and/or memory cannot be evenly distributed across instance NUMA " +
-				"nodes. Explicit assignment of CPUs and memory to nodes is required")
+			return nil, refuseConstraint("Instance CPUs and/or memory cannot be evenly distributed across instance " +
+				"NUMA nodes. Explicit assignment of CPUs and memory to nodes is required")
 		}
-		return nil
+		return c.spreadCells(nodes, dedicated), nil
 	}
 	if len(cpus) != nodes || len(memory) != nodes {
-		return refuseConstraint("CPU and memory allocation must be provided for all NUMA nodes")
+		return nil, refuseConstraint("CPU and memory allocation must be provided for all NUMA nodes")
 	}
-	return c.checkAssignedNodes(cpus, memory)
+	return c.assignedCells(dedicated, cpus, memory)
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1901-L1955
-func (c guestConstraints) checkAssignedNodes(cpus []cpuSet, memory []int) error {
+func (c guestConstraints) assignedCells(dedicated cpuSet, cpus []cpuSet, memory []int) ([]guestCell, error) {
 	available, total := flavorCPUs(c.flavor.VCPUs), 0
+	cells := make([]guestCell, len(cpus))
 	for node, assigned := range cpus {
 		if refused := assigned.minus(available); len(refused) > 0 {
 			cpu := refused[0].first
 			if cpu >= c.flavor.VCPUs {
-				return refuseConstraint("CPU number %d is larger than max %d", cpu, c.flavor.VCPUs-1)
+				return nil, refuseConstraint("CPU number %d is larger than max %d", cpu, c.flavor.VCPUs-1)
 			}
-			return refuseConstraint("CPU number %d is assigned to two nodes", cpu)
+			return nil, refuseConstraint("CPU number %d is assigned to two nodes", cpu)
 		}
 		available = available.minus(assigned)
 		total += memory[node]
+		cells[node] = newGuestCell(assigned, dedicated, memory[node])
 	}
 	if len(available) > 0 {
-		return refuseConstraint("CPU number %s is not assigned to any node", available)
+		return nil, refuseConstraint("CPU number %s is not assigned to any node", available)
 	}
 	if total != c.flavor.RAMMiB {
-		return refuseConstraint("%d MB of memory assigned, but expected %d MB", total, c.flavor.RAMMiB)
+		return nil, refuseConstraint("%d MB of memory assigned, but expected %d MB", total, c.flavor.RAMMiB)
 	}
-	return nil
+	return cells, nil
 }
 
-// checkPCIRequests resolves the flavor's PCI aliases. SandStack configures
-// none, as Nova does by default, so every name is undefined.
+// checkPCIRequests checks the PCI affinity policy and the flavor's PCI aliases.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2105-L2127
-// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/pci/request.py#L237-L266
 func (c guestConstraints) checkPCIRequests() error {
 	flavor := c.spec("pci_numa_affinity_policy")
 	image := c.choice("pci_numa_affinity_policy", pciAffinityPolicies)
@@ -584,6 +560,14 @@ func (c guestConstraints) checkPCIRequests() error {
 	if flavor != "" && !slices.Contains(pciAffinityPolicies, flavor) {
 		return ErrPCINUMAAffinity
 	}
+	return c.checkPCIAliases()
+}
+
+// checkPCIAliases resolves the flavor's PCI aliases. SandStack configures
+// none, as Nova does by default, so every name is undefined.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/pci/request.py#L237-L266
+func (c guestConstraints) checkPCIAliases() error {
 	aliases, ok := c.flavor.ExtraSpecs["pci_passthrough:alias"]
 	if !ok {
 		return nil
@@ -607,12 +591,13 @@ func (c guestConstraints) checkPackedRing() error {
 }
 
 // checkGuestDevices follows the checks Nova makes after the disk sizes. A
-// nil imageName is a root volume, whose metadata names no image. Creation has
-// already read the image nodes and the realtime mask; a rebuild has not.
+// nil imageName stands for the metadata of a root volume or of an existing
+// server, which names no image. Creation has already read the image properties
+// and the realtime mask; a rebuild has not.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L920-L952
 func (c guestConstraints) checkGuestDevices(imageName *string) error {
-	if _, _, err := c.imageNodes(); err != nil {
+	if err := c.checkImageProperties(); err != nil {
 		return err
 	}
 	if err := c.checkFlagConflict("pmu", imageName); err != nil {
@@ -633,11 +618,18 @@ func (c guestConstraints) checkGuestDevices(imageName *string) error {
 	return c.checkFlagConflict("vif_multiqueue_enabled", imageName)
 }
 
+// checkFlagConflict names the image in its refusal, so Nova fails instead when
+// the metadata has no name to load.
+//
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2130-L2227
+// https://github.com/openstack/oslo.versionedobjects/blob/903ba23765c8024caa81766fe6965263c90bd09a/oslo_versionedobjects/base.py#L832-L840
 func (c guestConstraints) checkFlagConflict(key string, imageName *string) error {
 	flavor, image := c.flags(key)
-	if imageName == nil || flavor == nil || image == nil || *flavor == *image {
+	if flavor == nil || image == nil || *flavor == *image {
 		return nil
+	}
+	if imageName == nil {
+		return ErrImageNameMissing
 	}
 	return refuseConstraint("Flavor %s has hw:%s extra spec explicitly set to %s, conflicting with image %s which "+
 		"has hw_%s explicitly set to %s.", c.flavor.Name, key, pythonBool(*flavor), *imageName, key, pythonBool(*image))

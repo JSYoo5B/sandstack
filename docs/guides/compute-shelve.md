@@ -106,14 +106,19 @@ See the [Nova unshelve on compute].
 Exceeded quotas do not refuse an unshelve by default; see [quota
 enforcement](compute-quotas.md#enforcement).
 
-Nova's conductor can still fail after it accepts the request:
+Nova can still fail after it accepts the request:
 
 | Condition | Result |
 | --- | --- |
 | The `-shelved` image no longer exists | `ERROR` with fault code `404` and `Unshelve attempted but the image {image_id} cannot be found.` |
 | Another member of the server's anti-affinity group holds the host | The server stays `SHELVED_OFFLOADED` |
+| A port of the server has no [active binding](network-port-binding.md#several-bindings-of-one-port) | The server stays `SHELVED_OFFLOADED` with its image, and the action fails with `PortNotFoundClient` |
 
-Both cases keep the `unshelve` action record. See the [Nova unshelve
+After the last one, ports that were bound before the failure stay bound. Create
+an `ACTIVE` binding for the port and unshelve again. See [Nova's port
+update](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L3773-L3897).
+
+These cases keep the `unshelve` action record. See the [Nova unshelve
 conductor] and the [Nova fault code].
 
 ## Wait for the change

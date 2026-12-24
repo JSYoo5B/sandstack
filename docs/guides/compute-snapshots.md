@@ -262,8 +262,7 @@ register that URL as the image's data.
 
 SandStack does not model the compute task states after
 `image_snapshot_pending` (`image_snapshot`, `image_pending_upload`, and
-`image_uploading`), the Glance `saving` status, quiescing, or
-the `owner_project_name` and `owner_user_name` properties.
+`image_uploading`), the Glance `saving` status, or quiescing.
 
 ## Verification
 

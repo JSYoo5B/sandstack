@@ -74,7 +74,7 @@ type serverNetworks interface {
 	) (networkdomain.Port, error)
 	BindPort(projectID, portID, deviceID, deviceOwner string) (networkdomain.Port, error)
 	UnbindPort(projectID, portID, deviceID string) error
-	RebindDevicePorts(projectID, deviceID, host string)
+	RebindDevicePorts(projectID, deviceID, host string) error
 	DeletePort(projectID, portID string, ifMatch ...*appnetwork.RevisionMatch) error
 	DeletePortSeeingFloatingIPs(
 		floatingIPProjectID, projectID, portID string, ifMatch ...*appnetwork.RevisionMatch,
@@ -315,11 +315,12 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			return CreatedServer{}, createError(ErrKeyPairNotFound, "Invalid key_name provided.")
 		}
 	}
-	if err := checkImageArchitecture(bootMeta); err != nil {
+	guestFlavor := domain.InstanceFlavor{Flavor: flavor, ExtraSpecs: s.compute.instanceFlavor(flavor.ID).ExtraSpecs}
+	constraints := newGuestConstraints(guestFlavor, bootMeta)
+	if err := constraints.checkImageProperties(); err != nil {
 		return CreatedServer{}, err
 	}
-	guestFlavor := domain.InstanceFlavor{Flavor: flavor, ExtraSpecs: s.compute.instanceFlavor(flavor.ID).ExtraSpecs}
-	if err := newGuestConstraints(guestFlavor, bootMeta).checkGuestTopology(); err != nil {
+	if err := constraints.checkGuestTopology(); err != nil {
 		return CreatedServer{}, err
 	}
 	if portLimitedCount < minCount {
@@ -568,18 +569,6 @@ func (s *Servers) bootSource(admin bool, projectID string, spec ServerCreate) (b
 		}
 	}
 	return source, nil
-}
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L365-L373
-func checkImageArchitecture(meta *domain.ImageMeta) error {
-	if meta == nil {
-		return nil
-	}
-	if name, ok := meta.Properties["hw_architecture"]; ok && !knownArchitecture(name) {
-		return createError(ErrImageMetadata,
-			"Invalid image metadata. Error: Architecture name '%s' is not valid", name)
-	}
-	return nil
 }
 
 func (s *Servers) allocateServerIDs(count int) ([]string, error) {
