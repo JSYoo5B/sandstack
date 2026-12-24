@@ -132,6 +132,7 @@ func (s *Service) CreateApplicationCredential(
 		Roles:        roles,
 		ExpiresAt:    request.ExpiresAt,
 		Unrestricted: request.Unrestricted,
+		System:       request.System,
 		AccessRules:  rules,
 		SecretSalt:   salt,
 		SecretHash:   hash,

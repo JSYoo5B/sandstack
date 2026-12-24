@@ -142,6 +142,7 @@ type ApplicationCredential struct {
 	Roles        []Role
 	ExpiresAt    *time.Time
 	Unrestricted *bool
+	System       *string
 	AccessRules  []AccessRule
 	SecretSalt   []byte
 	SecretHash   []byte
@@ -161,6 +162,7 @@ type ApplicationCredentialRequest struct {
 	Secret            string
 	ExpiresAt         *time.Time
 	Unrestricted      *bool
+	System            *string
 	Roles             []Selector
 	AccessRules       []AccessRule
 	InvalidExpiration bool

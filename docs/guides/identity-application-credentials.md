@@ -80,8 +80,8 @@ violation returns its schema message, such as `'name' is a required property`.
 `id` and `project_id` are accepted and replaced by a generated ID and the
 token's project.
 
-SandStack returns `400` for a non-null `system`, because it does not
-implement system-scoped application credentials. Keystone's per-user
+A string in `system` is [stored and returned][system field] but changes nothing
+else: the credential still authenticates to its project. Keystone's per-user
 credential limit is unset by default, and SandStack applies none. A token
 from a trust receives `403` with `You are not authorized to perform the
 requested action.`, as Keystone refuses delegated tokens other than
@@ -106,7 +106,7 @@ caller is an administrator or a system reader. See the
 [Keystone list handler].
 
 `GET` and `HEAD` on a credential return `200` with the create fields
-except `secret`. `system` is `null`. A `403` for another user names the
+except `secret`. `system` is `null` unless creation set it. A `403` for another user names the
 policy action, such as `You are not authorized to perform the requested
 action: identity:list_application_credentials.` `DELETE`
 returns `204`. As in Keystone, the owner check uses the stored
@@ -262,6 +262,20 @@ tokens fail once the credential is gone. Requests with those tokens receive
 of `/identity/v3/auth/tokens` returns `404` with `Could not find
 Application Credential: {id}.` See the [Keystone token model].
 
+Removing a role from the user keeps the credential. Keystone [reads the user's
+roles again][credential roles] whenever it validates a token, so a token of the
+credential, including one issued before the removal, carries only the
+credential's roles that the user still has on the project. When none is left,
+the token is refused with `401`, inspecting it returns `404` with `Could not
+find token: {id}.`, and authentication with the credential returns `401`.
+Assigning a role again makes an unexpired token valid again, unless a
+[revocation event](identity-revocation-events.md#which-operations-record-events)
+such as leaving a group also covers it.
+
+Deleting a role [deletes every credential][role deletion] that a user holding
+the role directly on a project has for that project, whichever roles the
+credential lists.
+
 `POST /_sandstack/identity/invalidate-tokens` and the single-token control
 remove tokens but keep the credentials, so a client with `AllowReauth`
 obtains a new token with the same credential. [Reset](reset.md) removes all
@@ -295,6 +309,9 @@ upstream commit at verification. Unchanged scenarios retain their source
 pins. These checks run against SandStack; no reference OpenStack deployment
 was run for this scenario.
 
+[system field]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/application_credential/backends/sql.py#L27-L46
+[credential roles]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/models/token_model.py#L430-L446
+[role deletion]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/assignment/core.py#L97-L112
 [resolves the roles]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/application_credential/core.py#L104-L123
 [reads them unconditionally]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/application_credential/backends/sql.py#L169-L189
 [Application credentials reference]: https://docs.openstack.org/api-ref/identity/v3/#application-credentials

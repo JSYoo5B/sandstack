@@ -2,6 +2,7 @@ package identity
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -24,14 +25,26 @@ func (h handler) checkSubject(check appidentity.SubjectCheck) func(http.Handler)
 	}
 }
 
+// subjectToken returns nil without the header. Flask reads one environ value,
+// and the WSGI server joins a repeated header with commas before that.
+// https://github.com/pallets/werkzeug/blob/6604c3b8784ecc7cf5ac0b7412d916989b4c7d45/src/werkzeug/serving.py
+func subjectToken(r *http.Request) *string {
+	values := r.Header.Values("X-Subject-Token")
+	if len(values) == 0 {
+		return nil
+	}
+	subject := strings.Join(values, ",")
+	return &subject
+}
+
 func (h handler) acceptSubject(w http.ResponseWriter, r *http.Request, check appidentity.SubjectCheck) bool {
-	subjects := r.Header.Values("X-Subject-Token")
-	if len(subjects) == 0 {
+	subject := subjectToken(r)
+	if subject == nil {
 		return true
 	}
 	err := h.service.CheckSubjectToken(appidentity.SubjectTokenRequest{
 		Caller:       authToken(r),
-		Subject:      &subjects[0],
+		Subject:      subject,
 		AllowExpired: allowExpiredSubject(r),
 		AccessRules:  r.Header.Get("OpenStack-Identity-Access-Rules"),
 	}, check)

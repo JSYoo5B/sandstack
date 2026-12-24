@@ -38,7 +38,8 @@ func (s Service) Name() string {
 type Endpoint struct {
 	ID        string
 	Interface string
-	RegionID  string
+	// RegionID is nil without a region. A region may have an empty ID.
+	RegionID  *string
 	ServiceID string
 	URL       string
 	Enabled   bool
@@ -47,7 +48,15 @@ type Endpoint struct {
 	HostRelative bool
 }
 
+func (e Endpoint) InRegion(regionID string) bool {
+	return e.RegionID != nil && *e.RegionID == regionID
+}
+
 func (e Endpoint) Clone() Endpoint {
+	if e.RegionID != nil {
+		regionID := *e.RegionID
+		e.RegionID = &regionID
+	}
 	e.Extra = e.Extra.Clone()
 	return e
 }

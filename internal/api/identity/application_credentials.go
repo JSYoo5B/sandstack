@@ -57,10 +57,6 @@ func (h handler) createApplicationCredential(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	values := member(body, "application_credential")
-	if values["system"] != nil {
-		h.writeError(w, r, http.StatusBadRequest, "Invalid application credential request.")
-		return
-	}
 	request := applicationCredentialRequest(values)
 
 	userID := pathParam(r, "userID")
@@ -238,6 +234,7 @@ func (h handler) storedApplicationCredential(
 	return storedApplicationCredential{
 		applicationCredentialBody: h.applicationCredentialBody(r, credential),
 		UserID:                    credential.UserID,
+		System:                    credential.System,
 	}
 }
 
@@ -249,6 +246,9 @@ func applicationCredentialRequest(values map[string]any) domainidentity.Applicat
 	request := domainidentity.ApplicationCredentialRequest{Name: text(values, "name"), Secret: text(values, "secret")}
 	if description, ok := values["description"].(string); ok {
 		request.Description = &description
+	}
+	if system, ok := values["system"].(string); ok {
+		request.System = &system
 	}
 	if unrestricted, ok := values["unrestricted"].(bool); ok {
 		request.Unrestricted = &unrestricted

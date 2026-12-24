@@ -144,7 +144,8 @@ when any user follows the `marker`. With a filter it returns every match, marked
 truncated even without one, as Keystone's
 [SQL driver](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L209-L248)
 reads a zero limit as the largest page. An unknown `marker` returns `404` with
-`Marker {marker} could not be found.`.
+`Marker {marker} could not be found.`. A `limit` that is not an integer returns
+`500`; see [Negative limits](identity-catalog.md#negative-limits).
 
 ## Read
 
@@ -175,12 +176,15 @@ immediately. `ignore_change_password_upon_first_use`,
 returned but change nothing, because the features they exempt are disabled
 by default.
 
+[inexact match]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/common.py#L804-L835
+
 ## Not modeled
 
 - MySQL's case-insensitive collation for exact `name` filters; SandStack
   compares exactly.
-- Inexact comparators on `enabled` and non-integer `limit` values (`500`, as Keystone fails to parse them). See
-  [Negative limits](identity-catalog.md#negative-limits).
+- Inexact comparators on `enabled`, such as `enabled__contains`, which SandStack
+  ignores. Keystone [compares the value with a boolean][inexact match] and
+  returns `500` for the case-sensitive ones when any user is left to compare.
 - Non-default `[security_compliance]` settings such as lockout, password
   expiry, history, and change on first use.
 

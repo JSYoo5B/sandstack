@@ -169,7 +169,7 @@ func (s *Service) regionHasEndpoints(regionID string) bool {
 		}
 		seen[id] = true
 		for _, endpoint := range endpoints {
-			if endpoint.RegionID == id {
+			if endpoint.InRegion(id) {
 				return true
 			}
 		}

@@ -101,7 +101,7 @@ checks run in Keystone's order:
    `Cannot create an endpoint with an invalid URL: {url}.`
 2. `region` without `region_id` becomes `region_id`, and a region of that
    ID is created when it does not exist, as Gophercloud's `Region` option
-   relies on.
+   relies on. An empty `region` creates a region with an empty ID.
 3. An unknown `region_id` or `service_id` returns `400` with
    `Expecting to find endpoint region_id in region table.` or
    `Expecting to find endpoint service_id in service table.`, followed by
@@ -119,7 +119,8 @@ A token or catalog read lists each enabled service with `id`, `type`,
 `name`, and its enabled endpoints. Each endpoint has `id`, `interface`,
 `region`, `region_id`, `url`, and its extra attributes. URLs substitute
 `$(project_id)s` and `$(tenant_id)s` with the token's project and
-`$(user_id)s` with its user. A domain- or system-scoped token has no
+`$(user_id)s` with its user. `$(public_endpoint)s` becomes `None`, the default
+of Keystone's `[DEFAULT] public_endpoint`. A domain- or system-scoped token has no
 project, so endpoints that need one are left out while their service stays
 listed. An endpoint whose URL cannot be substituted, such as one updated to
 `$(compute_host)s`, is left out. Keystone logs these cases and builds the
@@ -162,12 +163,8 @@ group and region lists reject `limit` with `400`.
 
 ## Not implemented
 
-- `$(public_endpoint)s` becomes `None`, Keystone's value when
-  `[DEFAULT] public_endpoint` is unset.
 - Python formatting flags and conversions other than `s`, such as
   `$(project_id)10s`, make the URL malformed.
-- An empty `region` returns the region-table `400`; Keystone would create a
-  region with an empty ID.
 - Exact filters compare case-sensitively; a MySQL-backed Keystone may
   compare `type` case-insensitively.
 - Catalog changes send no notifications.

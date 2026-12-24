@@ -20,5 +20,9 @@ func (c ApplicationCredential) Clone() ApplicationCredential {
 		unrestricted := *c.Unrestricted
 		c.Unrestricted = &unrestricted
 	}
+	if c.System != nil {
+		system := *c.System
+		c.System = &system
+	}
 	return c
 }

@@ -47,10 +47,29 @@ func (s *Service) ReplaceProjectTags(token, projectID string, check func() error
 	for _, tag := range tags {
 		stripped = append(stripped, pythontext.TrimSpace(tag))
 	}
+	if insertsTagTwice(project, stripped) {
+		if project.IsDomain {
+			return nil, ErrUnexpected
+		}
+		return nil, projectConflict(project, nil)
+	}
 	if err := s.storeProjectTags(project, stripped); err != nil {
 		return nil, err
 	}
 	return stripped, nil
+}
+
+// insertsTagTwice reports whether stripping made two new tags equal, which breaks
+// the primary key of Keystone's tag table. A tag the project already has reuses
+// its stored row.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/resource/backends/sql_model.py#L118-L131
+func insertsTagTwice(project domain.ProjectRecord, tags []string) bool {
+	for i, tag := range tags {
+		if slices.Contains(tags[:i], tag) && !project.HasTag(tag) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) ClearProjectTags(token, projectID string) error {

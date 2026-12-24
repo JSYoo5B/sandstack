@@ -31,6 +31,12 @@ catalog by default, as `[]` when it has no services. The presence of `nocatalog`
 `nocatalog=false`, omits it. See the [Keystone token handler] and
 [Keystone token renderer].
 
+A repeated `X-Subject-Token` header is read as one comma-joined value, because
+Flask reads a single [WSGI environ value][repeated header]. It names no token, so
+the request returns `404` with `Could not recognize Fernet token`.
+
+[repeated header]: https://github.com/pallets/werkzeug/blob/6604c3b8784ecc7cf5ac0b7412d916989b4c7d45/src/werkzeug/serving.py
+
 Tokens issued through [token proof authentication](identity-token-auth.md)
 also report the original audit chain and inherited expiry.
 

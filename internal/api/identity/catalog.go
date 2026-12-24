@@ -34,8 +34,12 @@ func (h handler) catalog(r *http.Request, catalog []domainidentity.CatalogServic
 			body := attributesOf(endpoint.Extra)
 			body["id"] = endpoint.ID
 			body["interface"] = endpoint.Interface
-			body["region_id"] = nilIfBlank(endpoint.RegionID)
-			body["region"] = nilIfBlank(endpoint.RegionID)
+			var region any
+			if endpoint.RegionID != nil {
+				region = *endpoint.RegionID
+			}
+			body["region_id"] = region
+			body["region"] = region
 			body["url"] = h.endpointLocation(r, endpoint)
 			service.Endpoints = append(service.Endpoints, body)
 		}
@@ -50,13 +54,6 @@ func attributesOf(values domainidentity.Attributes) map[string]any {
 		body = map[string]any{}
 	}
 	return body
-}
-
-func nilIfBlank(value string) any {
-	if value == "" {
-		return nil
-	}
-	return value
 }
 
 func (h handler) getCatalog(w http.ResponseWriter, r *http.Request) {

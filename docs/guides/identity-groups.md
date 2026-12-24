@@ -78,7 +78,8 @@ domain-scoped token sees only groups in its domain.
 
 The list validates `domain_id`, `name`, and `sort_dir` (`asc` or `desc`)
 against the [Keystone group query schema] before the policy check, and
-returns `400` for an invalid value.
+returns `400` for an invalid value. As in Keystone, `sort_key` and `sort_dir`
+do not change the order.
 
 ## Read, update, and delete a group
 
@@ -161,10 +162,6 @@ role, as Keystone persists a user revocation event. The user can
 authenticate again with the roles it still holds. Deleting a group revokes
 the tokens of its members only when the group holds a role assignment.
 Adding a member does not affect existing tokens.
-
-## Not implemented
-
-- `sort_key` and `sort_dir` are ignored, as Keystone ignores them.
 
 [Keystone group handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/groups.py
 [Keystone group manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1434-L1688

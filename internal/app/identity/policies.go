@@ -177,7 +177,11 @@ func (s *Service) PolicyForEndpoint(token, endpointID string) (domain.Policy, er
 		return s.policy(policyID)
 	}
 	examined := map[string]bool{}
-	for regionID := endpoint.RegionID; regionID != "" && !examined[regionID]; {
+	regionID := ""
+	if endpoint.RegionID != nil {
+		regionID = *endpoint.RegionID
+	}
+	for regionID != "" && !examined[regionID] {
 		target := domain.PolicyAssociation{ServiceID: endpoint.ServiceID, RegionID: regionID}
 		if policyID, found := s.associatedPolicy(target); found {
 			return s.policy(policyID)
@@ -245,7 +249,7 @@ func (s *Service) regionTreeEndpoints(serviceID, regionID string, endpoints []do
 		}
 		examined[id] = true
 		for _, endpoint := range endpoints {
-			if endpoint.ServiceID == serviceID && endpoint.RegionID == id {
+			if endpoint.ServiceID == serviceID && endpoint.InRegion(id) {
 				found = append(found, endpoint)
 			}
 		}

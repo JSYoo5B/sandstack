@@ -133,12 +133,14 @@ func (s *Service) resolveEndpointRegion(body map[string]any) error {
 	if body["region_id"] != nil || !given {
 		return nil
 	}
+	// Keystone creates the region as it is named here, even with an empty ID.
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/endpoints.py#L42-L68
 	delete(body, "region")
 	body["region_id"] = region
 	if _, found := s.resources.GetRegion(region); found {
 		return nil
 	}
-	if region == "" || !s.resources.CreateRegion(domain.Region{ID: region, Extra: domain.Attributes{}}) {
+	if !s.resources.CreateRegion(domain.Region{ID: region, Extra: domain.Attributes{}}) {
 		return ValidationError{Message: "Expecting to find endpoint region_id in region table." + clientErrorSuffix}
 	}
 	return nil
@@ -175,7 +177,10 @@ func applyEndpointAttribute(endpoint *domain.Endpoint, key string, value any) {
 	case "interface":
 		endpoint.Interface, _ = value.(string)
 	case "region_id":
-		endpoint.RegionID, _ = value.(string)
+		endpoint.RegionID = nil
+		if regionID, given := value.(string); given {
+			endpoint.RegionID = &regionID
+		}
 	case "service_id":
 		endpoint.ServiceID, _ = value.(string)
 	case "url":
@@ -192,7 +197,7 @@ func EndpointTarget(endpoint domain.Endpoint) map[string]any {
 	target := attributes(endpoint.Extra)
 	target["id"] = endpoint.ID
 	target["interface"] = endpoint.Interface
-	target["region_id"] = nilIfEmpty(endpoint.RegionID)
+	target["region_id"] = stringOrNil(endpoint.RegionID)
 	target["service_id"] = endpoint.ServiceID
 	target["url"] = endpoint.URL
 	target["enabled"] = endpoint.Enabled

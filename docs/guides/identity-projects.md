@@ -167,7 +167,9 @@ allowed ('{key}' was unexpected)`. After the policy check:
 
 `DELETE` refuses a project with children with `403` and `Cannot delete the
 project {project_id} since it is not a leaf in the hierarchy. Use the
-cascade option if you want to delete a whole subtree.`. A project acting as
+cascade option if you want to delete a whole subtree.`. That option exists only
+inside Keystone: its [delete handler] never passes it on, and `?cascade=true`
+changes nothing. A project acting as
 a domain must first be disabled, as `403` with `Cannot delete a domain that
 is enabled, please disable it first.` reports; deleting it removes its
 contents as [deleting a domain](identity-domains.md) does. An immutable
@@ -180,7 +182,10 @@ A tag has 1 to 255 characters without `,` or `/`, and a project has at most
 
 - `PUT /tags` takes `{"tags": [...]}` and replaces the list. The body schema
   checks each tag first; a list over 80 tags, a repeated tag, or a missing
-  `tags` key is then checked before the project lookup.
+  `tags` key is then checked before the project lookup. Tags that become equal
+  when their whitespace is stripped break the [tag table's key][tag key] and
+  return `409`, naming the project ID and an empty name; if the project already
+  has that tag, it is kept once.
 - `PUT /tags/{tag}` checks the tag, looks up the project, and checks the list
   with the new tag appended, so adding a tag the project already has returns
   `400`. Success returns `201` with an empty body,
@@ -225,10 +230,8 @@ its inexact filters compare as plain substrings, without `LIKE` wildcards.
 See [Project discovery](identity.md#project-discovery) for the policy and
 links.
 
-## Not implemented
-
-Keystone's `cascade` deletion is not implemented. A database rejecting
-duplicate tags after whitespace stripping is replaced by keeping the first.
+[delete handler]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/projects.py#L140-L152
+[tag key]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/resource/backends/sql_model.py#L118-L131
 
 [Keystone project handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/projects.py
 [Keystone collection links]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/common.py#L713-L765

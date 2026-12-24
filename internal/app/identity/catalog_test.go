@@ -85,8 +85,9 @@ func (s *CatalogSuite) TestBootstrapCatalogSubstitutesTheTokenProject() {
 	compute, _ := catalogEntry(projectCatalog, "compute")
 	s.Equal("nova", compute.Name)
 	s.Require().Len(compute.Endpoints, 1)
+	regionID := app.BootstrapRegionID
 	s.Equal(domain.Endpoint{
-		ID: catalogComputeEndpointID, Interface: "public", RegionID: app.BootstrapRegionID,
+		ID: catalogComputeEndpointID, Interface: "public", RegionID: &regionID,
 		ServiceID: catalogComputeServiceID, URL: "/compute/v2.1/" + s.fixture.Project.ID, Enabled: true,
 		Extra: domain.Attributes{}, HostRelative: true,
 	}, compute.Endpoints[0])
@@ -220,8 +221,9 @@ func (s *CatalogSuite) TestEndpointsValidateReferencesAndCreateLegacyRegions() {
 	region, regionLookupErr := s.service.GetRegion(s.admin, "RegionTwo")
 
 	s.Require().NoError(createErr)
+	regionID := "RegionTwo"
 	s.Equal(domain.Endpoint{
-		ID: created.ID, Interface: "internal", RegionID: "RegionTwo", ServiceID: service.ID,
+		ID: created.ID, Interface: "internal", RegionID: &regionID, ServiceID: service.ID,
 		URL: "http://swift.example/$(project_id)s", Enabled: true, Extra: domain.Attributes{"name": "swift-internal"},
 	}, created)
 	suffix := " The server could not comply with the request since it is either malformed or otherwise " +

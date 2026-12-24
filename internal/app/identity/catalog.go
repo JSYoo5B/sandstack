@@ -98,7 +98,7 @@ func (s *Service) bootstrapCatalog() error {
 		created := s.resources.CreateService(domain.Service{
 			ID: entry.ServiceID, Type: entry.Type, Enabled: true, Extra: domain.Attributes{"name": entry.Name},
 		}) && s.resources.CreateEndpoint(domain.Endpoint{
-			ID: entry.EndpointID, Interface: "public", RegionID: region, ServiceID: entry.ServiceID, URL: url,
+			ID: entry.EndpointID, Interface: "public", RegionID: &region, ServiceID: entry.ServiceID, URL: url,
 			Enabled: true, Extra: domain.Attributes{}, HostRelative: true,
 		})
 		if !created {
