@@ -565,6 +565,17 @@ accepted. SandStack's shared Go decoder replaces lone Unicode surrogates
 with U+FFFD and rejects nonstandard NaN/Infinity literals; Python's decoder
 retains those values. Those inputs remain compatibility limits.
 
+A body or query string that breaks its schema in several places is answered
+with one error: the first in the order of Keystone's schema. Keywords are
+checked in the order the schema lists them, a nested value where its
+`properties` or `items` keyword stands, properties in schema order and
+`required` names in list order. Token, policy, password, consumer, and project tag
+requests keep their own message format. Keystone raises the first error in both its [request validator][first-error] and its
+[older validator][older-first-error].
+
+[first-error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/validation/validators.py#L175-L215
+[older-first-error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/validation/validators.py#L103-L123
+
 ## Unknown URLs and methods
 
 An unknown URL under `/identity` returns Flask's HTML `404` page. A known URL

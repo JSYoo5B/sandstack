@@ -133,6 +133,7 @@ type schema struct {
 	oneOf                []schema
 	definition           pyDict
 	additionalProperties *bool
+	additionalFirst      bool
 	items                *schema
 	minItems, maxItems   int
 	uniqueItems          bool
@@ -159,17 +160,12 @@ func (s schema) validate(instance any) (string, bool) {
 	if len(found) == 0 {
 		return "", true
 	}
-	best := found[0]
-	for _, candidate := range found[1:] {
-		if len(candidate.path) < len(best.path) {
-			best = candidate
-		}
-	}
-	if len(best.path) == 0 {
-		return best.message, false
+	first := found[0]
+	if len(first.path) == 0 {
+		return first.message, false
 	}
 	return fmt.Sprintf("Invalid input for field/attribute %s. Value: %s. %s",
-		best.path[len(best.path)-1], pythonStr(best.value), best.message), false
+		first.path[len(first.path)-1], pythonStr(first.value), first.message), false
 }
 
 func (s schema) check(instance any, path []string, found *[]schemaError) {
@@ -240,6 +236,11 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 		}
 	}
 	if items, ok := instance.([]any); ok {
+		if s.items != nil {
+			for i, item := range items {
+				s.items.check(item, append(slices.Clone(path), strconv.Itoa(i)), found)
+			}
+		}
 		if s.minItems > 0 && len(items) < s.minItems {
 			fail(pythonRepr(items) + " should be non-empty")
 		}
@@ -248,11 +249,6 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 		}
 		if s.uniqueItems && !unique(items) {
 			fail(pythonRepr(items) + " has non-unique elements")
-		}
-		if s.items != nil {
-			for i, item := range items {
-				s.items.check(item, append(slices.Clone(path), strconv.Itoa(i)), found)
-			}
 		}
 	}
 	members, ok := instance.(*object)
@@ -273,6 +269,33 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 	}
 	if s.maxProperties > 0 && len(members.keys) > s.maxProperties {
 		fail(pythonRepr(members) + " has too many properties")
+	}
+	refuseExtra := func() {
+		if s.additionalProperties == nil || *s.additionalProperties {
+			return
+		}
+		var extra []string
+		for _, key := range members.keys {
+			if !slices.ContainsFunc(s.properties, func(p property) bool { return p.name == key }) {
+				extra = append(extra, pythonRepr(key))
+			}
+		}
+		slices.Sort(extra)
+		switch len(extra) {
+		case 0:
+		case 1:
+			fail("Additional properties are not allowed (" + extra[0] + " was unexpected)")
+		default:
+			fail("Additional properties are not allowed (" + strings.Join(extra, ", ") + " were unexpected)")
+		}
+	}
+	if s.additionalFirst {
+		refuseExtra()
+	}
+	for _, name := range s.required {
+		if _, present := members.get(name); !present {
+			fail(pythonRepr(name) + " is a required property")
+		}
 	}
 	if len(s.oneOfRequired) > 0 {
 		var matches []string
@@ -295,26 +318,8 @@ func (s schema) check(instance any, path []string, found *[]schemaError) {
 			fail(pythonRepr(instance) + " is valid under each of " + strings.Join(matches, ", "))
 		}
 	}
-	for _, name := range s.required {
-		if _, present := members.get(name); !present {
-			fail(pythonRepr(name) + " is a required property")
-		}
-	}
-	if s.additionalProperties != nil && !*s.additionalProperties {
-		var extra []string
-		for _, key := range members.keys {
-			if !slices.ContainsFunc(s.properties, func(p property) bool { return p.name == key }) {
-				extra = append(extra, pythonRepr(key))
-			}
-		}
-		slices.Sort(extra)
-		switch len(extra) {
-		case 0:
-		case 1:
-			fail("Additional properties are not allowed (" + extra[0] + " was unexpected)")
-		default:
-			fail("Additional properties are not allowed (" + strings.Join(extra, ", ") + " were unexpected)")
-		}
+	if !s.additionalFirst {
+		refuseExtra()
 	}
 }
 

@@ -47,6 +47,7 @@ var (
 		}}},
 		required:             []string{"trust"},
 		additionalProperties: &closed,
+		additionalFirst:      true,
 	}
 )
 

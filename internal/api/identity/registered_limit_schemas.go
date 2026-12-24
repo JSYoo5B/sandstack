@@ -17,6 +17,7 @@ var (
 	registeredLimitCreateItem = schema{
 		types: []string{"object"}, properties: registeredLimitProperties,
 		required: []string{"service_id", "resource_name", "default_limit"}, additionalProperties: &closed,
+		additionalFirst: true,
 	}
 	registeredLimitsCreateSchema = schema{
 		types:      []string{"object"},
@@ -26,7 +27,7 @@ var (
 	registeredLimitUpdateSchema = schema{
 		types:      []string{"object"},
 		properties: []property{{name: "registered_limit", schema: schema{types: []string{"object"}, properties: registeredLimitProperties, additionalProperties: &closed}}},
-		required:   []string{"registered_limit"}, additionalProperties: &closed,
+		required:   []string{"registered_limit"}, additionalProperties: &closed, additionalFirst: true,
 	}
 	registeredLimitQuerySchema = schema{types: []string{"object"}, properties: []property{
 		{name: "service_id", schema: registeredLimitServiceID},

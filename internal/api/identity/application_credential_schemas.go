@@ -43,7 +43,7 @@ var (
 				{name: "system", schema: stringOrNullSchema},
 				{name: "roles", schema: schema{types: []string{"array"}, items: &applicationCredentialRoleSchema}},
 			},
-			required: []string{"name"}, additionalProperties: &closed,
+			required: []string{"name"}, additionalProperties: &closed, additionalFirst: true,
 		}}},
 		required: []string{"application_credential"}, additionalProperties: &closed,
 	}

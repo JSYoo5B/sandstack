@@ -3,9 +3,9 @@ package identity
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/limit/schema.py#L187-L420
 var (
 	limitProperties = []property{
-		{name: "service_id", schema: registeredLimitServiceID},
-		{name: "region_id", schema: regionIDSchema},
 		{name: "resource_name", schema: registeredLimitName},
+		{name: "region_id", schema: regionIDSchema},
+		{name: "service_id", schema: registeredLimitServiceID},
 		{name: "resource_limit", schema: registeredLimitInteger},
 		{name: "description", schema: schema{types: []string{"string", "null"}, maxLength: 255}},
 	}
@@ -39,7 +39,7 @@ var (
 			},
 			additionalProperties: &closed,
 		}}},
-		required: []string{"limit"}, additionalProperties: &closed,
+		required: []string{"limit"}, additionalProperties: &closed, additionalFirst: true,
 	}
 	limitQuerySchema = schema{types: []string{"object"}, properties: []property{
 		{name: "service_id", schema: registeredLimitServiceID},

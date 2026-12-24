@@ -45,7 +45,7 @@ var (
 				{name: "mapping_id", schema: federationMappingIDSchema},
 				{name: "remote_id_attribute", schema: nullable(federationRemoteAttributeSchema)},
 			},
-			required: []string{"mapping_id"}, additionalProperties: &closed,
+			required: []string{"mapping_id"}, additionalProperties: &closed, additionalFirst: true,
 		}}},
 		required: []string{"protocol"}, additionalProperties: &closed,
 	}

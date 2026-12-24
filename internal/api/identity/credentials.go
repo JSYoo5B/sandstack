@@ -26,6 +26,7 @@ var (
 			properties:           credentialProperties[:1],
 			required:             []string{"blob"},
 			additionalProperties: &closed,
+			additionalFirst:      true,
 		}}},
 		required: []string{"credential"},
 	}

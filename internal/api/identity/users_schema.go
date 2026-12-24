@@ -1,11 +1,16 @@
 package identity
 
+import "slices"
+
 var (
+	userCreateProperties = userCreateSchema.properties[0].schema.properties
+	userUpdateProperties = slices.Concat(userCreateProperties[1:3], userCreateProperties[:1], userCreateProperties[3:])
+
 	userUpdateSchema = schema{
 		types: []string{"object"},
 		properties: []property{{name: "user", schema: schema{
 			types:         []string{"object"},
-			properties:    userCreateSchema.properties[0].schema.properties,
+			properties:    userUpdateProperties,
 			minProperties: 1,
 		}}},
 		required:             []string{"user"},
