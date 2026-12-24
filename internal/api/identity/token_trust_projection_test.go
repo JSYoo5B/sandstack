@@ -33,7 +33,7 @@ func TestTrustTokenProjectionPreservesRawProjectDomain(t *testing.T) {
 	}
 	request := httptest.NewRequest(http.MethodGet, "/identity/v3/auth/tokens?nocatalog", nil)
 
-	response := (handler{service: service}).describeToken(request, token)
+	response := (handler{service: service}).describeToken(request, token, false)
 
 	require.NotNil(t, response.Token.Project)
 	assert.Equal(t, "trust-project", response.Token.Project.ID)

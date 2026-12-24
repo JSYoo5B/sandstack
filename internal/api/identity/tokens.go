@@ -162,10 +162,14 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("X-Subject-Token", token.ID)
-	writeJSON(w, r, http.StatusCreated, h.describeToken(r, token))
+	writeJSON(w, r, http.StatusCreated, h.describeToken(r, token, catalogRequested(r)))
 }
 
-func (h handler) describeToken(r *http.Request, token domainidentity.Token) tokenResponse {
+func catalogRequested(r *http.Request) bool {
+	return !r.URL.Query().Has("nocatalog")
+}
+
+func (h handler) describeToken(r *http.Request, token domainidentity.Token, includeCatalog bool) tokenResponse {
 	user := token.User
 	response := tokenResponse{Token: tokenBody{
 		AuditIDs:  []string{token.AuditID},
@@ -239,7 +243,7 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 				response.Token.Roles = append(response.Token.Roles, appidentity.RoleTarget(role))
 			}
 		}
-		if !r.URL.Query().Has("nocatalog") {
+		if includeCatalog {
 			projectID := ""
 			if token.Project != nil {
 				projectID = token.Project.ID

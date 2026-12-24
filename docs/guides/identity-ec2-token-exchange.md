@@ -29,7 +29,8 @@ uses `+` for those spaces.
 
 Success returns `200`, the normal Identity `token` response, and an
 `X-Subject-Token` header. The token has the credential owner's project,
-effective roles, catalog, and `methods: ["ec2credential"]`. Use that token
+effective roles, catalog, and `methods: ["ec2credential"]`. The exchange
+ignores `nocatalog`, which only the [token endpoint] reads. Use that token
 with ordinary service clients. Identity itself refuses it: any Identity
 request whose valid `X-Auth-Token` carries the `ec2credential` method
 returns `403` before routing, as in Keystone's
@@ -120,6 +121,7 @@ the harness and scenario; it does not establish agreement with a reference
 OpenStack deployment. No reference deployment result is claimed here.
 
 [policy]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/ec2tokens.py
+[token endpoint]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/auth.py#L318-L336
 [handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/ec2tokens.py
 [shared]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/_shared/EC2_S3_Resource.py
 [defaults]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/conf/credential.py

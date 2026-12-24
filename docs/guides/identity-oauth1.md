@@ -39,7 +39,10 @@ The authorizer uses a project-scoped administrator token and supplies
 exactly one ID or name. The requested roles must belong to the authorizer
 in the request token's project. Role names must resolve uniquely. An empty
 role list is accepted, but an Identity token still needs effective project
-access when it is issued or validated.
+access when it is issued or validated. When the request token's project has
+been deleted, authorization returns `404` with `Could not find project: {id}.`
+even for an empty role list, because Keystone [reads the project][authorized
+project] before it compares the roles.
 
 The baseline request-token lifetime is eight hours and access-token
 lifetime is 24 hours. Expiry uses the injected clock; equality with the
@@ -146,6 +149,7 @@ reference-cloud result.
 [OpenStack constraints]: https://github.com/openstack/requirements/blob/9402f086b5810e051d480380f19eb05764b59323/upper-constraints.txt
 [OAuth1 method]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/oauth1.py#L29-L77
 [disabled user]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L215-L249
+[authorized project]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/assignment/core.py#L115-L132
 [disabled project]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/models/token_model.py#L470-L489
 [token endpoints]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_oauth1.py
 [user access routes]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L550-L668

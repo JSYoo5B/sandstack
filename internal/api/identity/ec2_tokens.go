@@ -77,7 +77,9 @@ func (h handler) signedTokenEndpoint(
 	if exposeTokenID {
 		w.Header().Set("X-Subject-Token", token.ID)
 	}
-	writeJSON(w, r, http.StatusOK, h.describeToken(r, token))
+	// Only the token endpoints read "nocatalog".
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/ec2tokens.py#L64-L78
+	writeJSON(w, r, http.StatusOK, h.describeToken(r, token, true))
 }
 
 func signedExchangeCredentials(body *object) (ec2sign.Object, error) {

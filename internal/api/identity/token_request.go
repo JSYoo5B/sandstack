@@ -104,6 +104,9 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 			return tokenGrant{}, err
 		}
 		grant.applicationCredential = &credential
+		if err := checkNamedCredentialUser(identity.values["application_credential"].(*object)); err != nil {
+			grant.proofErrors["application_credential"] = err
+		}
 	} else if scoped {
 		if grant.scope, err = parseTokenScope(scope); err != nil {
 			return tokenGrant{}, err
@@ -270,6 +273,27 @@ func parseApplicationCredentialProof(value any) (domainidentity.ApplicationCrede
 	auth.User = domainidentity.Selector{Name: looseText(user, "name")}
 	auth.User.DomainID, auth.User.DomainName = domainReference(domain)
 	return auth, nil
+}
+
+// checkNamedCredentialUser covers a user with both an ID and a name: Keystone
+// resolves the scope by the ID, then the plugin looks the user up by name.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/core.py#L150-L177
+func checkNamedCredentialUser(payload *object) error {
+	user := subObject(payload, "user")
+	if looseText(payload, "id") != "" || looseText(user, "id") == "" || looseText(user, "name") == "" {
+		return nil
+	}
+	if _, present := user.get("domain"); !present {
+		return expecting("domain", "user")
+	}
+	domain := subObject(user, "domain")
+	if domain == nil {
+		return appidentity.ErrUnexpected
+	}
+	if looseText(domain, "id") == "" && looseText(domain, "name") == "" {
+		return expecting("id or name", "domain")
+	}
+	return nil
 }
 
 // A receipt can contribute this method without a fresh credential proof.

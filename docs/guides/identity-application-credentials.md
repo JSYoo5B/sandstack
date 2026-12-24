@@ -149,7 +149,8 @@ or domain returns `401`. An unknown or deleted credential ID returns
 `404`, because Keystone resolves the ID while it determines the token scope
 and does not convert the missing-credential error. A credential whose project
 or its domain is disabled also returns `404` with the reason. A name without a user
-returns `400`. When the request has an ID, Keystone binds the token to the
+returns `400`, and so does a name whose `user` has both an ID and a name but no
+`domain`, because the [plugin's user lookup] prefers the name. When the request has an ID, Keystone binds the token to the
 credential's owner and ignores any `user` object. See the [Keystone
 credential check], the [Keystone scope lookup], and the [Keystone
 deleted-user test]. SandStack has not compared the `404` with a reference
@@ -346,3 +347,4 @@ was run for this scenario.
 [delays the decision]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/etc/glance-api-paste.ini
 [Keystone auth context]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py
 [application credential driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/backends/sql.py#L242-L250
+[plugin's user lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/core.py#L150-L177

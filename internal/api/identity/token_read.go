@@ -23,7 +23,7 @@ func (h handler) getToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("X-Subject-Token", token.ID)
-	writeJSON(w, r, http.StatusOK, h.describeToken(r, token))
+	writeJSON(w, r, http.StatusOK, h.describeToken(r, token, catalogRequested(r)))
 }
 
 func (h handler) subjectRequest(

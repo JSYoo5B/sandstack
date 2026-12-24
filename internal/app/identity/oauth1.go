@@ -97,6 +97,10 @@ func (s *Service) AuthorizeOAuth1RequestToken(
 	if err != nil {
 		return "", err
 	}
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/assignment/core.py#L115-L132
+	if _, found := s.resources.GetProject(request.ProjectID); !found {
+		return "", NotFoundError{Kind: "project", ID: request.ProjectID}
+	}
 	granted := s.assignmentGraph().ProjectRoleIDs(current.user.ID, request.ProjectID)
 	for _, roleID := range roleIDs {
 		if !slices.Contains(granted, roleID) {
