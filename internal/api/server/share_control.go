@@ -45,11 +45,17 @@ type shareFixtureAccessRule struct {
 	LockReason string `json:"lock_reason"`
 }
 
-func registerShareControls(router chi.Router, service *appshare.Service, defaultProjectID string) {
+func registerShareControls(
+	router chi.Router, service *appshare.Service, defaultProjectID string, projectExists func(string) bool,
+) {
 	const sharePath = "/shares/{shareID}"
 	router.Put(sharePath, func(w http.ResponseWriter, r *http.Request) {
 		share, ok := readShareFixture(w, r, controlPathParam(r, "shareID"), defaultProjectID)
 		if !ok {
+			return
+		}
+		if !projectExists(share.ProjectID) {
+			http.Error(w, "Project not found", http.StatusBadRequest)
 			return
 		}
 		service.Put(share)

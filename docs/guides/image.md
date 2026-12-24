@@ -625,8 +625,8 @@ See [Download one byte range](image-data.md#download-one-byte-range).
 
 The owner project can deactivate and reactivate an image through the Glance
 actions. See [Deactivate and reactivate Glance images](image-deactivate.md).
-The fixture image also has a control; see
-[Deactivate and reactivate the fixture image](image-data.md#deactivate-and-reactivate-the-fixture-image).
+SandStack also has a control for any image with data; see
+[Deactivate and reactivate an image](image-data.md#deactivate-and-reactivate-an-image).
 
 ## Read image locations
 

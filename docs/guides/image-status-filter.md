@@ -29,7 +29,7 @@ no supplied status condition includes all otherwise eligible statuses.
 [Create and upload](image-data.md#upload-a-queued-image-file) an image with
 the supported formats to observe it move from `queued` to `active`.
 Subsequent list requests reflect that change. The fixture's existing
-[deactivation control](image-data.md#deactivate-and-reactivate-the-fixture-image)
+[deactivation control](image-data.md#deactivate-and-reactivate-an-image)
 likewise moves it between `active` and `deactivated` selection. A deleted
 image stays absent even when `deleted` or `pending_delete` is among the
 requested operands. Accepting a status operand does not add a new

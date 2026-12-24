@@ -328,7 +328,7 @@ func (s *Service) SetFailed(volumeID string, failed bool) error {
 		return ErrVolumeNotFound
 	}
 	if !failed {
-		if volume.State == domain.StateError || volume.State == domain.StateErrorExtending {
+		if failedState(volume.State) {
 			s.updateState(volume, settledState(volume))
 		}
 		return nil
@@ -341,11 +341,15 @@ func (s *Service) SetFailed(volumeID string, failed bool) error {
 		s.updateState(volume, domain.StateErrorManaging)
 	case domain.StateReverting:
 	default:
-		if !strings.HasPrefix(string(volume.State), "error") {
+		if !failedState(volume.State) {
 			return ErrVolumeStateConflict
 		}
 	}
 	return nil
+}
+
+func failedState(state domain.State) bool {
+	return strings.HasPrefix(string(state), "error")
 }
 
 func (s *Service) updateState(volume domain.Volume, state domain.State) {

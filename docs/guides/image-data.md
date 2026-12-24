@@ -222,29 +222,34 @@ An image without data returns `204`. A queued image has no size, so Glance
 fails a `Range` or `Content-Range` request for it with `500`, and SandStack
 does the same. See the [Glance request ranges].
 
-## Deactivate and reactivate the fixture image
+## Deactivate and reactivate an image
 
-The image starts with status `active`. Set `image_id` to the Nova image
-reference and send the SandStack admin token with the control request.
+The fixture image starts with status `active`. Set `image_id` to its ID, or
+to the ID of any image with data, and send the SandStack admin token with the control request.
 
 ```sh
 image_url="http://127.0.0.1:8080/_sandstack/image/images/${image_id}/deactivated"
 curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$image_url"
 ```
 
-The control returns `204`, or `404` for any image but the fixture image. Image metadata remains readable and reports
+The control returns `204`, `404` for an unknown image, and `409` for an image
+that has no data yet, whose status Glance's own [deactivate
+action](image-deactivate.md) refuses too. Image metadata remains readable and reports
 `deactivated`, while the Nova server still references the same image.
-Full and ranged downloads with the fixture project's token now return `403`.
+Full and ranged downloads with a project member's token now return `403`.
 Send `DELETE` to the control URL to reactivate the image and download the
-original bytes again. [Reset the sandbox](reset.md) also restores the
+original bytes again. `DELETE` changes nothing for an image that is not
+deactivated. [Reset the sandbox](reset.md) also restores the
 original image and requires a fresh token. See the [Glance download policy].
 
 ## Fail the next image download
 
 Send `PUT` to
 `/_sandstack/image/images/{image_id}/unavailable-download` with
-`X-SandStack-Admin-Token`. The control accepts the fixture image and returns
-`204`, or `404` for any other image. The next valid download of the active image returns `503`. This also applies to a
+`X-SandStack-Admin-Token`. The control accepts any image with data and
+returns `204`, `404` for an unknown image, or `409` for an image that has no
+data yet. Each image has its own pending failure, which deleting the image
+discards. The next valid download of the active image returns `503`. This also applies to a
 valid byte-range request. Glance returns `503` when its image store is
 temporarily unavailable. SandStack sends a text error without image data,
 an image checksum, or a content range. See the [Glance store error

@@ -833,8 +833,11 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$faul
 
 The volume moves from `available` to `error`. Both reads still return
 `200`, preserve its ID and size, and show the updated status. Send `DELETE`
-to the control URL to restore `available` from `error` or `error_extending`,
-or `in-use` for an attached volume.
+to the control URL to restore `available`, or `in-use` for an attached
+volume, from `error`, `error_extending`, `error_restoring`,
+`error_managing`, or `error_deleting`. An administrator's [status
+reset](volume-administration.md#volume-status-reset) reaches the same
+statuses. A volume whose manage request failed keeps size 0.
 The fault control uses the same path and admin-header rules as
 [creation completion](#create-and-provision-a-volume). During a pending
 extension, `PUT` on the fault control returns `409`. Use

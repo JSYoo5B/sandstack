@@ -13,6 +13,7 @@ import (
 var (
 	ErrImageNotFound            = errors.New("image not found")
 	ErrImageDeactivated         = errors.New("image is deactivated")
+	ErrImageHasNoData           = errors.New("image has no data")
 	ErrImageProtected           = errors.New("image is protected")
 	ErrDownloadUnavailable      = errors.New("image download temporarily unavailable")
 	ErrDetailUnavailable        = errors.New("image detail temporarily unavailable")
@@ -23,23 +24,23 @@ var (
 )
 
 type Service struct {
-	mu                  sync.RWMutex
-	seed                domain.Image
-	images              map[string]domain.Image
-	deletedIDs          map[string]struct{}
-	payloads            map[string]string
-	staged              map[string]string
-	members             map[string]map[string]domain.Member
-	tasks               map[string]domain.ImportTask
-	namespaces          map[string]domain.MetadefNamespace
-	metadefSequence     int
-	resourceTypes       []domain.MetadefResourceType
-	now                 func() time.Time
-	seedData            string
-	newID               func() string
-	downloadUnavailable bool
-	unavailableDetails  map[string]struct{}
-	unavailableLists    map[string]struct{}
+	mu                   sync.RWMutex
+	seed                 domain.Image
+	images               map[string]domain.Image
+	deletedIDs           map[string]struct{}
+	payloads             map[string]string
+	staged               map[string]string
+	members              map[string]map[string]domain.Member
+	tasks                map[string]domain.ImportTask
+	namespaces           map[string]domain.MetadefNamespace
+	metadefSequence      int
+	resourceTypes        []domain.MetadefResourceType
+	now                  func() time.Time
+	seedData             string
+	newID                func() string
+	unavailableDownloads map[string]struct{}
+	unavailableDetails   map[string]struct{}
+	unavailableLists     map[string]struct{}
 }
 
 // New starts a service with one seed image and a non-nil clock.
@@ -275,9 +276,8 @@ func (s *Service) remove(image domain.Image) error {
 	delete(s.staged, imageID)
 	delete(s.members, imageID)
 	delete(s.unavailableDetails, imageID)
-	if imageID == s.seed.ID {
-		s.downloadUnavailable = false
-	} else {
+	delete(s.unavailableDownloads, imageID)
+	if imageID != s.seed.ID {
 		s.deletedIDs[imageID] = struct{}{}
 	}
 	return nil
@@ -343,8 +343,8 @@ func (s *Service) DownloadImage(caller Caller, imageID string) (data, checksum s
 
 func (s *Service) download(image domain.Image) (data string, checksum string, err error) {
 	imageID := image.ID
-	if image.ID == s.seed.ID && s.downloadUnavailable {
-		s.downloadUnavailable = false
+	if _, pending := s.unavailableDownloads[imageID]; pending {
+		delete(s.unavailableDownloads, imageID)
 		return "", "", ErrDownloadUnavailable
 	}
 	return s.payloads[imageID], image.Checksum, nil
@@ -370,11 +370,23 @@ func (s *Service) SetUnavailableDownload(imageID string, enabled bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, ok := s.images[imageID]; imageID != s.seed.ID || !ok {
+	image, ok := s.images[imageID]
+	switch {
+	case !ok:
 		return ErrImageNotFound
+	case !enabled:
+		delete(s.unavailableDownloads, imageID)
+	case !holdsData(image):
+		return ErrImageHasNoData
+	default:
+		s.unavailableDownloads[imageID] = struct{}{}
 	}
-	s.downloadUnavailable = enabled
 	return nil
+}
+
+func holdsData(image domain.Image) bool {
+	status := image.Status()
+	return status == "active" || status == "deactivated"
 }
 
 // SetDeactivated changes the timestamp only when the state changes.
@@ -383,11 +395,14 @@ func (s *Service) SetDeactivated(imageID string, deactivated bool) error {
 	defer s.mu.Unlock()
 
 	image, ok := s.images[imageID]
-	if imageID != s.seed.ID || !ok {
+	if !ok {
 		return ErrImageNotFound
 	}
 	if image.Deactivated == deactivated {
 		return nil
+	}
+	if !holdsData(image) {
+		return ErrImageHasNoData
 	}
 	updatedAt := s.now().UTC()
 	image.Deactivated = deactivated
@@ -409,7 +424,7 @@ func (s *Service) Reset() {
 	s.namespaces = make(map[string]domain.MetadefNamespace)
 	s.metadefSequence = 0
 	s.resourceTypes = nil
-	s.downloadUnavailable = false
+	s.unavailableDownloads = make(map[string]struct{})
 	s.unavailableDetails = make(map[string]struct{})
 	s.unavailableLists = make(map[string]struct{})
 }

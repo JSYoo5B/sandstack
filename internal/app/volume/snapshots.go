@@ -336,11 +336,9 @@ func (s *Service) finishSnapshotCreationLocked(snapshotID string, failed bool) e
 	if snapshot.State != domain.StateCreating {
 		return ErrSnapshotStateConflict
 	}
-	if !failed && snapshot.ManageSource != "" {
-		failed = !s.adoptSnapshotLocked(&snapshot)
-		if failed {
-			state = domain.StateError
-		}
+	var outcome error
+	if !failed && snapshot.ManageSource != "" && !s.adoptSnapshotLocked(&snapshot) {
+		failed, state, outcome = true, domain.StateError, ErrSnapshotStateConflict
 	}
 	if !failed {
 		original := s.volumes[snapshot.VolumeID]
@@ -359,7 +357,7 @@ func (s *Service) finishSnapshotCreationLocked(snapshotID string, failed bool) e
 			messageSnapshotAction, messageSnapshotFailed)
 	}
 	delete(s.origins, snapshotID)
-	return nil
+	return outcome
 }
 
 func (s *Service) CreateServerSnapshot(

@@ -95,6 +95,9 @@ The request then waits for a control:
 - `/_sandstack/volume/snapshots/{id}/complete-create` makes the snapshot
   `available`, and `.../fail-create` leaves it in `error`.
 
+`complete-create` returns `409` for either resource when the backend object
+is gone or its size exceeds the quota. The resource then ends in `error`.
+
 With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true` both finish at once. A
 reference that names no [unmanaged volume](#unmanaged-volumes-and-snapshots)
 ends in `error`, as the [Cinder LVM driver] does. A volume that no backend can

@@ -4,8 +4,8 @@
 
 Use the project token and an image ID from the Image sandbox. The owner
 project can deactivate an active image to block its data and reactivate
-it later. The [fixture control](image-data.md#deactivate-and-reactivate-the-fixture-image)
-remains available for the seeded image.
+it later. The [SandStack control](image-data.md#deactivate-and-reactivate-an-image)
+does the same without a project token.
 
 ## Send the actions
 

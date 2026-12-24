@@ -18,7 +18,10 @@ caller.
 `POST /_sandstack/reset` removes every share.
 
 The `PUT` body is empty or a JSON object with any of these members. Another
-member, or an `access_state` outside the listed values, returns `400`.
+member, or an `access_state` outside the listed values, returns `400`. A
+`project_id` that names no project returns `400` `Project not found` and
+changes nothing. [Create the project](identity.md) through the Keystone API
+first.
 
 | Member | Default | Meaning |
 | --- | --- | --- |

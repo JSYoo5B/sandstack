@@ -234,7 +234,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		func(r chi.Router) { registerNetworkControls(r, networkService, identityService.HasProject) },
 		func(r chi.Router) { registerImageControls(r, imageService, identityService.HasProject) },
 		func(r chi.Router) { registerVolumeControls(r, volumeService, identityService.HasProject) },
-		func(r chi.Router) { registerShareControls(r, shareService, fixture.Project.ID) },
+		func(r chi.Router) {
+			registerShareControls(r, shareService, fixture.Project.ID, identityService.HasProject)
+		},
 		func(r chi.Router) { registerRequestJournal(r, journal) },
 	)
 	unrouted := func(path string, handler http.Handler, ownsMethods bool) unroutedService {

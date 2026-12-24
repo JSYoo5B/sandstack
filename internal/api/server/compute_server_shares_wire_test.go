@@ -56,6 +56,11 @@ func (s *serverSharesSuite) putShare(shareID, body string) {
 	s.Require().Equal(http.StatusNoContent, status, "%s", response)
 }
 
+func (s *serverSharesSuite) otherProject() string {
+	s.T().Helper()
+	return routerProjectID(s.T(), authenticateSecond(s.T(), s.instance))
+}
+
 func (s *serverSharesSuite) accessRules(shareID string) []map[string]string {
 	s.T().Helper()
 	status, body := s.control(http.MethodGet, shareID, "")
@@ -187,7 +192,7 @@ func (s *serverSharesSuite) TestAttachListShowAndDetach() {
 func (s *serverSharesSuite) TestRefusals() {
 	s.putShare(nfsShareID, "")
 	s.putShare(cephShareID, `{"share_proto":"CEPHFS"}`)
-	s.putShare(otherShareID, `{"project_id":"other"}`)
+	s.putShare(otherShareID, `{"project_id":"`+s.otherProject()+`"}`)
 	busy, unexported, unsupported := "0b6f6a51-6c4e-4f43-9f0a-1f2a3b4c5d05",
 		"0b6f6a51-6c4e-4f43-9f0a-1f2a3b4c5d06", "0b6f6a51-6c4e-4f43-9f0a-1f2a3b4c5d07"
 	s.putShare(busy, `{"status":"extending"}`)
@@ -246,7 +251,7 @@ func (s *serverSharesSuite) TestRefusals() {
 }
 
 func (s *serverSharesSuite) TestPublicShareAndReader() {
-	s.putShare(publicShareID, `{"project_id":"other","is_public":true}`)
+	s.putShare(publicShareID, `{"project_id":"`+s.otherProject()+`","is_public":true}`)
 	id := s.stopped()
 	_, projectID := primaryComputeToken(s.T(), s.instance)
 	reader := computeRoleToken(s.T(), s.instance, projectID, "reader")

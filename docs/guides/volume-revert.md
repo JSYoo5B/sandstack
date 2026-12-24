@@ -75,7 +75,21 @@ the snapshot `409` and the volume stays `reverting`. SandStack keeps this
 state: later reverts return the volume `409`, the volume cannot be
 deleted or snapshotted, and the [volume fault
 control](volume.md#inject-and-clear-a-volume-fault) does not change it.
-[Reset the sandbox](reset.md) to restore the volume.
+
+Two controls apply the outcome that Cinder's volume manager would record.
+Send `PUT` with `X-SandStack-Admin-Token` to one of them under
+`/_sandstack/volume/volumes/{volume_id}`:
+
+| Control | Volume status |
+| --- | --- |
+| `complete-revert` | `available` |
+| `fail-revert` | `error` |
+
+Each returns `204` and leaves the snapshot unchanged, `409` for a volume that
+is not `reverting`, and `404` for an unknown volume. The fault control
+releases the volume from `error`. An administrator's [status
+reset](volume-administration.md#volume-status-reset) or a [sandbox
+reset](reset.md) also ends `reverting`. See the [Cinder revert outcomes].
 
 A volume in `error` from the volume fault control returns the volume
 `409`. After a completed [extension](volume.md#extend-an-available-volume)
@@ -102,6 +116,7 @@ against SandStack without a reference OpenStack deployment.
 [Cinder latest snapshot query]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L3947-L3961
 [Cinder revert state checks]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L390-L415
 [Cinder revert completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1158-L1241
+[Cinder revert outcomes]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L1201-L1239
 [Cinder revert policy]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/policies/volume_actions.py#L139-L150
 [Cinder schema error format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L439-L453
 [Cinder invalid volume and snapshot errors]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L181-L220

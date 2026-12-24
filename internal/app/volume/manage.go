@@ -141,7 +141,7 @@ func (s *Service) ManageExistingSnapshot(volumeID string, request ManageSnapshot
 	}
 	s.snapshots[id] = snapshot
 	if s.completesOperations && snapshot.State == domain.StateCreating {
-		return accepted, s.finishSnapshotCreationLocked(id, false)
+		_ = s.finishSnapshotCreationLocked(id, false)
 	}
 	return accepted, nil
 }

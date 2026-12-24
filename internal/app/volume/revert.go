@@ -57,6 +57,28 @@ func (s *Service) RevertToSnapshotAuthorized(
 	return nil
 }
 
+// FinishRevert applies a terminal outcome to a volume left reverting, as
+// Cinder's volume manager does.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L1201-L1239
+func (s *Service) FinishRevert(volumeID string, failed bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	volume, ok := s.volumes[volumeID]
+	if !ok {
+		return ErrVolumeNotFound
+	}
+	if volume.State != domain.StateReverting {
+		return ErrVolumeStateConflict
+	}
+	state := domain.StateAvailable
+	if failed {
+		state = domain.StateError
+	}
+	s.updateState(volume, state)
+	return nil
+}
+
 func (s *Service) latestSnapshot(projectID string, admin bool, volumeID string) (domain.Snapshot, bool) {
 	var latest domain.Snapshot
 	found := false

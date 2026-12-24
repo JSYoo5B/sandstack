@@ -189,8 +189,25 @@ func registerNetworkControls(router chi.Router, service *appnetwork.Service, pro
 func registerImageControls(router chi.Router, service *appimage.Service, projectExists func(string) bool) {
 	const imagePath = "/image/images/{resourceID}"
 	registerFixtureControl(router, imagePath+"/unavailable-detail", "Image not found", service.SetUnavailableDetail)
-	registerFixtureControl(router, imagePath+"/deactivated", "Image not found", service.SetDeactivated)
-	registerFixtureControl(router, imagePath+"/unavailable-download", "Image not found", service.SetUnavailableDownload)
+	registerDataControl := func(path string, set func(string, bool) error) {
+		handle := func(w http.ResponseWriter, r *http.Request) {
+			err := set(controlPathParam(r, "resourceID"), r.Method == http.MethodPut)
+			switch {
+			case errors.Is(err, appimage.ErrImageNotFound):
+				http.Error(w, "Image not found", http.StatusNotFound)
+			case errors.Is(err, appimage.ErrImageHasNoData):
+				http.Error(w, "Image has no data", http.StatusConflict)
+			case err != nil:
+				http.Error(w, "Unable to change the image", http.StatusInternalServerError)
+			default:
+				noContent(w, r)
+			}
+		}
+		router.Put(path, handle)
+		router.Delete(path, handle)
+	}
+	registerDataControl(imagePath+"/deactivated", service.SetDeactivated)
+	registerDataControl(imagePath+"/unavailable-download", service.SetUnavailableDownload)
 	registerFixtureControl(
 		router, "/image/projects/{resourceID}/unavailable-list", "Project not found",
 		func(projectID string, enabled bool) error {
@@ -249,6 +266,7 @@ func registerVolumeControls(router chi.Router, service *appvolume.Service, proje
 	registerBackupControls(router, service)
 	registerVolumeExtensionControls(router, service)
 	registerVolumeReimageControls(router, service)
+	registerVolumeRevertControls(router, service)
 	registerVolumeMigrationControls(router, service)
 }
 
