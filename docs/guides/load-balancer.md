@@ -160,8 +160,9 @@ with one, or `DRAINING` when its weight is 0. Disabled resources are `OFFLINE`.
 | `PUT /_sandstack/load-balancer/listeners/{id}/statistics` | Replaces the counters `bytes_in`, `bytes_out`, `active_connections`, `total_connections`, and `request_errors`. A missing counter becomes 0. |
 
 Both return `204`, `400` for another body, and `404` for an unknown resource. The
-first returns `409` when no enabled health monitor checks the member, or when the
-load balancer is not `ACTIVE`.
+first returns `409` when no enabled health monitor checks the member, when its
+pool is `OFFLINE` because no online listener uses it, or when the load balancer
+is not `ACTIVE`.
 
 A failing member makes its pool and load balancer `DEGRADED`. They become `ERROR`
 when no member of the pool works. Disabled members and those with a weight of 0 do

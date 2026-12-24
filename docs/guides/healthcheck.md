@@ -3,8 +3,11 @@
 Networking, Image, Block Storage, Identity, and the optional DNS and Key Manager
 services serve the
 `oslo.middleware` [health check](https://github.com/openstack/oslo.middleware/blob/464357252b64453aafec004b8c08983907ac7c86/oslo_middleware/healthcheck/__init__.py)
-that their upstream API mounts. Compute and Placement have none, and Load Balancer returns `404`
-because [Octavia's `healthcheck_enabled`] is off by default.
+that their upstream API mounts. Compute and
+Placement have none. Load Balancer and Bare Metal return `404`, because
+[Octavia's `healthcheck_enabled`] and [Ironic's `[healthcheck] enabled`][ironic]
+are off by default. As for other unknown paths, Bare Metal and Placement ask for
+a token first.
 
 | Path | Reasons | `X-Openstack-Request-Id` |
 | --- | --- | --- |
@@ -44,5 +47,6 @@ selects plain text.
 [Designate]: https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/etc/designate/api-paste.ini
 [Barbican]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/etc/barbican/barbican-api-paste.ini
 [Octavia's `healthcheck_enabled`]: https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/common/config.py#L103-L105
+[ironic]: https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/conf/healthcheck.py
 [Keystone application]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/application.py
 [`disable_by_file` backend]: https://github.com/openstack/oslo.middleware/blob/464357252b64453aafec004b8c08983907ac7c86/oslo_middleware/healthcheck/disable_by_file.py

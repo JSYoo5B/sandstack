@@ -54,6 +54,7 @@ func (w *workload) call(token, method, path, body string) (int, http.Header, map
 	}
 	req.Header.Set("X-Auth-Token", token)
 	req.Header.Set("OpenStack-API-Version", "volume 3.42, compute 2.60, placement 1.39")
+	req.Header.Set("X-OpenStack-Ironic-API-Version", "latest")
 	if strings.HasPrefix(path, "/_sandstack/") {
 		req.Header.Set("X-SandStack-Admin-Token", adminToken)
 	}
@@ -170,6 +171,7 @@ func (c *tenant) build(random *rand.Rand, networkID, subnetID string) {
 			`{"address":"10.9.0.9","protocol_port":80,"subnet_id":%q}]}}]}}`, subnetID, subnetID), "loadbalancer")
 	address := c.create(workNetworkPath+"/floatingips", fmt.Sprintf(
 		`{"floatingip":{"floating_network_id":%q,"port_id":%q}}`, externalNetworkID, port), "floatingip")
+	c.send(http.MethodPatch, dnsPath+"/reverse/floatingips/RegionOne:"+address, `{"ptrdname":"web.example."}`)
 	name := fmt.Sprintf("z%d.example.", random.Int63())
 	zone := c.create(dnsPath+"/zones", fmt.Sprintf(`{"name":%q,"email":"a@example.com"}`, name), "")
 	c.create(dnsPath+"/zones/"+zone+"/recordsets",
@@ -261,6 +263,7 @@ func (c *tenant) disturb(random *rand.Rand) {
 var workHolds = []string{
 	"/compute/hold-builds", "/compute/hold-actions", "/compute/hold-images",
 	"/load-balancer/hold-operations", "/dns/hold-changes", "/key-manager/hold-orders",
+	"/bare-metal/hold-operations",
 }
 
 // finish completes or fails whatever is held at this moment.
@@ -316,6 +319,47 @@ func changeHost(admin *tenant, random *rand.Rand) {
 	admin.send(http.MethodDelete, consumer, "")
 }
 
+// changeNodes takes a node through its states and competes for allocations.
+func changeNodes(system *tenant, random *rand.Rand) {
+	node := bareMetalPath + "/nodes/" + identifier(system.createNode())
+	provision := func(target string) {
+		system.send(http.MethodPut, node+"/states/provision", fmt.Sprintf(`{"target":%q}`, target))
+	}
+	system.control([]string{http.MethodPut, http.MethodDelete}[random.Intn(2)], "/bare-metal/hold-operations")
+	provision("manage")
+	finishNodes(system, random)
+	provision("provide")
+	finishNodes(system, random)
+	system.send(http.MethodPut, node+"/states/power", `{"target":"power on"}`)
+	finishNodes(system, random)
+	system.send(http.MethodPost, bareMetalPath+"/allocations", `{"resource_class":"web"}`)
+	provision([]string{"active", "manage"}[random.Intn(2)])
+	for _, collection := range []string{"allocations", "nodes"} {
+		listed := system.list(bareMetalPath+"/"+collection, collection)
+		if len(listed) > 0 && random.Intn(2) == 0 {
+			picked := identifier(listed[random.Intn(len(listed))])
+			system.send(http.MethodDelete, bareMetalPath+"/"+collection+"/"+picked, "")
+		}
+	}
+	provision("deleted")
+}
+
+func (c *tenant) createNode() map[string]any {
+	_, node := c.send(
+		http.MethodPost, bareMetalPath+"/nodes", `{"driver":"fake-hardware","resource_class":"web"}`)
+	return node
+}
+
+func finishNodes(system *tenant, random *rand.Rand) {
+	for _, node := range system.list(bareMetalPath+"/nodes", "nodes") {
+		outcome := "complete-operation"
+		if random != nil && random.Intn(4) == 0 {
+			outcome = []string{"fail-operation", "await-callback", "enter-hold"}[random.Intn(3)]
+		}
+		system.control(http.MethodPut, "/bare-metal/nodes/"+identifier(node)+"/"+outcome)
+	}
+}
+
 func (c *tenant) consumers() []string {
 	_, answer := c.send(http.MethodGet, hostProvider+"/allocations", "")
 	allocations, _ := answer["allocations"].(map[string]any)
@@ -331,7 +375,9 @@ func finishOwn(client *tenant) {
 	}
 }
 
-func (w *workload) run(clients []*tenant, admin *tenant, rounds int, networks [][2]string, reset bool) {
+func (w *workload) run(
+	clients []*tenant, admin, system *tenant, rounds int, networks [][2]string, reset bool,
+) {
 	var workers, helpers sync.WaitGroup
 	done := make(chan struct{})
 	for i, client := range clients {
@@ -367,8 +413,17 @@ func (w *workload) run(clients []*tenant, admin *tenant, rounds int, networks []
 		random := rand.New(rand.NewSource(2))
 		for running(done) {
 			changeHost(admin, random)
+			w.control(http.MethodPut, "/dns/remove-stale-ptr-records")
 		}
 	})
+	for seed := range 2 {
+		workers.Go(func() {
+			random := rand.New(rand.NewSource(int64(500 + seed)))
+			for range rounds {
+				changeNodes(system, random)
+			}
+		})
+	}
 	if reset {
 		helpers.Go(func() {
 			for running(done) {
@@ -391,9 +446,10 @@ func running(done <-chan struct{}) bool {
 	}
 }
 
-// identifier reads the ID, which Key Manager shows only in a reference.
+// identifier reads the ID, which Bare Metal names uuid and Key Manager shows
+// only in a reference.
 func identifier(resource map[string]any) string {
-	for _, member := range []string{"id", "secret_ref", "order_ref"} {
+	for _, member := range []string{"id", "uuid", "secret_ref", "order_ref"} {
 		if value, _ := resource[member].(string); value != "" {
 			return value[strings.LastIndex(value, "/")+1:]
 		}
@@ -426,6 +482,10 @@ func TestEveryServiceStaysConsistentUnderConcurrentWork(t *testing.T) {
 		_, headers, _ := work.call("", http.MethodPost, tokensPath, scopedPasswordRequest)
 		return headers.Get("X-Subject-Token")
 	})
+	system := work.tenant("", func() string {
+		_, headers, _ := work.call("", http.MethodPost, "/_sandstack/identity/admin-token", `{"scope":"system"}`)
+		return headers.Get("X-Subject-Token")
+	})
 	status, _, body := request(t, instance, http.MethodPatch, "/image/v2/images/"+fixtureImageID,
 		`[{"op":"replace","path":"/visibility","value":"public"}]`, map[string]string{
 			"X-Auth-Token": issueAdminToken(t, instance, "").ID,
@@ -452,22 +512,29 @@ func TestEveryServiceStaysConsistentUnderConcurrentWork(t *testing.T) {
 		require.NotEmpty(t, networks[i][1])
 	}
 
-	work.run(clients, admin, 8, networks, false)
+	work.run(clients, admin, system, 8, networks, false)
 	for _, hold := range workHolds {
 		work.control(http.MethodDelete, hold)
 	}
 	finish(admin, nil)
+	// Cleaning follows a completed deletion.
+	finishNodes(system, nil)
+	finishNodes(system, nil)
 	assertLinksAgree(t, admin)
+	assertNodesAgree(t, system)
 	deleteEverything(t, clients)
 	assert.Empty(t, admin.consumers(), "claims of deleted servers")
 
 	require.Equal(t, http.StatusNoContent, work.control(http.MethodPost, "/reset"))
 	pristine := listEverything(admin, primary)
 
-	work.run([]*tenant{primary, admin}, work.tenant(adminProject, adminLogin), 8, make([][2]string, 2), true)
+	work.run([]*tenant{primary, admin}, work.tenant(adminProject, adminLogin), system, 8, make([][2]string, 2), true)
 
 	require.Equal(t, http.StatusNoContent, work.control(http.MethodPost, "/reset"))
 	assert.Equal(t, pristine, listEverything(admin, primary))
+	system.token.Store(system.login())
+	assert.Empty(t, system.list(bareMetalPath+"/nodes", "nodes"))
+	assert.Empty(t, system.list(bareMetalPath+"/allocations", "allocations"))
 	assert.Empty(t, work.failures)
 	t.Log(work.answers)
 }
@@ -542,6 +609,27 @@ func assertLinksAgree(t *testing.T, admin *tenant) {
 			assert.NotContains(t, consumers, server["id"])
 		}
 	}
+}
+
+// assertNodesAgree checks that no node stays locked and that nodes and
+// allocations name each other.
+func assertNodesAgree(t *testing.T, system *tenant) {
+	t.Helper()
+	allocated := map[string]string{}
+	for _, node := range system.list(bareMetalPath+"/nodes/detail", "nodes") {
+		assert.Nil(t, node["reservation"], "node %v", node)
+		if allocation, ok := node["allocation_uuid"].(string); ok {
+			allocated[allocation] = identifier(node)
+		}
+	}
+	served := map[string]string{}
+	for _, allocation := range system.list(bareMetalPath+"/allocations", "allocations") {
+		assert.Contains(t, []any{"active", "error"}, allocation["state"], "allocation %v", allocation)
+		if node, ok := allocation["node_uuid"].(string); ok {
+			served[identifier(allocation)] = node
+		}
+	}
+	assert.Equal(t, served, allocated)
 }
 
 func deleteEverything(t *testing.T, clients []*tenant) {

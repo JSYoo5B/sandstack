@@ -14,7 +14,7 @@ services SandStack implements, and Octavia is not among them.
 ## Decision
 
 - Serve Octavia's v2 API at `/load-balancer` on the shared port
-  ([ADR 0004](0004-single-api-endpoint.md)). It is off by default. Setting
+  ([ADR 0004](0004-service-url-layout.md)). It is off by default. Setting
   `SANDSTACK_LOAD_BALANCER` serves it and adds it to the catalog.
 - The service covers load balancers, listeners, pools, members, health
   monitors, L7 policies and rules, quotas, flavors, availability zones, their

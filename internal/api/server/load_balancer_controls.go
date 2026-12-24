@@ -43,7 +43,7 @@ func registerLoadBalancerHealthControls(router chi.Router, service *apploadbalan
 			case errors.Is(err, apploadbalancer.ErrLoadBalancerBusy):
 				http.Error(w, "The load balancer of the member is not ACTIVE", http.StatusConflict)
 			case errors.Is(err, apploadbalancer.ErrMemberNotMonitored):
-				http.Error(w, "No health monitor checks the member", http.StatusConflict)
+				http.Error(w, "No health monitor of an online pool checks the member", http.StatusConflict)
 			case err != nil:
 				http.Error(w, "Unable to set the operating status", http.StatusInternalServerError)
 			default:

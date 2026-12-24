@@ -44,7 +44,7 @@ starts from the fixtures.
 | Variable | Use |
 | --- | --- |
 | `SANDSTACK_LISTEN_ADDR` | Listen address instead of `127.0.0.1:8080`. |
-| `SANDSTACK_PUBLIC_URL` | HTTP or HTTPS origin that clients use to reach SandStack. |
+| `SANDSTACK_PUBLIC_URL` | HTTP or HTTPS origin that clients use to reach SandStack, for the URLs in responses. Unset or empty takes the scheme and host of each request. |
 | `SANDSTACK_COMPLETE_VOLUME_OPERATIONS` | `true` [finishes volume operations](#held-states) at once. Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_RECLAIM_INSTANCE_INTERVAL` | Seconds that a deleted server stays [`SOFT_DELETED`](docs/guides/compute-servers.md#soft-deletion). Unset, empty or `0` deletes servers at once; any other value that is not a whole number of seconds stops startup. |
 | `SANDSTACK_BAREMETAL` | `true` serves the [Bare Metal API](docs/guides/bare-metal.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
@@ -56,9 +56,10 @@ starts from the fixtures.
 The token's catalog lists the service endpoints: `/identity/v3`,
 `/compute/v2.1/{project_id}`, `/network`, `/image` and
 `/volume/v3/{project_id}`, and `/baremetal`, `/dns`, `/key-manager`,
-`/load-balancer` and `/placement` when those services are on. To try the API with `curl`, get a token as in the
-[Identity guide](docs/guides/identity.md#configuration). SandStack controls are under `/_sandstack` and
-take `SANDSTACK_ADMIN_TOKEN` in the `X-SandStack-Admin-Token` header.
+`/load-balancer` and `/placement` when those services are on. To try the API
+with `curl`, get a token as in the
+[Identity guide](docs/guides/identity.md#configuration). SandStack controls are
+under `/_sandstack` and take `SANDSTACK_ADMIN_TOKEN` in the `X-SandStack-Admin-Token` header.
 
 ## Held states
 

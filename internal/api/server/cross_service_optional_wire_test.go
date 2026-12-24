@@ -23,7 +23,8 @@ func startOptionalServices(t *testing.T, change func(*server.Config)) *httptest.
 }
 
 func enableEveryService(config *server.Config) {
-	config.LoadBalancer, config.DNS, config.KeyManager, config.Placement = true, true, true, true
+	config.LoadBalancer, config.DNS, config.KeyManager = true, true, true
+	config.Placement, config.BareMetal = true, true
 }
 
 func TestOptionalServicesAnswerTheSameAloneAndTogether(t *testing.T) {
@@ -38,6 +39,7 @@ func TestOptionalServicesAnswerTheSameAloneAndTogether(t *testing.T) {
 			func(c *server.Config) { c.LoadBalancer = true }},
 		{"/dns", []string{"/v2/zones", "/v2/limits"}, func(c *server.Config) { c.DNS = true }},
 		{"/key-manager", []string{"/v1/secrets", "/v1/orders"}, func(c *server.Config) { c.KeyManager = true }},
+		{"/baremetal", []string{"/v1", "/v1/nodes"}, func(c *server.Config) { c.BareMetal = true }},
 		{"/placement", nil, func(c *server.Config) { c.Placement = true }},
 	} {
 		alone := startOptionalServices(t, service.enable)
@@ -66,6 +68,7 @@ func TestResetDiscardsHeldWorkOfEveryOptionalService(t *testing.T) {
 	caller := newLoadBalancerCaller(t, instance)
 	for _, hold := range []string{
 		"/load-balancer/hold-operations", "/dns/hold-changes", "/key-manager/hold-orders",
+		"/bare-metal/hold-operations",
 	} {
 		status, _, body := request(t, instance, http.MethodPut, "/_sandstack"+hold, "", adminHeaders)
 		require.Equal(t, http.StatusNoContent, status, "%s", body)
@@ -77,12 +80,26 @@ func TestResetDiscardsHeldWorkOfEveryOptionalService(t *testing.T) {
 	orderHeld, _ := caller.send(t, http.MethodPost, keyManagerPath+"/orders", order)
 	require.Equal(t, http.StatusAccepted, zoneHeld)
 	require.Equal(t, http.StatusAccepted, orderHeld)
+	system := loadBalancerCaller{instance: instance, token: issueAdminToken(t, instance, `{"scope":"system"}`).ID}
+	enrolled, node := system.send(t, http.MethodPost, bareMetalPath+"/nodes", `{"driver":"fake-hardware"}`)
+	require.Equal(t, http.StatusCreated, enrolled)
+	nodePath := "/nodes/" + node["uuid"].(string)
+	nodeHeld, _ := system.send(
+		t, http.MethodPut, bareMetalPath+nodePath+"/states/power", `{"target":"power on"}`)
+	require.Equal(t, http.StatusAccepted, nodeHeld)
 
 	status, _, body := request(t, instance, http.MethodPost, "/_sandstack/reset", "", adminHeaders)
 
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.Equal(t, http.StatusNotFound,
 		loadBalancerControl(t, instance, http.MethodPut, "/loadbalancers/"+held+"/complete-operation"))
+	status, _, body = request(
+		t, instance, http.MethodPut, "/_sandstack/bare-metal"+nodePath+"/complete-operation", "", adminHeaders)
+	assert.Equal(t, http.StatusNotFound, status, "%s", body)
+	system.token = issueAdminToken(t, instance, `{"scope":"system"}`).ID
+	listedNodes, nodes := system.send(t, http.MethodGet, bareMetalPath+"/nodes", "")
+	require.Equal(t, http.StatusOK, listedNodes)
+	assert.Empty(t, nodes["nodes"])
 	caller = newLoadBalancerCaller(t, instance)
 	for path, collection := range map[string]string{
 		loadBalancerPath + "/loadbalancers": "loadbalancers",

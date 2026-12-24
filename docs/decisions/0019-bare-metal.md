@@ -16,7 +16,7 @@ SandStack implements, and Ironic is not among them.
 ## Decision
 
 - Serve Ironic's v1 API at `/baremetal` on the shared port
-  ([ADR 0004](0004-single-api-endpoint.md)). It is off by default. Setting
+  ([ADR 0004](0004-service-url-layout.md)). It is off by default. Setting
   `SANDSTACK_BAREMETAL` serves it and adds it to the catalog.
 - The first version covers version discovery, microversions 1.1 to 1.115,
   drivers, conductors, nodes, ports, and allocations. Chassis, port groups,
