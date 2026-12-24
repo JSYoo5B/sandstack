@@ -261,13 +261,15 @@ func (s *Service) scopeRoles(record domain.TokenRecord, credential *domain.Appli
 		ids = graph.ProjectRoleIDs(record.UserID, record.ProjectID)
 	}
 	if credential != nil {
-		var roles []domain.Role
+		// A role can be renamed after the credential recorded it.
+		// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/models/token_model.py#L430-L446
+		var kept []string
 		for _, role := range credential.Roles {
 			if slices.Contains(ids, role.ID) {
-				roles = append(roles, role)
+				kept = append(kept, role.ID)
 			}
 		}
-		return roles
+		return s.rolesByID(kept)
 	}
 	return s.rolesByID(ids)
 }

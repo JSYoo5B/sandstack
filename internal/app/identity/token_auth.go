@@ -105,7 +105,7 @@ func (s *Service) lookupAuthenticationCredential(auth domain.ApplicationCredenti
 	} else {
 		var found bool
 		if owner, found = s.lookupUser(auth.User); !found {
-			return domain.ApplicationCredential{}, domain.UserRecord{}, s.missingCredentialOwner(auth.User)
+			return domain.ApplicationCredential{}, domain.UserRecord{}, s.missingCredentialOwner(auth)
 		}
 		named := s.credentials.List(owner.ID, auth.Name)
 		if len(named) != 1 {
@@ -113,17 +113,26 @@ func (s *Service) lookupAuthenticationCredential(auth domain.ApplicationCredenti
 		}
 		credential = named[0]
 	}
+	// Keystone resolves every role of the credential before it checks the secret.
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/application_credential/core.py#L104-L123
+	if _, err := s.withRoleRecords(credential); err != nil {
+		return domain.ApplicationCredential{}, domain.UserRecord{}, err
+	}
 	return credential, owner, nil
 }
 
 // Only the credential's user name lookup lets Keystone's own 404 through.
 // https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/core.py#L247-L270
-func (s *Service) missingCredentialOwner(selector domain.Selector) error {
+func (s *Service) missingCredentialOwner(auth domain.ApplicationCredentialAuth) error {
+	selector := auth.User
 	if selector.ID != "" {
 		return ErrInvalidCredentials
 	}
 	if namespace, found := s.lookupDomain(selector.DomainID, selector.DomainName); !found || !namespace.Enabled {
 		return ErrInvalidCredentials
+	}
+	if auth.UserNameMissing {
+		return ErrUnexpected
 	}
 	return NotFoundError{Kind: "user", ID: selector.Name}
 }

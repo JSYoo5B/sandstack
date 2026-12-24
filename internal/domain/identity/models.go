@@ -175,4 +175,8 @@ type ApplicationCredentialAuth struct {
 	Name   string
 	User   Selector
 	Secret string
+
+	// UserNameMissing tells a user without an ID or name from an empty name.
+	// Keystone reads the name only after it has found the domain.
+	UserNameMissing bool
 }

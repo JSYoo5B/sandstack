@@ -49,7 +49,7 @@ func Middleware(
 				if service.TrimsSlashes {
 					path = strings.TrimRight(path, "/")
 				}
-				r = withStorageToken(joinRepeated(r, "X-Auth-Token", "X-Service-Token"))
+				r = withStorageToken(joinRepeated(r, "X-Auth-Token", "X-Storage-Token", "X-Service-Token"))
 				token, err := authorize(appidentity.ServiceRequest{
 					Token:        r.Header.Get("X-Auth-Token"),
 					ServiceToken: r.Header.Get("X-Service-Token"),

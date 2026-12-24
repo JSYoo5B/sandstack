@@ -41,8 +41,9 @@ Keystone renders it. Each role has `id`, `name`, `domain_id`,
 [resolves the roles] on every create, read, and list, so a renamed role shows
 its current name. Deleting a role removes the credentials of users who hold
 it directly on a project. A credential that relied on a group grant stays,
-and reading it or listing the user's credentials then returns `404` with
-`Could not find role: {role_id}.`. The ID is a
+and reading it, listing the user's credentials, or authenticating with it then
+returns `404` with `Could not find role: {role_id}.`. A token from the
+credential names its roles by their current names too. The ID is a
 32-digit hexadecimal UUID. The secret appears only in this response, and
 SandStack stores a salted PBKDF2-SHA512 hash of it. Without a secret, the
 generated secret is 64 random bytes in unpadded URL-safe base64, which is
@@ -227,8 +228,8 @@ at `/compute`, `/network`, `/image`, and `/volume` need no token. `GET
 Compute, Networking, and Block Storage give the same `401` to a request
 without a token or with an invalid one, whatever the route. Compute also
 serves its [version roots] `/compute/v2.1` and `/compute/v2` without a token.
-A repeated `X-Auth-Token` or `X-Service-Token` header is read as one
-comma-joined value, which names no token. Without `X-Auth-Token`,
+A repeated `X-Auth-Token`, `X-Storage-Token`, or `X-Service-Token` header is
+read as one comma-joined value, which names no token. Without `X-Auth-Token`,
 `X-Storage-Token` [supplies the user token].
 
 [supplies the user token]: https://github.com/openstack/keystonemiddleware/blob/284b2e41f076bba1c776de4cc86d79d223bca824/keystonemiddleware/auth_token/_request.py#L134-L139

@@ -265,9 +265,8 @@ func parseApplicationCredentialProof(value any) (domainidentity.ApplicationCrede
 	if domain == nil {
 		return auth, appidentity.ErrUnexpected
 	}
-	if _, present := user.get("name"); !present {
-		return auth, appidentity.ErrUnexpected
-	}
+	_, named := user.get("name")
+	auth.UserNameMissing = !named
 	auth.User = domainidentity.Selector{Name: looseText(user, "name")}
 	auth.User.DomainID, auth.User.DomainName = domainReference(domain)
 	return auth, nil
