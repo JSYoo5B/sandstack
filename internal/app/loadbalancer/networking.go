@@ -44,6 +44,7 @@ type Port struct {
 	NetworkID   string
 	ProjectID   string
 	DeviceID    string
+	DeviceOwner string
 	QoSPolicyID string
 	FixedIPs    []FixedIP
 }

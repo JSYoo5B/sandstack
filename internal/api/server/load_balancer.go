@@ -122,7 +122,7 @@ func (n vipNetworking) Port(viewer apploadbalancer.Viewer, id string) (apploadba
 func describeVIPPort(port network.Port) apploadbalancer.Port {
 	described := apploadbalancer.Port{
 		ID: port.ID, NetworkID: port.NetworkID, ProjectID: port.ProjectID,
-		DeviceID: port.DeviceID, QoSPolicyID: port.QoSPolicyID,
+		DeviceID: port.DeviceID, DeviceOwner: port.DeviceOwner, QoSPolicyID: port.QoSPolicyID,
 	}
 	for _, fixed := range port.FixedIPs() {
 		described.FixedIPs = append(described.FixedIPs, apploadbalancer.FixedIP{

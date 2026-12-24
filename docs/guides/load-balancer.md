@@ -35,10 +35,11 @@ and both roots without `lbaas` reach the same resources.
 A create names a `vip_port_id`, `vip_subnet_id`, or `vip_network_id`. Unless the
 request gives a port, SandStack creates one named `octavia-lb-<id>` with device
 owner `Octavia` and device ID `lb-<id>`. Deleting the load balancer deletes that
-port and keeps a port that the client supplied. When Networking refuses to
-delete the port, for example because a trunk uses it, the load balancer stays in
-`ERROR` without its children and can be deleted again. `vip_sg_ids` replaces the
-security groups of either port. An address in use returns `409`.
+port. It keeps a port that the client supplied or whose device owner has changed,
+as it does when the port becomes the subport of a trunk. When Networking refuses
+to delete the port, for example because it is the parent port of a trunk, the
+load balancer stays in `ERROR` without its children and can be deleted again.
+`vip_sg_ids` replaces the security groups of either port. An address in use returns `409`.
 
 ## Create a whole tree
 
@@ -119,8 +120,8 @@ an administrator sets them, and a create over a limit returns `403`.
 - `port_id` in `additional_vips` is ignored in requests.
 - A body without its resource wrapper, such as `{}`, returns `400`. Octavia
   fails with `500` after it has looked up the resource.
-- L7 policies and rules created inside a whole tree use up quota for later
-  creates. Octavia does not count them.
+- L7 policies and rules created inside a whole tree always use up quota for later
+  creates. Octavia leaves them out when it already counts others of the project.
 - Broken regular expressions in L7 rules are refused with Go's explanation of
   the error. Python constructs that Go lacks, such as lookarounds, are accepted
   without a check.
@@ -135,8 +136,9 @@ an administrator sets them, and a create over a limit returns `403`.
 
 ## Not supported
 
-- `rules` in `POST /l7policies` and `l7policies` in `POST /listeners`. Both
-  return `500`, as Octavia only handles them inside a whole tree.
+- `rules` in `POST /l7policies`, and `l7policies` or `default_pool` in
+  `POST /listeners`. They return `500`, as Octavia only handles them inside a
+  whole tree.
 - Flavors, flavor profiles, and availability zones. Naming one in a create
   returns `400`.
 - Amphora administration and provider capabilities.

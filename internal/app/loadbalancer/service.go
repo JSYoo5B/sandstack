@@ -311,8 +311,15 @@ func (s *Service) finishDeletion(balancer *domain.LoadBalancer) {
 	delete(s.balancers, balancer.ID)
 }
 
+// deallocateVIP keeps a port that something else has taken over, such as a trunk
+// with the port as its subport.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/network/drivers/neutron/allowed_address_pairs.py#L496-L509
 func (s *Service) deallocateVIP(balancer *domain.LoadBalancer) error {
 	if !balancer.VIP.OwnsPort {
+		return nil
+	}
+	port, found := s.networking.Port(Viewer{Admin: true}, balancer.VIP.PortID)
+	if !found || port.DeviceOwner != vipDeviceOwner {
 		return nil
 	}
 	return s.networking.DeletePort(balancer.ProjectID, balancer.VIP.PortID)

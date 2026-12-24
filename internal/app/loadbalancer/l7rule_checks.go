@@ -17,6 +17,7 @@ var (
 	cookieValue       = regexp.MustCompile("^[a-zA-Z0-9!#$%&'()*+-./:<=>?@[\\]^_`{|}~]+$")
 	headerValue       = regexp.MustCompile("^[a-zA-Z0-9!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~\\\\]+$")
 	quotedHeaderValue = regexp.MustCompile("^\"[a-zA-Z0-9 \t!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~\\\\]*\"$")
+	possessive        = regexp.MustCompile(`^([*+?]|\{[^}]*\})\+$`)
 	nameField         = regexp.MustCompile(`^([a-zA-Z][A-Za-z0-9-]*)$`)
 )
 
@@ -102,7 +103,8 @@ func checkCertificateRule(rule domain.L7Rule) error {
 }
 
 // checkRegex refuses broken patterns. Python also takes constructs that Go
-// lacks, such as lookarounds and backreferences, so those are let through.
+// lacks, such as lookarounds, backreferences, and possessive quantifiers, so those
+// are let through.
 func checkRegex(pattern string) error {
 	_, err := syntax.Parse(pattern, syntax.Perl)
 	var problem *syntax.Error
@@ -113,6 +115,10 @@ func checkRegex(pattern string) error {
 	case syntax.ErrInvalidPerlOp, syntax.ErrInvalidEscape, syntax.ErrInvalidRepeatSize,
 		syntax.ErrLarge, syntax.ErrNestingDepth:
 		return nil
+	case syntax.ErrInvalidRepeatOp:
+		if possessive.MatchString(problem.Expr) {
+			return nil
+		}
 	}
 	return badRule("Unable to parse regular expression: " + problem.Error())
 }

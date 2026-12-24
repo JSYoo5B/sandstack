@@ -155,12 +155,13 @@ func (s *Service) CreateListener(caller Credentials, request ListenerCreate) (Li
 	if err := s.mutableBalancer(balancer.ID); err != nil {
 		return ListenerView{}, err
 	}
-	if len(request.L7Policies) > 0 {
-		return ListenerView{}, inlineChildren()
-	}
 	listener, err := s.addListener(balancer, request)
 	if err != nil {
 		return ListenerView{}, err
+	}
+	if len(request.L7Policies) > 0 || request.DefaultPool != nil {
+		s.removeListener(listener)
+		return ListenerView{}, inlineChildren()
 	}
 	if err := s.lockBalancer(balancer.ID); err != nil {
 		return ListenerView{}, err

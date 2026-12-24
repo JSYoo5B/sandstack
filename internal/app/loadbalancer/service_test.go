@@ -65,7 +65,10 @@ func (f *fakeNetworking) CreateVIPPort(request app.VIPPortRequest) (app.Port, er
 		return app.Port{}, f.createErr
 	}
 	number := len(f.ports) + 1
-	port := app.Port{ID: fmt.Sprintf("port-%d", number), NetworkID: request.NetworkID, DeviceID: request.DeviceID}
+	port := app.Port{
+		ID: fmt.Sprintf("port-%d", number), NetworkID: request.NetworkID,
+		DeviceID: request.DeviceID, DeviceOwner: request.DeviceOwner,
+	}
 	for _, fixed := range request.FixedIPs {
 		if fixed.Address == "" {
 			fixed.Address = fmt.Sprintf("10.0.0.%d", number+9)
