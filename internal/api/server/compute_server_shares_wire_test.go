@@ -28,7 +28,7 @@ type serverSharesSuite struct {
 func TestNovaServerShares(t *testing.T) { suite.Run(t, new(serverSharesSuite)) }
 
 func (s *serverSharesSuite) SetupTest() {
-	s.instance = startServer(s.T(), "")
+	s.instance = startServerWithSecondFixture(s.T(), "")
 	_, projectID := primaryComputeToken(s.T(), s.instance)
 	s.admin = computeRoleToken(s.T(), s.instance, projectID, "admin")
 	s.member = computeRoleToken(s.T(), s.instance, projectID, "member")

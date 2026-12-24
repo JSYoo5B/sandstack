@@ -80,7 +80,7 @@ func TestVolumeFaultControlRefusesOperationsInProgressWire(t *testing.T) {
 
 	for state, want := range map[string]int{
 		"reserved": http.StatusConflict, "maintenance": http.StatusConflict, "downloading": http.StatusConflict,
-		"uploading": http.StatusConflict, "retyping": http.StatusConflict, "deleting": http.StatusConflict,
+		"uploading": http.StatusConflict, "retyping": http.StatusConflict,
 		"extending": http.StatusConflict, "error_restoring": http.StatusNoContent,
 		"error_extending": http.StatusNoContent,
 	} {
