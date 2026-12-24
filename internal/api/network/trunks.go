@@ -80,11 +80,13 @@ type trunkDetailsBody struct {
 	SubPorts []trunkDetailsSubPortBody `json:"sub_ports"`
 }
 
-// describePortFor adds the binding attributes the caller can read and, for a
-// trunk's parent, trunk_details.
+// describePortFor adds the binding attributes and tags the caller can read and,
+// for a trunk's parent, trunk_details.
 func (h handler) describePortFor(caller policyCaller, port domain.Port) portBody {
 	body := describePort(port)
 	body.portBindingBody = h.describePortBinding(caller, port)
+	target, _ := h.service.PortTarget(port.ID)
+	body.Tags = describeShownTags(port.Tags, caller.allowed(portTagsRule, target))
 	body.QoSNetworkPolicyID = optionalString(h.service.NetworkQoSPolicyID(port.NetworkID))
 	body.ResourceRequest = h.describeResourceRequest(caller, port)
 	details, found := h.service.PortTrunkDetails(port.ID)

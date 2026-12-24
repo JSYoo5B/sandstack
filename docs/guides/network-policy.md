@@ -176,8 +176,11 @@ rule refuses the caller. SandStack does the same for these attributes:
 | Port | `binding:host_id`, `binding:profile`, `binding:vif_type`, `binding:vif_details` | `admin`, `service` |
 | Port | `resource_request` | `admin` |
 | Router | `ha` | `admin` |
+| Network, subnet, port | `tags` | callers of the [tag read rules](network-tags.md#read-tags), which leave out `service` |
 
-See the [Neutron attribute exclusion].
+A list decides whether to show `tags` once, for its first entry, so a
+`service` token sees them on every network of a list that starts with a
+shared or external one. See the [Neutron attribute exclusion].
 
 [Neutron attribute exclusion]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/pecan_wsgi/hooks/policy_enforcement.py#L223-L250
 

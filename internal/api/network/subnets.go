@@ -27,7 +27,7 @@ type subnetBody struct {
 	AllocationPools []allocationPool `json:"allocation_pools"`
 	DNSNameservers  []string         `json:"dns_nameservers"`
 	HostRoutes      []hostRouteBody  `json:"host_routes"`
-	Tags            []string         `json:"tags"`
+	Tags            *[]string        `json:"tags,omitempty"`
 	IPv6AddressMode *string          `json:"ipv6_address_mode"`
 	IPv6RAMode      *string          `json:"ipv6_ra_mode"`
 	External        bool             `json:"router:external"`
@@ -91,7 +91,6 @@ func describeSubnet(subnet domain.Subnet) subnetBody {
 		AllocationPools:        pools,
 		DNSNameservers:         nameservers,
 		HostRoutes:             hostRoutes,
-		Tags:                   describeTags(subnet.Tags),
 	}
 }
 
@@ -272,11 +271,17 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		Subnets: make([]any, len(page.Items)),
 	}
 	response.Subnets = response.Subnets[:0]
-	for _, subnet := range page.Items {
+	tagsShown := false
+	for i, subnet := range page.Items {
 		target, _ := h.service.SubnetTarget(projectID, subnet.ID)
+		if i == 0 {
+			tagsShown = caller.allowed(subnetTagsRule, target)
+		}
 		if caller.allowed("get_subnet", target) {
 			shown = append(shown, subnet.ID)
-			response.Subnets = append(response.Subnets, selectFields(h.presentSubnet(r, subnet), fields))
+			body := h.presentSubnet(r, subnet)
+			body.Tags = describeShownTags(subnet.Tags, tagsShown)
+			response.Subnets = append(response.Subnets, selectFields(body, fields))
 		}
 	}
 	response.Links = h.shownLinks(r, Path+"/subnets", shown)

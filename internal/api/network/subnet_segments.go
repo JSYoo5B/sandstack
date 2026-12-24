@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
-	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -29,11 +28,13 @@ func withSegmentAttribute(attributes []app.PolicyAttribute, set bool) []app.Poli
 	return attributes
 }
 
-// presentSubnet shows the segment only to callers who may read it.
+// presentSubnet shows the segment and tags only to callers who may read them.
 func (h handler) presentSubnet(r *http.Request, subnet domain.Subnet) subnetBody {
 	body := describeSubnet(subnet)
-	target := policy.Target{"project_id": subnet.ProjectID, "tenant_id": subnet.ProjectID}
-	if caller := h.policyCaller(r); !caller.unscoped && caller.allowed("get_subnet:segment_id", target) {
+	caller := h.policyCaller(r)
+	target, _ := h.service.SubnetTarget(caller.credentials.ProjectID, subnet.ID)
+	body.Tags = describeShownTags(subnet.Tags, caller.allowed(subnetTagsRule, target))
+	if !caller.unscoped && caller.allowed("get_subnet:segment_id", target) {
 		body.SegmentID, _ = json.Marshal(optionalString(subnet.SegmentID))
 	}
 	return body

@@ -29,7 +29,7 @@ type portBody struct {
 	SecurityGroups []string      `json:"security_groups"`
 	PortSecurity   bool          `json:"port_security_enabled"`
 	AddressPairs   []addressPair `json:"allowed_address_pairs"`
-	Tags           []string      `json:"tags"`
+	Tags           *[]string     `json:"tags,omitempty"`
 	IPAllocation   string        `json:"ip_allocation"`
 	portBindingBody
 	ExtraDHCPOpts      []extraDHCPOptionBody `json:"extra_dhcp_opts"`
@@ -95,7 +95,6 @@ func describePort(port domain.Port) portBody {
 		SecurityGroups:         securityGroups,
 		PortSecurity:           !port.PortSecurityDisabled,
 		AddressPairs:           addressPairs,
-		Tags:                   describeTags(port.Tags),
 		ExtraDHCPOpts:          dhcpOptions,
 		IPAllocation:           cmp.Or(port.IPAllocation, domain.IPAllocationImmediate),
 		QoSPolicyID:            optionalString(port.QoSPolicyID),
@@ -398,11 +397,17 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		Ports: make([]any, len(page.Items)),
 	}
 	response.Ports = response.Ports[:0]
-	for _, port := range page.Items {
+	tagsShown := false
+	for i, port := range page.Items {
 		target, _ := h.service.PortTarget(port.ID)
+		if i == 0 {
+			tagsShown = caller.allowed(portTagsRule, target)
+		}
 		if caller.allowed("get_port", target) {
 			shown = append(shown, port.ID)
-			response.Ports = append(response.Ports, selectFields(h.describePortFor(caller, port), fields))
+			body := h.describePortFor(caller, port)
+			body.Tags = describeShownTags(port.Tags, tagsShown)
+			response.Ports = append(response.Ports, selectFields(body, fields))
 		}
 	}
 	response.Links = h.shownLinks(r, Path+"/ports", shown)

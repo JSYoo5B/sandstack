@@ -12,28 +12,28 @@ import (
 )
 
 type networkBody struct {
-	ID                    string   `json:"id"`
-	Name                  string   `json:"name"`
-	Description           string   `json:"description"`
-	ProjectID             string   `json:"project_id"`
-	TenantID              string   `json:"tenant_id"`
-	Status                string   `json:"status"`
-	AdminStateUp          bool     `json:"admin_state_up"`
-	Shared                bool     `json:"shared"`
-	External              bool     `json:"router:external"`
-	Subnets               []string `json:"subnets"`
-	PortSecurity          bool     `json:"port_security_enabled"`
-	Tags                  []string `json:"tags"`
-	AvailabilityZoneHints []string `json:"availability_zone_hints"`
-	AvailabilityZones     []string `json:"availability_zones"`
-	IPv4AddressScope      *string  `json:"ipv4_address_scope"`
-	IPv6AddressScope      *string  `json:"ipv6_address_scope"`
-	IsDefault             *bool    `json:"is_default,omitempty"`
-	L2Adjacency           bool     `json:"l2_adjacency"`
-	MTU                   int      `json:"mtu"`
-	QinQ                  bool     `json:"qinq"`
-	VLANTransparent       bool     `json:"vlan_transparent"`
-	QoSPolicyID           *string  `json:"qos_policy_id"`
+	ID                    string    `json:"id"`
+	Name                  string    `json:"name"`
+	Description           string    `json:"description"`
+	ProjectID             string    `json:"project_id"`
+	TenantID              string    `json:"tenant_id"`
+	Status                string    `json:"status"`
+	AdminStateUp          bool      `json:"admin_state_up"`
+	Shared                bool      `json:"shared"`
+	External              bool      `json:"router:external"`
+	Subnets               []string  `json:"subnets"`
+	PortSecurity          bool      `json:"port_security_enabled"`
+	Tags                  *[]string `json:"tags,omitempty"`
+	AvailabilityZoneHints []string  `json:"availability_zone_hints"`
+	AvailabilityZones     []string  `json:"availability_zones"`
+	IPv4AddressScope      *string   `json:"ipv4_address_scope"`
+	IPv6AddressScope      *string   `json:"ipv6_address_scope"`
+	IsDefault             *bool     `json:"is_default,omitempty"`
+	L2Adjacency           bool      `json:"l2_adjacency"`
+	MTU                   int       `json:"mtu"`
+	QinQ                  bool      `json:"qinq"`
+	VLANTransparent       bool      `json:"vlan_transparent"`
+	QoSPolicyID           *string   `json:"qos_policy_id"`
 	providerNetworkBody
 	standardAttributesBody
 }
@@ -69,7 +69,7 @@ func (h handler) describeNetwork(
 		External:               network.External,
 		Subnets:                subnets,
 		PortSecurity:           !network.PortSecurityDisabled,
-		Tags:                   describeTags(network.Tags),
+		Tags:                   describeShownTags(network.Tags, caller.allowed(networkTagsRule, target)),
 		AvailabilityZoneHints:  describeAvailabilityZoneHints(network.AvailabilityZoneHints),
 		AvailabilityZones:      h.service.NetworkAvailabilityZones(network),
 		IsDefault:              isDefault,
@@ -182,12 +182,17 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 	}{
 		Networks: make([]any, 0, len(page.Items)),
 	}
-	for _, network := range page.Items {
+	tagsShown := false
+	for i, network := range page.Items {
 		target, _ := h.service.NetworkTarget(projectID, network.ID)
+		if i == 0 {
+			tagsShown = caller.allowed(networkTagsRule, target)
+		}
 		if caller.allowed("get_network", target) {
 			shown = append(shown, network.ID)
-			response.Networks = append(response.Networks,
-				selectFields(h.describeNetwork(network, projectID, caller, target), fields))
+			body := h.describeNetwork(network, projectID, caller, target)
+			body.Tags = describeShownTags(network.Tags, tagsShown)
+			response.Networks = append(response.Networks, selectFields(body, fields))
 		}
 	}
 	response.Links = h.shownLinks(r, Path+"/networks", shown)
