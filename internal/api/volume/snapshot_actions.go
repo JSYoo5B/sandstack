@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
@@ -26,6 +27,9 @@ const snapshotInGroupMessage = "Invalid snapshot: Snapshot status must be availa
 	"and must not be part of a group."
 
 func checkProgressFormat(node schemaNode) (bool, *schemaFault) {
+	if message := progressTypeError(node.value); message != "" {
+		return false, directFault(message)
+	}
 	if node.value.kind != kindString || node.value.text == "" {
 		return true, nil
 	}
@@ -41,6 +45,31 @@ func checkProgressFormat(node schemaNode) (bool, *schemaFault) {
 		return false, directFault("Invalid input received: progress must be an integer percentage between 0 and 100")
 	}
 	return true, nil
+}
+
+// progressTypeError is the TypeError Cinder's progress format raises for a
+// truthy value it cannot slice or convert. A nonempty object raises KeyError
+// instead, which the schema validator does not catch.
+func progressTypeError(value *jsonValue) string {
+	switch value.kind {
+	case kindBoolean:
+		if value.flag {
+			return "'bool' object is not subscriptable"
+		}
+	case kindNumber:
+		if number, _ := strconv.ParseFloat(string(value.raw), 64); number == 0 {
+			return ""
+		}
+		if value.isType("integer") {
+			return "'int' object is not subscriptable"
+		}
+		return "'float' object is not subscriptable"
+	case kindArray:
+		if len(value.items) > 0 {
+			return "int() argument must be a string, a bytes-like object or a real number, not 'list'"
+		}
+	}
+	return ""
 }
 
 func (h handler) updateSnapshotStatus(

@@ -404,8 +404,10 @@ with status <current>.`
 A non-empty `progress` must be an integer followed by one character, or
 the schema returns `400` `Invalid input received: progress must be an
 integer percentage`; outside 0 to 100, or with a character other than
-`%`, the message ends `percentage between 0 and 100`. A truthy
-`progress` that is not a string returns `500`. An accepted value is
+`%`, the message ends `percentage between 0 and 100`. `true`, a nonzero
+number, or a nonempty array returns `400` with Python's `TypeError` text,
+such as `'int' object is not subscriptable`, as in the [Cinder schema
+validator]. A nonempty object returns `500`. An accepted value is
 reported as `os-extended-snapshot-attributes:progress`; without one the
 progress stays as it was, so a snapshot made `available` this way still
 reports `0%`. Success is `202` with an empty `text/html` body. With
@@ -483,6 +485,7 @@ and [Cinder exception faults].
 [Cinder snapshot unmanage policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/manageable_snapshots.py#L51-L62
 [Cinder snapshot status action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_actions.py#L35-L95
 [Cinder progress format]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L185-L197
+[Cinder schema validator]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/validators.py#L439-L459
 [Cinder migration completion action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L185-L200
 [Cinder migration completion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1821-L1863
 
