@@ -73,6 +73,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	}
 	server.AttachedVolumes, server.PendingVolumes = mappings.attached, mappings.pending
 	if failure != "" {
+		record.claimAborted = true
 		s.releasePorts(server.ProjectID, serverID, server.Ports)
 		server.Ports = nil
 		server.State = domain.StatusError

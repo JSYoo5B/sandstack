@@ -427,7 +427,7 @@ func (s *Servers) bootImageMeta(projectID string, spec ServerCreate, source boot
 		return nil
 	}
 	meta := domain.ImageMeta{MinDiskGiB: flavorDisk, Properties: map[string]string{baseImageRefProperty: ""}}
-	if volume, err := s.volumes.Lookup(projectID, source.volumeID); err == nil {
+	if volume, err := s.volumes.Lookup(source.volumeProjectID, source.volumeID); err == nil {
 		for key, value := range volume.ImageMetadata {
 			if !slices.Contains(volumeImageAttributes, key) && !slices.Contains(skippedImageProperties, key) {
 				meta.Properties[key] = value

@@ -253,7 +253,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 		for _, attachment := range attachments {
 			_ = s.volumes.CompleteReservation(serverID, attachment.VolumeID)
 		}
-		record.retained = nil
+		record.retained, record.claimAborted = nil, false
 		server.SetGuestState(domain.StatusActive)
 		server.Placed = true
 		server.AvailabilityZone = s.compute.hostZone()
@@ -302,6 +302,7 @@ func (s *Servers) failUnshelve(record *serverRecord) error {
 	}
 	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
 	server.AutoDiskConfig = false
+	record.claimAborted = true
 	s.compute.recordFault(record, domain.Fault{Code: 500, Message: failure})
 	var names []string
 	if server.ShelvedImageID != "" {

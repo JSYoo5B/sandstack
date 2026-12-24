@@ -753,12 +753,22 @@ nodes, a page size, or dedicated CPUs. Any other server returns
 `{"nodes":[],"pagesize_kb":null}`. Each node holds `vcpu_set`, `memory_mb`,
 and `siblings`, which is empty because the sandbox host has one thread per
 core. `pagesize_kb` is `null` without a requested page size, `4` for `small`,
-`2048` for `large` and `any`, and otherwise the requested size.
+`2048` for `large`, and otherwise the requested size. For `any` it is `2048`, or
+`4` when the node's memory is not a multiple of 2 MiB.
 
 `compute:server:topology:host:index`, which defaults to `context_is_admin`,
 adds `host_node` and `cpu_pinning` to each node. SandStack models no host NUMA
 capacity: node N of each server is on host node N, and dedicated CPU N is
 pinned to host CPU N, so two servers can report the same host CPU.
+
+A server that no host has accepted, such as one in `BUILD` or one that failed
+with `No valid host was found.`, reports an empty `cpu_pinning`, and
+`pagesize_kb` is `-1` for `small`, `-2` for `large`, and `-3` for `any`, the
+[numbers Nova stores for a
+request](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L42-L44).
+When a build or an unshelve fails on the host, `cpu_pinning` is empty and
+`host_node` is `-1`, because [Nova clears the
+claim](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/resource_tracker.py#L631-L639).
 
 An unknown server returns `404` `Instance {id} could not
 be found.`, the query string is ignored below 2.102, and below 2.78 the route returns

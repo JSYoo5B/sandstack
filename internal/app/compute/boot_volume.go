@@ -92,6 +92,9 @@ type bootSource struct {
 	minDiskGiB int
 	root       *BlockDevice
 	volumeID   string
+	// volumeProjectID owns the root volume, which an administrator may boot from
+	// another project.
+	volumeProjectID string
 	// metaImageID is the image of a root device built from one.
 	metaImageID string
 }
@@ -143,7 +146,8 @@ func (s *Servers) volumeBootSource(admin bool, projectID string, devices []Block
 		if volumeID == "" {
 			return bootSource{label: "None", status: "active", root: device}, nil
 		}
-		volume, err := s.volumes.Lookup(volumeAccess(s.volumes, admin, projectID, volumeID), volumeID)
+		volumeProjectID := volumeAccess(s.volumes, admin, projectID, volumeID)
+		volume, err := s.volumes.Lookup(volumeProjectID, volumeID)
 		if err != nil {
 			return bootSource{}, createError(ErrBlockDeviceVolume,
 				"Block Device Mapping is Invalid: failed to get volume %s.", volumeID)
@@ -151,7 +155,9 @@ func (s *Servers) volumeBootSource(admin bool, projectID string, devices []Block
 		if !volume.Bootable {
 			return bootSource{}, createError(ErrVolumeNotBootable, "Block Device %s is not bootable.", volumeID)
 		}
-		source := bootSource{label: "None", status: "active", root: device, volumeID: volumeID}
+		source := bootSource{
+			label: "None", status: "active", root: device, volumeID: volumeID, volumeProjectID: volumeProjectID,
+		}
 		source.minDiskGiB = imageMetadataNumber(volume, "min_disk")
 		return source, nil
 	}

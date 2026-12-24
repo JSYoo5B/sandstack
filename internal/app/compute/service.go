@@ -64,6 +64,8 @@ type serverRecord struct {
 	softDeletedAt     time.Time
 	// claimRestored is set after a migration handed the allocation back.
 	claimRestored bool
+	// claimAborted tells that the last build or unshelve failed on the host.
+	claimAborted bool
 }
 
 func (r *serverRecord) attachments(
