@@ -103,6 +103,10 @@ resources change.
   does so around each service request.
 - The generations of the host and of a server's consumer rise with each change,
   but their numbers can differ from those that Nova causes.
+- A search for allocation candidates stops after 100,000 candidates or 1,000,000
+  steps, and returns those found so far. A step adds a provider to a combination.
+  Only many granular groups over many providers of a tree reach this. Placement
+  has no bound unless `max_allocation_candidates` is set.
 - Unified limits are not read from Placement.
 
 [placement]: https://github.com/openstack/placement/tree/0f8123b47fc6948164ada868907497d12da890fb

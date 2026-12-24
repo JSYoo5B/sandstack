@@ -74,6 +74,16 @@ type partial struct {
 	providers []*provider
 }
 
+// A query with many groups has more combinations than a server can hold. The
+// search returns what it found when it reaches one of these bounds, as Placement
+// does with max_allocation_candidates.
+//
+// https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/conf/placement.py#L66-L88
+const (
+	maxCandidates  = 100_000
+	maxSearchSteps = 1_000_000
+)
+
 // errNoCandidates ends a search that cannot have a result.
 var errNoCandidates = errors.New("no allocation candidates")
 
@@ -82,10 +92,10 @@ var errNoCandidates = errors.New("no allocation candidates")
 //
 // https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/objects/allocation_candidate.py#L31-L176
 func (s *Service) AllocationCandidates(query CandidateQuery) ([]Candidate, []ProviderSummary, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	// Other requests go on during a long search.
+	s = s.copyForSearch()
 
-	search := candidateSearch{service: s, query: query}
+	search := candidateSearch{service: s, query: query, usage: map[inventoryKey]int{}}
 	merged, err := search.run()
 	if errors.Is(err, errNoCandidates) {
 		return nil, nil, nil
@@ -102,11 +112,56 @@ func (s *Service) AllocationCandidates(query CandidateQuery) ([]Candidate, []Pro
 	return candidateViews(merged), s.summaries(summarized), nil
 }
 
+// copyForSearch copies what a search reads.
+func (s *Service) copyForSearch() *Service {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	taken := &Service{classes: slices.Clone(s.classes), traits: slices.Clone(s.traits)}
+	copies := make(map[*provider]*provider, len(s.providers))
+	for _, p := range s.providers {
+		copied := *p
+		copied.inventories = slices.Clone(p.inventories)
+		copied.traits = slices.Clone(p.traits)
+		copied.aggregates = slices.Clone(p.aggregates)
+		copies[p] = &copied
+		taken.providers = append(taken.providers, &copied)
+	}
+	for _, copied := range taken.providers {
+		copied.parent = copies[copied.parent]
+	}
+	for _, owner := range s.consumers {
+		copied := &consumer{Consumer: owner.Consumer, allocations: slices.Clone(owner.allocations)}
+		for i := range copied.allocations {
+			copied.allocations[i].provider = copies[copied.allocations[i].provider]
+		}
+		taken.consumers = append(taken.consumers, copied)
+	}
+	return taken
+}
+
 type candidateSearch struct {
 	service *Service
 	query   CandidateQuery
 	nested  bool
 	sharing []*provider
+	usage   map[inventoryKey]int
+	steps   int
+}
+
+// proceed counts a step and reports whether the search may take it.
+func (c *candidateSearch) proceed() bool {
+	c.steps++
+	return c.steps <= maxSearchSteps
+}
+
+func (c *candidateSearch) used(key inventoryKey) int {
+	used, known := c.usage[key]
+	if !known {
+		used, _ = c.service.used(key.provider, key.class)
+		c.usage[key] = used
+	}
+	return used
 }
 
 // combination is one partial for every group with their amounts added up.
@@ -167,6 +222,16 @@ func (c *candidateSearch) satisfyGroup(group RequestGroup) ([]partial, error) {
 			return nil, errNoCandidates
 		}
 		tree = member.root()
+	}
+	if len(group.Resources) == 0 {
+		// Placement starts such a group from the providers that match its
+		// required traits or aggregates, and does not apply in_tree to it.
+		//
+		// https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/objects/research_context.py#L603-L613
+		if len(group.Required) == 0 && len(group.MemberOf) == 0 {
+			return nil, nil
+		}
+		tree = nil
 	}
 	if group.Suffix == "" && (c.nested || len(c.sharing) > 0) {
 		return c.acrossProviders(group, tree), nil
@@ -231,12 +296,13 @@ func (c *candidateSearch) acrossProviders(group RequestGroup, tree *provider) []
 	for i, wanted := range group.Resources {
 		options[i] = c.providersByAnchor(group, wanted, tree)
 	}
+	possible := func([]grant) bool { return c.proceed() }
 	var partials []partial
 	for _, root := range c.service.providers {
 		if root.parent != nil {
 			continue
 		}
-		for grants := range products(len(options), func(i int) []grant { return options[i][root] }, nil) {
+		for grants := range products(len(options), func(i int) []grant { return options[i][root] }, possible) {
 			var held []string
 			var used []*provider
 			for _, taken := range grants {
@@ -251,6 +317,9 @@ func (c *candidateSearch) acrossProviders(group RequestGroup, tree *provider) []
 			partials = append(partials, partial{
 				anchor: root, suffix: group.Suffix, grants: slices.Clone(grants), providers: used,
 			})
+			if len(partials) == maxCandidates {
+				return partials
+			}
 		}
 	}
 	return partials
@@ -290,6 +359,12 @@ func (c *candidateSearch) providersByAnchor(
 //
 // https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/objects/allocation_candidate.py#L857-L974
 func (c *candidateSearch) merge(groups [][]partial) []combination {
+	enough := maxCandidates
+	if c.query.Limit > 0 && (c.query.NestedAware || !c.nested) {
+		// Otherwise excludeNested still drops some of them.
+		enough = min(enough, c.query.Limit)
+	}
+	possible := func(parts []partial) bool { return c.proceed() && c.isolated(parts) && c.fits(parts) }
 	var merged []combination
 	seen := map[string]bool{}
 	for _, root := range c.service.providers {
@@ -304,8 +379,11 @@ func (c *candidateSearch) merge(groups [][]partial) []combination {
 				}
 			}
 		}
-		for parts := range products(len(options), func(i int) []partial { return options[i] }, c.fits) {
-			if !c.isolated(parts) || !c.sharesSubtrees(parts) {
+		if !c.hasRoomForAll(options) {
+			continue
+		}
+		for parts := range products(len(options), func(i int) []partial { return options[i] }, possible) {
+			if !c.sharesSubtrees(parts) {
 				continue
 			}
 			found := combination{parts: slices.Clone(parts), grants: consolidate(parts)}
@@ -313,9 +391,51 @@ func (c *candidateSearch) merge(groups [][]partial) []combination {
 				seen[key] = true
 				merged = append(merged, found)
 			}
+			if len(merged) == enough {
+				return merged
+			}
 		}
 	}
 	return merged
+}
+
+// hasRoomForAll reports whether the providers of the options have room for all
+// the groups together. It spares a search that cannot succeed.
+//
+// https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/objects/allocation_candidate.py#L794-L844
+func (c *candidateSearch) hasRoomForAll(options [][]partial) bool {
+	free, needed := map[string]*big.Int{}, map[string]*big.Int{}
+	counted := map[inventoryKey]bool{}
+	for _, partials := range options {
+		if len(partials) == 0 {
+			return false
+		}
+		for i, option := range partials {
+			for _, taken := range option.grants {
+				class := taken.class
+				if free[class] == nil {
+					free[class], needed[class] = new(big.Int), new(big.Int)
+				}
+				if i == 0 {
+					needed[class].Add(needed[class], big.NewInt(int64(taken.amount)))
+				}
+				key := inventoryKey{provider: taken.provider, class: class}
+				if counted[key] {
+					continue
+				}
+				counted[key] = true
+				inventory, _ := taken.provider.inventory(class)
+				free[class].Add(free[class], inventory.Capacity())
+				free[class].Sub(free[class], big.NewInt(int64(c.used(key))))
+			}
+		}
+	}
+	for class, amount := range needed {
+		if amount.Cmp(free[class]) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // products yields every choice of one option per position. It gives up on a
@@ -335,7 +455,7 @@ func products[T any](count int, options func(int) []T, keep func([]T) bool) func
 			}
 			for _, option := range options(len(chosen)) {
 				chosen = append(chosen, option)
-				if (keep == nil || keep(chosen)) && !extend() {
+				if keep(chosen) && !extend() {
 					return false
 				}
 				chosen = chosen[:len(chosen)-1]
@@ -367,7 +487,7 @@ func consolidate(parts []partial) []grant {
 func (c *candidateSearch) fits(parts []partial) bool {
 	for _, taken := range consolidate(parts) {
 		inventory, _ := taken.provider.inventory(taken.class)
-		used, _ := c.service.used(taken.provider, taken.class)
+		used := c.used(inventoryKey{provider: taken.provider, class: taken.class})
 		if taken.amount > inventory.MaxUnit ||
 			big.NewInt(int64(used)+int64(taken.amount)).Cmp(inventory.Capacity()) > 0 {
 			return false

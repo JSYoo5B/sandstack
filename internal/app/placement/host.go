@@ -45,15 +45,25 @@ func (s *Service) ReportHost(host domain.Host, claims []domain.Claim) {
 		record.aggregates = merge(record.aggregates, previous.host.Aggregates, host.Aggregates)
 		s.bump(record)
 	}
+	// Every request reports, so the claims are matched by consumer.
+	known := make(map[string]domain.Claim, len(previous.claims))
 	for _, claim := range previous.claims {
-		if !slices.ContainsFunc(claims, func(kept domain.Claim) bool { return kept.ConsumerUUID == claim.ConsumerUUID }) {
+		known[claim.ConsumerUUID] = claim
+	}
+	var changed []domain.Claim
+	for _, claim := range claims {
+		if before, ok := known[claim.ConsumerUUID]; !ok || !reflect.DeepEqual(before, claim) {
+			changed = append(changed, claim)
+		}
+		delete(known, claim.ConsumerUUID)
+	}
+	for _, claim := range previous.claims {
+		if _, gone := known[claim.ConsumerUUID]; gone {
 			s.release(record, claim.ConsumerUUID)
 		}
 	}
-	for _, claim := range claims {
-		if !slices.ContainsFunc(previous.claims, func(known domain.Claim) bool { return reflect.DeepEqual(known, claim) }) {
-			s.claim(record, claim)
-		}
+	for _, claim := range changed {
+		s.claim(record, claim)
 	}
 	if s.hosts == nil {
 		s.hosts = map[string]hostReport{}

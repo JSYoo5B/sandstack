@@ -2,6 +2,7 @@ package placement_test
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -216,4 +217,58 @@ func TestReplaceAllocationsAcceptsASmallerExcess(t *testing.T) {
 	assert.ErrorIs(t, raised, placement.ErrInvalidInventory)
 	assert.EqualError(t, raised, "Unable to create allocation for 'VCPU' on resource provider '"+hostA+
 		"'. The requested amount would exceed the capacity.")
+}
+
+func (s *CandidateSuite) provideDevices(count int) {
+	s.T().Helper()
+	s.provide(hostA, "", nil)
+	for i := range count {
+		s.provide(fmt.Sprintf("00000000-0000-4000-8000-%012d", i), hostA, map[string]int{"VGPU": 1})
+	}
+}
+
+func deviceQuery(groups int) placement.CandidateQuery {
+	query := placement.CandidateQuery{Isolate: true, NestedAware: true}
+	for i := range groups {
+		query.Groups = append(query.Groups, placement.RequestGroup{
+			Suffix: fmt.Sprint(i + 1), Resources: amounts("VGPU", 1),
+		})
+	}
+	return query
+}
+
+func (s *CandidateSuite) TestSearchWithoutALimitEnds() {
+	s.provideDevices(12)
+	separate := deviceQuery(8)
+	separate.SameSubtrees = [][]string{{"1", "2"}}
+
+	many, summaries, err := s.service.AllocationCandidates(deviceQuery(8))
+	s.Require().NoError(err)
+	none, _, err := s.service.AllocationCandidates(separate)
+	s.Require().NoError(err)
+
+	s.Len(many, 100_000)
+	s.Len(summaries, 13)
+	s.Empty(none)
+}
+
+// The race detector finds state that a search shares with other requests.
+func (s *CandidateSuite) TestSearchRunsBesideChanges() {
+	s.provideDevices(4)
+	const device = "00000000-0000-4000-8000-000000000000"
+	var changing sync.WaitGroup
+	changing.Go(func() {
+		for i := range 50 {
+			_, _, err := s.service.SetProviderTraits(device, [][]string{nil, {"HW_NUMA_ROOT"}}[i%2], nil)
+			s.NoError(err)
+			s.service.ReportHost(reportedHost(), []domain.Claim{claimOf(i + 1)})
+		}
+	})
+
+	for range 50 {
+		candidates, _, err := s.service.AllocationCandidates(deviceQuery(2))
+		s.Require().NoError(err)
+		s.Len(candidates, 4*3)
+	}
+	changing.Wait()
 }

@@ -1,6 +1,7 @@
 package placement_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -75,4 +76,21 @@ func TestRemoveHostDropsItsTree(t *testing.T) {
 	service.ReportHost(reportedHost(), []domain.Claim{claimOf(1)})
 
 	assert.Len(t, service.ConsumerAllocations(consumer), 1)
+}
+
+// Compute reports around every request. Comparing two claims allocates, so the
+// allocations show whether each claim is compared with all the others.
+func TestUnchangedReportCostsGrowWithTheClaims(t *testing.T) {
+	const count = 400
+	service := placement.New(func() time.Time { return time.Unix(0, 0) }, func() string { return hostB })
+	claims := make([]domain.Claim, count)
+	for i := range claims {
+		claims[i] = claimOf(1)
+		claims[i].ConsumerUUID = fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+	}
+	service.ReportHost(reportedHost(), claims)
+
+	allocations := testing.AllocsPerRun(1, func() { service.ReportHost(reportedHost(), claims) })
+
+	assert.Less(t, allocations, float64(20*count))
 }
