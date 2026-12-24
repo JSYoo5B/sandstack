@@ -185,7 +185,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	dnsService, err := appdns.New(now, randomUUID, randomIndex)
+	dnsService, err := appdns.New(reverseNetworking{networks: networkService}, now, randomUUID, randomIndex)
 	if err != nil {
 		return nil, err
 	}

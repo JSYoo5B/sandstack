@@ -89,14 +89,43 @@ func (h handler) listNameServers(c call) error {
 	if err != nil {
 		return err
 	}
-	type nameServerView struct {
-		Hostname string `json:"hostname"`
-		Priority int    `json:"priority"`
-	}
+	writeJSON(c, http.StatusOK, map[string][]nameServerView{"nameservers": viewNameServers(servers)})
+	return nil
+}
+
+type nameServerView struct {
+	Hostname string `json:"hostname"`
+	Priority int    `json:"priority"`
+}
+
+func viewNameServers(servers []domain.NameServer) []nameServerView {
 	views := make([]nameServerView, len(servers))
 	for i, server := range servers {
 		views[i] = nameServerView(server)
 	}
-	writeJSON(c, http.StatusOK, map[string][]nameServerView{"nameservers": views})
+	return views
+}
+
+func (h handler) abandonZone(c call) error {
+	if err := h.service.AbandonZone(c.caller, c.path("zone_id")); err != nil {
+		return err
+	}
+	c.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+func (h handler) transferZone(c call) error {
+	if err := h.service.TransferZone(c.caller, c.path("zone_id")); err != nil {
+		return err
+	}
+	writeJSON(c, http.StatusAccepted, "")
+	return nil
+}
+
+func (h handler) moveZone(c call) error {
+	body, err := c.body()
+	if err != nil {
+		return err
+	}
+	return h.service.MoveZone(c.caller, c.path("zone_id"), body)
 }

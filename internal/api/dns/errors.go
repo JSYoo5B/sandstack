@@ -35,11 +35,12 @@ func statusOf(kind app.Kind) int {
 	case app.KindMissingProjectID:
 		return http.StatusUnauthorized
 	case app.KindForbidden, app.KindIllegalChild, app.KindIllegalParent, app.KindInvalidKey,
-		app.KindInvalidTokenScope:
+		app.KindInvalidTokenScope, app.KindNoEndpoint:
 		return http.StatusForbidden
-	case app.KindBlacklistNotFound, app.KindExportNotFound, app.KindImportNotFound, app.KindRecordSetNotFound,
+	case app.KindBlacklistNotFound, app.KindExportNotFound, app.KindImportNotFound, app.KindNotFound,
+		app.KindPoolNotFound, app.KindRecordSetNotFound,
 		app.KindShareNotFound, app.KindTLDNotFound, app.KindTransferAcceptNotFound,
-		app.KindTransferRequestNotFound, app.KindTSIGKeyNotFound, app.KindZoneNotFound, "not_found":
+		app.KindTransferRequestNotFound, app.KindTSIGKeyNotFound, app.KindZoneNotFound:
 		return http.StatusNotFound
 	case "method_not_allowed":
 		return http.StatusMethodNotAllowed
@@ -84,7 +85,7 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 
 // Unrouted answers an unknown path below the version root.
 func Unrouted(newRequestID func() string) http.Handler {
-	return refusal(newRequestID, &app.Error{Kind: "not_found", Message: "resource not found"})
+	return refusal(newRequestID, &app.Error{Kind: app.KindNotFound, Message: "resource not found"})
 }
 
 // RefuseMethod answers a known path with an unsupported method.

@@ -1,6 +1,7 @@
 package dns
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -10,8 +11,11 @@ import (
 )
 
 const (
-	defaultTTL     = 3600
-	secondaryEmail = "hostmaster@example.com"
+	defaultTTL    = 3600
+	defaultRetry  = 600
+	defaultExpire = 86400
+	// managedEmail is the contact of zones that no client names one for.
+	managedEmail = "hostmaster@example.com"
 )
 
 // CreateZone answers with the pending zone. Its SOA and, for a primary zone,
@@ -39,17 +43,17 @@ func (s *Service) CreateZone(caller Caller, body any) (domain.Zone, error) {
 	defer s.mu.Unlock()
 	zone.Serial = s.timestamp().Unix()
 	if zone.Type == domain.ZoneSecondary {
-		zone.Email = secondaryEmail
+		zone.Email = managedEmail
 		zone.Serial = 1
 	}
-	zone.Retry, zone.Expire = 600, 86400
+	zone.Retry, zone.Expire = defaultRetry, defaultExpire
 	return s.addZone(caller, zone, nil)
 }
 
 // addZone stores a new zone together with the record sets of an import. A
 // refusal leaves nothing behind.
 func (s *Service) addZone(caller Caller, zone *domain.Zone, sets []*domain.RecordSet) (domain.Zone, error) {
-	zone.ProjectID = caller.projectID()
+	zone.ProjectID = cmp.Or(zone.ProjectID, caller.projectID())
 	if err := s.check(caller, "create_zone", ownedBy(zone.ProjectID)); err != nil {
 		return domain.Zone{}, err
 	}
@@ -82,7 +86,7 @@ func (s *Service) addZone(caller Caller, zone *domain.Zone, sets []*domain.Recor
 	if parent != nil {
 		zone.ParentID = parent.ID
 	}
-	s.storeZone(zone)
+	s.storeZone(zone, caller.projectID())
 	for _, set := range sets {
 		if err := s.addRecordSet(*zone, set, zone.ProjectID); err != nil {
 			s.removeZone(zone.ID)
@@ -141,7 +145,9 @@ func (s *Service) placeZone(zone domain.Zone) (*domain.Zone, []*domain.Zone, err
 	return parent, subzones, nil
 }
 
-func (s *Service) storeZone(zone *domain.Zone) {
+// storeZone gives the managed record sets to the project of the request, which
+// differs from the zone's for a reverse zone.
+func (s *Service) storeZone(zone *domain.Zone, projectID string) {
 	now := s.timestamp()
 	zone.ID = s.newID()
 	zone.PoolID = DefaultPoolID
@@ -153,19 +159,19 @@ func (s *Service) storeZone(zone *domain.Zone) {
 	s.zones[zone.ID] = zone
 
 	servers := nameServers()
-	s.storeManagedRecordSet(*zone, "SOA", zone.SOA(servers))
+	s.storeManagedRecordSet(*zone, projectID, "SOA", zone.SOA(servers))
 	if zone.Type == domain.ZonePrimary {
 		hostnames := make([]string, len(servers))
 		for i, server := range servers {
 			hostnames[i] = server.Hostname
 		}
-		s.storeManagedRecordSet(*zone, "NS", hostnames...)
+		s.storeManagedRecordSet(*zone, projectID, "NS", hostnames...)
 	}
 }
 
-func (s *Service) storeManagedRecordSet(zone domain.Zone, kind string, data ...string) {
+func (s *Service) storeManagedRecordSet(zone domain.Zone, projectID, kind string, data ...string) {
 	set := &domain.RecordSet{
-		ID: s.newID(), ZoneID: zone.ID, ProjectID: zone.ProjectID, Name: zone.Name, Type: kind,
+		ID: s.newID(), ZoneID: zone.ID, ProjectID: projectID, Name: zone.Name, Type: kind,
 		Version: 1, CreatedAt: zone.CreatedAt,
 	}
 	for _, value := range data {
@@ -331,12 +337,26 @@ func (s *Service) DeleteZone(caller Caller, zoneID string) (domain.Zone, error) 
 	if err != nil {
 		return domain.Zone{}, err
 	}
-	if err := s.check(caller, "delete_zone", ownedBy(zone.ProjectID)); err != nil {
+	shared := s.hasShares(zone.ID)
+	if err := s.prepareRemoval(caller, zone, "delete_zone"); err != nil {
 		return domain.Zone{}, err
 	}
-	shared := s.hasShares(zone.ID)
-	if shared && !caller.DeleteShares {
-		return domain.Zone{}, &Error{
+	zone.Begin(domain.ActionDelete, false)
+	zone.Touch(s.timestamp())
+	deleted := zone.Clone()
+	deleted.Shared = shared
+	s.settleUnlessHeld(zone)
+	return deleted, nil
+}
+
+// prepareRemoval refuses to remove a zone that still has shares or subzones,
+// or takes the shares along when the caller asks for it.
+func (s *Service) prepareRemoval(caller Caller, zone *domain.Zone, action string) error {
+	if err := s.check(caller, action, ownedBy(zone.ProjectID)); err != nil {
+		return err
+	}
+	if s.hasShares(zone.ID) && !caller.DeleteShares {
+		return &Error{
 			Kind: KindZoneShared,
 			Message: "This zone is shared with other projects, please remove these shares before deletion " +
 				"or use the delete-shares modifier to override this warning.",
@@ -344,7 +364,7 @@ func (s *Service) DeleteZone(caller Caller, zoneID string) (domain.Zone, error) 
 	}
 	for _, other := range s.zones {
 		if other.ParentID == zone.ID {
-			return domain.Zone{}, &Error{
+			return &Error{
 				Kind:    KindZoneHasSubzone,
 				Message: "Please delete any subzones before deleting this zone",
 			}
@@ -353,14 +373,9 @@ func (s *Service) DeleteZone(caller Caller, zoneID string) (domain.Zone, error) 
 	s.removeShares(zone.ID)
 	if !caller.sees(zone.ProjectID) {
 		// Designate removes the shares before the refused write.
-		return domain.Zone{}, ErrZoneNotFound
+		return ErrZoneNotFound
 	}
-	zone.Begin(domain.ActionDelete, false)
-	zone.Touch(s.timestamp())
-	deleted := zone.Clone()
-	deleted.Shared = shared
-	s.settleUnlessHeld(zone)
-	return deleted, nil
+	return nil
 }
 
 // visibleZone hides other projects' zones as if they did not exist, unless

@@ -32,6 +32,8 @@ func (n fileName) below(origin fileName) bool {
 type fileToken struct {
 	text   string
 	quoted bool
+	// joined tokens follow the previous one without a space.
+	joined bool
 }
 
 // fileLine is one entry of a zone file. Parentheses join several lines.
@@ -130,7 +132,7 @@ func readZoneFile(text string) (*domain.Zone, []*domain.RecordSet, error) {
 // return ends a line as well, alone or before a newline.
 func (f *zoneFile) next() (fileLine, bool, error) {
 	var line fileLine
-	depth := 0
+	depth, end := 0, -1
 	for i := 0; i < len(f.text); {
 		switch c := f.text[i]; c {
 		case ' ', '\t':
@@ -146,11 +148,11 @@ func (f *zoneFile) next() (fileLine, bool, error) {
 				return line, true, nil
 			}
 		case ';':
-			end := strings.IndexAny(f.text[i:], "\r\n")
-			if end < 0 {
-				end = len(f.text) - i
+			length := strings.IndexAny(f.text[i:], "\r\n")
+			if length < 0 {
+				length = len(f.text) - i
 			}
-			i += end
+			i += length
 		case '(':
 			depth++
 			i++
@@ -160,7 +162,7 @@ func (f *zoneFile) next() (fileLine, bool, error) {
 			}
 			i++
 		default:
-			quoted := c == '"'
+			quoted, joined := c == '"', i == end
 			if quoted {
 				i++
 			}
@@ -168,11 +170,12 @@ func (f *zoneFile) next() (fileLine, bool, error) {
 			if length < 0 {
 				return line, false, errMalformed
 			}
-			line.tokens = append(line.tokens, fileToken{text: f.text[i : i+length], quoted: quoted})
+			line.tokens = append(line.tokens, fileToken{text: f.text[i : i+length], quoted: quoted, joined: joined})
 			i += length
 			if quoted {
 				i++
 			}
+			end = i
 		}
 	}
 	f.text = ""
@@ -218,6 +221,9 @@ func (f *zoneFile) read(line fileLine) error {
 }
 
 func (f *zoneFile) readDirective(name string, arguments []fileToken) error {
+	if name == "$GENERATE" {
+		return f.generate(arguments)
+	}
 	if len(arguments) == 0 || arguments[0].quoted {
 		return errMalformed
 	}
@@ -252,7 +258,7 @@ func (f *zoneFile) readDirective(name string, arguments []fileToken) error {
 		f.current = origin
 		return nil
 	default:
-		// $INCLUDE is off in Designate. $GENERATE and $UNICODE are not read.
+		// $INCLUDE is off in Designate. $UNICODE is not read.
 		return errMalformed
 	}
 }
@@ -524,13 +530,9 @@ type fileData struct {
 func (d *fileData) record(kind string) string {
 	switch kind {
 	case "A", "AAAA":
-		address, err := netip.ParseAddr(d.word())
-		d.require(err == nil && address.Is4() == (kind == "A") && address.Zone() == "")
-		if raw := address.As16(); address.Is6() && [12]byte(raw[:12]) == [12]byte{} && raw[12]|raw[13] != 0 {
-			// Go shortens the embedded IPv4 address as well.
-			return "::" + netip.AddrFrom4([4]byte(raw[12:])).String()
-		}
-		return address.String()
+		address, ok := readAddress(d.word(), kind == "A")
+		d.require(ok)
+		return addressText(address)
 	case "CNAME", "NS", "PTR":
 		return d.name()
 	case "MX":
@@ -558,10 +560,30 @@ func (d *fileData) record(kind string) string {
 	case "TLSA":
 		usage, selector, matching := d.integer(8), d.integer(8), d.integer(8)
 		return d.fields(usage, selector, matching, d.hexadecimal(map[string]int{"1": 32, "2": 64}[matching]))
+	case "CERT":
+		return d.certificate()
+	case "SVCB", "HTTPS":
+		return d.serviceBinding()
 	default:
 		d.failed = true
 		return ""
 	}
+}
+
+func readAddress(text string, wantIPv4 bool) (netip.Addr, bool) {
+	address, err := netip.ParseAddr(text)
+	return address, err == nil && address.Is4() == wantIPv4 && address.Zone() == ""
+}
+
+func addressText(address netip.Addr) string {
+	if !address.Is6() {
+		return address.String()
+	}
+	if raw := address.As16(); [12]byte(raw[:12]) == [12]byte{} && raw[12]|raw[13] != 0 {
+		// Go shortens the embedded IPv4 address as well.
+		return "::" + netip.AddrFrom4([4]byte(raw[12:])).String()
+	}
+	return address.String()
 }
 
 const maxText = 65535

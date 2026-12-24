@@ -10,6 +10,8 @@ type Record struct {
 	Status  Status
 	Action  Action
 	Managed bool
+	// FloatingIP is set for a record that names a floating IP.
+	FloatingIP *FloatingIPOwner
 }
 
 type RecordSet struct {

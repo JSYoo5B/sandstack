@@ -20,11 +20,18 @@ type sandbox struct {
 	clock time.Time
 }
 
+// noFloatingIPs is a Networking service that nobody uses.
+type noFloatingIPs struct{}
+
+func (noFloatingIPs) Region() string                         { return "RegionOne" }
+func (noFloatingIPs) FloatingIPs(string) []domain.FloatingIP { return nil }
+func (noFloatingIPs) AllFloatingIPs() []domain.FloatingIP    { return nil }
+
 func newSandbox(t *testing.T) *sandbox {
 	t.Helper()
 	box := &sandbox{t: t, clock: time.Unix(1700000000, 0)}
 	created := 0
-	service, err := dns.New(func() time.Time { return box.clock }, func() string {
+	service, err := dns.New(noFloatingIPs{}, func() time.Time { return box.clock }, func() string {
 		created++
 		return fmt.Sprintf("00000000-0000-4000-8000-%012d", created)
 	}, func(n int) int { return n / 2 })

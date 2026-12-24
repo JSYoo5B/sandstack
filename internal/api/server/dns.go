@@ -9,7 +9,11 @@ import (
 	apidns "github.com/JSYoo5B/sandstack/internal/api/dns"
 	"github.com/JSYoo5B/sandstack/internal/api/healthcheck"
 	appdns "github.com/JSYoo5B/sandstack/internal/app/dns"
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	appnetwork "github.com/JSYoo5B/sandstack/internal/app/network"
+	domaindns "github.com/JSYoo5B/sandstack/internal/domain/dns"
 	"github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
 func dnsCatalog(config Config) []identity.CatalogEntry {
@@ -32,6 +36,31 @@ func dnsHealthServices(config Config) []healthcheck.Service {
 	return []healthcheck.Service{{Mount: apidns.CatalogPath + "/healthcheck", Reasons: []string{"OK"}}}
 }
 
+// reverseNetworking gives DNS the floating IPs it names.
+type reverseNetworking struct {
+	networks *appnetwork.Service
+}
+
+func (n reverseNetworking) Region() string { return appidentity.BootstrapRegionID }
+
+func (n reverseNetworking) FloatingIPs(projectID string) []domaindns.FloatingIP {
+	return n.describe(n.networks.VisibleFloatingIPs(projectID, false))
+}
+
+func (n reverseNetworking) AllFloatingIPs() []domaindns.FloatingIP {
+	return n.describe(n.networks.VisibleFloatingIPs("", true))
+}
+
+func (n reverseNetworking) describe(floatingIPs []network.FloatingIP) []domaindns.FloatingIP {
+	described := make([]domaindns.FloatingIP, len(floatingIPs))
+	for i, floatingIP := range floatingIPs {
+		described[i] = domaindns.FloatingIP{
+			ID: floatingIP.ID, Region: n.Region(), Address: floatingIP.FloatingAddress.String(),
+		}
+	}
+	return described
+}
+
 func registerDNSControls(router chi.Router, service *appdns.Service) {
 	holdChanges := func(w http.ResponseWriter, r *http.Request) {
 		service.SetHoldChanges(r.Method == http.MethodPut)
@@ -39,6 +68,10 @@ func registerDNSControls(router chi.Router, service *appdns.Service) {
 	}
 	router.Put("/dns/hold-changes", holdChanges)
 	router.Delete("/dns/hold-changes", holdChanges)
+	router.Put("/dns/remove-stale-ptr-records", func(w http.ResponseWriter, r *http.Request) {
+		service.RemoveStalePointers()
+		noContent(w, r)
+	})
 
 	finish := func(change func(string) error) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {

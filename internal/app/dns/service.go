@@ -25,10 +25,11 @@ const (
 const transferKeyCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 type Service struct {
-	mu     sync.Mutex
-	policy *policy.Enforcer
-	now    func() time.Time
-	newID  func() string
+	mu         sync.Mutex
+	policy     *policy.Enforcer
+	networking Networking
+	now        func() time.Time
+	newID      func() string
 	// random returns an integer from zero up to but excluding its argument.
 	random func(int) int
 
@@ -48,12 +49,14 @@ type Service struct {
 	tsigKeys   map[string]*domain.TSIGKey
 }
 
-func New(now func() time.Time, newID func() string, random func(int) int) (*Service, error) {
+func New(
+	networking Networking, now func() time.Time, newID func() string, random func(int) int,
+) (*Service, error) {
 	enforcer, err := policy.NewEnforcer(policyRules)
 	if err != nil {
 		return nil, err
 	}
-	service := &Service{policy: enforcer, now: now, newID: newID, random: random}
+	service := &Service{policy: enforcer, networking: networking, now: now, newID: newID, random: random}
 	service.Reset()
 	return service, nil
 }

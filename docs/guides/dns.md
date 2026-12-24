@@ -23,6 +23,9 @@ zone's records can be read only through this API.
 | `/v2/zones/tasks/imports` | List, create, show, delete |
 | `/v2/zones/{zone_id}/tasks/export` | Create |
 | `/v2/zones/tasks/exports` | List, show, delete; `/{export_id}/export` returns the zone file |
+| `/v2/zones/{zone_id}/tasks/abandon`, `/xfr`, `/pool_move` | Create |
+| `/v2/reverse/floatingips` | List, show, update |
+| `/v2/pools` | List, show |
 | `/v2/tlds`, `/v2/blacklists`, `/v2/tsigkeys` | List, create, show, update, delete |
 | `/v2/quotas` | Show; show, update, and reset with a project ID |
 | `/v2/limits` | Show |
@@ -52,6 +55,7 @@ SandStack administrator token in `X-SandStack-Admin-Token`.
 | `DELETE /_sandstack/dns/hold-changes` | Applies later changes again; pending ones stay pending | `204` |
 | `PUT /_sandstack/dns/zones/{zone_id}/complete-change` | Applies a pending or failed change | `204`, `404`, or `409` |
 | `PUT /_sandstack/dns/zones/{zone_id}/fail-change` | Turns a pending create or update into `ERROR` | `204`, `404`, or `409` |
+| `PUT /_sandstack/dns/remove-stale-ptr-records` | Removes the PTR records of released floating IPs | `204` |
 | `PUT /_sandstack/dns/imports/{import_id}/complete` | Runs a pending import | `204`, `404`, or `409` |
 | `PUT /_sandstack/dns/exports/{export_id}/complete` | Runs a pending export | `204`, `404`, or `409` |
 
@@ -77,7 +81,34 @@ receives `406`.
 
 While changes are held, imports and exports stay `PENDING` as well. The
 content of a zone file decides whether its import fails. A zone that a held
-import creates stays `PENDING` until its own change is completed.
+import creates stays `PENDING` until its own change is completed. Deleting a
+pending import does not stop it. The zone is created right then.
+
+## Names of floating IPs
+
+A project names its floating IPs of the Networking service with
+`PATCH /v2/reverse/floatingips/RegionOne:{floatingip_id}` and a `ptrdname`. A
+`ptrdname` of `null` removes the name, and the response is then `null` too.
+The list and the show operation cover only floating IPs that have a name.
+
+The PTR record goes into a zone such as `2.0.192.in-addr.arpa.`, which the
+first name creates. The zone belongs to the project
+`00000000-0000-0000-0000-000000000000`, and its records cannot be changed as
+record sets. A zone that a project has at that name, above it, or below it
+makes the request fail with `409` or `403`.
+
+A name outlives its floating IP. In Designate only a periodic task removes it,
+and that task is idle until an operator sets `[neutron] region_name`. The
+control `remove-stale-ptr-records` runs the task once. Like the task, it
+removes nothing while no floating IP exists at all. When another project gets
+the address and names it, its record replaces the old one.
+
+## Zone tasks
+
+`abandon` needs the `admin` role and removes a zone at once, even while
+changes are held. `xfr` accepts a secondary zone with `202` and changes
+nothing, because SandStack never contacts a master. `pool_move` always returns
+`400`, because there is no other pool to move to.
 
 ## Projects
 
@@ -123,10 +154,10 @@ again.
   masters, so `transferred_at` stays `null`.
 - Repeated records are removed in request order. Designate's order is
   unspecified.
-- Zone files may hold SOA, A, AAAA, CNAME, NS, PTR, MX, SRV, NAPTR, TXT, SPF,
-  CAA, SSHFP, and TLSA records and the directives `$ORIGIN` and `$TTL`. Other
-  types and directives, and names outside ASCII, end the import with
-  `Malformed zonefile.`
+- Zone files may hold every record type that the API accepts and the
+  directives `$ORIGIN`, `$TTL`, and `$GENERATE`. Other types and directives,
+  names outside ASCII, and a `$GENERATE` with more than 10,000 steps end the
+  import with `Malformed zonefile.`
 - Records of the same second are exported by name, with the SOA record first.
   Their order in Designate is unspecified.
 - Blacklist patterns are Go regular expressions. Lookaround and
@@ -137,7 +168,9 @@ again.
 - The text of an `invalid_json` error differs.
 - `CATALOG` zones and the `BETWEEN` filter are not supported.
 - Networking does not create records from `dns_name` or `dns_domain`.
-- Not served: pools, service statuses, the abandon, transfer (`xfr`) and pool
-  move tasks, and PTR records of floating IPs.
+- The pool is read-only. Its times are `null`, as after Designate's database
+  migrations.
+- Not served: service statuses, whose content depends on the hosts that run
+  Designate.
 
 [Designate's central service]: https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py

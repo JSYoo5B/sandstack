@@ -57,6 +57,9 @@ func Register(
 		share            = shares + "/{zone_share_id}"
 		imports          = zones + "/tasks/imports"
 		exports          = zones + "/tasks/exports"
+		floatingIPs      = Path + floatingIPsPath
+		floatingIP       = floatingIPs + "/{floating_ip_key}"
+		pools            = Path + "/pools"
 		tlds             = Path + "/tlds"
 		tld              = tlds + "/{tld_id}"
 		blacklists       = Path + "/blacklists"
@@ -104,6 +107,14 @@ func Register(
 		{http.MethodGet, exports, h.listExports},
 		{http.MethodGet, exports + "/{export_id}", h.showExport},
 		{http.MethodDelete, exports + "/{zone_export_id}", h.deleteExport},
+		{http.MethodPost, zone + "/tasks/abandon", h.abandonZone},
+		{http.MethodPost, zone + "/tasks/xfr", h.transferZone},
+		{http.MethodPost, zone + "/tasks/pool_move", h.moveZone},
+		{http.MethodGet, floatingIPs, h.listFloatingIPs},
+		{http.MethodGet, floatingIP, h.showFloatingIP},
+		{http.MethodPatch, floatingIP, h.updateFloatingIP},
+		{http.MethodGet, pools, h.listPools},
+		{http.MethodGet, pools + "/{pool_id}", h.showPool},
 		{http.MethodGet, tlds, h.listTLDs},
 		{http.MethodPost, tlds, h.createTLD},
 		{http.MethodGet, tld, h.showTLD},
@@ -141,7 +152,7 @@ func Register(
 		router.Method(http.MethodDelete, zones+name, refused)
 	}
 	router.Handle(zones+"/tasks", missing)
-	for _, name := range []string{"/tasks/transfer_requests", "/tasks/export"} {
+	for _, name := range []string{"/tasks/transfer_requests", "/tasks/export", "/tasks/xfr", "/tasks/pool_move"} {
 		router.Method(http.MethodGet, zone+name, missing)
 	}
 	router.Handle(zone+"/*", below(zoneControllers, missing, refused))
@@ -152,7 +163,7 @@ func Register(
 // Known paths below a zone and below the tasks of all zones.
 var (
 	zoneControllers = regexp.MustCompile(
-		`^((recordsets|shares)(/[^/]+)?|nameservers|tasks/(transfer_requests|export))?/?$`)
+		`^((recordsets|shares)(/[^/]+)?|nameservers|tasks/(transfer_requests|export|abandon|xfr|pool_move))?/?$`)
 	taskControllers = regexp.MustCompile(
 		`^((transfer_requests|transfer_accepts|imports|exports)(/[^/]+)?|exports/[^/]+/export)/?$`)
 )
@@ -176,9 +187,11 @@ func below(known *regexp.Regexp, missing, refused http.Handler) http.HandlerFunc
 }
 
 // identifiersOf lists the path parameters that have to be UUIDs. A project ID
-// is free text.
+// is free text, and the key of a floating IP starts with a region.
 func identifiersOf(pattern string) []string {
-	return slices.DeleteFunc(pathParameters(pattern), func(name string) bool { return name == "project_id" })
+	return slices.DeleteFunc(pathParameters(pattern), func(name string) bool {
+		return name == "project_id" || name == "floating_ip_key"
+	})
 }
 
 func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {

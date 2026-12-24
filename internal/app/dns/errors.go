@@ -34,7 +34,10 @@ const (
 	KindInvalidZoneName          Kind = "invalid_zone_name"
 	KindMarkerNotFound           Kind = "marker_not_found"
 	KindMissingProjectID         Kind = "missing_project_id"
+	KindNoEndpoint               Kind = "no_endpoint"
+	KindNotFound                 Kind = "not_found"
 	KindOverQuota                Kind = "over_quota"
+	KindPoolNotFound             Kind = "pool_not_found"
 	KindRecordSetNotFound        Kind = "recordset_not_found"
 	KindShareHasRecordSets       Kind = "shared_zone_has_recordsets"
 	KindShareHasSubzone          Kind = "shared_zone_has_sub_zone"
@@ -87,6 +90,7 @@ var (
 		Kind: KindTransferAcceptNotFound, Message: "Could not find ZoneTransferAccept",
 	}
 	errShareNotFound     = &Error{Kind: KindShareNotFound, Message: "Could not find SharedZone"}
+	errPoolNotFound      = &Error{Kind: KindPoolNotFound, Message: "Could not find Pool"}
 	errTLDNotFound       = &Error{Kind: KindTLDNotFound, Message: "Could not find Tld"}
 	errBlacklistNotFound = &Error{Kind: KindBlacklistNotFound, Message: "Could not find Blacklist"}
 	errTSIGKeyNotFound   = &Error{Kind: KindTSIGKeyNotFound, Message: "Could not find TsigKey"}

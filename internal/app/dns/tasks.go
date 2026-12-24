@@ -152,10 +152,21 @@ func (s *Service) GetImport(caller Caller, id string) (domain.Task, error) {
 	return *task, nil
 }
 
+// DeleteImport does not stop an import that is under way. Its thread still
+// creates the zone, and only fails to record the outcome.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py#L2898-L2966
 func (s *Service) DeleteImport(caller Caller, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.deleteTask(caller, "delete_zone_import", s.imports, id, ErrImportNotFound)
+	job, pending := s.jobs[canonicalID(id)]
+	if err := s.deleteTask(caller, "delete_zone_import", s.imports, id, ErrImportNotFound); err != nil {
+		return err
+	}
+	if pending {
+		job()
+	}
+	return nil
 }
 
 // CreateExport prepares a zone file. The size is limited by the quota of the

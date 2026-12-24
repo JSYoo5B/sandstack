@@ -2,6 +2,7 @@ package dns
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
@@ -59,6 +60,13 @@ func (s *Service) Caller(credentials policy.Credentials, options Options) (Calle
 	}
 	caller.DeleteShares = options.DeleteShares
 	return caller, nil
+}
+
+// elevated acts as an administrator for the caller's project.
+func (c Caller) elevated() Caller {
+	c.Credentials.Roles = append(slices.Clone(c.Credentials.Roles), "admin")
+	c.AllProjects, c.EditManagedRecords = true, true
+	return c
 }
 
 func (c Caller) projectID() string { return c.Credentials.ProjectID }
