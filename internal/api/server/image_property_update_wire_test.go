@@ -36,6 +36,13 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 	var wire map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(body, &wire))
 	assert.JSONEq(t, `"guest%2Fos+v1"`, string(wire["role"]))
+	for _, name := range []string{
+		"helper", "member", "delete", "deactivate", "reactivate", "set_data", "get_data", "repo",
+	} {
+		status, _, body := patch("add", name, "blocked", true)
+		require.Equal(t, http.StatusOK, status, "%s: %s", name, body)
+	}
+	// The accepted updates above move updated_at, so the comparison starts here.
 	baseline, err := images.Get(t.Context(), client, created.ID).Extract()
 	require.NoError(t, err)
 	for _, value := range []any{nil, true, 1, []any{}, map[string]any{}} {
@@ -52,9 +59,6 @@ func TestImagePropertyWireGuardsAndQuota(t *testing.T) {
 	for want, names := range map[int][]string{
 		http.StatusBadRequest:          {"role/kind", "locations"},
 		http.StatusInternalServerError: {"base", "image_id", "extra_properties", "__class__"},
-		http.StatusOK: {
-			"helper", "member", "delete", "deactivate", "reactivate", "set_data", "get_data", "repo",
-		},
 	} {
 		for _, name := range names {
 			status, _, body := patch("add", name, "blocked", true)
