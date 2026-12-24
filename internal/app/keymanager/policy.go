@@ -74,8 +74,12 @@ func NewPolicy() (*Policy, error) {
 			"(rule:container_project_member and rule:container_is_not_private) or rule:container_acl_read",
 			"consumer:get"),
 		actions("rule:order_project_member", "order:get", "order:delete"),
-		actions("role:reader", "quotas:get"),
-		actions("role:admin", "project_quotas:get", "project_quotas:put", "project_quotas:delete"),
+		actions("role:reader", "quotas:get", "transport_keys:get", "transport_key:get",
+			"secretstores:get", "secretstores:get_global_default", "secretstores:get_preferred"),
+		// Members may also migrate a secret to their preferred store, which
+		// needs more than the default single store.
+		actions("role:admin", "project_quotas:get", "project_quotas:put", "project_quotas:delete",
+			"transport_keys:post", "transport_key:delete", "secret:migrate_secretstore"),
 	))
 	if err != nil {
 		return nil, err

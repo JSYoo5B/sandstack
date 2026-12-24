@@ -2,6 +2,8 @@ package dns
 
 import (
 	"encoding/json"
+	"fmt"
+	"math/big"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/dns"
@@ -80,6 +82,9 @@ func parseZone(body *Object, zone *domain.Zone) (zoneChanges, error) {
 }
 
 func setPool(zone *domain.Zone, value any, changes zoneChanges) error {
+	if zone.ID == "" {
+		return checkNewPool(value)
+	}
 	pool, err := readID(value)
 	if err != nil {
 		return err
@@ -87,6 +92,34 @@ func setPool(zone *domain.Zone, value any, changes zoneChanges) error {
 	if pool != zone.PoolID {
 		zone.PoolID = pool
 		changes["pool_id"] = true
+	}
+	return nil
+}
+
+// checkNewPool only validates, because the scheduler chooses the pool of a new
+// zone. Designate reads an integer as a UUID before it reads hexadecimal text.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/objects/fields.py
+func checkNewPool(value any) error {
+	if value == nil {
+		return nil
+	}
+	if text, ok := value.(string); ok {
+		if _, isInteger := integers.Parse(text); !isInteger {
+			_, err := readID(text)
+			return err
+		}
+	}
+	number, err := pythonInt(value)
+	if err != nil {
+		return err
+	}
+	integer := big.NewInt(number)
+	if digits, ok := integers.Parse(fmt.Sprint(value)); ok {
+		integer.SetString(digits, 10)
+	}
+	if integer.Sign() < 0 || integer.BitLen() > 128 {
+		return &typeError{name: "AttributeError", message: "'int' object has no attribute 'replace'"}
 	}
 	return nil
 }

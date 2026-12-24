@@ -1,6 +1,7 @@
 package keymanager
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -39,6 +40,14 @@ var createSecret = action{
 			return err
 		}
 		if err := c.service.CheckQuota(c.caller.ProjectID, domain.QuotaSecrets); err != nil {
+			return err
+		}
+		if secret.HasPayload() {
+			err = c.checkStoreKey(optionalText(body, "transport_key_id"))
+		} else if textValue(body, "transport_key_needed") == "true" {
+			err = raise(http.StatusBadRequest, "Secret store supported plugin not found.")
+		}
+		if err != nil {
 			return err
 		}
 		secret.ProjectID, secret.CreatorID = c.caller.ProjectID, c.caller.UserID
@@ -186,6 +195,12 @@ var showSecret = action{
 	},
 	serve: func(c *call) error {
 		if c.wantsJSON() {
+			// Barbican asks the store of the payload for a transport key and
+			// fails when there is no payload.
+			needed := strings.EqualFold(c.r.URL.Query().Get("transport_key_needed"), "true")
+			if needed && !c.secret.HasPayload() {
+				return unexpected()
+			}
 			return c.json(http.StatusOK, c.secretView(c.secret))
 		}
 		return c.writePayload()
@@ -212,6 +227,9 @@ func (c *call) writePayload() error {
 	accept := acceptHeader(c.r)
 	if !c.secret.HasPayload() {
 		return abort(http.StatusNotFound, "Not Found. Sorry but your secret has no payload.")
+	}
+	if err := c.checkSessionKey(); err != nil {
+		return err
 	}
 	if accept == "" {
 		accept = octetStream
@@ -251,6 +269,15 @@ var storePayload = action{
 		if c.secret.HasPayload() {
 			return abort(http.StatusConflict, "Secret already has data, cannot modify it.")
 		}
+		var transportKeyID *string
+		if query := c.r.URL.Query(); query.Has("transport_key_id") {
+			id := query.Get("transport_key_id")
+			transportKeyID = &id
+		}
+		keyErr := c.checkStoreKey(transportKeyID)
+		if errors.Is(keyErr, errUnknownStoreKey) {
+			return keyErr
+		}
 		mediaType, _, _ := strings.Cut(c.r.Header.Get("Content-Type"), ";")
 		mediaType = strings.TrimSpace(mediaType)
 		if encoding := c.r.Header.Get("Content-Encoding"); mediaType != plainText && encoding != "" {
@@ -263,6 +290,9 @@ var storePayload = action{
 				return unexpected()
 			}
 			payload = decoded
+		}
+		if keyErr != nil {
+			return keyErr
 		}
 		if err := c.service.StorePayload(c.secret.ID, mediaType, payload); err != nil {
 			return err

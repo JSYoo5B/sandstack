@@ -104,3 +104,27 @@ func TestDNSDeletedImportStillCreatesItsZoneWire(t *testing.T) {
 	require.Len(t, after["zones"], 1)
 	assert.Equal(t, "PENDING", after["zones"].([]any)[0].(map[string]any)["status"])
 }
+
+// Designate validates the pool of a new zone, then its scheduler replaces it.
+func TestDNSCreateIgnoresThePoolWire(t *testing.T) {
+	w := newDNSWire(t)
+	create := func(name, pool string, want int) map[string]any {
+		body, _ := w.send(http.MethodPost, "/zones",
+			`{"name":"`+name+`","email":"admin@example.com","pool_id":`+pool+`}`, want)
+		return body
+	}
+	const prefix = "Provided object is not valid. Got "
+
+	for name, pool := range map[string]string{
+		"null.example.": "null", "integer.example.": "7", "digits.example.": `"7"`, "float.example.": "1.5",
+		"uuid.example.": `"11111111-2222-3333-4444-555555555555"`,
+	} {
+		assert.Equal(t, dnsDefaultPool, create(name, pool, http.StatusAccepted)["pool_id"], pool)
+	}
+	for pool, message := range map[string]string{
+		"-1":      "an AttributeError with message 'int' object has no attribute 'replace'",
+		`"poolA"`: "a ValueError error with message badly formed hexadecimal UUID string",
+	} {
+		assert.Equal(t, prefix+message, create("refused.example.", pool, http.StatusBadRequest)["message"], pool)
+	}
+}

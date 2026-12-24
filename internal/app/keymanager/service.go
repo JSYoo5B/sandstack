@@ -29,6 +29,8 @@ var (
 	ErrOrderNotPending           = errors.New("order is not pending")
 	ErrProjectQuotasNotFound     = errors.New("project quotas not found")
 	ErrQuotaReached              = errors.New("quota reached")
+	ErrTransportKeyNotFound      = errors.New("transport key not found")
+	ErrStorePluginNotFound       = errors.New("no secret store for the transport key")
 )
 
 // ReferencedSecretError names the container reference whose secret the caller's
@@ -50,6 +52,9 @@ type Service struct {
 	quotas     []*domain.ProjectQuotas
 	holdOrders bool
 
+	// transportKeys belong to no project.
+	transportKeys []*domain.TransportKey
+
 	// generations cancels the background generation of an order's keys.
 	generations map[string]context.CancelFunc
 	// generationSlot is held by the one background generation that runs.
@@ -65,8 +70,8 @@ func New(now func() time.Time, newID func() string, random io.Reader) *Service {
 	}
 }
 
-// Reset drops every secret, container, order and quota, stops holding orders
-// and cancels the generation of keys.
+// Reset drops every secret, container, order, quota and transport key, stops
+// holding orders and cancels the generation of keys.
 func (s *Service) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -75,6 +80,7 @@ func (s *Service) Reset() {
 		s.cancelGeneration(id)
 	}
 	s.secrets, s.containers, s.orders, s.quotas, s.holdOrders = nil, nil, nil, nil, false
+	s.transportKeys = nil
 }
 
 // Database timestamps keep microseconds.

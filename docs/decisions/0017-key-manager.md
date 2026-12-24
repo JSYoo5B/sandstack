@@ -39,8 +39,9 @@ adds one service to them.
   reset, a deletion or a failure of the order cancels the generation. Every
   other order finishes before its response.
 - Keep quotas per project and check them before a creation.
-- Leave out certificate authorities, transport keys and secret store
-  administration.
+- Serve transport keys and the errors of the secret store requests as Barbican
+  does with its single default store. Do not model several secret stores.
+- Leave out certificate authorities, which Barbican has removed.
 - Keep the encryption key IDs of Image and Block Storage opaque. They do not
   refer to Key Manager secrets.
 

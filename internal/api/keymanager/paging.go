@@ -39,13 +39,13 @@ func pageBounds(query url.Values) (offset, limit int) {
 }
 
 // writePage answers with one page and links to its neighbours. An empty page has no links.
-func writePage[T any](c *call, collection, path string, records []T, view func(T) map[string]any) error {
+func writePage[T, V any](c *call, collection, path string, records []T, view func(T) V) error {
 	offset, limit := pageBounds(c.r.URL.Query())
 	total := len(records)
 	page := records[min(offset, total):]
 	page = page[:min(limit, len(page))]
 
-	views := make([]map[string]any, len(page))
+	views := make([]V, len(page))
 	for i, record := range page {
 		views[i] = view(record)
 	}

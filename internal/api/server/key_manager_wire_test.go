@@ -349,7 +349,7 @@ func TestSecretValidationWire(t *testing.T) {
 		"Unexpected content type. Expected content types are: ['application/json']",
 		map[string]string{"Content-Type": "text/plain"})
 	k.refuse(t, http.MethodPatch, "/secrets", "{}", http.StatusMethodNotAllowed, "")
-	k.refuse(t, http.MethodGet, "/transport_keys", "", http.StatusNotFound, "")
+	k.refuse(t, http.MethodGet, "/cas", "", http.StatusNotFound, "")
 }
 
 func TestSecretExpiresWire(t *testing.T) {

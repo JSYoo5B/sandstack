@@ -130,6 +130,17 @@ func Register(
 	route("/project-quotas/{projectID}", nil, methods{
 		http.MethodGet: showProjectQuotas, http.MethodPut: setProjectQuotas, http.MethodDelete: deleteProjectQuotas,
 	})
+	route("/transport_keys", nil, methods{
+		http.MethodGet: listTransportKeys, http.MethodPost: createTransportKey,
+	})
+	route("/transport_keys/{transportKeyID}", checkTransportKeyID, methods{
+		http.MethodGet: showTransportKey, http.MethodDelete: deleteTransportKey,
+	})
+	route("/secrets/{secretID}/secret-store/{storeID}", findMigratedSecret, methods{http.MethodPut: migrateSecret})
+	route("/secret-stores", nil, methods{http.MethodGet: listSecretStores})
+	route("/secret-stores/global-default", nil, methods{otherMethods: showDefaultSecretStore})
+	route("/secret-stores/preferred", nil, methods{otherMethods: showPreferredSecretStore})
+	router.HandleFunc(v1Path+"/secret-stores/*", h.authenticated(refuseSecretStores, nil))
 	router.HandleFunc(v1Path+"/secrets/{secretID}/*", h.authenticated(refuseSecretPath, nil))
 	router.HandleFunc(v1Path+"/*", h.authenticated(refusePath, nil))
 }

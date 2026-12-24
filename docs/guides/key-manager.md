@@ -8,7 +8,8 @@ in the catalog. [ADR 0017](../decisions/0017-key-manager.md) records the design.
 **This service gives no protection.** It is a test double that keeps payloads
 unencrypted in the memory of the process. Use only made-up test data. Payloads
 are not written to disk, logs or error messages, and
-`POST /_sandstack/reset` removes every secret, container, order and quota.
+`POST /_sandstack/reset` removes every secret, container, order, quota
+and transport key.
 
 Behavior follows Barbican's default configuration at the
 [pinned commit][barbican].
@@ -33,11 +34,16 @@ Behavior follows Barbican's default configuration at the
 | `/quotas` | `GET` |
 | `/project-quotas` | `GET` |
 | `/project-quotas/{project_id}` | `GET`, `PUT`, `DELETE` |
+| `/transport_keys` | `GET`, `POST` |
+| `/transport_keys/{id}` | `GET`, `DELETE` |
 
 `OpenStack-API-Version: key-manager 1.x` selects a microversion from `1.0`, the
 default, to `1.3`. From `1.1` a secret shows its `consumers`. From `1.2`
 deleting a secret that has consumers returns `400` without `?force=true`. In
 `1.3` a secret shows a null `secret_store_id` and `secret_store_ref`.
+
+Certificate authorities are not served, because Barbican
+[removed][no authorities] them together with certificate orders.
 
 Lists return 10 records unless `limit` asks for up to 100, with `next` and
 `previous` links.
@@ -145,11 +151,37 @@ the container that an order generates are not refused, but count for later
 requests. The consumers of secrets and of containers are counted separately
 against `consumers`.
 
+## Transport keys and secret stores
+
+An administrator registers a transport key for a plugin name, and every project
+can read it:
+
+```sh
+curl -sS -X POST "$SANDSTACK/key-manager/v1/transport_keys" \
+  -H "X-Auth-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"plugin_name":"example.Plugin","transport_key":"made-up key"}'
+```
+
+Barbican's default secret store, `store_crypto`, has no transport key. Creating
+a secret with `transport_key_needed` and without a payload therefore returns
+`400`. A payload may name a `transport_key_id` only when the key was registered
+for `barbican.plugin.store_crypto.StoreCryptoAdapterPlugin`. It is then stored
+as it was sent, without unwrapping. These answers of Barbican may surprise a
+client:
+
+- `GET` and `DELETE` of one transport key return `406` for
+  `Accept: application/json`. Leave the header out to read the key as JSON.
+- `GET` of an unknown transport key returns `500`.
+
+Several secret stores are off by default in Barbican. Paths below
+`/secret-stores` return `404` with that reason. From microversion `1.3`,
+`PUT /secrets/{id}/secret-store/{store_id}` returns `400` for an administrator
+and `403` for others.
+
 ## Differences from Barbican
 
 - A validation error for a payload does not quote the value.
-- Certificate authorities, transport keys, secret store administration and
-  secret migration between stores are not served. Their paths return `404`.
+- Several secret stores cannot be configured.
 - An `mldsa` order ends in `ERROR` with code `500`, as in a Barbican whose
   cryptography library lacks the algorithm. SandStack uses only Go's standard
   library, which has no ML-DSA in the Go version that it supports.
@@ -164,13 +196,14 @@ against `consumers`.
   reading or deleting a secret, accept any `Accept` value. Barbican returns
   `406` for a type that Python's `mimetypes` does not know. Reading a payload in
   such a type returns `406` here too, with a different description.
-- Extra path segments below a container or an order return `404`, where
-  Barbican may fail with `500`.
+- Extra path segments below a container, an order or a transport key return
+  `404`, where Barbican may fail with `500`.
 - Secret metadata is JSON for every `Accept` value, where Barbican fails for
   other types.
 - Image and Block Storage do not read their encryption keys from this service.
 
 [barbican]: https://github.com/openstack/barbican/tree/a65b3799cde32cba7aadba1b3dc16861518636e6
+[no authorities]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/releasenotes/notes/remove-certificate-resources-cdb4708332436144.yaml
 [order creator]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/tasks/resources.py#L262-L266
 [extensions]: https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L434-L448
 [media types]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/utils.py#L46-L64

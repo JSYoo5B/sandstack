@@ -79,6 +79,9 @@ var serviceFaults = []struct {
 		"Not Allowed. Sorry, only the creator of a consumer can delete it.")},
 	{app.ErrOrderNotFound, abort(http.StatusNotFound, "Order not found.")},
 	{app.ErrProjectQuotasNotFound, abort(http.StatusNotFound, "Project quotas not found.")},
+	{app.ErrTransportKeyNotFound, abort(http.StatusNotFound, "Not Found. Transport Key not found.")},
+	{app.ErrStorePluginNotFound, raise(http.StatusBadRequest,
+		"No plugin was found that could support your request")},
 	{app.ErrQuotaReached, raise(http.StatusForbidden, "Creation not allowed because a quota has been reached")},
 }
 
