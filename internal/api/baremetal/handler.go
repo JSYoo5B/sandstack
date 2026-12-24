@@ -60,10 +60,6 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.Trim(strings.TrimPrefix(r.URL.Path, CatalogPath), "/")
-	if path == "" {
-		writeJSON(w, http.StatusOK, h.versions(r))
-		return
-	}
 	version, err := negotiate(r.Header)
 	header := w.Header()
 	header.Set("X-OpenStack-Ironic-API-Minimum-Version", minimumVersion)
@@ -78,6 +74,10 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c := call{handler: h, ResponseWriter: w, request: r, body: body, caller: app.Caller{Minor: version.minor}}
 	if version.explicit && version.minor < 91 && strings.HasSuffix(path, ".json") {
 		path, c.caller.JSONSuffix = strings.TrimSuffix(path, ".json"), true
+	}
+	if path == "" {
+		writeJSON(w, http.StatusOK, h.versions(r))
+		return
 	}
 	c.path = strings.FieldsFunc(path, func(character rune) bool { return character == '/' })
 	if c.path[0] == "v1" {

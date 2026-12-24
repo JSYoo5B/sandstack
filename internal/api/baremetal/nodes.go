@@ -492,7 +492,7 @@ func (c call) setSecureBoot() error {
 	if arguments.err != nil {
 		return arguments.err
 	}
-	return c.accepted(c.service.SetSecureBoot(c.caller, c.path[0], target != nil && *target))
+	return c.accepted(c.service.SetSecureBoot(c.caller, c.path[0], target))
 }
 
 func (c call) setBootDevice() error {

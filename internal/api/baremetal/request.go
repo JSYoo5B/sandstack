@@ -211,12 +211,17 @@ func (a *arguments) integer(name string) *big.Int {
 	if value == nil {
 		return nil
 	}
-	if digits, ok := integers.Parse(plain(value)); ok {
+	given := plain(value)
+	if app.ExceedsIntegerDigits(given) {
+		a.refuse(invalid("Expected an integer for %s: %s", name, given))
+		return nil
+	}
+	if digits, ok := integers.Parse(given); ok {
 		if number, ok := new(big.Int).SetString(digits, 10); ok {
 			return number
 		}
 	}
-	a.refuse(invalid("Expected an integer for %s: %s", name, plain(value)))
+	a.refuse(invalid("Expected an integer for %s: %s", name, given))
 	return nil
 }
 

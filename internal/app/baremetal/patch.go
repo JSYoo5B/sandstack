@@ -109,6 +109,17 @@ func (p patchDocument) apply(attributes map[string]any) (map[string]any, error) 
 	return patched, nil
 }
 
+// shown is a container in an error message. Ironic quotes stored credentials
+// there, which SandStack hides as it does in a node.
+func (o patchOperation) shown(container map[string]any) string {
+	switch strings.Split(o.path, "/")[1] {
+	case "driver_info", "instance_info":
+		return maskedSecret
+	default:
+		return Repr(container)
+	}
+}
+
 // applyAt changes a container and returns it, since an array may move.
 func applyAt(container any, tokens []string, operation patchOperation) (any, string) {
 	token, last := tokens[0], len(tokens) == 1
@@ -120,7 +131,7 @@ func applyAt(container any, tokens []string, operation patchOperation) (any, str
 		current, present := container[token]
 		if !last {
 			if !present {
-				return nil, fmt.Sprintf("member '%s' not found in %s", token, Repr(container))
+				return nil, fmt.Sprintf("member '%s' not found in %s", token, operation.shown(container))
 			}
 			changed, reason := applyAt(current, tokens[1:], operation)
 			if reason == "" {

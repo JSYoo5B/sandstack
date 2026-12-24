@@ -136,7 +136,7 @@ func checkDeploySteps(node *domain.Node, steps []map[string]any) (disabled bool,
 			continue
 		}
 		priority, _ := parseInteger(step["priority"])
-		if priority == nil || priority.Sign() == 0 {
+		if priority != nil && priority.Sign() == 0 {
 			disabled = true
 			continue
 		}

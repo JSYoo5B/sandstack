@@ -117,10 +117,16 @@ func (s *Service) SetBootMode(caller Caller, ident, mode string) error {
 	}, failure+mode+": Driver "+DriverName+" does not support set_boot_mode (disabled or not implemented).")
 }
 
-// SetSecureBoot fails like SetBootMode.
-func (s *Service) SetSecureBoot(caller Caller, ident string, enabled bool) error {
-	return s.refuseFirmwareChange(caller, ident, "node:set_secure_boot", func() error { return nil },
-		"Failed to change secure_boot state to '"+Repr(enabled)+"': Driver "+DriverName+
+// SetSecureBoot fails like SetBootMode. A null target is refused.
+func (s *Service) SetSecureBoot(caller Caller, ident string, enabled *bool) error {
+	return s.refuseFirmwareChange(caller, ident, "node:set_secure_boot", func() error {
+		if enabled == nil {
+			return invalid("Invalid secure_boot None requested for node. " +
+				"Allowed secure_boot states are: True, False) ")
+		}
+		return nil
+	},
+		"Failed to change secure_boot state to '"+Repr(enabled != nil && *enabled)+"': Driver "+DriverName+
 			" does not support set_secure_boot_state (disabled or not implemented).")
 }
 

@@ -478,7 +478,8 @@ func (s *Service) Ports(caller Caller, filter PortFilter, page Page) ([]domain.P
 	for _, port := range s.portsByID() {
 		node := s.nodes[port.NodeUUID]
 		visible := project == "" || matchesText(&project, node.Owner) || matchesText(&project, node.Lessee)
-		if visible && (nodeUUID == "" || node.UUID == nodeUUID) && filter.matches(node, port) {
+		if port.UUID == page.Marker ||
+			visible && (nodeUUID == "" || node.UUID == nodeUUID) && filter.matches(node, port) {
 			matched = append(matched, port)
 		}
 	}

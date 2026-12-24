@@ -145,7 +145,7 @@ func (s *Service) Nodes(caller Caller, filter NodeFilter, page Page) ([]NodeView
 	var matched []*domain.Node
 	for _, node := range s.nodesByID() {
 		owned := matchesText(&project, node.Owner) || matchesText(&project, node.Lessee)
-		if (project == "" || owned) && filter.matches(node) {
+		if node.UUID == page.Marker || (project == "" || owned) && filter.matches(node) {
 			matched = append(matched, node)
 		}
 	}

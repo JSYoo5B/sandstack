@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/baremetal"
+	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 var reservedNodeNames = []string{"maintenance", "management", "states", "vendor_passthru", "detail", "validate"}
@@ -93,7 +94,7 @@ func checkNodeName(caller Caller, value any, message string) error {
 		return errNotAcceptable
 	}
 	name, ok := value.(string)
-	valid := ok && len([]rune(name)) <= 255
+	valid := ok && len([]rune(name)) <= 255 && !uuids.IsLike(name)
 	if caller.Minor < 10 {
 		valid = valid && hostnameSafe.MatchString(name)
 	} else {

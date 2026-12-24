@@ -39,7 +39,8 @@ func (p Page) validate(refusedKeys, knownKeys []string) (int, error) {
 }
 
 // paginate sorts items that arrive in ID order, which stays the second sort key,
-// and cuts the page after the marker.
+// and cuts the page after the marker. A caller adds the item of the marker even if
+// its filter leaves it out, since a page follows the position of the marker.
 func paginate[T any](items []T, page Page, limit int, uuid func(T) string, key func(T) any) []T {
 	if page.SortDir == "desc" {
 		slices.Reverse(items)

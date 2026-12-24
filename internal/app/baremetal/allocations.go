@@ -220,7 +220,26 @@ func (s *Service) allocate(allocation *domain.Allocation) {
 			chosen = node
 		}
 	}
+	if err := s.checkInstanceFree(allocation.UUID, chosen); err != nil {
+		s.failAllocation(allocation, "")
+		allocation.LastError = "Unexpected exception during allocation: " + err.Error()
+		return
+	}
 	s.reserve(allocation, chosen)
+}
+
+// checkInstanceFree refuses an allocation whose UUID is the instance of another
+// node, since the allocation becomes the instance of its node.
+//
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/db/sqlalchemy/api.py
+func (s *Service) checkInstanceFree(instance string, node *domain.Node) error {
+	for _, other := range s.nodes {
+		if other != node && matchesText(&instance, other.InstanceUUID) {
+			return conflict("Instance %s is already associated with a node, it cannot be associated with this "+
+				"other node %s", instance, node.UUID)
+		}
+	}
+	return nil
 }
 
 func (s *Service) isAllocatable(node *domain.Node, allocation *domain.Allocation) bool {
@@ -288,6 +307,11 @@ func (s *Service) backfill(allocation *domain.Allocation, node *domain.Node) err
 		s.failAllocation(allocation, "")
 		allocation.LastError = "Node " + node.UUID + " is associated with instance " + *node.InstanceUUID + "."
 		return conflict("%s", allocation.LastError)
+	}
+	if err := s.checkInstanceFree(allocation.UUID, node); err != nil {
+		s.failAllocation(allocation, "")
+		allocation.LastError = err.Error()
+		return err
 	}
 	s.reserve(allocation, node)
 	return nil
@@ -398,7 +422,7 @@ func (s *Service) Allocations(caller Caller, filter AllocationFilter, page Page)
 	}
 	var matched []*domain.Allocation
 	for _, allocation := range s.allocationsByID() {
-		if (owner == "" || matchesText(&owner, allocation.Owner)) &&
+		if allocation.UUID == page.Marker || (owner == "" || matchesText(&owner, allocation.Owner)) &&
 			(nodeUUID == "" || allocation.NodeUUID == nodeUUID) &&
 			matchesText(filter.ResourceClass, allocation.ResourceClass) &&
 			matchesText(filter.State, &allocation.State) {
@@ -489,11 +513,20 @@ func (s *Service) deallocate(allocation *domain.Allocation) error {
 	return nil
 }
 
-// NodeAllocation returns the allocation of a node.
+// NodeAllocation returns the allocation of a node. Ironic reads it as a list
+// filtered by the node, which makes an unknown node an invalid request.
 func (s *Service) NodeAllocation(caller Caller, ident string) (domain.Allocation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	node := s.findNode(caller, ident)
+	if node == nil {
+		return domain.Allocation{}, invalid("Node %s could not be found.", ident)
+	}
+	err := s.authorize(caller, "node:get", ownership(node.Owner, node.Lessee))
+	if err != nil && kindOf(err) == KindForbidden {
+		return domain.Allocation{}, refuse(KindNotFound, "Resource could not be found.")
+	}
 	allocation, err := s.allocationOfNode(caller, ident, "allocation:get")
 	if err != nil {
 		return domain.Allocation{}, err

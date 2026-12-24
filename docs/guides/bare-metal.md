@@ -106,7 +106,8 @@ the power state only after a power request.
 A token for the whole system reads and manages every node. A project sees the
 nodes whose `owner` or `lessee` it is, and a project administrator can enroll
 nodes that the project then owns. Drivers and conductors need a system-scoped
-token. Ironic answers a project token there with `500`, and so does SandStack.
+token. Ironic answers a project token with `500` for drivers and `403` for
+conductors, and so does SandStack.
 
 Passwords and other secrets in `driver_info` and `instance_info` are shown as
 `******`.
@@ -119,6 +120,8 @@ Passwords and other secrets in `driver_info` and `instance_info` are shown as
   checked.
 - Messages that quote a request body list its members in alphabetical order, and
   some schema messages are shorter.
+- A JSON Patch error does not quote the stored `driver_info` or `instance_info`,
+  where Ironic shows the credentials in them.
 - Every error is JSON, whatever the `Accept` header asks for.
 - Chassis, port groups, volume targets, deploy templates, runbooks, inspection
   rules, history, shards, children, indicators, virtual media, and the calls of a

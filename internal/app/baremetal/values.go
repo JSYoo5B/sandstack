@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
@@ -103,7 +104,23 @@ func ParseBoolean(name string, value any) (bool, error) {
 		"'0', '1', 'f', 'false', 'n', 'no', 'off', 'on', 't', 'true', 'y', 'yes'", name, given)
 }
 
-// parseInteger is Python's int() of a decoded JSON value.
+// ExceedsIntegerDigits reports a text that Python's int() refuses for its
+// length, which would also take Go a long time to convert.
+//
+// https://docs.python.org/3/library/stdtypes.html#integer-string-conversion-length-limitation
+func ExceedsIntegerDigits(value string) bool {
+	const maximumDigits = 4300
+	count := 0
+	for _, character := range value {
+		if unicode.IsDigit(character) {
+			count++
+		}
+	}
+	return count > maximumDigits
+}
+
+// parseInteger is Python's int() of a decoded JSON value. It refuses a number
+// beyond the range of a float, which Python reads as infinity.
 func parseInteger(value any) (*big.Int, bool) {
 	var digits string
 	switch value := value.(type) {
@@ -115,20 +132,26 @@ func parseInteger(value any) (*big.Int, bool) {
 	case json.Number:
 		digits = value.String()
 		if strings.ContainsAny(digits, ".eE") {
-			float, _, err := big.ParseFloat(digits, 10, 53, big.ToNearestEven)
+			float, err := value.Float64()
 			if err != nil {
 				return nil, false
 			}
-			whole, _ := float.Int(nil)
-			return whole, whole != nil
+			whole, _ := big.NewFloat(float).Int(nil)
+			return whole, true
 		}
 	case string:
+		if ExceedsIntegerDigits(value) {
+			return nil, false
+		}
 		parsed, ok := integers.Parse(value)
 		if !ok {
 			return nil, false
 		}
 		digits = parsed
 	default:
+		return nil, false
+	}
+	if ExceedsIntegerDigits(digits) {
 		return nil, false
 	}
 	return new(big.Int).SetString(digits, 10)

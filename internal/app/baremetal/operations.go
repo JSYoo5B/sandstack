@@ -254,7 +254,9 @@ func (s *Service) SuspendOperation(uuid string, untilUnheld bool) error {
 	if untilUnheld {
 		event = "hold"
 	}
-	if node.PendingOperation == nil || node.Reservation == "" || !node.Fire(event, node.TargetProvisionState, s.now()) {
+	// A power change can hold the lock of a node whose own work already waits.
+	if node.PendingPowerOperation || node.PendingOperation == nil || node.Reservation == "" ||
+		!node.Fire(event, node.TargetProvisionState, s.now()) {
 		return ErrOperationNotPending
 	}
 	node.Reservation = ""
