@@ -69,7 +69,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	mappings := serverVolumeMappings(*server)
 	failure := s.prepareVolumes(server.ProjectID, server.UserID, serverID, &mappings)
 	if failure != "" {
-		record.retained = s.releaseVolumes(server.ProjectID, serverID, &mappings)
+		record.retained = s.releaseVolumes(server.ProjectID, serverID, &mappings, false)
 	}
 	server.AttachedVolumes, server.PendingVolumes = mappings.attached, mappings.pending
 	if failure != "" {

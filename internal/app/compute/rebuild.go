@@ -267,8 +267,10 @@ func checkRebuildImage(
 	if err := constraints.checkGuestDevices(&image.Name); err != nil {
 		return err
 	}
-	_, err := constraints.numaConstraints()
-	return err
+	if _, err := constraints.numaConstraints(); err != nil {
+		return err
+	}
+	return constraints.checkSoundModel(&image.Name)
 }
 
 func checkRebuildDisk(

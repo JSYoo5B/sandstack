@@ -18,10 +18,14 @@ const (
 )
 
 type attachmentBody struct {
-	ID       string  `json:"id,omitempty"`
-	VolumeID string  `json:"volumeId"`
-	ServerID string  `json:"serverId"`
-	Device   *string `json:"device"`
+	ID       string `json:"id,omitempty"`
+	VolumeID string `json:"volumeId"`
+	ServerID string `json:"serverId"`
+}
+
+type createdAttachmentBody struct {
+	attachmentBody
+	Device *string `json:"device"`
 }
 
 type attachmentResponse struct {
@@ -35,14 +39,20 @@ func attachedDevice(attachment appcompute.ServerVolume) *string {
 	return &attachment.Device
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
-func describeAttachment(attachment appcompute.ServerVolume, version microversion) any {
-	body := attachmentBody{
-		ID:       attachment.VolumeID,
-		VolumeID: attachment.VolumeID,
-		ServerID: attachment.ServerID,
-		Device:   attachedDevice(attachment),
-	}
+// describeCreatedAttachment always names the device, as null when Nova has not
+// chosen one.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/volume_attachments.py#L257-L277
+func describeCreatedAttachment(attachment appcompute.ServerVolume, version microversion) any {
+	return versionedView(createdAttachmentBody{
+		attachmentBody: attachmentBody{
+			ID: attachment.VolumeID, VolumeID: attachment.VolumeID, ServerID: attachment.ServerID,
+		},
+		Device: attachedDevice(attachment),
+	}, attachmentFields(attachment, version))
+}
+
+func attachmentFields(attachment appcompute.ServerVolume, version microversion) []viewField {
 	var fields []viewField
 	if version.atLeast(deviceTagViewVersion) {
 		fields = append(fields, viewField{key: "tag", value: attachment.Tag})
@@ -50,24 +60,27 @@ func describeAttachment(attachment appcompute.ServerVolume, version microversion
 	if version.atLeast(attachmentDeleteOnTerminationVersion) {
 		fields = append(fields, viewField{key: "delete_on_termination", value: attachment.DeleteOnTermination})
 	}
-	return versionedView(body, fields)
+	return fields
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L112-L201
-func describeAttachmentDetail(attachment appcompute.ServerVolume, version microversion) any {
-	if !version.atLeast(attachmentIdentifiersVersion) {
-		return describeAttachment(attachment, version)
+// describeAttachment leaves out the device of an attachment without one, such
+// as a volume attached to a shelved offloaded server.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/volume_attachments.py#L36-L76
+func describeAttachment(attachment appcompute.ServerVolume, version microversion) any {
+	body := attachmentBody{ID: attachment.VolumeID, VolumeID: attachment.VolumeID, ServerID: attachment.ServerID}
+	var fields []viewField
+	if attachment.Device != "" {
+		fields = append(fields, viewField{key: "device", value: attachment.Device})
 	}
-	return versionedView(attachmentBody{
-		VolumeID: attachment.VolumeID,
-		ServerID: attachment.ServerID,
-		Device:   attachedDevice(attachment),
-	}, []viewField{
-		{key: "tag", value: attachment.Tag},
-		{key: "delete_on_termination", value: attachment.DeleteOnTermination},
-		{key: "attachment_id", value: attachment.ID},
-		{key: "bdm_uuid", value: attachment.BDMUUID()},
-	})
+	fields = append(fields, attachmentFields(attachment, version)...)
+	if version.atLeast(attachmentIdentifiersVersion) {
+		body.ID = ""
+		fields = append(fields,
+			viewField{key: "attachment_id", value: attachment.ID},
+			viewField{key: "bdm_uuid", value: attachment.BDMUUID()})
+	}
+	return versionedView(body, fields)
 }
 
 func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -98,7 +111,7 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 		writeEmpty(w, http.StatusAccepted)
 		return
 	}
-	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment, scope.version)})
+	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeCreatedAttachment(attachment, scope.version)})
 }
 
 func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope requestScope) {
@@ -114,7 +127,7 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 		writeAttachmentError(w, r, err, pathParam(r, "volumeID"))
 		return
 	}
-	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachmentDetail(attachment, scope.version)})
+	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment, scope.version)})
 }
 
 var attachmentListQuery = schema{propertiesRule(
@@ -148,7 +161,7 @@ func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope r
 		Attachments []any `json:"volumeAttachments"`
 	}{Attachments: make([]any, len(attachments))}
 	for i, attachment := range attachments {
-		response.Attachments[i] = describeAttachmentDetail(attachment, scope.version)
+		response.Attachments[i] = describeAttachment(attachment, scope.version)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

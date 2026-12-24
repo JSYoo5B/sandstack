@@ -35,6 +35,7 @@ var (
 	cpuThreadPolicies   = []string{"prefer", "isolate", "require"}
 	emulatorPolicies    = []string{"share", emulatorThreadsIsolate}
 	pciAffinityPolicies = []string{"required", "legacy", "preferred", "socket"}
+	soundModels         = []string{"sb16", "es1370", "pcspk", "ac97", "ich6", "ich9", "usb", "virtio"}
 
 	vcpuResource        = regexp.MustCompile(`^resources([1-9][0-9]*)?:VCPU`)
 	pcpuResource        = regexp.MustCompile(`^resources([1-9][0-9]*)?:PCPU`)
@@ -633,6 +634,28 @@ func (c guestConstraints) checkFlagConflict(key string, imageName *string) error
 	}
 	return refuseConstraint("Flavor %s has hw:%s extra spec explicitly set to %s, conflicting with image %s which "+
 		"has hw_%s explicitly set to %s.", c.flavor.Name, key, pythonBool(*flavor), *imageName, key, pythonBool(*image))
+}
+
+// ErrSoundModel is a flavor's sound model that Nova's API does not expect.
+var ErrSoundModel = errors.New("invalid sound device model")
+
+// checkSoundModel runs after the other image checks of a create or a rebuild.
+// A resize leaves a conflict to the scheduler.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L3191-L3212
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L1074-L1091
+func (c guestConstraints) checkSoundModel(imageName *string) error {
+	flavor, image := c.spec("sound_model"), c.property("sound_model")
+	switch {
+	case flavor != "" && image != "" && flavor != image && imageName == nil:
+		return ErrImageNameMissing
+	case flavor != "" && image != "" && flavor != image:
+		return refuseConstraint("Flavor %s has hw:sound_model extra spec explicitly set to %s, conflicting with "+
+			"image %s which has hw_sound_model explicitly set to %s.", c.flavor.Name, flavor, *imageName, image)
+	case flavor != "" && !slices.Contains(soundModels, flavor):
+		return ErrSoundModel
+	}
+	return nil
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L444-L485

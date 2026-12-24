@@ -258,7 +258,8 @@ a `servers.CreateOptsBuilder` whose `ToServerCreateMap` adds
 From 2.20, `POST /servers/{id}/os-volume_attachments` also accepts a
 `SHELVED_OFFLOADED` server and returns `200` with the attachment.
 The server has no host to name the device, so the requested `device` is
-ignored and reads report `null` until unshelve assigns the next free name.
+ignored. This response reports `null`, and reads leave `device` out until
+unshelve assigns the next free name. See the [Nova attachment view].
 Below 2.20 both attachment and detachment of a `SHELVED_OFFLOADED` server
 return `409` `Cannot '{action}' instance {server_id} while it is in vm_state
 shelved_offloaded`, even when the server is locked or the volume does not
@@ -1136,6 +1137,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova server rebuild]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1263-L1429
 [Nova description schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L336-L341
 [Nova server state checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5349-L5523
+[Nova attachment view]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment version check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L79-L89
 [Nova attachment create]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L204-L222
 [Nova volume swap]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5507-L5581

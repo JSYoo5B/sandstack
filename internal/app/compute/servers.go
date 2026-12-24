@@ -295,7 +295,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
-	groupIDs, err := s.resolveSecurityGroups(projectID, spec.SecurityGroups)
+	groupIDs, foreignGroup, err := s.resolveSecurityGroups(request, spec.SecurityGroups)
 	if err != nil {
 		return CreatedServer{}, err
 	}
@@ -410,6 +410,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		}
 		build.claimed = build.mappings.snapshot()
 		if !unscheduled {
+			build.failure = unusableNetworkResource(plan, foreignGroup, serverID)
+			build.rescheduled = build.failure != ""
+		}
+		if !unscheduled && build.failure == "" {
 			build.ports, build.failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
 			if err != nil {
 				s.unreserveVolumes(projectID, serverID, build.mappings)
@@ -424,12 +428,12 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			// Nova creates the volumes before it meets a network failure.
 			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2906-L2998
 			if failure := s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings); failure != "" {
-				build.failure = failure
+				build.failure, build.rescheduled = failure, false
 			}
 			if build.failure != "" {
 				s.releasePorts(projectID, serverID, build.ports)
 				build.ports = nil
-				build.retained = s.releaseVolumes(projectID, serverID, &build.mappings)
+				build.retained = s.releaseVolumes(projectID, serverID, &build.mappings, build.rescheduled)
 			}
 		}
 		builds = append(builds, build)
@@ -503,12 +507,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			}
 		case build.failure != "":
 			server.State = domain.StatusError
-			server.Fault = &domain.Fault{
-				Code:      500,
-				Message:   fmt.Sprintf("Build of instance %s aborted: %s", build.id, build.failure),
-				CreatedAt: now,
-				Exception: "BuildAbortException",
-			}
+			server.Fault = build.fault(spec.Forced(), now)
 		case held:
 			server.State = domain.StatusBuild
 		default:
@@ -595,13 +594,18 @@ func (s *Servers) allocateServerIDs(count int) ([]string, error) {
 	return ids, nil
 }
 
-func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([]string, error) {
+// resolveSecurityGroups also returns the first group that only an administrator
+// sees. Nova accepts it and then fails the build.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/security_group_api.py#L54-L77
+func (s *Servers) resolveSecurityGroups(request ActionRequest, requested []string) ([]string, string, error) {
 	if len(requested) == 0 {
-		return nil, nil
+		return nil, "", nil
 	}
+	projectID, foreign := request.ProjectID, ""
 	groups, err := s.networks.ListSecurityGroups(projectID, appnetwork.SecurityGroupFilter{})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	ids := make([]string, 0, len(requested))
 	for _, name := range requested {
@@ -615,19 +619,31 @@ func (s *Servers) resolveSecurityGroups(projectID string, requested []string) ([
 				matches = append(matches, group.ID)
 			}
 		}
+		if request.Admin && !slices.Contains(matches, name) {
+			found, err := s.networks.ListSecurityGroups(projectID, appnetwork.SecurityGroupFilter{
+				IDs: []string{name}, AllProjects: true,
+			})
+			if err != nil {
+				return nil, "", err
+			}
+			if len(found) > 0 {
+				foreign = cmp.Or(foreign, name)
+				continue
+			}
+		}
 		switch len(matches) {
 		case 0:
-			return nil, createError(ErrSecurityGroupNotFound, "Security group %s not found.", name)
+			return nil, "", createError(ErrSecurityGroupNotFound, "Security group %s not found.", name)
 		case 1:
 			if !slices.Contains(ids, matches[0]) {
 				ids = append(ids, matches[0])
 			}
 		default:
-			return nil, createError(ErrSecurityGroupAmbiguous,
+			return nil, "", createError(ErrSecurityGroupAmbiguous,
 				"Multiple security_group matches found for name '%s', use an ID to be more specific.", name)
 		}
 	}
-	return ids, nil
+	return ids, foreign, nil
 }
 
 func (s *Servers) planNetworks(
@@ -731,6 +747,24 @@ func networkCaller(projectID string, admin bool) appnetwork.Caller {
 	return appnetwork.Caller{ProjectID: projectID, Admin: admin}
 }
 
+// unusableNetworkResource returns why the compute host refuses a port or a
+// security group of another project, which Nova's API accepts from an
+// administrator. An external network is refused before the groups are read.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L706-L905
+func unusableNetworkResource(plan []plannedPort, foreignGroup, serverID string) string {
+	for _, planned := range plan {
+		if planned.foreign {
+			return fmt.Sprintf("Port %s not usable for instance %s.", planned.portID, serverID)
+		}
+	}
+	if foreignGroup == "" || len(plan) == 0 ||
+		slices.ContainsFunc(plan, func(planned plannedPort) bool { return planned.external }) {
+		return ""
+	}
+	return fmt.Sprintf("Security group %s not found.", foreignGroup)
+}
+
 // allocatePorts binds requested ports and creates the others. It returns a
 // build failure reason, or an error that rejects the request.
 func (s *Servers) allocatePorts(
@@ -755,10 +789,6 @@ func (s *Servers) allocatePorts(
 			rollback()
 			return nil, fmt.Sprintf("It is not allowed to create an interface on external network %s",
 				planned.networkID), nil
-		}
-		if planned.foreign {
-			rollback()
-			return nil, networkAllocationFailure, nil
 		}
 		if planned.portID != "" {
 			_, failed, err := s.bindServerPort(projectID, planned.portID, serverID)

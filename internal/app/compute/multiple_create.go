@@ -3,7 +3,9 @@ package compute
 import (
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"maps"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -22,12 +24,37 @@ type serverBuild struct {
 	id       string
 	mappings volumeMappings
 	// claimed are the request's own volumes, which outlive an abandoned build.
-	claimed  volumeMappings
-	ports    []domain.ServerPort
-	failure  string
-	local    []domain.LocalDisk
-	rootName string
-	retained []volumedomain.Attachment
+	claimed volumeMappings
+	ports   []domain.ServerPort
+	failure string
+	// rescheduled marks a failure that Nova retries on another host.
+	rescheduled bool
+	local       []domain.LocalDisk
+	rootName    string
+	retained    []volumedomain.Attachment
+}
+
+// fault reports a retried build as exhausted, because the sandbox has one
+// compute host. Nova does not retry a build with a forced host or node.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2535-L2609
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L735-L756
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/utils.py#L1050-L1085
+func (b serverBuild) fault(forced bool, now time.Time) *domain.Fault {
+	fault := &domain.Fault{Code: 500, CreatedAt: now}
+	switch {
+	case !b.rescheduled:
+		fault.Exception = "BuildAbortException"
+		fault.Message = fmt.Sprintf("Build of instance %s aborted: %s", b.id, b.failure)
+	case forced:
+		fault.Exception = "RescheduledException"
+		fault.Message = b.failure
+	default:
+		fault.Exception = "MaxRetriesExceeded"
+		fault.Message = "Exceeded maximum number of retries. Exhausted all hosts available for retrying build " +
+			"failures for instance " + b.id + "."
+	}
+	return fault
 }
 
 func copyImageMeta(meta *domain.ImageMeta) *domain.ImageMeta {

@@ -196,8 +196,11 @@ func (s *Servers) checkBootImage(
 			return err
 		}
 	}
-	if err := checkBootDisk(request, image, source, flavor.Flavor, volumeBacked); err != nil || meta == nil {
+	if err := checkBootDisk(request, image, source, flavor.Flavor, volumeBacked); err != nil {
 		return err
+	}
+	if meta == nil {
+		return constraints.checkSoundModel(nil)
 	}
 	var imageName *string
 	if imageID != "" {
@@ -207,7 +210,10 @@ func (s *Servers) checkBootImage(
 			imageName = &mapped.Name
 		}
 	}
-	return constraints.checkGuestDevices(imageName)
+	if err := constraints.checkGuestDevices(imageName); err != nil {
+		return err
+	}
+	return constraints.checkSoundModel(imageName)
 }
 
 func checkBootDisk(
@@ -687,15 +693,20 @@ func volumeCreationFailure(snapshotID string, err error) string {
 }
 
 // releaseVolumes detaches what a failed build holds and deletes the volumes
-// marked delete_on_termination. It returns the attachments whose mappings Nova keeps after an aborted build.
-func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMappings) []volumedomain.Attachment {
+// marked delete_on_termination, unless the build was rescheduled. It returns
+// the attachments whose mappings Nova keeps after the failure.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2535-L2609
+func (s *Servers) releaseVolumes(
+	projectID, serverID string, mappings *volumeMappings, rescheduled bool,
+) []volumedomain.Attachment {
 	live := s.volumes.ListAttachments(serverID)
 	var retained []volumedomain.Attachment
 	release := func(volumeID string, deleteOnTermination bool) {
 		if err := s.volumes.Detach(serverID, volumeID); err != nil {
 			return
 		}
-		if deleteOnTermination {
+		if deleteOnTermination && !rescheduled {
 			_ = s.volumes.Delete(volumeAccess(s.volumes, true, projectID, volumeID), volumeID)
 			return
 		}
@@ -711,7 +722,10 @@ func (s *Servers) releaseVolumes(projectID, serverID string, mappings *volumeMap
 	for _, attached := range mappings.attached {
 		release(attached.VolumeID, attached.DeleteOnTermination)
 	}
-	mappings.attached, mappings.pending = nil, nil
+	mappings.pending = nil
+	if !rescheduled {
+		mappings.attached = nil
+	}
 	return retained
 }
 

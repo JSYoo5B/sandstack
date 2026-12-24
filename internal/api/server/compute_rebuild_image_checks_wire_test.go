@@ -80,7 +80,7 @@ func TestNovaShelvedAttachmentHasNoDeviceUntilUnshelveWire(t *testing.T) {
 		`{"volumeAttachment":{"volumeId":"`+volumeID+`","device":"/dev/vdq"}}`)
 
 	assert.Contains(t, string(attached), `"device":null`)
-	assert.Contains(t, string(call(http.MethodGet, server+"/os-volume_attachments", "")), `"device":null`)
+	assert.NotContains(t, string(call(http.MethodGet, server+"/os-volume_attachments", "")), `"device"`)
 
 	call(http.MethodPost, server+"/action", `{"unshelve":null}`)
 

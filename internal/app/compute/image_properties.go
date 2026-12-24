@@ -58,7 +58,7 @@ var typedImageProperties = []imageProperty{
 	{"hw_ephemeral_encryption_format", oneOf("plain", "luks", "luksv2")},
 	{"hw_maxphysaddr_mode", oneOf("passthrough", "emulate")},
 	{"hw_maxphysaddr_bits", refuseInteger},
-	{"hw_sound_model", oneOf("sb16", "es1370", "pcspk", "ac97", "ich6", "ich9", "usb", "virtio")},
+	{"hw_sound_model", oneOf(soundModels...)},
 	{"hw_usb_model", oneOf("none", "nec-xhci", "qemu-xhci")},
 	{"hw_redirected_usb_ports", refuseInteger},
 	{"img_compression_level", refuseInteger},

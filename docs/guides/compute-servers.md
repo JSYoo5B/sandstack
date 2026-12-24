@@ -200,10 +200,16 @@ sees every port on its networks. An administrator sees every network and
 port, so it may boot a server, or attach an interface, on another
 project's network. The new port belongs to the server's project and takes
 that project's `default` security group. A port of another project is
-never bound: the server reaches `ERROR` with `Failed to allocate the
-network(s), not rescheduling.`, as Nova's compute service refuses the port
-after the API accepts it. See the [Nova port ownership check] and [Neutron
-port policies].
+never bound: Nova's compute service refuses the port after the API accepts
+it, and the server reaches `ERROR`. Nova retries such a build on another
+host, so with one compute host the fault is `Exceeded maximum number of
+retries. Exhausted all hosts available for retrying build failures for
+instance {server_id}.` A build with a forced host or node is not retried, and
+its fault is `Port {port_id} not usable for instance {server_id}.` The
+server's volumes are detached and kept, even those with
+`delete_on_termination`, until the server is deleted. This follows Nova's
+source and has not been checked against a reference deployment. See the
+[Nova port ownership check], [Nova build retry], and [Neutron port policies].
 
 Two cases pass Nova's API checks and fail later on the compute host:
 selecting a network without a subnet by omitting `networks`, and
@@ -1074,8 +1080,9 @@ placement, and a non-empty array of group IDs returns `400`.
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
 
-Create, rebuild, and resize do not check memory encryption settings or compare
-`hw:sound_model` with the image.
+Create, rebuild, and resize do not check memory encryption settings. A resize
+does not compare `hw:sound_model` with the image, as only Nova's scheduler
+does so; create and rebuild do.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
 as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)
@@ -1089,9 +1096,11 @@ The security group actions answer the duplicate and connection state
 cases with the Neutron message alone. Nova appends the Neutron request IDs
 to these messages, which SandStack omits because no separate Neutron
 request takes place. Schema errors return `400` with Nova's validation message.
-A server create takes a shared group by ID, not by name. SandStack refuses an
-`admin` create that names the ID of another project's unshared group, where
-Nova accepts the request and fails the build. See the [Nova create lookup].
+A server create takes a shared group by ID, not by name. An `admin` create may
+name the ID of another project's unshared group, and the build then fails with
+the same faults as another project's port. The reason for a forced host is
+`Security group {security_group_id} not found.` A create without networks
+never reads the group. See the [Nova create lookup].
 
 Interface attachments have no `tag` at v2.1. An address outside the
 network's subnets returns `500` with SandStack's Compute message, as Nova
@@ -1365,6 +1374,7 @@ OpenStack deployment.
 [Nova access IP handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/helpers.py#L91-L94
 [Nova personality schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/parameter_types.py#L499-L512
 [Nova injected file quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L479-L528
+[Nova build retry]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2535-L2609
 [Nova port ownership check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L706-L770
 [Neutron port policies]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py#L380-L396
 [Nova API block device format]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L174-L223

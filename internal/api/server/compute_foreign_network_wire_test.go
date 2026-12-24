@@ -55,7 +55,7 @@ func TestComputeForeignNetworkAndPortWire(t *testing.T) {
 	networkStatus, networkHeaders, hidden := create(member, onNetwork)
 	portStatus, portHeaders, unknown := create(member, onPort)
 	id, attachedServer := boot(onNetwork)
-	_, failed := boot(onPort)
+	failedID, failed := boot(onPort)
 	interfaces := "/servers/" + id + "/os-interface"
 	memberStatus, memberHeaders, refused := computeVersionCall(t, instance, member, "2.96", http.MethodPost,
 		interfaces, fmt.Sprintf(`{"interfaceAttachment":{"port_id":%q}}`, port.ID))
@@ -75,7 +75,8 @@ func TestComputeForeignNetworkAndPortWire(t *testing.T) {
 	assert.Equal(t, `"ACTIVE"`, string(attachedServer["status"]))
 	assert.Contains(t, string(attachedServer["addresses"]), `"foreign"`)
 	assert.Equal(t, `"ERROR"`, string(failed["status"]))
-	assert.Contains(t, string(failed["fault"]), "Failed to allocate the network(s), not rescheduling.")
+	assert.Contains(t, string(failed["fault"]), "Exceeded maximum number of retries. Exhausted all hosts "+
+		"available for retrying build failures for instance "+failedID+".")
 	requireNovaMessage(t, http.StatusNotFound, "itemNotFound",
 		"Port id "+port.ID+" could not be found.", memberStatus, memberHeaders, refused)
 	requireNovaMessage(t, http.StatusBadRequest, "badRequest",

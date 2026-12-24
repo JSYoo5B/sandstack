@@ -90,7 +90,7 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeUnexpectedFault(w, "nova.exception.InvalidImageConfigDrive")
 	case errors.Is(err, appcompute.ErrExtraSpecNumber):
 		writeUnexpectedFault(w, "ValueError")
-	case errors.Is(err, appcompute.ErrCPUSetExpression):
+	case errors.Is(err, appcompute.ErrCPUSetExpression), errors.Is(err, appcompute.ErrSoundModel):
 		writeUnexpectedFault(w, "nova.exception.Invalid")
 	case errors.Is(err, appcompute.ErrZeroDiskFlavor):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
