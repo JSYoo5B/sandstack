@@ -22,6 +22,7 @@ import (
 	apiimage "github.com/JSYoo5B/sandstack/internal/api/image"
 	apiloadbalancer "github.com/JSYoo5B/sandstack/internal/api/loadbalancer"
 	apinetwork "github.com/JSYoo5B/sandstack/internal/api/network"
+	apiplacement "github.com/JSYoo5B/sandstack/internal/api/placement"
 	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appdns "github.com/JSYoo5B/sandstack/internal/app/dns"
@@ -64,6 +65,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		Role: identity.Role{ID: appidentity.MemberRoleID, Name: "member"},
 	}
 	keys := newKeyManager(config, now)
+	placement := newPlacement(config, now)
 	identityService, err := appidentity.New(appidentity.Bootstrap{
 		AdminPassword:   config.AdminPassword,
 		Fixture:         fixture,
@@ -94,7 +96,8 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			Name:          "cinder",
 			Path:          apivolume.Path,
 			ProjectScoped: true,
-		}}, slices.Concat(keys.catalog(), loadBalancerCatalog(config), dnsCatalog(config))...),
+		}}, slices.Concat(
+			keys.catalog(), loadBalancerCatalog(config), dnsCatalog(config), placement.catalog())...),
 	}, time.Hour, now, randomID, memoryidentity.NewResources(), memoryidentity.New(),
 		memoryidentity.NewApplicationCredentials(), rand.Reader)
 	if err != nil {
@@ -193,7 +196,8 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	state := sandbox.NewState(
 		identityService.Reset,
 		computeService.Reset, keyPairs.Reset, networkService.Reset, imageService.Reset, volumeService.Reset,
-		shareService.Reset, keys.service.Reset, loadBalancers.Reset, dnsService.Reset, journal.Reset,
+		shareService.Reset, keys.service.Reset, loadBalancers.Reset, dnsService.Reset,
+		placement.service.Reset, journal.Reset,
 	)
 
 	router := chi.NewRouter()
@@ -203,7 +207,8 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	authenticate := authTokenMiddleware(identityService, endpointURL)
 	authToken := func(next http.Handler) http.Handler { return limitDeclaredBodies(authenticate(next)) }
 	services := router.With(
-		guardSandboxState(state), reclaimDeletedServers(servers), recordServiceRequests(journal), authToken,
+		guardSandboxState(state), reclaimDeletedServers(servers), placement.followCompute(computeService),
+		recordServiceRequests(journal), authToken,
 	)
 	identityRouter := chi.NewRouter()
 	identityRouter.Use(
@@ -255,6 +260,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		apidns.Register(services, dnsService, identityService.TokenContext, endpointURL, openstackRequestID,
 			identityService.HasProject)
 	}
+	if err := placement.register(services, now, identityService, endpointURL); err != nil {
+		return nil, err
+	}
 	registerControlRoutes(router, state, config.AdminToken,
 		func(r chi.Router) { registerIdentityControls(r, identityService) },
 		func(r chi.Router) { registerComputeControls(r, computeService, servers) },
@@ -302,6 +310,10 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		dns.refuse = guardSandboxState(state)(authToken(apidns.RefuseMethod(openstackRequestID)))
 		extensions = append(extensions, dns)
 		preflightMounts = append(preflightMounts, apidns.CatalogPath)
+	}
+	if placement.enabled {
+		extensions = append(extensions, unrouted(
+			apiplacement.Path, apiplacement.Unrouted(openstackRequestID), true))
 	}
 	registerUnrouted(router, append(extensions,
 		unrouted(apicompute.Path, apicompute.Unrouted(identityService.TokenContext, openstackRequestID), true),

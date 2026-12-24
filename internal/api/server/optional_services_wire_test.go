@@ -16,6 +16,7 @@ func TestOptionalServicesAnswerNotFoundWhileDisabledWire(t *testing.T) {
 		"/load-balancer/", "/load-balancer/v2.0/lbaas/loadbalancers",
 		"/dns/", "/dns/v2/zones",
 		"/key-manager/", "/key-manager/v1/secrets",
+		"/placement/", "/placement/resource_providers",
 	} {
 		t.Run(path, func(t *testing.T) {
 			read, _, _ := request(t, instance, http.MethodGet, path, "", nil)

@@ -12,6 +12,7 @@ import (
 	apikeymanager "github.com/JSYoo5B/sandstack/internal/api/keymanager"
 	apiloadbalancer "github.com/JSYoo5B/sandstack/internal/api/loadbalancer"
 	apinetwork "github.com/JSYoo5B/sandstack/internal/api/network"
+	apiplacement "github.com/JSYoo5B/sandstack/internal/api/placement"
 	apivolume "github.com/JSYoo5B/sandstack/internal/api/volume"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
@@ -46,6 +47,8 @@ func authTokenMiddleware(
 	compute.GuardedPrefixes = []string{"/v2/", "/v2.1/"}
 	identity := service("identity", apiidentity.KeystoneCatalogEntry().Path)
 	identity.VersionsAreAnonymous, identity.TrimsSlashes, identity.Refuse = false, true, refuse
+	placement := identified("placement", apiplacement.Path, "X-Openstack-Request-Id")
+	placement.VersionsAreAnonymous, placement.AnonymousPaths = false, []string{"", "/"}
 	return authtoken.Middleware(identityService.AuthorizeServiceRequest,
 		identity,
 		compute,
@@ -55,6 +58,7 @@ func authTokenMiddleware(
 		identified("key-manager", apikeymanager.Path, "X-Openstack-Request-Id"),
 		service("load-balancer", apiloadbalancer.CatalogPath),
 		identified("dns", apidns.CatalogPath, "X-Openstack-Request-Id"),
+		placement,
 	)
 }
 

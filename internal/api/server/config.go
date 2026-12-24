@@ -11,8 +11,8 @@ import (
 
 // Config describes the primary project-scoped fixture and the control
 // endpoint. PublicURL, if set, is the externally reachable HTTP or HTTPS origin.
-// LoadBalancer serves Octavia and adds it to the catalog, and DNS does so for
-// Designate.
+// LoadBalancer serves Octavia and adds it to the catalog. DNS does so for
+// Designate, and Placement for the Placement service.
 type Config struct {
 	Username      string
 	Password      string
@@ -26,6 +26,7 @@ type Config struct {
 	KeyManager               bool
 	LoadBalancer             bool
 	DNS                      bool
+	Placement                bool
 }
 
 func (c Config) validate() error {

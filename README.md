@@ -50,6 +50,7 @@ starts from the fixtures.
 | `SANDSTACK_DNS` | `true` serves the [DNS API](docs/guides/dns.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_KEY_MANAGER` | `true` serves the [Key Manager API](docs/guides/key-manager.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 | `SANDSTACK_LOAD_BALANCER` | `true` serves the [Load Balancer API](docs/guides/load-balancer.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
+| `SANDSTACK_PLACEMENT` | `true` serves the [Placement API](docs/guides/placement.md). Unset or empty means `false`; any value that is not a boolean stops startup. |
 
 The token's catalog lists the service endpoints: `/identity/v3`,
 `/compute/v2.1/{project_id}`, `/network`, `/image` and

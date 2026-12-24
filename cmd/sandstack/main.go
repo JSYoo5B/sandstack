@@ -119,5 +119,13 @@ func loadConfig(getenv func(string) string) (server.Config, error) {
 		}
 		config.KeyManager = enabled
 	}
+	const placementVariable = "SANDSTACK_PLACEMENT"
+	if value := getenv(placementVariable); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return server.Config{}, fmt.Errorf("%s must be a boolean such as true or false, not %q", placementVariable, value)
+		}
+		config.Placement = enabled
+	}
 	return config, nil
 }

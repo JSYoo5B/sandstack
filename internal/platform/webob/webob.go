@@ -38,6 +38,17 @@ func Write(w http.ResponseWriter, r *http.Request, code int, explanation, detail
 
 // WriteBody renders a message and its HTML form.
 func WriteBody(w http.ResponseWriter, r *http.Request, code int, message, htmlMessage string) {
+	WriteFormatted(w, r, code, message, htmlMessage, func(message, status, title string) string {
+		return "{\"message\": " + encodeErrorString(message) + ", \"code\": " + encodeErrorString(status) +
+			", \"title\": " + encodeErrorString(title) + "}"
+	})
+}
+
+// WriteFormatted is WriteBody for a service with a JSON formatter of its own.
+func WriteFormatted(
+	w http.ResponseWriter, r *http.Request, code int, message, htmlMessage string,
+	formatJSON func(message, status, title string) string,
+) {
 	title := errorTitles[code]
 	if title == "" {
 		title = http.StatusText(code)
@@ -52,11 +63,10 @@ func WriteBody(w http.ResponseWriter, r *http.Request, code int, message, htmlMe
 			"</h1>\n  " + htmlMessage + "\n </body>\n</html>"
 	case errorMediaJSON:
 		contentType = "application/json"
-		body = "{\"message\": " + encodeErrorString(message) + ", \"code\": " + encodeErrorString(status) +
-			", \"title\": " + encodeErrorString(title) + "}"
+		body = formatJSON(message, status, title)
 	default:
 		contentType = "text/plain; charset=UTF-8"
-		body = status + "\n\n" + stripErrorTags(message)
+		body = status + "\n\n" + StripTags(message)
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -177,7 +187,8 @@ func EscapeHTML(value string) string {
 	return escaped.String()
 }
 
-func stripErrorTags(value string) string {
+// StripTags turns the HTML of a message into plain text.
+func StripTags(value string) string {
 	value = strings.ReplaceAll(value, "\n", " ")
 	value = strings.ReplaceAll(value, "\r", "")
 	value = errorBreakTag.ReplaceAllString(value, "\n")

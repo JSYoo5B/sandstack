@@ -1,0 +1,101 @@
+# Placement
+
+SandStack can serve the Placement API under `/placement`. The service is off by
+default. Start SandStack with `SANDSTACK_PLACEMENT=true` to serve it and to list
+the `placement` service in the catalog.
+[ADR 0018](../decisions/0018-placement.md) records the design.
+
+Behavior follows Placement's default configuration at the
+[pinned commit][placement].
+
+## Access
+
+`GET /placement` shows the versions without a token. Everything else needs a
+token with the `admin` or `service` role. A project reader may also read
+`/usages` of their own project, and only the `service` role may use `/reshaper`.
+The configured project user has neither, so set an
+[administrator password](identity.md#bootstrap) and use the `admin` user:
+
+```sh
+curl -sS "$SANDSTACK/placement/resource_providers" \
+  -H "X-Auth-Token: $ADMIN_TOKEN" -H 'OpenStack-API-Version: placement 1.39'
+```
+
+`OpenStack-API-Version: placement 1.x` selects a microversion from `1.0`, the
+default, to `1.39`. `latest` selects the newest.
+
+## Resources
+
+| Path below `/placement` | Methods | From |
+| --- | --- | --- |
+| `/resource_providers` | `GET`, `POST` | `1.0` |
+| `/resource_providers/{uuid}` | `GET`, `PUT`, `DELETE` | `1.0` |
+| `/resource_providers/{uuid}/inventories` | `GET`, `POST`, `PUT`, `DELETE` | `1.0`, `DELETE` `1.5` |
+| `/resource_providers/{uuid}/inventories/{class}` | `GET`, `PUT`, `DELETE` | `1.0` |
+| `/resource_providers/{uuid}/usages` | `GET` | `1.0` |
+| `/resource_providers/{uuid}/allocations` | `GET` | `1.0` |
+| `/resource_providers/{uuid}/aggregates` | `GET`, `PUT` | `1.1` |
+| `/resource_providers/{uuid}/traits` | `GET`, `PUT`, `DELETE` | `1.6` |
+| `/resource_classes` | `GET`, `POST` | `1.2` |
+| `/resource_classes/{name}` | `GET`, `PUT`, `DELETE` | `1.2` |
+| `/traits` | `GET` | `1.6` |
+| `/traits/{name}` | `GET`, `PUT`, `DELETE` | `1.6` |
+| `/allocations` | `POST` | `1.13` |
+| `/allocations/{consumer_uuid}` | `GET`, `PUT`, `DELETE` | `1.0` |
+| `/usages` | `GET` | `1.9` |
+| `/allocation_candidates` | `GET` | `1.10` |
+| `/reshaper` | `POST` | `1.30` |
+
+A change that carries an outdated provider or consumer generation returns `409`
+with the code `placement.concurrent_update`.
+
+## Compute host
+
+The virtual compute host is the resource provider `sandstack`. Its UUID is the
+one that `/os-hypervisors` shows from microversion `2.53`.
+
+| Class | `total` | `reserved` | `allocation_ratio` |
+| --- | --- | --- | --- |
+| `VCPU` | 1000 | 0 | 4.0 |
+| `MEMORY_MB` | 800000 | 512 | 1.0 |
+| `DISK_GB` | 600000 | 0 | 1.0 |
+
+The provider has the traits of Nova's fake driver, and
+`COMPUTE_STATUS_DISABLED` while the compute service is disabled. It belongs to
+the host aggregates that contain the host. Deleting the compute service
+in Compute removes it, unless a consumer other than a server uses it.
+
+A server on the host holds the resources of its flavor under its own UUID:
+
+- `DISK_GB` adds the root disk, the ephemeral disk and the swap rounded up to a
+  gibibyte. The root disk of a server that boots from a volume does not count.
+- Extra specs such as `resources:VCPU=2` replace the amount of their class.
+- During a resize the server holds the new flavor, and the UUID of its migration
+  holds the old one. Confirming releases the old one. Reverting gives it back to
+  the server. The consumer types are `COMPUTE_MIGRATION` for the migration and
+  `COMPUTE_INSTANCE` for a server after a revert. Other servers show `unknown`.
+- Offloading a shelved server and deleting a server release everything.
+  Unshelving claims again.
+
+Compute does not ask Placement for room. Allocations, inventories, traits and
+aggregates that a client changes do not affect where or whether a server is
+created. A change to a server's allocations stays until the server's own
+resources change.
+
+## Differences from Placement
+
+- A schema error shows the first line of the `jsonschema` message without the
+  schema and the instance below it. Malformed JSON is described in the words of
+  Go's decoder.
+- Adding an inventory that exists returns `409` without the text of the
+  database error.
+- Lists and allocation candidates are in creation order. Placement uses the
+  order of its database, and `randomize_allocation_candidates` is off in both.
+- Nova also reports resources for devices and other extra spec classes, and
+  updates a provider on a period. SandStack reports the three classes above, and
+  does so around each service request.
+- The generations of the host and of a server's consumer rise with each change,
+  but their numbers can differ from those that Nova causes.
+- Unified limits are not read from Placement.
+
+[placement]: https://github.com/openstack/placement/tree/0f8123b47fc6948164ada868907497d12da890fb
