@@ -393,6 +393,10 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		rejection = noValidHostMessage
 	}
 	unscheduled := rejection != "" && (!held || missed)
+	schedulingFault := domain.Fault{Code: http.StatusInternalServerError, Message: rejection, Exception: "NoValidHost"}
+	if fault := constraints.schedulingFault(); fault != nil {
+		unscheduled, schedulingFault = true, *fault
+	}
 	s.compute.mu.RUnlock()
 
 	var builds []serverBuild
@@ -505,9 +509,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		switch {
 		case unscheduled:
 			server.State = domain.StatusError
-			server.Fault = &domain.Fault{
-				Code: 500, Message: rejection, CreatedAt: now, Exception: "NoValidHost",
-			}
+			fault := schedulingFault
+			fault.CreatedAt = now
+			server.Fault = &fault
 		case build.failure != "":
 			server.State = domain.StatusError
 			server.Fault = build.fault(spec.Forced(), now)
@@ -528,7 +532,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		s.compute.recordAction(record, request, domain.ActionCreate)
 		switch {
 		case unscheduled:
-			setEvents(record, rejection, eventScheduleBuild)
+			setEvents(record, schedulingFault.Message, eventScheduleBuild)
 		case !held:
 			setEvents(record, "", eventBuild)
 		}

@@ -533,6 +533,31 @@ CPU policies. Settings that lead to the same topology, such as page sizes of
 compares the new flavor with the properties the server kept. See [Nova's NUMA
 rebuild check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091).
 
+### Settings refused while scheduling
+
+Nova's API accepts some guest settings that its scheduler then refuses. The
+create answers `202`, and the server goes to `ERROR` without a compute host or
+ports. The settings are read from the flavor and the image:
+
+| Setting | Allowed values |
+| --- | --- |
+| `hw:tpm_version`, `hw_tpm_version` | `1.2`, `2.0` |
+| `hw:tpm_model`, `hw_tpm_model`, read when a TPM version is set | `tpm-tis`, and `tpm-crb` with version `2.0` |
+| `os:secure_boot`, `os_secure_boot` | `required`, `disabled`, `optional` |
+| `hw:maxphysaddr_mode`, `hw_maxphysaddr_mode` | `passthrough`, `emulate` |
+
+An unknown value leaves a fault with code `400`, such as `Invalid TPM version
+'3.0'. Allowed values: 1.2, 2.0.` A flavor and an image that disagree leave
+code `500` with the message that names both. For a volume-backed server, whose
+image metadata has no name, that message is `NotImplementedError`. The
+`conductor_schedule_and_build_instances` event of the create action fails.
+
+A resize to such a flavor also answers `202`, and `hw:sound_model` is compared
+there too. The server keeps its status and flavor, the migration is in `error`,
+and the fault is [recorded](compute-faults.md#fault-fields-and-history). See
+[Nova's scheduler checks](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/utils.py#L185-L203)
+and [how the conductor buries the server](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1703-L1712).
+
 ### Servers with guest security settings
 
 Nova refuses some actions on a server by the extra specs it was built or
@@ -1125,9 +1150,6 @@ placement, and a non-empty array of group IDs returns `400`.
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
-
-A resize does not compare `hw:sound_model` with the image, as only Nova's scheduler
-does so; create and rebuild do.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
 as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)

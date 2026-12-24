@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -33,22 +32,35 @@ func (e *UnsupportedOperationError) Error() string { return e.Message }
 
 // hasTPM tells whether the settings of an existing server, whose metadata names
 // no image, request an emulated TPM.
-//
-// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2283-L2326
 func (c guestConstraints) hasTPM() (bool, error) {
-	version, err := c.uniqueSetting("tpm_version", nil)
+	c.image.name = nil
+	enabled, err := c.requestsTPM()
+	if errors.As(err, new(*guestSettingError)) {
+		return false, ErrGuestSetting
+	}
+	return enabled, err
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2283-L2326
+func (c guestConstraints) requestsTPM() (bool, error) {
+	version, err := c.uniqueSetting("tpm_version", c.image.name)
 	if err != nil || version == "" {
 		return false, err
 	}
-	if !slices.Contains(tpmVersions, version) {
-		return false, ErrGuestSetting
+	if err := allowSetting("TPM version", version, tpmVersions); err != nil {
+		return false, err
 	}
-	model, err := c.uniqueSetting("tpm_model", nil)
+	model, err := c.uniqueSetting("tpm_model", c.image.name)
 	if err != nil {
 		return false, err
 	}
-	if model != "" && !slices.Contains(tpmModels, model) || model == tpmBufferModel && version != tpmVersion2 {
-		return false, ErrGuestSetting
+	if model != "" {
+		if err := allowSetting("TPM model", model, tpmModels); err != nil {
+			return false, err
+		}
+	}
+	if model == tpmBufferModel && version != tpmVersion2 {
+		return false, &guestSettingError{message: "TPM model CRB is only valid with TPM version 2.0."}
 	}
 	return true, nil
 }

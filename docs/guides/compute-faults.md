@@ -33,7 +33,7 @@ and the [fault query] skips soft-deleted rows. The operations are:
 
 | Failed operation | Fault code and message |
 | --- | --- |
-| [Resize or cold migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. ` |
+| [Resize or cold migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. `; for a resize, also the refusal of a [setting refused while scheduling](compute-servers.md#settings-refused-while-scheduling) |
 | [Live migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` for no valid host; `400` with the refusal for the current or a down host |
 | [Evacuation](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. `; the server also goes to `ERROR` |
 | [Interface detach](compute-servers.md#attach-and-detach-interfaces) ([`wrap_instance_fault`]) | `500` `Conflict` when Networking refuses to delete the port; `404` `Port {port_id} is not attached` |

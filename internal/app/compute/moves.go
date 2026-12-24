@@ -76,7 +76,7 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 			SourceCompute: ComputeHost, SourceNode: ComputeHost,
 			OldFlavorInternalID: server.Flavor.InternalID, NewFlavorInternalID: server.Flavor.InternalID,
 		})
-		failMigrateEvents(record, "cold migrate")
+		failMigrateEvents(record, noHostFor("cold migrate"))
 		s.compute.recordFault(record, moveFault(ErrNoValidHost))
 		record.claim.returned()
 		return nil

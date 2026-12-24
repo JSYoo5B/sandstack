@@ -136,10 +136,13 @@ func setEvents(record *serverRecord, failure string, names ...string) {
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L357-L364
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L418-L435
-func failMigrateEvents(record *serverRecord, operation string) {
-	failure := ErrNoValidHost.Error() + "No valid host found for " + operation
+func failMigrateEvents(record *serverRecord, failure string) {
 	setEvents(record, failure, eventMigrateServer, eventColdMigrate)
 	record.actions[len(record.actions)-1].Events[0].Failure = failure
+}
+
+func noHostFor(operation string) string {
+	return ErrNoValidHost.Error() + "No valid host found for " + operation
 }
 
 // heldImageAction finds the action that queued the server's pending image.

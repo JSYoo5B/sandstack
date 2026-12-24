@@ -664,15 +664,19 @@ var ErrGuestSetting = errors.New("invalid guest setting")
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1360-L1394
 func (c guestConstraints) uniqueSetting(key string, imageName *string) (string, error) {
-	flavor, image := c.spec(key), c.property(key)
+	return c.uniquePrefixed("hw", key, imageName)
+}
+
+func (c guestConstraints) uniquePrefixed(prefix, key string, imageName *string) (string, error) {
+	flavor, image := c.flavor.ExtraSpecs[prefix+":"+key], c.properties[prefix+"_"+key]
 	if flavor == "" || image == "" || flavor == image {
 		return cmp.Or(flavor, image), nil
 	}
 	if imageName == nil {
 		return "", ErrImageNameMissing
 	}
-	return "", refuseConstraint("Flavor %s has hw:%s extra spec explicitly set to %s, conflicting with image %s which "+
-		"has hw_%s explicitly set to %s.", c.flavor.Name, key, flavor, *imageName, key, image)
+	return "", refuseConstraint("Flavor %[1]s has %[2]s:%[3]s extra spec explicitly set to %[4]s, conflicting with "+
+		"image %[5]s which has %[2]s_%[3]s explicitly set to %[6]s.", c.flavor.Name, prefix, key, flavor, *imageName, image)
 }
 
 // checkSoundModel runs after the other image checks of a create or a rebuild.

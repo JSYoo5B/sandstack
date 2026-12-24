@@ -454,6 +454,7 @@ func imageMetaFromImage(image imagedomain.Image, flavorDisk int, imageRef string
 		minDisk = flavorDisk
 	}
 	return domain.ImageMeta{
+		Name:            &image.Name,
 		MinRAMMiB:       image.MinRAMMiB,
 		MinDiskGiB:      minDisk,
 		ContainerFormat: image.ContainerFormat,

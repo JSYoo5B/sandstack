@@ -106,6 +106,8 @@ type InstanceFlavor struct {
 }
 
 type ImageMeta struct {
+	// Name is nil for the metadata of a boot volume.
+	Name            *string
 	MinRAMMiB       int
 	MinDiskGiB      int
 	ContainerFormat string

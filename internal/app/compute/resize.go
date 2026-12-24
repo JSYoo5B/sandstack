@@ -100,6 +100,12 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 
 	resetBaseImage(server)
 	return s.compute.perform(record, request, domain.ActionResize, taskResizePrep, func() error {
+		if fault := constraints.of(guestImage{name: imageMeta.Name}).schedulingFault(); fault != nil {
+			s.recordFailedResize(record, request, newFlavor)
+			failMigrateEvents(record, fault.Message)
+			s.compute.recordFault(record, *fault)
+			return nil
+		}
 		if s.compute.computeHost.rejection() != "" {
 			s.failResize(record, request, newFlavor)
 			return nil
@@ -176,7 +182,7 @@ func (c guestConstraints) checkGuestSettings() error {
 
 func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor domain.InstanceFlavor) {
 	s.recordFailedResize(record, request, flavor)
-	failMigrateEvents(record, "resize")
+	failMigrateEvents(record, noHostFor("resize"))
 	s.compute.recordFault(record, moveFault(ErrNoValidHost))
 }
 

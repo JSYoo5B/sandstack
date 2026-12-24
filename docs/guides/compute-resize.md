@@ -61,6 +61,9 @@ Nova checks the request in this order:
 | A conflicting `hw:pmu` or `hw:vif_multiqueue_enabled` | `500` naming `NotImplementedError`, because the server keeps no image name for the message |
 | Two flavors with an emulated TPM, one of them with `hw:tpm_secret_security` `deployment` | `400` `Resize between 'deployment' TPM secret security and other TPM secret security modes is not supported.` |
 
+Some settings are accepted and [refused while
+scheduling](compute-servers.md#settings-refused-while-scheduling).
+
 An image-backed server's `img_config_drive` is checked before `min_ram`, and its
 packed ring before `min_disk`. A volume-backed server's guest settings are
 checked before `min_ram`. The guest settings come from the image properties that
