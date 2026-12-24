@@ -77,6 +77,7 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 		s.compute.recordFault(record, moveFault(ErrNoValidHost))
 		return nil
 	}
+	resetBaseImage(&record.server)
 	return s.compute.perform(record, request, domain.ActionMigrate, taskResizePrep, fail, fail)
 }
 

@@ -57,6 +57,7 @@ func requestID(r *http.Request) string {
 func (s requestScope) actionRequest() appcompute.ActionRequest {
 	return appcompute.ActionRequest{
 		ProjectID: s.projectID, UserID: s.userID, RequestID: s.requestID, ActorProjectID: s.actorProjectID,
+		UserName: s.userName, ProjectName: s.projectName, Roles: s.credentials.Roles,
 		Admin: s.admin, SupportsMultiattach: s.version.atLeast(multiattachVersion),
 	}
 }

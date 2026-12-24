@@ -81,14 +81,28 @@ properties:
 - `instance_uuid`, `user_id` of the token's user, and `image_type`
   `snapshot`.
 - `base_image_ref`, the boot image ID. A server booted from a snapshot
-  keeps the original `base_image_ref`.
+  keeps the original `base_image_ref` until a rebuild, resize, cold
+  migration, or shelve [sets it](compute-rescue.md#rescue-image-lookup) to
+  the server's current image.
 - The boot image's other properties, except `cache_in_nova`,
   `bittorrent`, the `cinder_encryption_*` and `img_signature*` keys, and
   keys starting with `os_glance`.
+- `owner_user_name`, `owner_project_name`, and `boot_roles`, the user
+  name, project name, and comma-separated role names of the token that
+  created the server. Renaming the user or rebuilding the server leaves
+  them unchanged. Roles keep the token's order. See the [Nova owner
+  names], [Nova boot roles], and [Nova image properties from system
+  metadata].
 - The request `metadata`, which overrides the properties above.
 
+[Backup](compute-actions.md) and shelve images carry the same properties.
+If the boot image itself has one of the three owner properties, the
+server's own value wins. Nova reads both from unordered rows, so its result
+can differ, most likely after a rebuild from such an image.
+
 `min_ram` comes from the boot image. `min_disk` is the larger of the
-boot image's `min_disk` and the flavor's root disk. Nova reads these
+boot image's `min_disk` and the root disk of the server's own copy of its
+flavor. Nova reads these
 values from what it recorded when it built the server. See the [Nova
 snapshot API], [Nova snapshot image creation], [Nova system metadata
 mapping], and [Nova inherited properties].
@@ -152,7 +166,8 @@ for the snapshots. See the [Nova volume-backed snapshot].
 The Glance image is `active` at once with size `0`, `disk_format` `raw`,
 `container_format` `bare`, and the checksum of empty data, because Nova
 activates it with an empty upload. Its properties are the inherited boot
-properties with an empty `base_image_ref`, the request `metadata`,
+properties with an empty `base_image_ref`, the three owner properties, the
+request `metadata`,
 `root_device_name` of the server's root disk, `bdm_v2` `True`, and
 `block_device_mapping`, a JSON array with one item per local disk and
 snapshot. Nova does
@@ -255,3 +270,6 @@ OpenStack deployment.
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Nova snapshot metadata]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1286-L1336
 [Nova image sharing]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L532-L543
+[Nova owner names]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2182-L2196
+[Nova boot roles]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2661-L2664
+[Nova image properties from system metadata]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/utils.py#L550-L576

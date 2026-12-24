@@ -39,6 +39,8 @@ type handler struct {
 type requestScope struct {
 	projectID      string
 	userID         string
+	userName       string
+	projectName    string
 	requestID      string
 	pathProject    string
 	actorProjectID string
@@ -341,6 +343,7 @@ func (h handler) withScope(
 		credentials := policyCredentials(context)
 		next(w, r, requestScope{
 			projectID: projectID, userID: userID, requestID: requestID(r), pathProject: pathProject,
+			userName: context.UserName, projectName: context.ProjectName,
 			credentials: credentials, admin: h.policy.IsAdmin(credentials), version: version,
 		})
 	}

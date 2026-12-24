@@ -95,6 +95,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 			flavor.DiskGiB*gibibyte, imageMeta.MinDiskGiB*gibibyte)
 	}
 
+	resetBaseImage(server)
 	return s.compute.perform(record, request, domain.ActionResize, taskResizePrep, func() error {
 		if s.compute.computeHost.rejection() != "" {
 			s.failResize(record, request, flavor)

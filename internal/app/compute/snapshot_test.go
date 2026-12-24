@@ -271,7 +271,8 @@ func (s *ServersSuite) TestCreateImageSnapshotsVolumeBackedServer() {
 
 	s.Require().NoError(err)
 	s.Require().NotNil(restored.Server.Fault)
-	s.Contains(restored.Server.Fault.Message, "Failure prepping block device.")
+	s.Contains(restored.Server.Fault.Message, "aborted: Invalid input received: Invalid snapshot: "+
+		"Originating snapshot status must be one of 'available' values (HTTP 400)")
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L302-L313

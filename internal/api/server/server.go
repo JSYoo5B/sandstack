@@ -154,6 +154,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		PowerState:       compute.PowerRunning,
 		Placed:           true,
 		AvailabilityZone: appcompute.DefaultAvailabilityZone,
+		BootOwner: compute.BootOwner{
+			UserName: fixture.User.Name, ProjectName: fixture.Project.Name, Roles: "member,reader",
+		},
 	}
 	computeService := appcompute.New(serverFixture, now, volumeService, compute.Action{
 		Name:      compute.ActionCreate,

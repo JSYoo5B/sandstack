@@ -37,7 +37,7 @@ and the [fault query] skips soft-deleted rows. The operations are:
 | [Live migration](compute-migrations.md#move-a-server) ([conductor fault]) | `500` for no valid host; `400` with the refusal for the current or a down host |
 | [Evacuation](compute-migrations.md#move-a-server) ([conductor fault]) | `500` `No valid host was found. `; the server also goes to `ERROR` |
 | [Interface detach](compute-servers.md#attach-and-detach-interfaces) ([`wrap_instance_fault`]) | `500` `Conflict` when Networking refuses to delete the port; `404` `Port {port_id} is not attached` |
-| [Rescue](compute-rescue.md) without a usable base image ([`wrap_instance_fault`]) | `404` `Image {image_id} could not be found.` |
+| [Rescue](compute-rescue.md) whose image is missing ([`wrap_instance_fault`]) | `404` `Image {image_id} could not be found.` |
 | [Interface attach](compute.md) ([`wrap_instance_fault`]) | The attach error; `413` `Maximum number of ports exceeded` over the port quota; `500` `Conflict` when the host reaches no segment |
 | [Held snapshot or backup](compute-snapshots.md#wait-for-the-snapshot) ([snapshot fault]) | `500` `Injected action failure` after `fail-image`; `500` `Conflict updating instance ...` after a state reset |
 

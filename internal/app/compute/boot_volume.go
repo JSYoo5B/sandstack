@@ -3,6 +3,7 @@ package compute
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -579,9 +580,9 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 			return blockDevicePrepareFailure
 		}
 		if root.VolumeID == "" {
-			volumeID, ok := s.createMappedVolume(projectID, userID, serverID, *root, s.volumes.ReserveRoot)
-			if !ok {
-				return blockDevicePrepareFailure
+			volumeID, failure := s.createMappedVolume(projectID, userID, serverID, *root, s.volumes.ReserveRoot)
+			if failure != "" {
+				return failure
 			}
 			root.VolumeID = volumeID
 		}
@@ -598,9 +599,9 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 		if mapping.Unbuildable {
 			return blockDevicePrepareFailure
 		}
-		volumeID, ok := s.createMappedVolume(projectID, userID, serverID, mapping, s.volumes.ReserveData)
-		if !ok {
-			return blockDevicePrepareFailure
+		volumeID, failure := s.createMappedVolume(projectID, userID, serverID, mapping, s.volumes.ReserveData)
+		if failure != "" {
+			return failure
 		}
 		mapping.VolumeID = volumeID
 		mappings.attached = append(mappings.attached, attachedVolume(mapping))
@@ -616,7 +617,7 @@ func (s *Servers) createMappedVolume(
 	projectID, userID, serverID string,
 	mapping domain.VolumeMapping,
 	reservation deviceReservation,
-) (string, bool) {
+) (volumeID, failure string) {
 	source := volumedomain.ServerVolumeSource{
 		ImageID: mapping.ImageID, SnapshotID: mapping.SnapshotID, Size: mapping.Size, VolumeType: mapping.VolumeType,
 		Admin: mapping.AnyImage,
@@ -626,7 +627,7 @@ func (s *Servers) createMappedVolume(
 	}
 	volume, err := s.volumes.CreateServerVolume(projectID, userID, source)
 	if err != nil {
-		return "", false
+		return "", volumeCreationFailure(mapping.SnapshotID, err)
 	}
 	err = s.volumes.CompleteCreation(volume.ID)
 	if err == nil {
@@ -636,9 +637,35 @@ func (s *Servers) createMappedVolume(
 		if mapping.DeleteOnTermination {
 			_ = s.volumes.Delete(projectID, volume.ID)
 		}
-		return "", false
+		return "", blockDevicePrepareFailure
 	}
-	return volume.ID, true
+	return volume.ID, ""
+}
+
+// volumeCreationFailure is the reason Nova gives for aborting a build when
+// Cinder refuses a volume.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2215-L2240
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/volume/cinder.py#L254-L289
+func volumeCreationFailure(snapshotID string, err error) string {
+	var quota appvolume.QuotaExceededError
+	var image appvolume.VolumeSourceImageError
+	var refusal string
+	switch {
+	case errors.As(err, &quota):
+		return quota.Error()
+	case errors.Is(err, appvolume.ErrSnapshotNotFound):
+		return fmt.Sprintf("Snapshot %s could not be found.", snapshotID)
+	case errors.Is(err, appvolume.ErrSnapshotStateConflict):
+		refusal = "Invalid snapshot: Originating snapshot status must be one of 'available' values"
+	case errors.As(err, &image), errors.Is(err, appvolume.ErrVolumeSmallerThanSnapshot):
+		refusal = err.Error()
+	case errors.Is(err, appvolume.ErrVolumeSourceImageUnavailable):
+		refusal = "Invalid image identifier or unable to access requested image."
+	default:
+		return blockDevicePrepareFailure
+	}
+	return "Invalid input received: " + refusal + " (HTTP 400)"
 }
 
 // releaseVolumes detaches what a failed build holds and deletes the volumes

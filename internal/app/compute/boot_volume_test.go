@@ -252,7 +252,8 @@ func (s *ServersSuite) TestHeldVolumeBuildsPrepareRootVolumeOnCompletion() {
 	errored, err := s.servers.Get(serverProject, aborted.Server.ID)
 	s.Require().NoError(err)
 	s.Equal(&domain.Fault{
-		Code: 500, Message: "Build of instance " + aborted.Server.ID + " aborted: Failure prepping block device.",
+		Code: 500, Message: "Build of instance " + aborted.Server.ID + " aborted: Invalid input received: " +
+			"Invalid input received: Image " + serverImage + " is not active. (HTTP 400)",
 		CreatedAt: s.start, Exception: "BuildAbortException",
 	}, errored.Fault)
 	s.Empty(errored.Ports)

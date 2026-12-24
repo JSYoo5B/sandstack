@@ -131,8 +131,10 @@ func (s *Service) HasProject(projectID string) bool {
 
 type TokenContext struct {
 	UserID          string
+	UserName        string
 	UserDomainID    string
 	ProjectID       string
+	ProjectName     string
 	ProjectDomainID string
 	DomainID        string
 	System          bool
@@ -149,12 +151,14 @@ func (s *Service) TokenContext(token string) (TokenContext, error) {
 	}
 	context := TokenContext{
 		UserID:       current.user.ID,
+		UserName:     current.user.Name,
 		UserDomainID: current.user.DomainID,
 		System:       current.record.System,
 		Roles:        slices.Clone(current.roles),
 	}
 	if current.project != nil {
 		context.ProjectID = current.project.ID
+		context.ProjectName = current.project.Name
 		context.ProjectDomainID = current.project.DomainID
 	}
 	if current.domain != nil {

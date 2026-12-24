@@ -63,28 +63,73 @@ it cannot be a rescue image. A rejected request records no action. See the
 state conflict], the [Nova unsupported rescue image], the [Nova volume status
 check], the [Nova unrescuable instance], and the [Nova image property names].
 
+### Rescue image lookup
+
+After Nova accepts the request, the compute service looks up the rescue
+image again. It uses `rescue_image_ref`, or, without one, the
+`base_image_ref` kept for the server, and then the server's own image. The
+first boot keeps the `base_image_ref` property of the boot image, so a server
+booted from a snapshot is rescued with the image that the snapshot was made
+from. Without that property, `base_image_ref` is the boot image. A rebuild,
+resize, cold migration, or shelve sets it to the server's current image. See
+the [Nova rescue image lookup], the [Nova boot base image], the [Nova rebuild
+base image], the [Nova resize base image], and the [Nova shelve base image].
+
+When Glance does not find that image, the request still returns `200`, but
+the server does not change. Its `rescue` action has the message `Error`, the
+`compute_rescue_instance` event fails, and a `404` `Image {image_id} could
+not be found.` [fault](compute-faults.md#fault-fields-and-history) is
+recorded. This happens when the base image was deleted, or when an image
+named in `rescue_image_ref` is deleted while the action is
+[held](compute-actions.md).
+
+The lookup sees the images that the caller can see. Nova raises its own
+context to administrator first, but still sends the caller's token to Glance.
+An image that its owner made private therefore fails the rescue for another
+project's member, while an administrator can use it. See the [Nova elevated
+context], the [Nova image client], and the [Glance image visibility].
+
+A deactivated image is found, so SandStack rescues the server with it. Glance
+refuses its data to non-administrators, so Nova fails such a rescue in the
+driver when the host has no cached copy, which SandStack does not model. See
+the [Glance deactivated download].
+
 ## Rescue a volume-backed server
 
 From microversion 2.87, a volume-backed server can be rescued when the image
 properties include both `hw_rescue_bus` and `hw_rescue_device`. They come
 from the `rescue_image_ref` image, or, without one, from the image metadata
-kept for the server. SandStack's emulated host always supports this, so there
-is no `Host unable to rescue a volume-backed instance` refusal. See the [Nova
-2.87 rescue handler] and the [Nova volume-backed rescue check].
+kept for the server. See the [Nova 2.87 rescue handler] and the [Nova
+volume-backed rescue check].
+
+Nova also requires the server's host to report the `COMPUTE_RESCUE_BFV`
+trait, which comes from the virt driver's `supports_bfv_rescue` capability.
+SandStack follows the libvirt driver for what happens to a guest, including
+the running power state during rescue, and that driver always has the
+capability. The trait is therefore present, and SandStack never returns
+`400` `Instance {server_id} cannot be rescued: Host unable to rescue a
+volume-backed instance`. Nova's `fake.FakeDriver`, which SandStack follows
+for the [hypervisor totals](compute-hypervisors.md#the-compute-node), lacks
+the capability, so a deployment that runs it, such as DevStack with
+`VIRT_DRIVER=fake`, refuses the same request with that message. See the
+[Nova rescue trait], the [libvirt rescue capability], the [Nova fake driver
+capabilities], and the [Nova volume-backed rescue tests].
+
+Rescue and unrescue leave the volume attachments as they are. The root and
+data volumes stay `in-use`, `os-volume_attachments` lists the same entries,
+and a data volume can be detached again after unrescue. See the [Nova rescue
+and unrescue on compute] and the [Nova volume detach states].
 
 A server booted from an existing volume keeps that volume's [image
 metadata](volume-sources.md#set-and-remove-volume-image-metadata) as its
 image properties, so the two properties may come from the source image or
 from `os-set_image_metadata` before the server is created.
 
-Without `rescue_image_ref`, Nova looks for the `base_image_ref` image of the
-server, which a volume-backed server normally lacks, and then the empty image
-reference of the server, which Glance does not find. The request still returns
-`200`, but the server does not change and its `rescue` action has the message
-`Error`, and a `404` [fault](compute-faults.md#fault-fields-and-history) is
-recorded. Pass `rescue_image_ref` to rescue a volume-backed server. See the
-[Nova rescue image lookup], the [Glance image routes], and the [Nova action
-result].
+A volume-backed server normally has an empty `base_image_ref` and an empty
+image reference, which Glance does not find, so a rescue without
+`rescue_image_ref` fails in the [rescue image lookup](#rescue-image-lookup).
+Pass `rescue_image_ref` to rescue a volume-backed server. See the [Glance
+image routes] and the [Nova action result].
 
 ## Unrescue a server
 
@@ -131,12 +176,14 @@ writes, interface changes, and volume attachment and detachment return
 
 ## Omissions
 
-SandStack does not model hypervisor drivers, compute hosts, or placement
-traits, so rescue from microversion 2.87, the vTPM and vDPA rejections,
-driver failures during rescue, the rescue image's `hw_rescue_bus` and
-`hw_rescue_device` properties, and a disabled `enable_instance_password`
-are absent. A generated password is drawn only after the request is
-accepted.
+SandStack does not run a hypervisor driver or placement, so the vTPM and
+vDPA rejections, driver failures during rescue, and a disabled
+`enable_instance_password` are absent. `hw_rescue_bus` and
+`hw_rescue_device` decide only whether a volume-backed server can be
+rescued. The guest's rescue disk is not modeled, and any property value is
+accepted, while Nova returns `500` for a rescue image whose value is not a
+known [disk bus][Nova disk buses] or [device type][Nova device types]. A
+generated password is drawn only after the request is accepted.
 
 ## Verification
 
@@ -146,7 +193,12 @@ The Gophercloud tests rescue an image-backed server, check the generated
 password, wait for `RESCUE`, check the detail fields, the status filter,
 and the `409` for a repeated rescue, then unrescue and check both action
 records, and rescue again with a chosen password and rescue image. They
-also check the `400` for a volume-backed server. Raw HTTP checks the
+also check the `400` for a volume-backed server, and from 2.87 rescue and
+unrescue one while its root and data volumes stay attached. Raw HTTP checks
+the 2.86 and 2.87 boundary, each missing rescue property, the order of the
+image, volume status, and volume-backed checks, and the accepted responses at
+2.87 and 2.104. It also checks a rescue whose image was deleted, deleted
+while the action was held, hidden from the caller, or deactivated, and the
 `404`, `400`, and `409` statuses and messages, the schema errors, the
 `200` body with only `adminPass`, the empty `202` from unrescue, the
 detail fields, the action records, the status filter, and the actions
@@ -156,8 +208,9 @@ volume-snapshot rejections, the volume-backed rejection, and volume
 detachment while rescued.
 
 These checks follow Nova `20e4cd8ba54b624cddadc720573483972b8ff528`,
-verified as the latest upstream commit when added. They run against
-SandStack without a reference OpenStack deployment.
+verified as the latest upstream commit when added, and
+`f965b100c43f86fb9a92da68223ce60fce532bcb` for volume-backed servers. They
+run against SandStack without a reference OpenStack deployment.
 
 [Gophercloud rescue]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L1249-L1294
 [Nova rescue schema]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/compute/schemas/rescue.py#L18-L56
@@ -190,9 +243,25 @@ SandStack without a reference OpenStack deployment.
 [Nova interface state]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5496-L5501
 [Nova metadata state]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5567-L5570
 [Nova console host check]: https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L5040-L5044
-[Nova 2.87 rescue handler]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/rescue.py#L62-L67
-[Nova volume-backed rescue check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5065-L5087
-[Nova volume status check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4039-L4048
-[Nova rescue image lookup]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4864-L4901
+[Nova 2.87 rescue handler]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/rescue.py#L62-L67
+[Nova volume-backed rescue check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5065-L5087
+[Nova volume status check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4039-L4048
+[Nova rescue image lookup]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4864-L4901
 [Glance image routes]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py#L402-L437
 [Nova action result]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L4025-L4033
+[Nova rescue trait]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/driver.py#L241
+[libvirt rescue capability]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L442
+[Nova fake driver capabilities]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/fake.py#L106-L132
+[Nova volume-backed rescue tests]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/tests/functional/test_server_rescue.py#L106-L168
+[Nova rescue and unrescue on compute]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4886-L4981
+[Nova volume detach states]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5452-L5462
+[Nova disk buses]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/fields.py#L346-L362
+[Nova device types]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/fields.py#L250-L259
+[Nova boot base image]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2182-L2191
+[Nova rebuild base image]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3964-L3971
+[Nova resize base image]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4469-L4475
+[Nova shelve base image]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4705-L4711
+[Nova elevated context]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/context.py#L239-L253
+[Nova image client]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/image/glance.py#L55-L70
+[Glance image visibility]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/db/utils.py#L44-L74
+[Glance deactivated download]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/image_data.py#L494-L497

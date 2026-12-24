@@ -32,14 +32,18 @@ holds a host, so an anti-affinity server group can place another member.
 `OS-EXT-AZ:availability_zone` is empty, because Nova clears the zone with
 the host, and returns to `nova` after unshelve. See the [Nova host
 release]. Ports stay
-on the server with their addresses; Nova clears only their host binding,
-which SandStack does not model. Volumes stay mapped to the server, but
+on the server with their addresses and `device_id`, but lose their host
+binding and read `DOWN` until unshelve binds them again. Volumes stay mapped to the server, but
 offload replaces each attachment with a new `reserved` one without a
 connector, so they show `reserved` until unshelve attaches them again.
 [Cinder lets anyone delete](volume-attachments.md#nova-and-os-attach-attachments)
 such an attachment; the server keeps the mapping, and unshelve then leaves
 the server `SHELVED_OFFLOADED` with a failed `compute_unshelve_instance`
-event until the volume is detached through Compute. See
+event until the volume is detached through Compute. Detaching a volume
+from the offloaded server also deletes it when it was attached with
+`delete_on_termination`, because the [Nova API cleans it up
+itself](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5408-L5435).
+See
 the [Nova offload option], the [Nova offload on compute], the [Nova
 connection teardown], and the [Nova status mapping].
 

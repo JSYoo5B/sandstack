@@ -128,7 +128,7 @@ func (s *Servers) createImage(
 func snapshotTemplate(
 	request ActionRequest, server domain.Server, name string, imageMeta domain.ImageMeta, metadata map[string]string,
 ) imagedomain.Image {
-	properties := inheritedProperties(imageMeta.Properties)
+	properties := inheritedProperties(imageMeta.Properties, server.BootOwner)
 	properties["instance_uuid"] = server.ID
 	properties["user_id"] = request.UserID
 	properties["image_type"] = snapshotImageType
@@ -215,7 +215,7 @@ func (s *Servers) snapshotVolumeBacked(
 ) (string, error) {
 	server := record.server
 	projectID := request.ProjectID
-	properties := inheritedProperties(imageMeta.Properties)
+	properties := inheritedProperties(imageMeta.Properties, server.BootOwner)
 	maps.Copy(properties, metadata)
 	for _, key := range []string{"block_device_mapping", "bdm_v2", "root_device_name"} {
 		delete(properties, key)
@@ -369,12 +369,11 @@ func (s *Servers) snapshotImageMeta(projectID string, server domain.Server) doma
 	if server.ImageMeta != nil {
 		return *server.ImageMeta
 	}
-	flavor, _ := s.compute.GetFlavor(server.FlavorID)
 	if image, err := s.images.Get(projectID, server.ImageID); err == nil {
-		return imageMetaFromImage(image, flavor.DiskGiB, server.ImageID)
+		return imageMetaFromImage(image, server.Flavor.DiskGiB, server.ImageID)
 	}
 	return domain.ImageMeta{
-		MinDiskGiB: flavor.DiskGiB,
+		MinDiskGiB: server.Flavor.DiskGiB,
 		Properties: map[string]string{baseImageRefProperty: server.ImageID},
 	}
 }
@@ -435,13 +434,31 @@ func imageMetaFromImage(image imagedomain.Image, flavorDisk int, imageRef string
 	}
 }
 
-func inheritedProperties(properties map[string]string) map[string]string {
+// resetBaseImage points the image properties kept for the server at the image
+// it runs, as Nova does before it moves or shelves the server.
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4469-L4475
+func resetBaseImage(server *domain.Server) {
+	if server.ImageMeta != nil {
+		server.ImageMeta.Properties[baseImageRefProperty] = server.ImageID
+	}
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/utils.py#L550-L576
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/utils.py#L1318-L1333
+func inheritedProperties(properties map[string]string, owner domain.BootOwner) map[string]string {
 	inherited := map[string]string{}
 	for key, value := range properties {
 		if slices.Contains(nonInheritableImageProperties, key) || strings.HasPrefix(key, nonInheritableImageNS) {
 			continue
 		}
 		inherited[key] = value
+	}
+	for key, value := range map[string]string{
+		"owner_user_name": owner.UserName, "owner_project_name": owner.ProjectName, "boot_roles": owner.Roles,
+	} {
+		if value != "" {
+			inherited[key] = value
+		}
 	}
 	return inherited
 }

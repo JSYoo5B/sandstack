@@ -176,3 +176,48 @@ func (s *ServersSuite) TestRescuedServerRejectsOtherActions() {
 	s.Equal(domain.StatusRescued, rescued.Status())
 	s.Equal([]string{serverVolume}, rescued.AttachedVolumeIDs)
 }
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3950-L3972
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4469-L4475
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4705-L4711
+func (s *ServersSuite) TestActionsResetTheBaseImageToTheServerImage() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
+	snapshot := s.customImage(0, map[string]string{"base_image_ref": serverImage})
+
+	for name, test := range map[string]struct {
+		imageID string
+		act     func(serverID string) error
+	}{
+		"rebuild": {serverImage, func(serverID string) error {
+			_, err := s.servers.Rebuild(s.request("req-act"), serverID, app.ServerRebuild{ImageID: snapshot})
+			return err
+		}},
+		"resize": {snapshot, func(serverID string) error {
+			return s.servers.Resize(s.request("req-act"), serverID, app.FixtureSmallFlavorID, nil)
+		}},
+		"migrate": {snapshot, func(serverID string) error {
+			return s.servers.ColdMigrate(s.request("req-act"), serverID, "")
+		}},
+		"shelve": {snapshot, func(serverID string) error {
+			return s.servers.Shelve(s.request("req-act"), serverID)
+		}},
+	} {
+		s.Run(name, func() {
+			serverID := s.bootFromImage(name, test.imageID)
+			booted, err := s.servers.Get(serverProject, serverID)
+			s.Require().NoError(err)
+			s.Require().Equal(serverImage, booted.ImageMeta.Properties["base_image_ref"])
+
+			s.Require().NoError(test.act(serverID))
+
+			server, err := s.servers.Get(serverProject, serverID)
+			s.Require().NoError(err)
+			s.Equal(snapshot, server.ImageMeta.Properties["base_image_ref"])
+			if server.ShelvedImageID != "" {
+				shelved, err := s.images.Get(serverProject, server.ShelvedImageID)
+				s.Require().NoError(err)
+				s.Equal(snapshot, shelved.Properties["base_image_ref"])
+			}
+		})
+	}
+}

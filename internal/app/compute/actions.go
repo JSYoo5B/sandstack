@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -58,12 +59,19 @@ type ActionRequest struct {
 	UserID              string
 	RequestID           string
 	ActorProjectID      string
+	UserName            string
+	ProjectName         string
+	Roles               []string
 	Admin               bool
 	SupportsMultiattach bool
 }
 
 func (r ActionRequest) flavorAccess() FlavorAccess {
 	return FlavorAccess{ProjectID: r.actorProject(), Admin: r.Admin}
+}
+
+func (r ActionRequest) bootOwner() domain.BootOwner {
+	return domain.BootOwner{UserName: r.UserName, ProjectName: r.ProjectName, Roles: strings.Join(r.Roles, ",")}
 }
 
 func (r ActionRequest) actorProject() string {

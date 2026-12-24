@@ -413,10 +413,12 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		}
 		switch {
 		case unscheduled:
-		case build.failure != "":
-			build.retained = s.releaseVolumes(projectID, serverID, &build.mappings)
-		case !held:
-			build.failure = s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings)
+		case !held || build.failure != "":
+			// Nova creates the volumes before it meets a network failure.
+			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2906-L2998
+			if failure := s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings); failure != "" {
+				build.failure = failure
+			}
 			if build.failure != "" {
 				s.releasePorts(projectID, serverID, build.ports)
 				build.ports = nil
@@ -471,6 +473,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			LocalDisks:       build.local,
 			RootDeviceName:   build.rootName,
 			ImageMeta:        copyImageMeta(imageMeta),
+			BootOwner:        request.bootOwner(),
 			AvailabilityZone: spec.Zone,
 			RequestedZone:    spec.Zone,
 			SchedulerHints:   requestedSchedulerHints(spec),
@@ -871,7 +874,7 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 	}
 	scheduled := record.server.Placed || slices.Contains(deleteRecordedStates, record.server.Status())
 	if scheduled {
-		kept, err := s.deallocatePorts(request, serverID, record.server.Ports)
+		kept, err := s.deallocatePorts(request, serverID, s.devicePorts(projectID, serverID, record.server.Ports))
 		if err != nil {
 			return s.failDelete(record, request, kept)
 		}
@@ -911,6 +914,20 @@ func (s *Servers) remove(record *serverRecord, request ActionRequest, serverID s
 		}
 	}
 	return nil
+}
+
+// devicePorts returns the ports the server was given and the others that
+// Networking lists for it.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L1834-L1858
+func (s *Servers) devicePorts(projectID, serverID string, ports []domain.ServerPort) []domain.ServerPort {
+	selected := slices.DeleteFunc(slices.Clone(ports), func(port domain.ServerPort) bool { return !port.Preserve })
+	for _, listed := range s.networks.DevicePorts(projectID, serverID) {
+		if !slices.ContainsFunc(selected, func(port domain.ServerPort) bool { return port.ID == listed.ID }) {
+			selected = append(selected, domain.ServerPort{ID: listed.ID})
+		}
+	}
+	return selected
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L1818-L1858

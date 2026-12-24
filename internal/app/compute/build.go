@@ -55,6 +55,8 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		rejection = buildFailureMessage
 	}
 	if rejection != "" {
+		s.releasePorts(server.ProjectID, serverID, server.Ports)
+		server.Ports = nil
 		server.State = domain.StatusError
 		server.Fault = &domain.Fault{
 			Code: 500, Message: rejection, CreatedAt: now, Exception: "NoValidHost",

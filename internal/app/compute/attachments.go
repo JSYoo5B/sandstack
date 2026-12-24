@@ -44,6 +44,7 @@ type attachmentVolumes interface {
 	AttachUnnamed(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	GetAttachment(serverID, volumeID string) (volumedomain.Attachment, error)
 	Detach(serverID, volumeID string) error
+	Delete(projectID, volumeID string) error
 	BeginDetaching(projectID, volumeID string) error
 	RollDetaching(projectID, volumeID string) error
 	SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error
@@ -251,15 +252,20 @@ func (a *Attachments) DetachVolume(
 	if current, found := a.volumes.VolumeProject(volumeID); found && current != owner {
 		return appvolume.ErrVolumeNotFound
 	}
-	if server.BootVolume != nil && server.BootVolume.VolumeID == volumeID {
-		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil {
-			return err
-		}
-		return ErrRootVolumeDetach
-	}
 	retains := func(attachment volumedomain.Attachment) bool { return attachment.VolumeID == volumeID }
 	retained := slices.ContainsFunc(record.retained, retains)
 	orphaned := record.orphans(a.volumes.OrphanedAttachments(serverID), volumeID)
+	if server.BootVolume != nil && server.BootVolume.VolumeID == volumeID {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); err != nil {
+			if !retained && !orphaned {
+				return err
+			}
+			if _, err := a.volumes.Lookup(owner, volumeID); err != nil {
+				return err
+			}
+		}
+		return ErrRootVolumeDetach
+	}
 	lockErr := request.checkLock(server)
 	stateErr := checkIdleServerState(ErrServerAttachmentState, "detach_volume", server, detachStates)
 	if lockErr != nil || stateErr != nil {
@@ -290,6 +296,13 @@ func (a *Attachments) DetachVolume(
 	}
 	if err := a.volumes.Detach(serverID, volumeID); err != nil && !retained {
 		return err
+	}
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5408-L5435
+	if server.Status() == computedomain.StatusShelvedOffloaded &&
+		slices.ContainsFunc(server.AttachedVolumes, func(mapping computedomain.AttachedVolume) bool {
+			return mapping.VolumeID == volumeID && mapping.DeleteOnTermination
+		}) {
+		_ = a.volumes.Delete(owner, volumeID)
 	}
 	record.retained = slices.DeleteFunc(slices.Clone(record.retained), retains)
 	record.server.AttachedVolumes = slices.DeleteFunc(slices.Clone(record.server.AttachedVolumes),

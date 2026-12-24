@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -84,15 +85,14 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 		}
 	}
 	return s.compute.perform(record, request, domain.ActionRescue, taskRescuing, func() error {
-		if server.BootVolume != nil && spec.ImageID == "" {
-			if _, err := s.images.Get(projectID, properties[baseImageRefProperty]); err != nil {
-				server.UpdatedAt = s.compute.now().UTC()
-				s.compute.recordAction(record, request, domain.ActionRescue)
-				failure := fmt.Sprintf("Image %s could not be found.", properties[baseImageRefProperty])
-				setEvents(record, failure, eventRescue)
-				s.compute.recordFault(record, domain.Fault{Code: http.StatusNotFound, Message: failure})
-				return nil
-			}
+		imageID := cmp.Or(spec.ImageID, s.baseImageID(projectID, *server))
+		if _, err := s.images.Get(projectID, imageID); err != nil {
+			server.UpdatedAt = s.compute.now().UTC()
+			s.compute.recordAction(record, request, domain.ActionRescue)
+			failure := fmt.Sprintf("Image %s could not be found.", imageID)
+			setEvents(record, failure, eventRescue)
+			s.compute.recordFault(record, domain.Fault{Code: http.StatusNotFound, Message: failure})
+			return nil
 		}
 		previousPower := server.PowerState
 		server.SetGuestState(domain.StatusRescued)
@@ -103,6 +103,11 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 		s.compute.rescueShares(record, previousPower)
 		return nil
 	}, nil)
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4873-L4881
+func (s *Servers) baseImageID(projectID string, server domain.Server) string {
+	return cmp.Or(s.snapshotImageMeta(projectID, server).Properties[baseImageRefProperty], server.ImageID)
 }
 
 func (s *Service) Unrescue(request ActionRequest, serverID string) error {

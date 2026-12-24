@@ -479,19 +479,36 @@ the volume becomes `available`. See the [Nova BDM cleanup].
 With [held builds](#wait-for-the-server), an existing volume stays
 `reserved` and no new volume is created until `complete-create`.
 `fail-create` models Nova's scheduling failure. The server keeps its
-reserved volumes until it is deleted, and no new volume is created. See the [Nova cell0 block devices]. A build that fails on the
-compute host, such as a [network failure](#choose-networks), detaches
-the server's volumes and deletes those with `delete_on_termination` set.
-Like Nova, the server still lists the volumes it did not delete in
-`os-extended-volumes:volumes_attached` and `os-volume_attachments`
-although they are `available` again. An assisted snapshot of one answers
-`400` with `Instance {server_id} is not ready`. Deleting the server
-leaves them.
-If Cinder rejects a new volume when the build completes, for example
-because the image was deactivated, the server reports `ERROR`
-with the fault `Build of instance {server_id} aborted: Failure prepping
-block device.` and releases its ports. See the [Nova build cleanup] and
-[Nova block device preparation failure].
+reserved volumes until it is deleted, and no new volume is created. It
+holds no ports: SandStack deletes the ones it created for the server and
+unbinds the ones the request named. See the [Nova cell0 block devices].
+A build that fails on the compute host, such as a [network
+failure](#choose-networks), detaches the server's volumes and deletes
+those with `delete_on_termination` set. Nova [creates the
+volumes](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2906-L2998)
+before it meets a network failure, so new volumes without that flag
+remain in Block Storage, and a volume failure is reported ahead of a
+network failure.
+Like Nova, the server still lists the volumes it did not delete, the root
+volume included, in `os-extended-volumes:volumes_attached` and
+`os-volume_attachments` although they are `available` again. Detaching the
+root volume still returns `400` with `Cannot detach a root device
+volume`. An assisted snapshot of one answers `400` with `Instance
+{server_id} is not ready`. Deleting the server leaves them.
+If Cinder rejects a new volume, the server reports `ERROR` and releases
+its ports. The fault is `Build of instance {server_id} aborted: {reason}`,
+where the [reason carries Cinder's
+message](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2215-L2240):
+
+| Cinder's refusal | Reason |
+| --- | --- |
+| Volume quota | `VolumeLimitExceeded: Maximum number of volumes allowed (1) exceeded for quota 'volumes'.` |
+| Deactivated image | `Invalid input received: Invalid input received: Image {image_id} is not active. (HTTP 400)` |
+| Snapshot not `available` | `Invalid input received: Invalid snapshot: Originating snapshot status must be one of 'available' values (HTTP 400)` |
+
+A real deployment appends Cinder's request ID to the `400` messages.
+Other failures give `Failure prepping block device.` See the [Nova build
+cleanup] and [Nova block device preparation failure].
 
 ## Wait for the server
 
@@ -514,7 +531,8 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \
 While held, the server reports `BUILD` with `OS-EXT-STS:vm_state`
 `building`, `OS-EXT-STS:task_state` `scheduling`, and
 `OS-EXT-STS:power_state` `0`. Nova hides `addresses` while the server
-builds, so they read `{}`. Its ports already exist in Neutron.
+builds, so they read `{}`. Its ports already exist in Neutron, although
+Nova allocates them only once a compute host starts the build.
 The server has no compute host yet, so `os-start`, `os-stop`,
 `os-getConsoleOutput`, and the remote consoles return `409` `Instance
 {server_id} is not ready`, as [Nova's host
@@ -886,7 +904,11 @@ SandStack completes the deletion before it responds:
 - Bound ports that existed before the server lose their `device_id` and
   `device_owner` and keep their floating IPs.
 - Ports created for the server are deleted, which disassociates their
-  floating IPs.
+  floating IPs. As [Nova
+  does](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L1834-L1858),
+  SandStack finds them by `device_id`. A port whose `device_id` was changed
+  in Networking survives, and one that was pointed at the server there is
+  deleted too.
 
 A server that was never scheduled to a host, such as one in a held build, is
 deleted even if Networking refuses to delete one of its ports, for example a
@@ -932,9 +954,7 @@ placement, and a non-empty array of group IDs returns `400`.
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
-Soft deletion with `reclaim_instance_interval` is not modeled. A failed
-compute build keeps no block device record, so `volumes_attached` omits the
-released root volume.
+Soft deletion with `reclaim_instance_interval` is not modeled.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
 as [Nova's default rebuild](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3811-L3814)

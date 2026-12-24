@@ -81,9 +81,10 @@ could not be found.`. See the [Nova flavor update].
 
 Use `flavors.Delete`. It sends `DELETE /flavors/{flavor_id}` and Nova
 returns `202` with no body. The flavor's access list and extra specs go
-with it. Servers built from it keep their flavor ID and size for
-rebuild, snapshot, and limits. An unknown flavor returns `404`. See the
-[Nova flavor delete].
+with it. Servers built from it keep their own copy of the flavor for
+rebuild, snapshot, and limits, also when a new flavor takes the deleted
+ID. An unknown flavor returns `404`. See the [Nova flavor delete] and
+[Nova server flavor copy].
 
 ## Grant access to a private flavor
 
@@ -211,8 +212,6 @@ and clears access lists and extra specs.
 
 - Nova API database uniqueness may ignore letter case, depending on the
   database collation. SandStack compares IDs and names exactly.
-- If a deleted flavor ID is created again, servers built from the old
-  flavor read the new one.
 - Flavors keep no update time or `vcpu_weight`, so sorting by `updated_at`
   or `vcpu_weight` leaves the order of internal IDs.
 
@@ -231,6 +230,7 @@ server from it, and deletes it.
 [Nova flavor conflicts]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L143-L176
 [Nova validation messages]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/validators.py#L286-L322
 [Nova flavor update]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors.py#L114-L139
+[Nova server flavor copy]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2163
 [Nova flavor delete]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors.py#L40-L54
 [Nova flavor access controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavor_access.py#L31-L127
 [Nova flavor access rows]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L71-L92

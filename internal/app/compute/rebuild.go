@@ -141,6 +141,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		server.ImageID = image.ID
 	}
 	imageMeta := imageMetaFromImage(image, flavor.DiskGiB, image.ID)
+	imageMeta.Properties[baseImageRefProperty] = image.ID
 	server.ImageMeta = &imageMeta
 	if spec.AutoDiskConfig != nil {
 		server.AutoDiskConfig = *spec.AutoDiskConfig

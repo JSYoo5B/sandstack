@@ -69,6 +69,7 @@ type Server struct {
 	LocalDisks       []LocalDisk
 	RootDeviceName   string
 	ImageMeta        *ImageMeta
+	BootOwner        BootOwner
 	TaskState        string
 	PendingImageID   string
 	Resize           *ResizeOrigin
@@ -78,6 +79,14 @@ type Server struct {
 	ShelvedImageID   string
 	TrustedCerts     []string
 	SchedulerHints   map[string][]string
+}
+
+// BootOwner names the user, project, and comma-separated roles of the token
+// that created a server.
+type BootOwner struct {
+	UserName    string
+	ProjectName string
+	Roles       string
 }
 
 // ResizeOrigin is the flavor and state a resized server returns to on revert.

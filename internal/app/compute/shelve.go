@@ -40,6 +40,7 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		domain.StatusActive, domain.StatusShutoff, domain.StatusPaused, domain.StatusSuspended); err != nil {
 		return err
 	}
+	resetBaseImage(server)
 	var imageID, containerFormat string
 	if server.BootVolume == nil {
 		imageMeta := s.snapshotImageMeta(projectID, *server)
