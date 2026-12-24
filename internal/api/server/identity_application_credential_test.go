@@ -414,7 +414,7 @@ func TestApplicationCredentialWire(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	assert.Empty(t, body)
 	status, _, body = request(t, instance, http.MethodGet, catalogPath, "", credentialAuth)
-	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
+	require.Equal(t, http.StatusNotFound, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodGet, collection+"/"+id, "", auth)
 	require.Equal(t, http.StatusNotFound, status, "%s", body)
 	assertWireError(t, body, http.StatusNotFound)

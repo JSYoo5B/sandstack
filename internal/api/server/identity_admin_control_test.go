@@ -12,6 +12,7 @@ import (
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
 	"github.com/gophercloud/gophercloud/v2/openstack/blockstorage/v3/volumes"
+	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/catalog"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/projects"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
 	"github.com/stretchr/testify/assert"
@@ -340,7 +341,8 @@ func TestGophercloudUsesCreatedIdentityUntilRemoved(t *testing.T) {
 
 	_, err = volumes.Get(t.Context(), volumeClient, volume.ID).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
-	assertClientUnauthorized(t, identity)
+	_, err = catalog.List(identity).AllPages(t.Context())
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 	_, err = openstack.AuthenticatedClient(t.Context(), controlAuthOptions(instance))
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
 }

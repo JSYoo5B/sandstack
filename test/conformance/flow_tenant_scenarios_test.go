@@ -128,18 +128,18 @@ func flowIdentityLife(t *testing.T, env *Env) {
 	_, err = volumes.Create(ctx, volume, volumes.CreateOpts{Size: 1}, nil).Extract()
 	assertStatusCode(t, err, http.StatusRequestEntityTooLarge)
 
-	refused := func(session *Session) {
+	refused := func(session *Session, identityCode int) {
 		t.Helper()
 		calls := []func() error{
 			func() error { return servers.Get(ctx, compute, server.ID).Err },
 			func() error { return networks.Get(ctx, network, net.ID).Err },
 			func() error { return volumes.Get(ctx, volume, data.ID).Err },
 			func() error { return images.Get(ctx, image, imageID).Err },
-			func() error { return projects.Get(ctx, session.Identity(), project.ID).Err },
 		}
 		for _, call := range calls {
 			assertStatusCode(t, call(), http.StatusUnauthorized)
 		}
+		assertStatusCode(t, projects.Get(ctx, session.Identity(), project.ID).Err, identityCode)
 	}
 	reauthenticate := func() *Session {
 		t.Helper()
@@ -163,25 +163,25 @@ func flowIdentityLife(t *testing.T, env *Env) {
 
 	_, err = users.Update(ctx, keystone, user.ID, users.UpdateOpts{Enabled: &disabled}).Extract()
 	require.NoError(t, err)
-	refused(app)
+	refused(app, http.StatusUnauthorized)
 	authenticate(login, http.StatusUnauthorized)
 	authenticate(delegation, http.StatusUnauthorized)
 	_, err = users.Update(ctx, keystone, user.ID, users.UpdateOpts{Enabled: &enabled}).Extract()
 	require.NoError(t, err)
-	refused(app)
+	refused(app, http.StatusUnauthorized)
 	app = reauthenticate()
 	require.NoError(t, servers.Get(ctx, compute, server.ID).Err)
 
 	_, err = projects.Update(ctx, keystone, project.ID, projects.UpdateOpts{Enabled: &disabled}).Extract()
 	require.NoError(t, err)
-	refused(app)
-	authenticate(delegation, http.StatusUnauthorized)
+	refused(app, http.StatusNotFound)
+	authenticate(delegation, http.StatusNotFound)
 	_, err = projects.Update(ctx, keystone, project.ID, projects.UpdateOpts{Enabled: &enabled}).Extract()
 	require.NoError(t, err)
 	app = reauthenticate()
 
 	require.NoError(t, users.Delete(ctx, keystone, user.ID).ExtractErr())
-	refused(app)
+	refused(app, http.StatusNotFound)
 	authenticate(delegation, http.StatusNotFound)
 	require.NoError(t, projects.Delete(ctx, keystone, project.ID).ExtractErr())
 

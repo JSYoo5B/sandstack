@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -67,6 +68,18 @@ func (w liveTokenWorld) serviceStatuses(t *testing.T, token string) []int {
 	return statuses
 }
 
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py
+func (w liveTokenWorld) assertCallerGone(t *testing.T, token, message string) {
+	t.Helper()
+	headers := map[string]string{"X-Auth-Token": token}
+	for _, path := range []string{"/auth/projects", "/users/" + w.user, "/no-such-route"} {
+		status, _, body := request(t, w.instance, http.MethodGet, identityPath+path, "", headers)
+		assert.Equal(t, http.StatusNotFound, status, path)
+		assert.JSONEq(t, fmt.Sprintf(`{"error":{"code":404,"title":"Not Found","message":%q}}`, message),
+			string(body), path)
+	}
+}
+
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/models/token_model.py
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/revoke/backends/sql.py
 // https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/assignment/core.py
@@ -101,6 +114,7 @@ func TestChangesAnswerEveryServiceFromLiveState(t *testing.T) {
 		assign          func(*testing.T, liveTokenWorld) string
 		change, restore func(*testing.T, liveTokenWorld, string)
 		survivesRestore bool
+		gone            string
 	}{
 		{name: "user disabled", assign: direct,
 			change:  patch("users", userID, `{"user":{"enabled":false}}`),
@@ -108,14 +122,16 @@ func TestChangesAnswerEveryServiceFromLiveState(t *testing.T) {
 		{name: "password set", assign: direct,
 			change: patch("users", userID, fmt.Sprintf(`{"user":{"password":%q}}`, grantUserPassword))},
 		{name: "project disabled", assign: direct, survivesRestore: true,
+			gone:    "Unable to validate token because project PROJECT is disabled",
 			change:  patch("projects", projectID, `{"project":{"enabled":false}}`),
 			restore: patch("projects", projectID, `{"project":{"enabled":true}}`)},
 		{name: "domain disabled", assign: direct, survivesRestore: true,
+			gone:    "Unable to validate token because domain DOMAIN is disabled",
 			change:  patch("domains", domainID, `{"domain":{"enabled":false}}`),
 			restore: patch("domains", domainID, `{"domain":{"enabled":true}}`)},
-		{name: "user deleted", assign: direct,
+		{name: "user deleted", assign: direct, gone: "Could not find user: USER.",
 			change: remove(func(w liveTokenWorld, _ string) string { return "/users/" + w.user })},
-		{name: "project deleted", assign: direct,
+		{name: "project deleted", assign: direct, gone: "Could not find project: PROJECT.",
 			change: remove(func(w liveTokenWorld, _ string) string { return "/projects/" + w.project })},
 		{name: "grant removed", assign: direct, change: remove(grantPath)},
 		{name: "inherited grant removed", assign: inherited, change: remove(grantPath)},
@@ -142,10 +158,16 @@ func TestChangesAnswerEveryServiceFromLiveState(t *testing.T) {
 
 			tc.change(t, w, granted)
 
-			assert.Equal(t, refused, w.serviceStatuses(t, token))
+			want := refused
+			if tc.gone != "" {
+				want = append([]int{http.StatusNotFound}, refused[1:]...)
+				message := strings.NewReplacer("PROJECT", w.project, "DOMAIN", w.domain, "USER", w.user).Replace(tc.gone)
+				w.assertCallerGone(t, token, message)
+			}
+			assert.Equal(t, want, w.serviceStatuses(t, token))
 			if tc.restore != nil {
 				tc.restore(t, w, granted)
-				want := refused
+				want = refused
 				if tc.survivesRestore {
 					want = allowed
 				}
@@ -215,6 +237,9 @@ func TestDelegatedTokensFollowTheirOwnerAndDelegation(t *testing.T) {
 				require.Equal(t, []int{200, 200, 200, 200, 200}, w.serviceStatuses(t, token))
 
 				want := []int{401, 401, 401, 401, 401}
+				if change == "delegation deleted" {
+					want[0] = http.StatusNotFound
+				}
 				if change == "owner password set" {
 					w.do(t, http.MethodPatch, "/users/"+w.user, ownPassword(w))
 				} else {
@@ -226,6 +251,39 @@ func TestDelegatedTokensFollowTheirOwnerAndDelegation(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestDependencyErrorsKeepTheirAnswerWhenAuthenticating(t *testing.T) {
+	w := newLiveTokenWorld(t)
+	w.grant(t, "users", w.user)
+	owner := w.token(t)
+	status, data := keystoneRequest(t, w.instance, owner, http.MethodPost,
+		"/users/"+w.user+"/application_credentials",
+		`{"application_credential":{"name":"live","secret":"fixture-secret"}}`)
+	require.Equal(t, http.StatusCreated, status, "%s", data)
+	credential := decodeID(t, data, "application_credential")
+	trustee := createGrantUser(t, w.instance, w.admin, "live-trustee", w.domain)
+	status, data = keystoneRequest(t, w.instance, owner, http.MethodPost, trustsPath,
+		fmt.Sprintf(`{"trust":{"trustor_user_id":%q,"trustee_user_id":%q,"project_id":%q,`+
+			`"impersonation":false,"roles":[{"id":%q}]}}`, w.user, trustee, w.project, memberRoleID))
+	require.Equal(t, http.StatusCreated, status, "%s", data)
+	trust := decodeID(t, data, "trust")
+	status, trustToken, data := scopedUserToken(t, w.instance, trustee, fmt.Sprintf(`{"OS-TRUST:trust":{"id":%q}}`, trust))
+	require.Equal(t, http.StatusCreated, status, "%s", data)
+	status, data = keystoneRequest(t, w.instance, owner, http.MethodDelete, trustsPath+"/"+trust, "")
+	require.Equal(t, http.StatusNoContent, status, "%s", data)
+
+	rescoped, _, rescopedBody := request(t, w.instance, http.MethodPost, tokensPath,
+		fmt.Sprintf(`{"auth":{"identity":{"methods":["token"],"token":{"id":%q}}}}`, trustToken), nil)
+	w.do(t, http.MethodPatch, "/projects/"+w.project, `{"project":{"enabled":false}}`)
+	refused, _, refusedBody := request(t, w.instance, http.MethodPost, tokensPath,
+		fmt.Sprintf(`{"auth":{"identity":{"methods":["application_credential"],`+
+			`"application_credential":{"id":%q,"secret":"fixture-secret"}}}}`, credential), nil)
+
+	assert.Equal(t, http.StatusUnauthorized, rescoped, "%s", rescopedBody)
+	assert.Equal(t, http.StatusNotFound, refused)
+	assert.JSONEq(t, fmt.Sprintf(`{"error":{"code":404,"title":"Not Found",`+
+		`"message":"Unable to validate token because project %s is disabled"}}`, w.project), string(refusedBody))
 }
 
 func decodeID(t *testing.T, data []byte, key string) string {

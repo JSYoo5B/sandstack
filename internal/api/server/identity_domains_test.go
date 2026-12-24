@@ -267,10 +267,10 @@ func TestDisablingADomainRevokesItsTokensAndDeletingRemovesItsUsers(t *testing.T
 	recreated, _ := keystoneRequest(t, instance, admin, http.MethodPost, "/domains",
 		`{"domain":{"name":"tenant","explicit_domain_id":"`+wireDomainID+`"}}`)
 
-	assert.Equal(t, http.StatusUnauthorized, disabled)
+	assert.Equal(t, http.StatusNotFound, disabled)
 	assert.Equal(t, http.StatusOK, reenabled)
 	assert.Equal(t, http.StatusNoContent, deleted, "%s", data)
-	assert.Equal(t, http.StatusUnauthorized, check())
+	assert.Equal(t, http.StatusNotFound, check())
 	assert.Equal(t, http.StatusUnauthorized, authStatus)
 	assert.Equal(t, http.StatusCreated, recreated)
 }

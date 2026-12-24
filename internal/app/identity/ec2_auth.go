@@ -315,9 +315,17 @@ func (s *Service) AuthorizeCaller(token string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	current, err := s.session(token)
-	if err != nil {
+	record, valid := s.store.Lookup(token, s.now(), 0)
+	if !valid {
 		return nil
+	}
+	current, err := s.resolve(record)
+	var dependency SubjectTokenError
+	switch {
+	case errors.Is(err, ErrSubjectTokenNotFound), errors.As(err, &dependency) && dependency.TokenMissing:
+		return nil
+	case err != nil:
+		return err
 	}
 	if slices.Contains(current.record.Methods, "ec2credential") {
 		return RefusedError{Message: "You are not authorized to perform the requested action."}

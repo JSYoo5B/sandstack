@@ -182,6 +182,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	identityRouter := chi.NewRouter()
 	identityRouter.Use(
 		guardSandboxState(state), recordServiceRequests(journal), authToken,
+		apiidentity.AuthorizeCallers(identityService, endpointURL, openstackRequestID),
 		apiidentity.PreprocessRequests(identityRouter, openstackRequestID),
 	)
 	apiidentity.Register(identityRouter, identityService, endpointURL, openstackRequestID)

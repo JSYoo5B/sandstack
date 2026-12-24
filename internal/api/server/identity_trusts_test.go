@@ -284,5 +284,5 @@ func TestTrustTokenLifecycleOverHTTP(t *testing.T) {
 		`token instead."}}`, string(rescopeBody))
 	assert.Equal(t, http.StatusOK, trusteeRead, "%s", trusteeReadBody)
 	assert.Equal(t, http.StatusNoContent, deleted)
-	assert.Equal(t, http.StatusUnauthorized, validated)
+	assert.Equal(t, http.StatusNotFound, validated)
 }

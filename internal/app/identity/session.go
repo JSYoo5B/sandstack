@@ -13,7 +13,9 @@ import (
 )
 
 type SubjectTokenError struct {
-	Message string
+	Message      string
+	TokenMissing bool
+	TrustMissing bool
 }
 
 func (e SubjectTokenError) Error() string {
@@ -187,7 +189,7 @@ func (s *Service) resolve(record domain.TokenRecord) (session, error) {
 		}
 		current.oauth1 = &access
 	}
-	notFound := SubjectTokenError{Message: "Could not find token: " + record.ID + "."}
+	notFound := SubjectTokenError{Message: "Could not find token: " + record.ID + ".", TokenMissing: true}
 	if record.TrustID == "" {
 		roleCredential := current.credential
 		// Native roles prefer system/domain scope and OAuth authorization to
@@ -311,6 +313,10 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 		var refused RefusedError
 		var missing NotFoundError
 		if record.TrustID != "" && (errors.As(err, &refused) || errors.As(err, &missing)) {
+			return domain.Token{}, err
+		}
+		var dependency SubjectTokenError
+		if request.credential != nil && errors.As(err, &dependency) && !dependency.TokenMissing {
 			return domain.Token{}, err
 		}
 		return domain.Token{}, ErrNoProjectAccess

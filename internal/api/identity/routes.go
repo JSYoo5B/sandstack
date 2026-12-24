@@ -37,7 +37,7 @@ func Register(
 	newRequestID func() string,
 ) {
 	h := handler{service: service, endpointURL: endpointURL}
-	router = router.With(keystoneResponseHeaders(newRequestID), h.authorizeCaller)
+	router = router.With(keystoneResponseHeaders(newRequestID))
 	for _, register := range []func(chi.Router, handler){
 		registerVersions,
 		registerRevocations,
@@ -152,16 +152,29 @@ func keystoneResponseHeaders(newRequestID func() string) func(http.Handler) http
 	}
 }
 
-func (h handler) authorizeCaller(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token := authToken(r); token != "" {
-			if err := h.service.AuthorizeCaller(token); err != nil {
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py
+func AuthorizeCallers(
+	service *appidentity.Service,
+	endpointURL func(*http.Request, string) string,
+	newRequestID func() string,
+) func(http.Handler) http.Handler {
+	h := handler{service: service, endpointURL: endpointURL}
+	return func(next http.Handler) http.Handler {
+		refuse := func(err error) http.Handler {
+			return keystoneResponseHeaders(newRequestID)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				h.writeServiceError(w, r, err, "", unexpectedMessage)
-				return
-			}
+			}))
 		}
-		next.ServeHTTP(w, r)
-	})
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if token := authToken(r); token != "" {
+				if err := h.service.AuthorizeCaller(token); err != nil {
+					refuse(err).ServeHTTP(w, r)
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 type errorResponse struct {
@@ -203,6 +216,7 @@ func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 	var refused appidentity.RefusedError
 	var notFound appidentity.NotFoundError
 	var missing appidentity.MissingError
+	var dependency appidentity.SubjectTokenError
 	var invalid appidentity.ValidationError
 	var conflict appidentity.ConflictError
 	var marker appidentity.MarkerNotFoundError
@@ -224,6 +238,8 @@ func (h handler) writeServiceError(w http.ResponseWriter, r *http.Request, err e
 		h.writeError(w, r, http.StatusNotFound, notFound.Error())
 	case errors.As(err, &missing):
 		h.writeError(w, r, http.StatusNotFound, missing.Error())
+	case errors.As(err, &dependency):
+		h.writeError(w, r, http.StatusNotFound, dependency.Message)
 	case errors.As(err, &invalid):
 		h.writeError(w, r, http.StatusBadRequest, invalid.Error())
 	case errors.As(err, &conflict):

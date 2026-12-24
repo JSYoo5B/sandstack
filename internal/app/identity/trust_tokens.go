@@ -14,7 +14,7 @@ func (s *Service) resolveTrust(current *session) error {
 	record := current.record
 	trust, found := s.resources.GetTrust(record.TrustID)
 	if !found || trust.Expired(s.now()) {
-		return SubjectTokenError{Message: "Could not find trust: " + record.TrustID + "."}
+		return SubjectTokenError{Message: "Could not find trust: " + record.TrustID + ".", TrustMissing: true}
 	}
 	if err := s.validatePedigree(trust); err != nil {
 		return err
@@ -28,10 +28,10 @@ func (s *Service) resolveTrust(current *session) error {
 	}
 	trustorDomain, found := s.resources.GetDomain(trustor.DomainID)
 	if !found || !trustorDomain.Enabled {
-		return SubjectTokenError{Message: "Trustor domain is disabled."}
+		return SubjectTokenError{Message: "Trustor domain is disabled.", TokenMissing: true}
 	}
 	if !current.userDomain.Enabled {
-		return SubjectTokenError{Message: "Trustee domain is disabled."}
+		return SubjectTokenError{Message: "Trustee domain is disabled.", TokenMissing: true}
 	}
 	if !trustor.Enabled {
 		return RefusedError{Message: forbiddenMessage}

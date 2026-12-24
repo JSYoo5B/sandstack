@@ -24,6 +24,7 @@ import (
 )
 
 func flowWaitAndRepeat(t *testing.T, env *Env) {
+	env.RequireControl()
 	fixture := prepareCompute(t, env)
 	compute := fixture.client
 	primary := env.Primary()

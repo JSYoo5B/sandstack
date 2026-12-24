@@ -190,13 +190,17 @@ func (s *grantSuite) TestOAuth2SecretValidationPrecedesProjectContextAndMissingP
 	_, err := s.service.AuthenticateOAuth2(disabledProject.credential.ID, "wrong-secret")
 	s.oauth2AuthenticationMessage(err, "The request you have made requires authentication.")
 	_, err = s.service.AuthenticateOAuth2(disabledProject.credential.ID, disabledProject.secret)
-	s.ErrorIs(err, app.ErrNotFound)
+	s.Equal(app.SubjectTokenError{
+		Message: "Unable to validate token because project " + disabledProject.projectID + " is disabled",
+	}, err)
 
 	missingProject := s.oauth2ContextCredential("missing-project")
 	// Retain the credential to isolate missing-project authentication context.
 	s.Require().True(s.resources.DeleteProject(missingProject.projectID))
 	_, err = s.service.AuthenticateOAuth2(missingProject.credential.ID, missingProject.secret)
-	s.ErrorIs(err, app.ErrNotFound)
+	s.Equal(app.SubjectTokenError{
+		Message: "Could not find project: " + missingProject.projectID + ".",
+	}, err)
 }
 
 // Default SecurityError rendering hides custom no-access explanations.

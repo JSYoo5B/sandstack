@@ -341,11 +341,16 @@ func (e *Env) Complete(operation Operation, id string) {
 	require.NoError(e.t, e.target.complete(e.Ctx(), operation, id), "complete %s for %s", operation, id)
 }
 
-func (e *Env) HoldActions() {
+func (e *Env) RequireControl() {
 	e.t.Helper()
 	if e.target.control == nil {
-		e.t.Skipf("%s cannot hold server actions", e.target.config.Label())
+		e.t.Skipf("%s cannot hold operations", e.target.config.Label())
 	}
+}
+
+func (e *Env) HoldActions() {
+	e.t.Helper()
+	e.RequireControl()
 	require.NoError(e.t, e.target.holdActions(e.Ctx(), http.MethodPut), "hold server actions")
 	e.Cleanup("held server actions", func(ctx context.Context) error {
 		return e.target.holdActions(ctx, http.MethodDelete)

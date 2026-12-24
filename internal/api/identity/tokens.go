@@ -121,6 +121,7 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 	token, err := h.service.AuthenticateMethods(request)
 	var authentication appidentity.AuthenticationError
 	var insufficient appidentity.InsufficientAuthMethodsError
+	var dependency appidentity.SubjectTokenError
 	switch {
 	case errors.As(err, &insufficient):
 		receipt, receiptErr := h.service.IssueAuthReceipt(insufficient.UserID, insufficient.Methods)
@@ -147,7 +148,8 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 			Action: "Using a delegated token to create another token is not allowed.",
 		}, "", unexpectedMessage)
 		return
-	case errors.Is(err, appidentity.ErrInvalidCredentials), errors.Is(err, appidentity.ErrNoProjectAccess):
+	case errors.Is(err, appidentity.ErrInvalidCredentials), errors.Is(err, appidentity.ErrNoProjectAccess),
+		errors.As(err, &dependency) && dependency.TrustMissing:
 		h.writeError(w, r, http.StatusUnauthorized, unauthorizedMessage)
 		return
 	case errors.Is(err, appidentity.ErrApplicationCredentialNotFound):

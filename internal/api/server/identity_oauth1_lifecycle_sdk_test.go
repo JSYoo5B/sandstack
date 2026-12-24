@@ -152,7 +152,7 @@ func TestGophercloudDelegatesOAuth1Authorization(t *testing.T) {
 			assert.Error(t, err)
 			delegated.ProviderClient.SetToken(refreshedToken.ID)
 			_, err = users.Get(t.Context(), delegated, bootstrapAdminUserID).Extract()
-			assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
+			assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 			_, err = oauth1.GetAccessToken(t.Context(), client, bootstrapAdminUserID, access.OAuthToken).Extract()
 			assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 			secondRequest := requestOAuth1Token(t, client, consumer, method)
@@ -168,7 +168,7 @@ func TestGophercloudDelegatesOAuth1Authorization(t *testing.T) {
 			assert.Error(t, err)
 			delegated.ProviderClient.SetToken(secondIdentity.ID)
 			_, err = users.Get(t.Context(), delegated, bootstrapAdminUserID).Extract()
-			assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
+			assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 			require.NoError(t, roles.Delete(t.Context(), client, custom.ID).ExtractErr())
 		})
 	}

@@ -105,9 +105,13 @@ chains, surviving descendants, and accepted query values.
 
 ## Errors
 
+The caller token is checked by Keystone's [authentication middleware], which
+turns only a missing token into `401`.
+
 | Condition | Response |
 | --- | --- |
 | Missing, invalid, expired, or revoked caller token | `401`, checked before the subject. |
+| Caller token whose user, project, trust, application credential, or OAuth1 access token no longer exists, or whose project or domain is disabled | `404` with the reason, before routing and body checks; `403` when the trustor is disabled. Other services answer `401`. |
 | Missing `X-Subject-Token` header | `403` with `identity:validate_token` for GET, `identity:check_token` for HEAD, or `identity:revoke_token` for DELETE. |
 | Present but empty subject header | `404` with `No token in the request`. |
 | Subject that was never a token | `404` with `Could not recognize Fernet token`. |
@@ -154,3 +158,4 @@ rejected expired subjects. No reference OpenStack deployment was observed.
 [Keystone token-not-found error]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/exception.py#L519-L520
 [Keystone token revocation handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L338-L357
 [Keystone token revocation]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/token/provider.py#L406-L417
+[authentication middleware]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py

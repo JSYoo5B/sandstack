@@ -135,7 +135,8 @@ deletion also apply the restriction flag as described below. See
 A wrong or missing secret, an expired credential, a requested scope, and an
 unknown name return `401`. An unknown or deleted credential ID returns
 `404`, because Keystone resolves the ID while it determines the token scope
-and does not convert the missing-credential error. A name without a user
+and does not convert the missing-credential error. A credential whose project
+or its domain is disabled also returns `404` with the reason. A name without a user
 returns `400`. When the request has an ID, Keystone binds the token to the
 credential's owner and ignores any `user` object. See the [Keystone
 credential check], the [Keystone scope lookup], and the [Keystone

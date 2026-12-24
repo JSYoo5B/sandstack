@@ -71,7 +71,7 @@ func TestGophercloudManagesApplicationCredentialWithEscapedIDs(t *testing.T) {
 	require.NoError(t, applicationcredentials.Delete(ctx, client, escapedUser, escapedCredential).ExtractErr())
 
 	_, err = users.Get(ctx, restricted, userID).Extract()
-	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 	_, err = applicationcredentials.Get(ctx, client, escapedUser, escapedCredential).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 	assert.Empty(t, list(client, name))

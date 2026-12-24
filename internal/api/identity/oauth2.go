@@ -64,7 +64,8 @@ func (h handler) issueOAuth2Token(w http.ResponseWriter, r *http.Request) {
 			h.writeOAuth2Error(w, r, http.StatusUnauthorized, "invalid_client", insufficient.Error())
 		case errors.As(err, &authentication):
 			h.writeOAuth2Error(w, r, http.StatusUnauthorized, "invalid_client", authentication.Message)
-		case errors.Is(err, appidentity.ErrApplicationCredentialNotFound), errors.Is(err, appidentity.ErrNotFound):
+		case errors.Is(err, appidentity.ErrApplicationCredentialNotFound), errors.Is(err, appidentity.ErrNotFound),
+			errors.As(err, new(appidentity.SubjectTokenError)):
 			h.writeOAuth2Error(w, r, http.StatusNotFound, "other_error", oauth2OtherErrorMessage)
 		case errors.Is(err, appidentity.ErrInvalidCredentials):
 			h.writeOAuth2Error(w, r, http.StatusUnauthorized, "invalid_client", "Invalid application credential ID or secret")

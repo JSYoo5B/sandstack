@@ -657,7 +657,8 @@ empty view of the primary project's resources, and its own application
 credentials. Another Gophercloud client authenticates as a created user,
 lists its project through `projects.ListAvailable`, receives a catalog for
 that project, and creates a volume the primary project cannot read. After
-the user and project are deleted, the client's token receives `401` and
+the user and project are deleted, the client's token receives `404` from
+Identity and `401` from the other services, and
 authentication fails; revoking only the grant also invalidates the token.
 Raw HTTP tests check the administrator token control's `201`, `400`, and
 `401` responses and its project and system scopes, the bootstrap `admin`

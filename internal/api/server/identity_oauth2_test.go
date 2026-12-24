@@ -131,7 +131,7 @@ func TestIdentityOAuth2ClientCredentialsIssueIdentityTokens(t *testing.T) {
 	require.NoError(t, applicationcredentials.Delete(t.Context(), identity, userID, credential.ID).ExtractErr())
 	bearerClient.ProviderClient.SetToken(nextBearer)
 	_, err = users.Get(t.Context(), bearerClient, userID).Extract()
-	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 	status, headers, body = request(t, instance, http.MethodPost, oauth2TokenPath, oauth2Form(credential).Encode(),
 		map[string]string{"Content-Type": "application/x-www-form-urlencoded"})
 	assertOAuth2Error(t, instance, status, headers, body, http.StatusNotFound, "other_error",
