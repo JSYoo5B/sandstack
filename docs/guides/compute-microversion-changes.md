@@ -951,9 +951,9 @@ below 2.101.
 
 For other servers Nova reserves the device and the volume after the response.
 SandStack attaches before it returns, so an attachment is visible as soon as
-the client reads it. A volume that is not `available`, an occupied device, and
-a device outside `/dev/vdb` to `/dev/vdz` return `202` and change nothing: no
-attachment, no volume state change, and no `attach_volume` action.
+the client reads it. A volume that is not `available`, or a server with no free
+device, returns `202` and changes nothing: no attachment, no volume state
+change, and no `attach_volume` action.
 
 Gophercloud v2.15.0 `volumeattach.Create` accepts only `200`, so from 2.101
 it returns an unexpected status error although the request was accepted. See

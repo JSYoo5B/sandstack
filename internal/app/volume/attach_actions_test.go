@@ -116,7 +116,7 @@ func TestVolumeActionsKeepComputeAttachmentsWithCompute(t *testing.T) {
 	seed := domain.Volume{ID: fixtureID, ProjectID: "project", State: domain.StateAvailable}
 	service := newAttachActionService(t, seed, &now, createdID, "00000003-0000-4000-8000-000000000000")
 
-	computeAttachment, err := service.Attach(seed.ProjectID, "server", seed.ID, "")
+	computeAttachment, err := service.Attach(seed.ProjectID, "server", seed.ID)
 	require.NoError(t, err)
 	detachErr := service.LegacyDetach(seed.ProjectID, seed.ID, "")
 	byIDErr := service.LegacyDetach(seed.ProjectID, seed.ID, computeAttachment.ID)
@@ -130,7 +130,7 @@ func TestVolumeActionsKeepComputeAttachmentsWithCompute(t *testing.T) {
 	_, novaGetErr := service.GetAttachment("server", seed.ID)
 	novaList := service.ListAttachments("server")
 	novaDetachErr := service.Detach("server", seed.ID)
-	_, novaAttachErr := service.Attach(seed.ProjectID, "server", seed.ID, "")
+	_, novaAttachErr := service.Attach(seed.ProjectID, "server", seed.ID)
 
 	assert.Equal(t, app.ComputeAttachmentError{ServerID: "server"}, detachErr)
 	assert.EqualError(t, detachErr, "Detach volume from instance server using the Compute API")

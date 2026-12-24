@@ -210,7 +210,7 @@ func (s *ServersSuite) TestResizedServerAcceptsOnlyUpstreamActions() {
 	rebootErr := s.compute.Reboot(s.request("req-reboot"), serverID, true)
 	_, imageErr := s.servers.CreateImage(s.request("req-image"), serverID, "snap", nil)
 	_, rebuildErr := s.servers.Rebuild(s.request("req-rebuild"), serverID, app.ServerRebuild{ImageID: serverImage})
-	_, attachErr := attachments.Attach(s.request("req-attach"), serverID, serverVolume, "")
+	_, attachErr := attachments.Attach(s.request("req-attach"), serverID, serverVolume)
 
 	s.ErrorIs(stopErr, app.ErrServerPowerState)
 	s.ErrorIs(rebootErr, app.ErrServerPowerState)

@@ -53,7 +53,7 @@ func (s *ServersSuite) TestBootFromExistingVolumeAttachesRootDevice() {
 	s.Equal(volumedomain.StateInUse, root.State)
 	s.Equal(serverID, root.Attachments[0].ServerID)
 	s.Equal("/dev/vda", root.Attachments[0].Device)
-	extra, err := attachments.Attach(s.request("req-attach"), serverID, serverVolume, "")
+	extra, err := attachments.Attach(s.request("req-attach"), serverID, serverVolume)
 	s.Require().NoError(err)
 	s.Equal("/dev/vdb", extra.Device)
 
@@ -111,7 +111,7 @@ func (s *ServersSuite) TestBootFromVolumeRejectsRequestsInNovaOrder() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	rootID := s.bootableVolume()
 	busyID := s.bootableVolume()
-	_, err := s.volumes.Attach(serverProject, "fixture", busyID, "")
+	_, err := s.volumes.Attach(serverProject, "fixture", busyID)
 	s.Require().NoError(err)
 	largeImage, err := s.images.Create(serverProject, appimage.CreateOptions{
 		Name: "large", ContainerFormat: "bare", DiskFormat: "qcow2", MinDiskGiB: 2,

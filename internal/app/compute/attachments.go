@@ -40,7 +40,7 @@ type attachmentVolumes interface {
 	attachmentLookup
 	volumeOwners
 	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
-	Attach(projectID, serverID, volumeID, device string) (volumedomain.Attachment, error)
+	Attach(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	AttachUnnamed(projectID, serverID, volumeID string) (volumedomain.Attachment, error)
 	GetAttachment(serverID, volumeID string) (volumedomain.Attachment, error)
 	Detach(serverID, volumeID string) error
@@ -64,7 +64,6 @@ var ErrTaggedAttachToShelved = errors.New(
 
 type VolumeAttach struct {
 	VolumeID            string
-	Device              string
 	Tag                 *string
 	DeleteOnTermination bool
 	ShelvedOffloaded    bool
@@ -87,9 +86,9 @@ func (v ServerVolume) BDMUUID() string {
 }
 
 func (a *Attachments) Attach(
-	request ActionRequest, serverID, volumeID, device string,
+	request ActionRequest, serverID, volumeID string,
 ) (volumedomain.Attachment, error) {
-	attached, err := a.AttachVolume(request, serverID, VolumeAttach{VolumeID: volumeID, Device: device})
+	attached, err := a.AttachVolume(request, serverID, VolumeAttach{VolumeID: volumeID})
 	return attached.Attachment, err
 }
 
@@ -140,7 +139,7 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if record.server.Status() == computedomain.StatusShelvedOffloaded {
 		attachment, err = a.volumes.AttachUnnamed(owner, serverID, spec.VolumeID)
 	} else {
-		attachment, err = a.volumes.Attach(owner, serverID, spec.VolumeID, spec.Device)
+		attachment, err = a.volumes.Attach(owner, serverID, spec.VolumeID)
 	}
 	if spec.DeferReservation && record.server.Status() != computedomain.StatusShelvedOffloaded &&
 		reservationFailure(err) {
@@ -177,7 +176,6 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 // asynchronous attach.
 func reservationFailure(err error) bool {
 	return errors.Is(err, appvolume.ErrVolumeStateConflict) ||
-		errors.Is(err, appvolume.ErrInvalidAttachmentDevice) ||
 		errors.Is(err, appvolume.ErrAttachmentDeviceConflict)
 }
 

@@ -85,7 +85,6 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, scope 
 	attachment, err := h.attachments.AttachVolume(scope.actionRequest(), pathParam(r, "serverID"),
 		appcompute.VolumeAttach{
 			VolumeID:            request.volumeID,
-			Device:              request.device,
 			Tag:                 request.tag,
 			DeleteOnTermination: request.deleteOnTermination,
 			ShelvedOffloaded:    scope.version.atLeast(shelvedAttachmentVersion),
@@ -192,7 +191,7 @@ func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error, vol
 		errors.Is(err, appcompute.ErrServerAttachmentState), errors.Is(err, appcompute.ErrServerLocked),
 		errors.Is(err, appcompute.ErrServiceUnavailable):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
-	case errors.As(err, new(*appcompute.InvalidVolumeError)), errors.Is(err, appvolume.ErrInvalidAttachmentDevice),
+	case errors.As(err, new(*appcompute.InvalidVolumeError)),
 		errors.As(err, new(*appcompute.VolumeInputError)),
 		errors.Is(err, appcompute.ErrRootVolumeDetach), errors.Is(err, appcompute.ErrTaggedAttachToShelved),
 		errors.Is(err, appcompute.ErrMultiattachMicroversion), errors.Is(err, appcompute.ErrMultiattachShelved):

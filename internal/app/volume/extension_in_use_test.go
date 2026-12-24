@@ -15,7 +15,7 @@ func newAttachedExtensionFixture(t *testing.T) (*app.Service, domain.Volume) {
 	t.Helper()
 	seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 5, State: domain.StateAvailable}
 	service := app.New(seed, time.Now, func() string { return createdID })
-	_, err := service.Attach(seed.ProjectID, "server", seed.ID, "")
+	_, err := service.Attach(seed.ProjectID, "server", seed.ID)
 	require.NoError(t, err)
 	return service, seed
 }

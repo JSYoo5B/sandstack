@@ -29,7 +29,7 @@ func TestGophercloudManagesAttachmentsWithEscapedPathIDs(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, &volumeattach.VolumeAttachment{
-		ID: fixtureVolumeID, VolumeID: fixtureVolumeID, ServerID: fixtureServerID, Device: "/dev/vdc",
+		ID: fixtureVolumeID, VolumeID: fixtureVolumeID, ServerID: fixtureServerID, Device: "/dev/vdb",
 	}, created)
 	pages, err := volumeattach.List(clients.compute, escapedServer).AllPages(ctx)
 	require.NoError(t, err)
@@ -72,7 +72,7 @@ func TestNovaAttachmentRoutesDecodePathIDsOnce(t *testing.T) {
 	escapedServer := "%64" + fixtureServerID[1:]
 	escapedVolume := "%37" + fixtureVolumeID[1:]
 	payload := fmt.Sprintf(`{"volumeAttachment":{"volumeId":%q,"device":"/dev/vdc"}}`, fixtureVolumeID)
-	attachment := fmt.Sprintf(`{"id":%q,"volumeId":%q,"serverId":%q,"device":"/dev/vdc"}`,
+	attachment := fmt.Sprintf(`{"id":%q,"volumeId":%q,"serverId":%q,"device":"/dev/vdb"}`,
 		fixtureVolumeID, fixtureVolumeID, fixtureServerID)
 	for _, prefix := range []string{computePath, computePath + "/" + tokenProjectID(t, provider)} {
 		for _, operation := range []string{"create", "list", "get", "delete"} {

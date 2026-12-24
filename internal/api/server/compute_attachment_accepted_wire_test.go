@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -32,13 +33,12 @@ func TestNovaAcceptedVolumeAttachmentWire(t *testing.T) {
 
 	status, headers, body := attach(data, `,"device":"/dev/vdc"`)
 	occupiedStatus, _, occupied := attach(spare, `,"device":"/dev/vdc"`)
-	unnamedStatus, _, unnamed := attach(spare, `,"device":"/dev/sdb"`)
 	stateStatus, _, state := attach(creating.ID, "")
 	duplicateStatus, duplicateHeaders, duplicate := attach(data, "")
 	missingStatus, missingHeaders, missing := attach(fixtureServerID, "")
 	_, _, listed := computeVersionCall(t, instance, token, "2.101", http.MethodGet, attachments, "")
 	attached, attachedErr := volumes.Get(ctx, clients.volume, data).Extract()
-	untouched, untouchedErr := volumes.Get(ctx, clients.volume, spare).Extract()
+	other, otherErr := volumes.Get(ctx, clients.volume, spare).Extract()
 	_, _, actions := computeVersionCall(t, instance, token, "2.101", http.MethodGet,
 		"/servers/"+serverID+"/os-instance-actions", "")
 
@@ -48,7 +48,7 @@ func TestNovaAcceptedVolumeAttachmentWire(t *testing.T) {
 	for _, accepted := range []struct {
 		status int
 		body   []byte
-	}{{occupiedStatus, occupied}, {unnamedStatus, unnamed}, {stateStatus, state}} {
+	}{{occupiedStatus, occupied}, {stateStatus, state}} {
 		assert.Equal(t, http.StatusAccepted, accepted.status, "%s", accepted.body)
 		assert.Empty(t, accepted.body)
 	}
@@ -58,20 +58,23 @@ func TestNovaAcceptedVolumeAttachmentWire(t *testing.T) {
 	requireNovaMessage(t, http.StatusNotFound, "itemNotFound",
 		"Volume "+fixtureServerID+" could not be found.", missingStatus, missingHeaders, missing)
 	items := decodeComputeList(t, listed, "volumeAttachments")
-	require.Len(t, items, 1)
-	assert.JSONEq(t, `"`+data+`"`, string(items[0]["volumeId"]))
-	assert.JSONEq(t, `"/dev/vdc"`, string(items[0]["device"]))
+	require.Len(t, items, 2)
+	devices := map[string]string{}
+	for _, item := range items {
+		devices[strings.Trim(string(item["volumeId"]), `"`)] = strings.Trim(string(item["device"]), `"`)
+	}
+	assert.Equal(t, map[string]string{data: "/dev/vdb", spare: "/dev/vdc"}, devices)
 	require.NoError(t, attachedErr)
 	assert.Equal(t, "in-use", attached.Status)
-	require.NoError(t, untouchedErr)
-	assert.Equal(t, "available", untouched.Status)
+	require.NoError(t, otherErr)
+	assert.Equal(t, "in-use", other.Status)
 	recorded := 0
 	for _, action := range decodeComputeList(t, actions, "instanceActions") {
 		if string(action["action"]) == `"attach_volume"` {
 			recorded++
 		}
 	}
-	assert.Equal(t, 1, recorded)
+	assert.Equal(t, 2, recorded)
 }
 
 // https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/volumeattach/requests.go#L47-L61

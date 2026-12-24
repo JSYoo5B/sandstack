@@ -47,7 +47,7 @@ func TestNovaSwapVolumeWire(t *testing.T) {
 	_, _, listed := computeVersionCall(t, instance, member, "2.1", http.MethodGet, collection, "")
 	assert.Contains(t, string(listed), replacementID)
 	assert.NotContains(t, string(listed), fixtureVolumeID)
-	assert.Contains(t, string(listed), `"device":"/dev/vdc"`)
+	assert.Contains(t, string(listed), `"device":"/dev/vdb"`)
 	old, err := volumes.Get(t.Context(), clients.volume, fixtureVolumeID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, "available", old.Status)

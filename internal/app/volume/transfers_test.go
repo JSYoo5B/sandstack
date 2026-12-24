@@ -76,7 +76,7 @@ func TestTransferCreationHoldsVolumeUntilDeleted(t *testing.T) {
 	deleteErr := service.Delete(seed.ProjectID, seed.ID)
 	extendErr := service.StartExtension(seed.ProjectID, seed.ID, 2)
 	retypeErr := service.Retype(seed.ProjectID, seed.ID, "__DEFAULT__", false, false, nil)
-	_, attachErr := service.Attach(seed.ProjectID, "server", seed.ID, "")
+	_, attachErr := service.Attach(seed.ProjectID, "server", seed.ID)
 	_, snapshotCreateErr := service.CreateSnapshot(seed.ProjectID, seed.ID, app.SnapshotCreateOptions{Force: true})
 	_, backupErr := service.CreateBackup(seed.ProjectID, seed.ID, app.BackupCreateOptions{Force: true})
 	_, cloneErr := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{SourceVolumeID: seed.ID})

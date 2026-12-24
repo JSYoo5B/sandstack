@@ -42,7 +42,7 @@ func TestSuccessfulActionsRecordHistoryNewestFirst(t *testing.T) {
 		func() error { return service.Suspend(request("req-suspend"), seed.ID) },
 		func() error { return service.Resume(request("req-resume"), seed.ID) },
 		func() error {
-			_, err := attachments.Attach(request("req-attach"), seed.ID, "other", "")
+			_, err := attachments.Attach(request("req-attach"), seed.ID, "other")
 			return err
 		},
 		func() error { return attachments.Detach(request("req-detach"), seed.ID, "volume") },
@@ -91,7 +91,7 @@ func TestRejectedActionsLeaveHistoryUnchanged(t *testing.T) {
 
 	repeatErr := service.Lock(repeat, seed.ID)
 	stopErr := service.SetPower(repeat, seed.ID, false)
-	_, attachErr := attachments.Attach(repeat, seed.ID, "other", "")
+	_, attachErr := attachments.Attach(repeat, seed.ID, "other")
 	unpauseErr := service.Unpause(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID)
 	foreignErr := service.Pause(app.ActionRequest{ProjectID: "foreign", RequestID: "req-foreign"}, seed.ID)
 	actions, err := service.ListActions(seed.ProjectID, seed.ID)

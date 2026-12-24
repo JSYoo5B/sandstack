@@ -35,13 +35,6 @@ func TestVolumeAttachmentWire(t *testing.T) {
 		{"missing token", collection, payload, nil, http.StatusUnauthorized},
 		{"foreign URL project", computePath + "/" + missingID + fixtureAttachmentPath, payload, auth, http.StatusBadRequest},
 		{"missing volume", collection, `{"volumeAttachment":{"volumeId":"` + missingID + `"}}`, auth, http.StatusNotFound},
-		{
-			name:   "device outside fixture scope",
-			path:   collection,
-			body:   `{"volumeAttachment":{"volumeId":"` + fixtureVolumeID + `","device":"/dev/sda"}}`,
-			auth:   auth,
-			status: http.StatusBadRequest,
-		},
 	} {
 		t.Run(invalid.name, func(t *testing.T) {
 			status, _, body := request(t, instance, http.MethodPost, invalid.path, invalid.body, invalid.auth)
@@ -181,7 +174,7 @@ func TestGophercloudAttachesAndDetachesVolumeAcrossServices(t *testing.T) {
 
 	attached := attach(opts)
 	assert.Equal(t, &volumeattach.VolumeAttachment{
-		ID: created.ID, VolumeID: created.ID, ServerID: fixtureServerID, Device: opts.Device,
+		ID: created.ID, VolumeID: created.ID, ServerID: fixtureServerID, Device: "/dev/vdb",
 	}, attached)
 	assert.Equal(t, []volumeattach.VolumeAttachment{*attached}, list(compute))
 	observed, err := volumeattach.Get(t.Context(), compute, fixtureServerID, created.ID).Extract()
@@ -199,7 +192,7 @@ func TestGophercloudAttachesAndDetachesVolumeAcrossServices(t *testing.T) {
 	assert.Equal(t, created.ID, link.ID)
 	assert.Equal(t, created.ID, link.VolumeID)
 	assert.Equal(t, fixtureServerID, link.ServerID)
-	assert.Equal(t, opts.Device, link.Device)
+	assert.Equal(t, "/dev/vdb", link.Device)
 	assert.NotEmpty(t, link.AttachmentID)
 	assert.NotEqual(t, created.ID, link.AttachmentID)
 	assert.False(t, link.AttachedAt.IsZero())

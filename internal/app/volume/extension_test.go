@@ -55,7 +55,7 @@ func TestExtensionPublishesNewSizeOnlyAfterSuccess(t *testing.T) {
 func TestExtensionFailureKeepsSizeAndAllowsClearingOrDeletion(t *testing.T) {
 	seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 5, State: domain.StateAvailable}
 	service := app.New(seed, time.Now, func() string { return createdID })
-	attached, err := service.Attach(seed.ProjectID, "server", seed.ID, "")
+	attached, err := service.Attach(seed.ProjectID, "server", seed.ID)
 	require.NoError(t, err)
 	assert.ErrorIs(t, service.StartExtension(seed.ProjectID, seed.ID, 8), app.ErrVolumeStateConflict)
 	require.NoError(t, service.Detach(attached.ServerID, seed.ID))

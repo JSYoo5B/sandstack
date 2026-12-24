@@ -76,7 +76,7 @@ func TestSuspendedServerRestrictsPowerAndAttachmentChanges(t *testing.T) {
 	attachments := app.NewAttachments(service, volumes)
 	require.NoError(t, service.Suspend(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID))
 
-	_, attachErr := attachments.Attach(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, "other", "")
+	_, attachErr := attachments.Attach(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, "other")
 	detachErr := attachments.Detach(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, "volume")
 	missingErr := attachments.Detach(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, "missing")
 	stopErr := service.SetPower(app.ActionRequest{ProjectID: seed.ProjectID}, seed.ID, false)
@@ -110,7 +110,7 @@ type recordedAttachments struct {
 	detached []string
 }
 
-func (r *recordedAttachments) Attach(_, _, volumeID, _ string) (volumedomain.Attachment, error) {
+func (r *recordedAttachments) Attach(_, _, volumeID string) (volumedomain.Attachment, error) {
 	r.attached = append(r.attached, volumeID)
 	return volumedomain.Attachment{VolumeID: volumeID}, nil
 }

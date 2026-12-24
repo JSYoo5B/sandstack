@@ -12,8 +12,7 @@ import (
 
 var (
 	ErrAttachmentNotFound       = errors.New("volume attachment not found")
-	ErrInvalidAttachmentDevice  = errors.New("volume attachment device must be /dev/vd[b-z]")
-	ErrAttachmentDeviceConflict = errors.New("requested volume attachment device is in use or none is free")
+	ErrAttachmentDeviceConflict = errors.New("no volume attachment device is free")
 )
 
 const (
@@ -27,7 +26,7 @@ type guestDevices struct {
 }
 
 // Attach associates an available volume with a server validated by the caller.
-func (s *Service) Attach(projectID, serverID, volumeID, device string) (domain.Attachment, error) {
+func (s *Service) Attach(projectID, serverID, volumeID string) (domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -35,7 +34,7 @@ func (s *Service) Attach(projectID, serverID, volumeID, device string) (domain.A
 	if err != nil {
 		return domain.Attachment{}, err
 	}
-	device, err = s.attachmentDevice(serverID, device)
+	device, err := s.attachmentDevice(serverID)
 	if err != nil {
 		return domain.Attachment{}, err
 	}
@@ -71,7 +70,7 @@ func (s *Service) NameDevices(serverID string) error {
 		return cmp.Or(a.AttachedAt.Compare(b.AttachedAt), strings.Compare(a.VolumeID, b.VolumeID))
 	})
 	for _, attachment := range unnamed {
-		device, err := s.attachmentDevice(serverID, "")
+		device, err := s.attachmentDevice(serverID)
 		if err != nil {
 			return err
 		}
@@ -149,7 +148,7 @@ func (s *Service) ReserveData(projectID, serverID, volumeID, device string) (dom
 		return domain.Attachment{}, err
 	}
 	if device == "" {
-		if device, err = s.attachmentDevice(serverID, ""); err != nil {
+		if device, err = s.attachmentDevice(serverID); err != nil {
 			return domain.Attachment{}, err
 		}
 	}
@@ -403,12 +402,7 @@ func (s *Service) detachAllLocked(volume *domain.Volume) {
 }
 
 // attachmentDevice runs with the service's write lock held.
-func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
-	if requested != "" &&
-		(!strings.HasPrefix(requested, devicePrefix) || len(requested) != len(devicePrefix)+1 ||
-			requested[len(devicePrefix)] < 'b' || requested[len(devicePrefix)] > 'z') {
-		return "", ErrInvalidAttachmentDevice
-	}
+func (s *Service) attachmentDevice(serverID string) (string, error) {
 	layout, ok := s.guestDevices[serverID]
 	if !ok {
 		layout = guestDevices{prefix: devicePrefix, held: []string{rootDevice}}
@@ -421,12 +415,6 @@ func (s *Service) attachmentDevice(serverID, requested string) (string, error) {
 		if attachment, ok := s.volumes[volumeID].ServerAttachment(serverID); ok {
 			used[guestView(attachment).Device] = true
 		}
-	}
-	if requested != "" {
-		if used[requested] {
-			return "", ErrAttachmentDeviceConflict
-		}
-		return requested, nil
 	}
 	for letter := byte('a'); letter <= 'z'; letter++ {
 		candidate := layout.prefix + string(letter)

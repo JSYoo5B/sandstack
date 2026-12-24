@@ -11,7 +11,6 @@ var attachmentDeviceSchema = schema{
 
 type attachmentRequest struct {
 	volumeID            string
-	device              string
 	tag                 *string
 	deleteOnTermination bool
 }
@@ -44,7 +43,6 @@ func attachmentRequestOf(body pyValue) attachmentRequest {
 	fields := body.fields["volumeAttachment"]
 	request := attachmentRequest{
 		volumeID: strings.ToLower(fields.fields["volumeId"].text),
-		device:   fields.fields["device"].text,
 	}
 	if tag, ok := fields.field("tag"); ok {
 		request.tag = &tag.text

@@ -79,7 +79,7 @@ func TestForcedSnapshotDoesNotChangeSourceVolume(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, seed, volume)
 
-	_, err = service.Attach(seed.ProjectID, "server", seed.ID, "")
+	_, err = service.Attach(seed.ProjectID, "server", seed.ID)
 	require.NoError(t, err)
 	before, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)

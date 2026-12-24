@@ -249,7 +249,7 @@ func TestAttachmentRecordsCoverComputeAndLegacyAttachments(t *testing.T) {
 	third := availableVolume(t, service, seed.ProjectID)
 	foreign := availableVolume(t, service, "other")
 
-	nova, err := service.Attach(seed.ProjectID, attachmentServerID, seed.ID, "")
+	nova, err := service.Attach(seed.ProjectID, attachmentServerID, seed.ID)
 	require.NoError(t, err)
 	now = start.Add(time.Minute)
 	legacy, err := service.LegacyAttach(seed.ProjectID, second.ID, app.AttachRequest{

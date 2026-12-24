@@ -88,7 +88,7 @@ func TestLockedServerRejectsGuardedChanges(t *testing.T) {
 	}
 	_, replaceErr := service.ReplaceMetadata(owner, id, map[string]string{})
 	_, mergeErr := service.MergeMetadata(owner, id, map[string]string{"other": "value"})
-	_, attachErr := attachments.Attach(owner, id, "other", "")
+	_, attachErr := attachments.Attach(owner, id, "other")
 	missingItemErr := service.DeleteMetadatum(owner, id, "missing")
 	missingAttachmentErr := attachments.Detach(owner, id, "missing")
 	_, renameErr := service.UpdateName(project, id, &name)

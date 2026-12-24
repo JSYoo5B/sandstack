@@ -247,7 +247,7 @@ func (s *ServersSuite) TestDeleteReleasesPortsAndVolumes() {
 	s.Require().Len(created.Server.Ports, 2)
 	createdPortID := created.Server.Ports[1].ID
 	attachments := app.NewAttachments(s.compute, s.volumes)
-	_, err = attachments.Attach(s.request("req-attach"), serverID, serverVolume, "")
+	_, err = attachments.Attach(s.request("req-attach"), serverID, serverVolume)
 	s.Require().NoError(err)
 	s.Require().NoError(s.compute.Lock(s.request("req-lock"), serverID))
 

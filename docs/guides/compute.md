@@ -596,9 +596,12 @@ Create and delete ignore query parameters at every microversion, as
 The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, or
 `VERIFY_RESIZE` to attach. See the [Nova attachment state checks]. A
 volume that is not [multiattach](#attach-a-multiattach-volume) can have one
-attachment. The device can be `/dev/vdb` through
-`/dev/vdz`. Omitting it picks the first free device on the server. A
-server reporting `ERROR` or an occupied device returns `409`. A volume that
+attachment. The requested `device` only has to match the request schema's
+pattern, such as `/dev/vda`, `/dev/sdb`, or `/dev/xvdc1`; any other string
+returns `400`. It is then ignored and the volume takes the first free device on
+the server, as [Nova's libvirt driver
+does](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L13569-L13589).
+A server reporting `ERROR` returns `409`. A volume that
 is not `available`, such as one in `creating` or `extending`, returns `400`
 `Invalid input received: Invalid volume: Volume {volume_id} status must be
 available or downloading to reserve, but the current status is {status}.

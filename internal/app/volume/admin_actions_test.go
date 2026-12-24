@@ -84,7 +84,7 @@ func TestForceDetachVolume(t *testing.T) {
 	})
 	t.Run("compute attachment", func(t *testing.T) {
 		fixture := newAdminFixture()
-		_, err := fixture.service.Attach(fixture.seed.ProjectID, adminServerID, fixture.seed.ID, "")
+		_, err := fixture.service.Attach(fixture.seed.ProjectID, adminServerID, fixture.seed.ID)
 		require.NoError(t, err)
 
 		detachErr := fixture.service.ForceDetachVolume(fixture.seed.ProjectID, fixture.seed.ID, "")

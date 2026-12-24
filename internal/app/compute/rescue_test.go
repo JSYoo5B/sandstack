@@ -146,7 +146,7 @@ func (s *ServersSuite) TestRescuedServerRejectsOtherActions() {
 	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	serverID := s.bootFromImage("web", serverImage)
 	attachments := app.NewAttachments(s.compute, s.volumes)
-	_, err := attachments.Attach(s.request("req-attach"), serverID, serverVolume, "")
+	_, err := attachments.Attach(s.request("req-attach"), serverID, serverVolume)
 	s.Require().NoError(err)
 	_, err = s.servers.Rescue(s.request("req-rescue"), serverID, app.ServerRescue{})
 	s.Require().NoError(err)

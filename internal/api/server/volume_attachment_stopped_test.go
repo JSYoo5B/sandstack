@@ -49,7 +49,7 @@ func TestGophercloudAttachesAndDetachesVolumeWhileServerIsStopped(t *testing.T) 
 		assert.Equal(t, want, server.AttachedVolumes)
 	}
 	checkStopped([]servers.AttachedVolume{})
-	const device = "/dev/vdc"
+	const device = "/dev/vdb"
 	attached, err := volumeattach.Create(ctx, compute, fixtureServerID, volumeattach.CreateOpts{
 		VolumeID: volume.ID, Device: device,
 	}).Extract()

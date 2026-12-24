@@ -86,7 +86,7 @@ func (s *ServersSuite) TestShelveVolumeBackedServerKeepsVolumesWithoutImage() {
 	s.Require().NoError(err)
 	serverID := created.Server.ID
 	attachments := app.NewAttachments(s.compute, s.volumes)
-	_, err = attachments.Attach(s.request("req-attach"), serverID, serverVolume, "")
+	_, err = attachments.Attach(s.request("req-attach"), serverID, serverVolume)
 	s.Require().NoError(err)
 	imagesBefore := s.imageCount()
 
