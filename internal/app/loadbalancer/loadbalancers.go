@@ -134,14 +134,15 @@ func (s *Service) CreateLoadBalancer(caller Credentials, request LoadBalancerCre
 	if err == nil {
 		err = s.populate(caller, balancer, request.Listeners, request.Pools)
 	}
-	if err == nil {
-		err = s.secureSuppliedPort(balancer)
-	}
 	if err != nil {
 		s.discard(balancer)
 		return LoadBalancerView{}, err
 	}
-	s.start(balancer.ID)
+	work := operation{rebuildsPort: true}
+	if !balancer.VIP.OwnsPort && len(balancer.VIP.SecurityGroupIDs) > 0 {
+		work.portChange.SecurityGroupIDs = &balancer.VIP.SecurityGroupIDs
+	}
+	s.pending[balancer.ID] = work
 	view := s.viewBalancer(balancer)
 	s.settle(balancer.ID)
 	return view, nil
@@ -306,19 +307,13 @@ func (s *Service) UpdateLoadBalancer(
 	if !balancer.ProvisioningStatus.Mutable() {
 		return LoadBalancerView{}, invalidState(balancer)
 	}
-	if update.QoSPolicyID != nil || update.SecurityGroupIDs != nil {
-		err := s.networking.UpdateVIPPort(balancer.ProjectID, balancer.VIP.PortID, VIPPortChange{
-			QoSPolicyID: update.QoSPolicyID, SecurityGroupIDs: update.SecurityGroupIDs,
-		})
-		if err != nil {
-			return LoadBalancerView{}, refuse(KindDriver, "Provider '%s' reports error: %s", balancer.Provider, err)
-		}
-	}
 	update.apply(&balancer.Resource)
 	set(&balancer.VIP.QoSPolicyID, update.QoSPolicyID)
 	set(&balancer.VIP.SecurityGroupIDs, update.SecurityGroupIDs)
 	balancer.ProvisioningStatus, balancer.UpdatedAt = domain.ProvisioningUpdate, s.now().UTC()
-	s.start(id)
+	s.pending[id] = operation{portChange: VIPPortChange{
+		QoSPolicyID: update.QoSPolicyID, SecurityGroupIDs: update.SecurityGroupIDs,
+	}}
 	view := s.viewBalancer(balancer)
 	s.settle(id)
 	return view, nil
@@ -346,7 +341,14 @@ func (s *Service) FailoverLoadBalancer(caller Credentials, id string) error {
 	if err != nil {
 		return err
 	}
-	return s.replace(balancer, domain.ProvisioningUpdate, operation{failover: true})
+	work := operation{failover: true, rebuildsPort: true}
+	if len(balancer.VIP.SecurityGroupIDs) > 0 {
+		work.portChange.SecurityGroupIDs = &balancer.VIP.SecurityGroupIDs
+	}
+	if balancer.VIP.QoSPolicyID != "" {
+		work.portChange.QoSPolicyID = &balancer.VIP.QoSPolicyID
+	}
+	return s.replace(balancer, domain.ProvisioningUpdate, work)
 }
 
 // replace starts work that is also allowed on a load balancer in ERROR.

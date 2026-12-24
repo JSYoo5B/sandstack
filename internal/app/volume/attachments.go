@@ -288,6 +288,26 @@ func (s *Service) replaceAttachmentsLocked(
 	return nil
 }
 
+// ReconnectRefusal tells why Cinder would not reserve one of the server's
+// volumes for the same server again, which a move needs. The volume must be in
+// use or reserved.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2446-L2470
+func (s *Service) ReconnectRefusal(serverID string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, attachment := range s.serverAttachmentsLocked(serverID) {
+		volume := s.volumes[attachment.VolumeID]
+		if volume.State != domain.StateInUse && volume.State != domain.StateReserved {
+			return AttachmentReserveError{
+				VolumeID: volume.ID, State: volume.State, Multiattach: volume.Multiattach,
+			}
+		}
+	}
+	return nil
+}
+
 // ListAttachments returns the server's attachments ordered by volume ID.
 func (s *Service) ListAttachments(serverID string) []domain.Attachment {
 	s.mu.RLock()

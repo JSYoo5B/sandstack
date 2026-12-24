@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -54,6 +55,10 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 	}
 	return s.compute.perform(record, request, domain.ActionShelve, taskShelving, func() error {
 		if imageID != "" {
+			if _, err := s.images.AdminGet(imageID); err != nil {
+				s.compute.failAction(record, request, domain.ActionShelve, shelvedImageGone(imageID))
+				return nil
+			}
 			s.completeImage(server, imageID, containerFormat)
 			server.ShelvedImageID = imageID
 		}
@@ -71,6 +76,17 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		s.compute.recordAction(record, request, domain.ActionShelve)
 		return nil
 	}, nil)
+}
+
+// shelvedImageGone is the fault of a shelve whose image was deleted before the
+// upload. The server is not shelved.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L3355-L3363
+func shelvedImageGone(imageID string) domain.Fault {
+	return domain.Fault{
+		Code: http.StatusNotFound, Message: fmt.Sprintf("Image %s could not be found.", imageID),
+		Exception: "ImageNotFound",
+	}
 }
 
 // strandShelve leaves the server shelving, because Nova saves the task state and

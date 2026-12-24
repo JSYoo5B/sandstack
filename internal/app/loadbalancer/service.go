@@ -46,9 +46,13 @@ type Service struct {
 // operation is the work one load balancer waits for. Targets are the child
 // resources a failure leaves in ERROR; none means the load balancer itself.
 // A failover rebuilds everything, so it also clears the errors of children.
+// The port change is what the work does to the VIP port, which a creation or a
+// failover also rebuilds when it is missing.
 type operation struct {
-	targets  []*domain.Resource
-	failover bool
+	targets      []*domain.Resource
+	failover     bool
+	rebuildsPort bool
+	portChange   VIPPortChange
 }
 
 func New(
@@ -129,10 +133,16 @@ func (s *Service) complete(balancerID string) {
 		s.finishDeletion(balancer)
 		return
 	}
+	now := s.now().UTC()
+	if len(work.targets) == 0 {
+		if err := s.settleVIPPort(balancer, work); err != nil {
+			balancer.ProvisioningStatus, balancer.UpdatedAt = domain.ProvisioningError, now
+			return
+		}
+	}
 	if work.failover {
 		s.rebuildChildren(balancerID)
 	}
-	now := s.now().UTC()
 	for _, pool := range s.poolsOf(balancerID) {
 		if pool.ProvisioningStatus == domain.ProvisioningDelete {
 			s.removePool(pool.ID)

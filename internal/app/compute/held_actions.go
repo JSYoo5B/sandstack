@@ -86,6 +86,12 @@ func (s *Service) perform(
 }
 
 func (s *Service) failHeldAction(record *serverRecord, request ActionRequest, action string) {
+	s.failAction(record, request, action, domain.Fault{
+		Code: http.StatusInternalServerError, Message: heldActionFailure, Exception: "NovaException",
+	})
+}
+
+func (s *Service) failAction(record *serverRecord, request ActionRequest, action string, fault domain.Fault) {
 	s.recordAction(record, request, action)
 	latest := &record.actions[len(record.actions)-1]
 	switch {
@@ -95,7 +101,7 @@ func (s *Service) failHeldAction(record *serverRecord, request ActionRequest, ac
 		latest.Events = latest.Events[:2]
 	}
 	if last := len(latest.Events) - 1; last >= 0 {
-		latest.Events[last].Failure = heldActionFailure
+		latest.Events[last].Failure = fault.Message
 	}
 	latest.Message = "Error"
 	record.server.UpdatedAt = s.now().UTC()
@@ -103,7 +109,6 @@ func (s *Service) failHeldAction(record *serverRecord, request ActionRequest, ac
 		s.closeResizeMigration(record.server.ID, domain.MigrationStatusError)
 		record.server.Resize = nil
 	}
-	fault := domain.Fault{Code: http.StatusInternalServerError, Message: heldActionFailure, Exception: "NovaException"}
 	if slices.Contains(actionsFailingToError, action) {
 		s.failServer(record, fault)
 		return

@@ -94,6 +94,8 @@ func (r *serverRecord) orphans(orphaned []volumedomain.Attachment, volumeID stri
 type attachmentLookup interface {
 	ListAttachments(serverID string) []volumedomain.Attachment
 	OrphanedAttachments(serverID string) []volumedomain.Attachment
+	ReplaceAttachments(serverID string, reserved bool) error
+	ReconnectRefusal(serverID string) error
 }
 
 // ServerDetail is the server and the resources visible at the time of the read.

@@ -46,6 +46,12 @@ to delete the port, for example because it is the parent port of a trunk, the
 load balancer stays in `ERROR` without its children and can be deleted again.
 `vip_sg_ids` replaces the security groups of either port. An address in use returns `409`.
 
+Work on the load balancer itself changes the port when it finishes, not when the
+request is answered. An update whose port is gone leaves the load balancer in
+`ERROR`. A failover, or a creation that is still pending, builds a new port at
+the same address, and ends in `ERROR` when that address is taken. See Octavia's
+[load balancer flows] and [VIP allocation].
+
 ## Create a whole tree
 
 `POST /loadbalancers` accepts `listeners` and `pools`, with members and a health
@@ -188,4 +194,6 @@ an administrator sets them, and a create over a limit returns `403`.
 
 [controllers]: https://github.com/openstack/octavia/tree/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/controllers
 [request types]: https://github.com/openstack/octavia/tree/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/types
+[load balancer flows]: https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/load_balancer_flows.py#L52-L492
+[VIP allocation]: https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/network/drivers/neutron/allowed_address_pairs.py#L599-L708
 [policy rules]: https://github.com/openstack/octavia/tree/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/policies

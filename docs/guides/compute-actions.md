@@ -206,6 +206,12 @@ image only for a [shelved server][Nova's shelved delete], and the
 [compute service's shelve][Nova's shelve] does not delete the image when it
 fails.
 
+A held shelve whose queued image was deleted fails when it completes, as in
+[Nova's snapshot upload]. The server keeps its state and the action's `message`
+becomes `Error`.
+
+[Nova's snapshot upload]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L3355-L3363
+
 The flavor, resources, attachments, usage and quota change when the action
 completes. A rebuild applies the requested name, image, metadata and other
 attributes at once, and a shelve creates its queued image at once. Only a

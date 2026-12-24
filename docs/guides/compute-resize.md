@@ -114,6 +114,22 @@ and [Nova over-quota detail].
 [Nova revert handler errors]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L1104-L1126
 [Nova over-quota detail]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/utils.py#L1233-L1243
 
+## Volumes of a resized server
+
+A resize and a revert replace the Cinder attachment of every volume, also on
+the same host, so `attachment_id` changes while `bdm_uuid`, the device, and the
+`in-use` volume status stay. A confirmation keeps the attachments. See the
+[Nova volume reconnection].
+
+Cinder reserves a volume again only while it is `in-use` or `reserved`. With a
+volume in another status, such as `extending` or `backing-up`, the accepted
+resize or revert leaves the server in `ERROR` with fault code `400`, the
+migration in `error`, and the attachments as they were. See the [Cinder
+reservation].
+
+[Cinder reservation]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2446-L2470
+[Nova volume reconnection]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6461-L6480
+
 ## Wait for the resize
 
 SandStack completes a resize, confirm, or revert before it answers, as it

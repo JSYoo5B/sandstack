@@ -206,25 +206,38 @@ func (s *Service) allocateVIP(balancer *domain.LoadBalancer) error {
 			return subresourceNotFound("Port", balancer.VIP.PortID)
 		}
 	} else {
-		fixedIPs := []FixedIP{{SubnetID: balancer.VIP.SubnetID, Address: balancer.VIP.Address}}
-		for _, vip := range balancer.AdditionalVIPs {
-			fixedIPs = append(fixedIPs, FixedIP{SubnetID: vip.SubnetID, Address: vip.Address})
-		}
-		created, err := s.networking.CreateVIPPort(VIPPortRequest{
-			ProjectID: balancer.ProjectID, NetworkID: balancer.VIP.NetworkID,
-			Name: vipPortNamePrefix + balancer.ID, DeviceID: vipDevicePrefix + balancer.ID,
-			DeviceOwner: vipDeviceOwner, QoSPolicyID: balancer.VIP.QoSPolicyID,
-			SecurityGroupIDs: balancer.VIP.SecurityGroupIDs, FixedIPs: fixedIPs,
-		})
-		switch {
-		case errors.Is(err, ErrVIPConflict):
-			return refuse(KindConflict, "The VIP IP address is already in use: %s", err)
-		case err != nil:
-			return refuse(KindDriver, "Provider '%s' reports error: %s", balancer.Provider, err)
+		created, err := s.createVIPPort(balancer)
+		if err != nil {
+			return err
 		}
 		port = created
-		balancer.VIP.PortID, balancer.VIP.OwnsPort = port.ID, true
 	}
+	adoptVIPAddresses(balancer, port)
+	return nil
+}
+
+func (s *Service) createVIPPort(balancer *domain.LoadBalancer) (Port, error) {
+	fixedIPs := []FixedIP{{SubnetID: balancer.VIP.SubnetID, Address: balancer.VIP.Address}}
+	for _, vip := range balancer.AdditionalVIPs {
+		fixedIPs = append(fixedIPs, FixedIP{SubnetID: vip.SubnetID, Address: vip.Address})
+	}
+	port, err := s.networking.CreateVIPPort(VIPPortRequest{
+		ProjectID: balancer.ProjectID, NetworkID: balancer.VIP.NetworkID,
+		Name: vipPortNamePrefix + balancer.ID, DeviceID: vipDevicePrefix + balancer.ID,
+		DeviceOwner: vipDeviceOwner, QoSPolicyID: balancer.VIP.QoSPolicyID,
+		SecurityGroupIDs: balancer.VIP.SecurityGroupIDs, FixedIPs: fixedIPs,
+	})
+	switch {
+	case errors.Is(err, ErrVIPConflict):
+		return Port{}, refuse(KindConflict, "The VIP IP address is already in use: %s", err)
+	case err != nil:
+		return Port{}, refuse(KindDriver, "Provider '%s' reports error: %s", balancer.Provider, err)
+	}
+	balancer.VIP.PortID, balancer.VIP.OwnsPort = port.ID, true
+	return port, nil
+}
+
+func adoptVIPAddresses(balancer *domain.LoadBalancer, port Port) {
 	for _, fixed := range port.FixedIPs {
 		if fixed.SubnetID == balancer.VIP.SubnetID {
 			balancer.VIP.Address = fixed.Address
@@ -240,23 +253,32 @@ func (s *Service) allocateVIP(balancer *domain.LoadBalancer) error {
 			}
 		}
 	}
-	return nil
 }
 
-// secureSuppliedPort puts the requested security groups on a port that the
-// client supplied. It runs last, so that a refused create leaves the port alone.
-// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/load_balancer_flows.py#L80-L81
-func (s *Service) secureSuppliedPort(balancer *domain.LoadBalancer) error {
-	groups := balancer.VIP.SecurityGroupIDs
-	if balancer.VIP.OwnsPort || len(groups) == 0 {
+// settleVIPPort does the part of a load balancer's own work that reaches
+// Networking. A creation and a failover rebuild a missing port at the same
+// address, and an update fails without its port.
+//
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/load_balancer_flows.py#L71-L81
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/load_balancer_flows.py#L380-L394
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/controller/worker/v2/flows/load_balancer_flows.py#L474-L492
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/network/drivers/neutron/allowed_address_pairs.py#L612-L708
+func (s *Service) settleVIPPort(balancer *domain.LoadBalancer, work operation) error {
+	if _, found := s.networking.Port(Viewer{Admin: true}, balancer.VIP.PortID); !found {
+		if !work.rebuildsPort {
+			return subresourceNotFound("Port", balancer.VIP.PortID)
+		}
+		port, err := s.createVIPPort(balancer)
+		if err != nil {
+			return err
+		}
+		adoptVIPAddresses(balancer, port)
 		return nil
 	}
-	err := s.networking.UpdateVIPPort(
-		balancer.ProjectID, balancer.VIP.PortID, VIPPortChange{SecurityGroupIDs: &groups})
-	if err != nil {
-		return refuse(KindDriver, "Provider '%s' reports error: %s", balancer.Provider, err)
+	if work.portChange == (VIPPortChange{}) {
+		return nil
 	}
-	return nil
+	return s.networking.UpdateVIPPort(balancer.ProjectID, balancer.VIP.PortID, work.portChange)
 }
 
 func sameAddress(a, b string) bool {

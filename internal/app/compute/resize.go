@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -94,6 +95,10 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 			s.failResize(record, request, flavor)
 			return nil
 		}
+		if err := s.compute.reconnectVolumes(serverID); err != nil {
+			s.failVolumeReconnection(record, request, flavor, err)
+			return nil
+		}
 		oldFlavor := server.Flavor
 		server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
 		server.FlavorID = flavor.ID
@@ -160,6 +165,12 @@ func (c guestConstraints) checkGuestSettings() error {
 }
 
 func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {
+	s.recordFailedResize(record, request, flavor)
+	failMigrateEvents(record, "resize")
+	s.compute.recordFault(record, moveFault(ErrNoValidHost))
+}
+
+func (s *Servers) recordFailedResize(record *serverRecord, request ActionRequest, flavor domain.Flavor) {
 	server := record.server
 	s.compute.recordFailedMove(record, request, domain.ActionResize, domain.Migration{
 		UUID: s.newID(), Type: domain.MigrationTypeResize,
@@ -167,8 +178,6 @@ func (s *Servers) failResize(record *serverRecord, request ActionRequest, flavor
 		OldFlavorInternalID: server.Flavor.InternalID,
 		NewFlavorInternalID: s.compute.instanceFlavor(flavor.ID).InternalID,
 	})
-	failMigrateEvents(record, "resize")
-	s.compute.recordFault(record, moveFault(ErrNoValidHost))
 }
 
 // ConfirmResize keeps the new flavor and returns the server to the power
@@ -213,6 +222,10 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 	return s.perform(record, request, action, taskState, func() error {
 		migrationStatus := domain.MigrationStatusConfirmed
 		if revert {
+			if err := s.reconnectVolumes(serverID); err != nil {
+				s.failAction(record, request, action, volumeReconnectionFault(err))
+				return nil
+			}
 			server.FlavorID = server.Resize.FlavorID
 			server.Flavor = server.Resize.Flavor
 			migrationStatus = domain.MigrationStatusReverted
@@ -227,6 +240,44 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 		s.recordAction(record, request, action)
 		return nil
 	}, nil)
+}
+
+// reconnectVolumes gives each volume of a moved server a new attachment, also
+// when the server stays on its host. A resize and its revert move the server,
+// and a confirmation does not.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6402
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5672
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6461-L6480
+func (s *Service) reconnectVolumes(serverID string) error {
+	if s.attachments == nil {
+		return nil
+	}
+	if err := s.attachments.ReconnectRefusal(serverID); err != nil {
+		return err
+	}
+	return s.attachments.ReplaceAttachments(serverID, false)
+}
+
+func volumeReconnectionFault(err error) domain.Fault {
+	return domain.Fault{
+		Code: http.StatusBadRequest, Message: (&VolumeInputError{Reason: err.Error()}).Error(),
+		Exception: "InvalidInput",
+	}
+}
+
+// failVolumeReconnection leaves the server in ERROR with its old flavor,
+// because the source host fails before it hands the server over.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6373-L6427
+func (s *Servers) failVolumeReconnection(
+	record *serverRecord, request ActionRequest, flavor domain.Flavor, err error,
+) {
+	fault := volumeReconnectionFault(err)
+	s.recordFailedResize(record, request, flavor)
+	setEvents(record, fault.Message,
+		eventMigrateServer, eventColdMigrate, "compute_prep_resize", "compute_resize_instance")
+	s.compute.failServer(record, fault)
 }
 
 func checkInstanceState(method string, server domain.Server, allowed ...domain.Status) error {
