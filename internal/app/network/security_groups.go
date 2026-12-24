@@ -43,13 +43,18 @@ func (s *Service) portSecurityGroups(projectID string, requested *[]string, anyP
 		return []string{defaultID}, nil
 	}
 	var hasStateful, hasStateless bool
+	var missing []string
 	for _, id := range *requested {
 		group, found := s.securityGroups[id]
 		if !found || !anyProject && !s.visibleSecurityGroup(group, projectID) {
-			return nil, &SecurityGroupNotFoundError{ID: id}
+			missing = append(missing, id)
+			continue
 		}
 		hasStateful = hasStateful || group.Stateful
 		hasStateless = hasStateless || !group.Stateful
+	}
+	if len(missing) > 0 {
+		return nil, &SecurityGroupNotFoundError{ID: strings.Join(missing, ", ")}
 	}
 	if hasStateful && hasStateless {
 		return nil, ErrSecurityGroupConflict

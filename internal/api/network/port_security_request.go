@@ -16,13 +16,21 @@ import (
 const maxAllowedAddressPairs = 10
 
 var (
-	errInvalidAddressPairs   = errors.New("invalid allowed address pairs")
 	errAddressPairsExhausted = fmt.Errorf(
 		"The number of allowed address pair exceeds the maximum %d.", maxAllowedAddressPairs,
 	)
-	errAddressPairMissingIP = errors.New("AllowedAddressPair must contain ip_address")
-	errDuplicateAddressPair = errors.New("duplicate address pair in request")
+	errAddressPairMissingIP    = errors.New("AllowedAddressPair must contain ip_address")
+	errDuplicateAddressPair    = errors.New("duplicate address pair in request")
+	errAddressPairUnreadableIP = errors.New("Request Failed: internal server error while processing your request.")
 )
+
+type addressPairError string
+
+func (e addressPairError) Error() string { return string(e) }
+
+func invalidAddressPair(format string, values ...any) error {
+	return addressPairError(fmt.Sprintf(format, values...))
+}
 
 type duplicateAddressPairRequestError struct{ pair domain.AddressPair }
 
@@ -65,33 +73,31 @@ func parseAllowedAddressPairs(value json.RawMessage) (*[]domain.AddressPair, err
 	}
 	var entries []json.RawMessage
 	if json.Unmarshal(value, &entries) != nil || entries == nil {
-		return nil, fmt.Errorf("%w: Allowed address pairs must be a list.", errInvalidAddressPairs)
+		return nil, invalidAddressPair("Allowed address pairs must be a list.")
 	}
 	if len(entries) > maxAllowedAddressPairs {
 		return nil, errAddressPairsExhausted
 	}
 	for _, entry := range entries {
-		pair, err := parseAddressPair(entry)
+		pair, err := parseAddressPair(entry, pairs)
 		if err != nil {
 			return nil, err
-		}
-		if slices.Contains(pairs, pair) {
-			return nil, duplicateAddressPairRequestError{pair: pair}
 		}
 		pairs = append(pairs, pair)
 	}
 	return &pairs, nil
 }
 
-func parseAddressPair(entry json.RawMessage) (domain.AddressPair, error) {
+func parseAddressPair(entry json.RawMessage, previous []domain.AddressPair) (domain.AddressPair, error) {
 	fields, err := readObject(entry)
 	if err != nil {
-		return domain.AddressPair{}, fmt.Errorf("%w: '%s' is not a dictionary", errInvalidAddressPairs, entry)
+		return domain.AddressPair{}, invalidAddressPair(
+			"Invalid input for allowed_address_pairs. Reason: '%s' is not a dictionary.", pythonText(entry))
 	}
 	var pair domain.AddressPair
 	if value, ok := fields["mac_address"]; ok {
 		if !decodeCreateField(value, &pair.MACAddress) || !validPairMAC(pair.MACAddress) {
-			return domain.AddressPair{}, fmt.Errorf("%w: '%s' is not a valid MAC address", errInvalidAddressPairs, value)
+			return domain.AddressPair{}, invalidAddressPair("'%s' is not a valid MAC address", pythonText(value))
 		}
 	}
 	value, ok := fields["ip_address"]
@@ -99,21 +105,22 @@ func parseAddressPair(entry json.RawMessage) (domain.AddressPair, error) {
 		return domain.AddressPair{}, errAddressPairMissingIP
 	}
 	if !decodeCreateField(value, &pair.IPAddress) {
-		return domain.AddressPair{}, fmt.Errorf("%w: '%s' is not a valid IP address", errInvalidAddressPairs, value)
+		return domain.AddressPair{}, errAddressPairUnreadableIP
+	}
+	if slices.Contains(previous, pair) {
+		return domain.AddressPair{}, duplicateAddressPairRequestError{pair: pair}
 	}
 	for field := range fields {
 		if field != "mac_address" && field != "ip_address" {
-			return domain.AddressPair{}, fmt.Errorf("%w: Unrecognized attribute(s) '%s'", errInvalidAddressPairs, field)
+			return domain.AddressPair{}, invalidAddressPair("Unrecognized attribute(s) '%s'", field)
 		}
 	}
 	if err := validatePairAddress(pair.IPAddress); err != nil {
 		return domain.AddressPair{}, err
 	}
 	if pair.MACAddress != "" && multicastMAC(pair.MACAddress) {
-		return domain.AddressPair{}, fmt.Errorf(
-			"%w: MAC address %s is a multicast address, which is not supported.",
-			errInvalidAddressPairs, pair.MACAddress,
-		)
+		return domain.AddressPair{}, invalidAddressPair(
+			"MAC address %s is a multicast address, which is not supported.", pair.MACAddress)
 	}
 	return pair, nil
 }
@@ -136,26 +143,23 @@ func validatePairAddress(text string) error {
 	if strings.Contains(text, "/") {
 		prefix, err := netip.ParsePrefix(text)
 		if err != nil || (prefix.Addr().Is4() && prefix.String() != text) {
-			return fmt.Errorf("%w: '%s' is not a valid IP subnet", errInvalidAddressPairs, text)
+			return invalidAddressPair("'%s' is not a valid IP subnet", text)
 		}
 		if overlapsMulticast(prefix) {
-			return fmt.Errorf(
-				"%w: Subnet %s overlaps with multicast range, which is not supported.",
-				errInvalidAddressPairs, text,
-			)
+			return invalidAddressPair("Subnet %s overlaps with multicast range, which is not supported.", text)
 		}
 		return nil
 	}
-	address, err := netip.ParseAddr(text)
-	if err != nil || address.Zone() != "" || (address.Is4() && address.String() != text) ||
-		(!strings.Contains(text, ":") && strings.Count(text, ".") != 3) {
-		return fmt.Errorf("%w: '%s' is not a valid IP address", errInvalidAddressPairs, text)
+	encoded, err := json.Marshal(text)
+	if err != nil {
+		return err
+	}
+	address, message := parseIPAddressValue(encoded)
+	if message != "" {
+		return addressPairError(message)
 	}
 	if address.IsMulticast() {
-		return fmt.Errorf(
-			"%w: IP %s is a multicast address, which is not supported.",
-			errInvalidAddressPairs, text,
-		)
+		return invalidAddressPair("IP %s is a multicast address, which is not supported.", text)
 	}
 	return nil
 }

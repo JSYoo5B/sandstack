@@ -244,7 +244,7 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 		)
 		writeError(w, http.StatusConflict, "NeutronDbObjectDuplicateEntry", message)
 	case errors.As(err, &missingGroup):
-		message := fmt.Sprintf("Security group %s could not be found.", missingGroup.ID)
+		message := fmt.Sprintf("Security group %s does not exist", missingGroup.ID)
 		writeError(w, http.StatusNotFound, "SecurityGroupNotFound", message)
 	case errors.Is(err, app.ErrSecurityGroupConflict):
 		writeError(w, http.StatusConflict, "SecurityGroupConflict", err.Error())
@@ -299,8 +299,10 @@ func writePortRequestError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", tagsErr.Error())
 	case errors.As(err, &fixedIPsErr):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", fixedIPsErr.Error())
-	case errors.Is(err, errInvalidAddressPairs):
+	case errors.As(err, new(addressPairError)):
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+	case errors.Is(err, errAddressPairUnreadableIP):
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", err.Error())
 	case errors.Is(err, errAddressPairsExhausted):
 		writeError(w, http.StatusBadRequest, "AllowedAddressPairExhausted", err.Error())
 	case errors.Is(err, errAddressPairMissingIP):

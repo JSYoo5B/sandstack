@@ -67,7 +67,8 @@ pointer to a slice. Port responses include the `security_groups` array.
 
 [RBAC-shared security groups](network-security-group-rbac.md) may also be
 assigned to the caller's ports; ownership of the group stays unchanged.
-An unknown or inaccessible group returns `404 SecurityGroupNotFound`.
+An unknown or inaccessible group returns `404 SecurityGroupNotFound`, and the
+message names every such group.
 Combining stateful and stateless groups returns `409 SecurityGroupConflict`.
 Deleting a custom group used by a port returns `409 SecurityGroupInUse`.
 Remove the group from its ports before deleting it. A router interface
@@ -158,7 +159,8 @@ The following requests return `400`:
 - More than 10 pairs, which returns `AllowedAddressPairExhausted`. This
   is Neutron's default `max_allowed_address_pair`.
 
-Other validation failures use the `HTTPBadRequest` type. See the [Neutron
+Other validation failures use the `HTTPBadRequest` type. An `ip_address` that
+is not a string returns `500`. See the [Neutron
 address pair validator] and [Neutron address pair limit].
 `port_security_enabled` accepts the values described in
 [Create a network](network.md#create-a-network). For explicit

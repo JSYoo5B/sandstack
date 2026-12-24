@@ -142,7 +142,7 @@ func TestPortRevisionErrorPrecedenceAndAtomicityWire(t *testing.T) {
 		{"revision before missing security group", path, missingGroup, stale, f.owner,
 			http.StatusPreconditionFailed, "RevisionNumberConstraintFailed", fmt.Sprintf("Constrained to %d, but current revision is %d", current+1, current)},
 		{"matching revision reaches security group", path, missingGroup, matching, f.owner,
-			http.StatusNotFound, "SecurityGroupNotFound", "Security group " + portMACWireMissingID + " could not be found."},
+			http.StatusNotFound, "SecurityGroupNotFound", "Security group " + portMACWireMissingID + " does not exist"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			body := portRevisionWireRequest(t, f, test.path, test.payload, test.header, test.auth, test.status)
