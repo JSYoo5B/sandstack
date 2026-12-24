@@ -31,6 +31,9 @@ func TestPolicyWithoutTargetDataValidatesTheSubjectToken(t *testing.T) {
 		{"domain create", system, http.MethodPost, "/domains", `{"domain":{"name":"sscf"}}`, true},
 		{"system credentials", system, http.MethodGet, "/credentials", "", true},
 		{"all trusts", project, http.MethodGet, "/OS-TRUST/trusts", "", true},
+		{"role assignments", project, http.MethodGet, "/role_assignments", "", true},
+		{"subtree of a project", project, http.MethodGet,
+			"/role_assignments?include_subtree&scope.project.id=" + bootstrapProjectID, "", false},
 		{"project credentials", project, http.MethodGet, "/credentials", "", false},
 		{"default domain", project, http.MethodGet, "/domains/default", "", false},
 	} {

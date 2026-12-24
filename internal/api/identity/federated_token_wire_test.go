@@ -58,7 +58,9 @@ func TestFederatedTokenValidationRescopeAndScopeLists(t *testing.T) {
 		request := httptest.NewRequest(method, "/identity/v3"+path, strings.NewReader(body))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("X-Auth-Token", token)
-		request.Header.Set("X-Subject-Token", subject)
+		if subject != "" {
+			request.Header.Set("X-Subject-Token", subject)
+		}
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, request)
 		return response

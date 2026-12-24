@@ -149,15 +149,18 @@ project scope and [unscoped authentication](identity-unscoped.md), within
 Keystone also validates `X-Subject-Token` while it enforces a policy that has
 no target data, such as listing services or roles, changing a region, or
 reading `/v3/auth/projects`. An unusable subject then returns the `404` of the
-table above although the route does not use the token, and a usable one changes
-nothing. The lists of projects, users, groups, domains, and role assignments
-do so unless the caller is domain-scoped, the credential list only for a
-system-scoped caller, and the trust list only without a trustor or trustee.
-Routes that enforce against a resource, such as `GET /v3/users/{user_id}`,
-ignore the header. See the [Keystone target data] step. SandStack checks the
-subject before the request body, the query, and the resource of the path,
-except when creating a role or exchanging an EC2 or S3 signature, so a request
-that is wrong in both ways can report the subject instead.
+table above although the route does not use the token, and a usable one
+changes nothing. The lists of projects, users, groups, domains, and role
+assignments do so unless the caller is domain-scoped, the credential list only
+for a system-scoped caller, and the trust list only without a trustor or
+trustee. Routes that enforce against a resource, such as `GET
+/v3/users/{user_id}` or a role assignment list with `include_subtree`, ignore
+the header. An empty header counts as a subject and returns `No token in the
+request`. See the [Keystone target data] step. SandStack checks the subject
+before the request body, the query, and the resource of the path, except when
+creating a role, listing role assignments, or exchanging an EC2 or S3
+signature, so a request that is wrong in both ways can report the subject
+instead.
 
 ## Verification
 

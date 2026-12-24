@@ -34,8 +34,7 @@ type roleAssignmentList struct {
 }
 
 func registerRoleAssignments(router chi.Router, h handler) {
-	list := router.With(h.checkSubject(appidentity.SubjectUnlessDomainScoped))
-	getAndHead(list, identityPath+"/role_assignments", h.listRoleAssignments)
+	getAndHead(router, identityPath+"/role_assignments", h.listRoleAssignments)
 }
 
 func (h handler) listRoleAssignments(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +48,11 @@ func (h handler) listRoleAssignments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request := roleAssignmentQuery(query)
+	// The subtree policy has its project as target data.
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/role_assignments.py#L98-L120
+	if !request.IncludeSubtree && !h.acceptSubject(w, r, appidentity.SubjectUnlessDomainScoped) {
+		return
+	}
 	listed, err := h.service.ListRoleAssignments(token, request)
 	if err != nil {
 		h.writeServiceError(w, r, err, request.PolicyAction(), "Unable to list role assignments.")
