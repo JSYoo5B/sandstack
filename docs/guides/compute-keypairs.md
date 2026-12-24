@@ -37,7 +37,8 @@ generation].
 
 A refused body carries Nova's schema validation message, and a repeated key
 keeps its last value. A name has 1 to 255 ASCII letters, digits, spaces, `-`, or `_`, with no
-leading or trailing space; from 2.92 it may also contain `@` and `.`. At v2.1
+leading or trailing space; from 2.92 it may also contain `@` and `.`. One final
+newline is accepted and dropped. At v2.1
 the body accepts only `name` and `public_key`.
 `type` and `user_id` require microversions 2.2 and 2.10 and return `400`
 below them; see [Key pair types](compute-microversion-changes.md#key-pair-types). A name already

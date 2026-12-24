@@ -28,6 +28,13 @@ func TestUnshelveDestinationRefusalTexts(t *testing.T) {
 			destination: app.ServerUnshelve{Host: app.ComputeHost, AuthorizeHost: allow},
 			want:        `Host "` + app.ComputeHost + `" is not in the availability zone "a\b".`,
 		},
+		{
+			name: "host with an empty zone name", state: domain.StatusShelvedOffloaded,
+			destination: app.ServerUnshelve{
+				SetZone: true, EmptyZone: true, Host: app.ComputeHost, AuthorizeHost: allow,
+			},
+			want: `Host "` + app.ComputeHost + `" is not in the availability zone "".`,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			compute := app.New(domain.Server{

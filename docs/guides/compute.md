@@ -293,7 +293,8 @@ Use `servers.Update` with the fixture server ID and
 `servers.UpdateOpts{Name: "new name"}` in Gophercloud v2.15.0. It sends
 `PUT /servers/{server_id}` with `{"server":{"name":"new name"}}`.
 A name must have 1 to 255 printable characters in Nova's supported range, with
-no leading or trailing whitespace. The request also accepts
+no leading or trailing whitespace. One final newline is accepted and dropped,
+also for rebuild, `createImage`, and `createBackup`. The request also accepts
 `OS-DCF:diskConfig`, the access IPs, and the fields that later microversions
 add. An empty `server` object keeps the name and update timestamp. A body that
 breaks Nova's update schema returns `400` with Nova's message, and a repeated

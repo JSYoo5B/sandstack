@@ -93,6 +93,7 @@ port when it rejects one.
 | Port quota below `min_count` servers | `403` |
 | More than 128 metadata items | `403` |
 | Image that is not `active`, including a [deactivated image](image.md) | `400` |
+| Image `hw_cpu_policy` or `hw_cpu_thread_policy` that [the flavor does not allow](#cpu-policies-of-the-flavor-and-image) | `400` |
 | Unknown server group | `400` |
 | Server group with 10 servers of the same user | `403` |
 
@@ -600,6 +601,28 @@ its image, see [Rebuild a server](#rebuild-a-server). To change its
 security groups, see [Change a server's security groups](#change-a-servers-security-groups).
 To add or remove ports, see [Attach and detach interfaces](#attach-and-detach-interfaces).
 
+## CPU policies of the flavor and image
+
+Create and rebuild compare the flavor's `hw:cpu_policy` and
+`hw:cpu_thread_policy` extra specs with the image's `hw_cpu_policy` and
+`hw_cpu_thread_policy` properties. A rebuild uses the extra specs the server
+was built or resized with. These combinations return `400`:
+
+| Flavor | Image | Message |
+| --- | --- | --- |
+| `hw:cpu_policy=shared` | `dedicated` or `mixed` | `Image property 'hw_cpu_policy' is not permitted to override CPU pinning policy set against the flavor` |
+| `hw:cpu_policy=mixed` | `dedicated` | The same message |
+| `hw:cpu_thread_policy=isolate` or `require` | Another thread policy | `Image property 'hw_cpu_thread_policy' is not permitted to override CPU thread pinning policy set against the flavor` |
+| Unknown policy | Any | `CPU policy requested from 'flavor extra specs' is invalid, ...` or `CPU thread policy requested from ...` |
+
+A rebuild with another image also fails when the resulting policy would start,
+stop, or change `dedicated` or `mixed` pinning. SandStack does not check the
+other NUMA, page size, realtime, and CPU topology settings. See the [Nova CPU
+policy constraints] and [Nova NUMA rebuild check].
+
+[Nova CPU policy constraints]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1776-L1865
+[Nova NUMA rebuild check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091
+
 ## Rebuild a server
 
 Use `servers.Rebuild` with `servers.RebuildOpts{ImageRef: imageID}` in
@@ -668,9 +691,11 @@ Nova checks the request in this order:
 | Locked server | `409` `Instance {server_id} is locked` |
 | Server not `ACTIVE`, `SHUTOFF`, or `ERROR` | `409` `Cannot 'rebuild' instance {server_id} while it is in vm_state {state}` |
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
-| Unknown or invisible image | `400` `Cannot find image for rebuild` |
+| Unknown or invisible image, or an unknown image in its `kernel_id` or `ramdisk_id` | `400` `Cannot find image for rebuild` |
 | `AUTO` disk config on an image with `auto_disk_config` `disabled` | `400` `Requested image {image_id} has automatic disk resize disabled.` |
 | Unknown `hw_architecture` on the image | `400` `Architecture name '{name}' is not recognised` |
+| Image `hw_cpu_policy` or `hw_cpu_thread_policy` that [the flavor does not allow](#cpu-policies-of-the-flavor-and-image) | `400` |
+| Another image that adds, removes, or changes CPU pinning | `400` `An instance's NUMA topology cannot be changed as part of a rebuild. The image provided is invalid for this instance.` |
 | Another image for a volume-backed server below 2.93 | `400` `Image {image_id} is unacceptable: Unable to rebuild with a different image for a volume-backed server.` |
 | More than 128 metadata items | `403` `Maximum number of metadata items exceeds 128` |
 | Image with `cinder_encryption_key_id` | `400` `Image {image_id} is unacceptable: Direct booting of an image uploaded from an encrypted volume is unsupported.` |

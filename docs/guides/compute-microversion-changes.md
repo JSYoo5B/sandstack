@@ -735,7 +735,9 @@ without a zone check. `host` requires
 `os_compute_api:os-shelve:unshelve_to_host`, `context_is_admin` by default,
 checked after the zone. A host other than `sandstack` returns `400` `Compute
 host {host} could not be found.`, and `409` `Host "sandstack" is not in the
-availability zone "{zone}".` when the pinned zone is no longer the host's.
+availability zone "{zone}".` when the pinned zone is no longer the host's, or
+when `availability_zone` is an empty string; send `null` to unpin the server
+and name the host.
 In Gophercloud v2.15.0, `servers.UnshelveOpts` has neither `host` nor a
 `null` zone, so send those bodies directly. See the [Nova unshelve schema
 v2.91] and [Nova unshelve destination checks].

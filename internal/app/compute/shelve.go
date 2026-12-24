@@ -104,9 +104,11 @@ func (e *UnshelveHostZoneError) Error() string {
 }
 
 // ServerUnshelve carries the optional destination of an unshelve. SetZone
-// with an empty Zone removes the server's availability zone pin.
+// with an empty Zone removes the server's availability zone pin. EmptyZone
+// tells an empty zone name, which no host is in, from no zone.
 type ServerUnshelve struct {
 	SetZone       bool
+	EmptyZone     bool
 	Zone          string
 	Host          string
 	AuthorizeHost func() bool
@@ -251,7 +253,7 @@ func (s *Servers) checkUnshelveDestination(server domain.Server, destination Ser
 	if err := s.compute.checkRequestedDestination(destination.Host, ""); err != nil {
 		return "", err
 	}
-	if zone != "" && zone != s.compute.hostZone() {
+	if (zone != "" || destination.EmptyZone) && zone != s.compute.hostZone() {
 		return "", &UnshelveHostZoneError{Zone: zone}
 	}
 	return zone, nil

@@ -8,6 +8,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const (
@@ -140,7 +141,10 @@ func rebuildSpec(request pyValue) (appcompute.ServerRebuild, error) {
 		return &stored
 	}
 	spec.ImageID = request.fields["imageRef"].text
-	spec.Name = text("name")
+	if name := text("name"); name != nil {
+		normalized := pythontext.TrimSpace(*name)
+		spec.Name = &normalized
+	}
 	spec.AdminPass = text("adminPass")
 	spec.Hostname = text("hostname")
 	spec.AccessIPv4, spec.AccessIPv6 = address(accessIPv4Field), address(accessIPv6Field)

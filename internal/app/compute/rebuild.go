@@ -133,14 +133,29 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if err := checkRebuildImage(request, image, flavor, server.BootVolume); err != nil {
 		return ServerDetail{}, err
 	}
+	imageMeta := imageMetaFromImage(image, flavor.DiskGiB, image.ID)
+	if _, refusal := chooseCPUPolicies(server.Flavor.ExtraSpecs, &imageMeta); refusal != "" {
+		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "%s", refusal)
+	}
 	if refusal := s.volumeNotInUse(request.Admin, projectID, *server); refusal != "" {
 		return ServerDetail{}, rebuildError(ErrInvalidRebuild, "%s", refusal)
+	}
+	originalImage := server.ImageID
+	if server.BootVolume != nil {
+		originalImage = s.rootVolumeImage(request.Admin, projectID, *server.BootVolume)
+	}
+	if originalImage != spec.ImageID {
+		if err := checkRebuildCPUPolicies(server.Flavor.ExtraSpecs, server.ImageMeta, &imageMeta); err != nil {
+			return ServerDetail{}, err
+		}
+	}
+	if err := s.checkKernelAndRamdisk(projectID, &imageMeta); err != nil {
+		return ServerDetail{}, rebuildError(ErrImageNotFound, "Cannot find image for rebuild")
 	}
 
 	if server.BootVolume == nil {
 		server.ImageID = image.ID
 	}
-	imageMeta := imageMetaFromImage(image, flavor.DiskGiB, image.ID)
 	imageMeta.Properties[baseImageRefProperty] = image.ID
 	server.ImageMeta = &imageMeta
 	if spec.AutoDiskConfig != nil {

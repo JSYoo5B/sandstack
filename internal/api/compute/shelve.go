@@ -56,6 +56,7 @@ func parseUnshelve(raw json.RawMessage, version microversion) (appcompute.Server
 	}
 	if zone, ok := value.field("availability_zone"); ok {
 		destination.SetZone, destination.Zone = true, zone.text
+		destination.EmptyZone = zone.kind == pyString && zone.text == ""
 	}
 	if host, ok := value.field("host"); ok {
 		destination.Host = host.text

@@ -39,6 +39,7 @@ var (
 	ErrImageUnacceptable         = errors.New("image is unacceptable")
 	ErrImageConfigDrive          = errors.New("image config drive option is invalid")
 	ErrFlavorTooSmall            = errors.New("flavor is too small for the image")
+	ErrFlavorImageConflict       = errors.New("flavor and image properties conflict")
 	ErrVolumeNotReservable       = errors.New("volume cannot be reserved")
 	ErrRootVolumeDetach          = errors.New("Cannot detach a root device volume")
 	ErrVolumeTypeNotFound        = errors.New("block device volume type not found")

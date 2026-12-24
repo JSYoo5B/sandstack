@@ -2,6 +2,8 @@ package compute
 
 import (
 	"encoding/json"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 // Nova forbids key pair generation from this microversion.
@@ -17,7 +19,7 @@ type keyPairRequest struct {
 func keyPairRequestOf(body pyValue) keyPairRequest {
 	keypair := body.fields["keypair"]
 	request := keyPairRequest{
-		name:    keypair.fields["name"].text,
+		name:    pythontext.TrimSpace(keypair.fields["name"].text),
 		keyType: keypair.fields["type"].text,
 		userID:  keypair.fields["user_id"].text,
 	}
