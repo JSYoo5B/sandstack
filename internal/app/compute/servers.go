@@ -796,10 +796,8 @@ func (s *Servers) allocatePorts(
 
 func (s *Servers) releasePorts(projectID, serverID string, ports []domain.ServerPort) {
 	for _, port := range ports {
-		if port.Preserve {
+		if port.Preserve || s.networks.DeletePort(projectID, port.ID) != nil {
 			_ = s.networks.UnbindPort(projectID, port.ID, serverID)
-		} else {
-			_ = s.networks.DeletePort(projectID, port.ID)
 		}
 	}
 }

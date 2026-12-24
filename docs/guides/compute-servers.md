@@ -876,6 +876,12 @@ SandStack completes the deletion before it responds:
 - Ports created for the server are deleted, which disassociates their
   floating IPs.
 
+A server that was never scheduled to a host, such as one in a held build, is
+deleted even if Networking refuses to delete one of its ports, for example a
+trunk parent. That port is kept and unbound, since [Nova's delete while
+booting](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2489-L2513)
+deletes no ports.
+
 Networking can refuse to delete a port that was created for the server, for
 example when the caller is not an administrator and another project's
 floating IP is associated with it. SandStack releases the other ports and
