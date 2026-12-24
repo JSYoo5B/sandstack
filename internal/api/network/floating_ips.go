@@ -201,6 +201,7 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 			if !decodeCreateField(value, &parsed.tenantID) {
 				return parsed, errInvalidFloatingIPRequest
 			}
+		case create && (field == dnsNameField || field == dnsDomainField):
 		default:
 			return parsed, errInvalidFloatingIPRequest
 		}

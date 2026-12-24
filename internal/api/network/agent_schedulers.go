@@ -43,30 +43,54 @@ func (h handler) authorizeScheduler(w http.ResponseWriter, r *http.Request, acti
 	return h.policyCaller(r).authorizeCreate(w, action, nil, policy.Target{})
 }
 
-// readSchedulerBody reads the one identifier of a scheduling request. Neutron
-// decodes the body before its policy check and reads the identifier after it,
-// failing with an internal error on a body without one.
-func (h handler) readSchedulerBody(w http.ResponseWriter, r *http.Request, action, key string) (string, bool) {
+// decodeSchedulerBody decodes the body of a scheduling request and checks its
+// policy. Neutron decodes the body first, and its controller cannot be called
+// without one.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/resource.py#L69-L99
+func (h handler) decodeSchedulerBody(w http.ResponseWriter, r *http.Request, action string) (map[string]any, bool) {
 	data, err := io.ReadAll(r.Body)
+	if err == nil && len(data) == 0 {
+		writeInternalError(w)
+		return nil, false
+	}
 	var body any
-	if err == nil && len(data) > 0 {
+	if err == nil {
 		err = json.Unmarshal(data, &body)
 	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "MalformedRequestBody", "Malformed request body: Cannot understand JSON.")
-		return "", false
+		return nil, false
 	}
 	if !h.authorizeScheduler(w, r, action) {
+		return nil, false
+	}
+	object, ok := body.(map[string]any)
+	if !ok {
+		writeInternalError(w)
+		return nil, false
+	}
+	return object, true
+}
+
+// readSchedulerBody reads the one identifier of a scheduling request. Neutron
+// reads it after the policy check, failing with an internal error on a body
+// without one.
+func (h handler) readSchedulerBody(w http.ResponseWriter, r *http.Request, action, key string) (string, bool) {
+	object, ok := h.decodeSchedulerBody(w, r, action)
+	if !ok {
 		return "", false
 	}
-	object, _ := body.(map[string]any)
 	id, ok := object[key].(string)
 	if !ok {
-		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
-			"Request Failed: internal server error while processing your request.")
+		writeInternalError(w)
 		return "", false
 	}
 	return id, true
+}
+
+func writeInternalError(w http.ResponseWriter) {
+	writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+		"Request Failed: internal server error while processing your request.")
 }
 
 func (h handler) listDHCPAgentNetworks(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -132,6 +156,7 @@ func (h handler) registerL3Scheduler(router chi.Router) {
 	bindings := agentsPath + "/{agentID}/l3-routers"
 	router.Get(bindings, h.withProject(h.listL3AgentRouters))
 	router.Post(bindings, h.withProject(h.addL3AgentRouter))
+	router.Put(bindings+"/{routerID}", h.withProject(h.updateL3AgentRouter))
 	router.Delete(bindings+"/{routerID}", h.withProject(h.removeL3AgentRouter))
 	router.Get(Path+"/routers/{routerID}/l3-agents", h.withProject(h.listRouterL3Agents))
 }
@@ -167,6 +192,19 @@ func (h handler) addL3AgentRouter(w http.ResponseWriter, r *http.Request, _ stri
 		return
 	}
 	writeJSON(w, http.StatusCreated, nil)
+}
+
+// updateL3AgentRouter refuses every update, as Neutron does for an L3 agent
+// before it looks up the agent or the router.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_agentschedulers_db.py#L161-L169
+func (h handler) updateL3AgentRouter(w http.ResponseWriter, r *http.Request, _ string) {
+	if _, ok := h.decodeSchedulerBody(w, r, "update_l3-router"); !ok {
+		return
+	}
+	writeJSON(w, http.StatusNotImplemented, map[string]neutronError{"NotImplementedError": {
+		Type:    "NotImplementedError",
+		Message: "Updating a router in an L3 agent is not supported for this backend",
+	}})
 }
 
 func (h handler) removeL3AgentRouter(w http.ResponseWriter, r *http.Request, _ string) {

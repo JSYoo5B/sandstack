@@ -289,6 +289,10 @@ func (p *createSubnetParams) readSubnetPoolField(field string, value json.RawMes
 	var requestErr *resourceRequestError
 	switch field {
 	case "subnetpool_id":
+		if pythonText(value) == domain.PrefixDelegationPoolID {
+			p.subnetPoolID = domain.PrefixDelegationPoolID
+			return nil
+		}
 		var poolID *string
 		requestErr = attributes.uuidOrNone(field, &poolID)
 		if poolID != nil {

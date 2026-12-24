@@ -342,7 +342,8 @@ disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 ### Omissions
 
 Floating IP responses
-report `dns_name` and `dns_domain` as empty strings, and `port_details`
+report `dns_name` and `dns_domain` as empty strings, even when
+[creation sent them](network-extensions.md#send-dns-attributes), and `port_details`
 with the associated port's `name`, `network_id`, `mac_address`,
 `admin_state_up`, `status`, `device_id`, and `device_owner`, or `null`
 without a port. An administrator can associate a port of another project, and

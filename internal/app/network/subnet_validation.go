@@ -35,12 +35,12 @@ func invalidSubnetInput(format string, args ...any) error {
 	return &SubnetInputError{Message: fmt.Sprintf(format, args...)}
 }
 
-func validateSubnetCreate(version int, prefix netip.Prefix, options SubnetCreate) error {
+func validateSubnetCreate(version int, prefix netip.Prefix, delegated bool, options SubnetCreate) error {
 	if prefix.IsValid() {
 		if err := checkSubnetIPVersion(version, prefix.String(), prefixIPVersion(prefix), "cidr"); err != nil {
 			return err
 		}
-		if version == 6 && prefix.Addr() == netip.IPv6Unspecified() {
+		if prefix.Addr() == netip.IPv6Unspecified() && !delegated {
 			return invalidSubnetInput("IPv6 subnet '::' is not supported")
 		}
 		if options.EnableDHCP {
@@ -92,6 +92,9 @@ func validateIPv6Modes(prefix netip.Prefix, options SubnetCreate) error {
 }
 
 func validateSubnetUpdatePrefix(subnet domain.Subnet, changes SubnetUpdate) error {
+	if subnet.CIDR.Addr() == netip.IPv6Unspecified() && !isDelegatedSubnet(subnet) {
+		return invalidSubnetInput("IPv6 subnet '::' is not supported")
+	}
 	if changes.EnableDHCP != nil && *changes.EnableDHCP && !subnet.EnableDHCP {
 		if err := checkSubnetDHCPPrefix(subnet.CIDR); err != nil {
 			return err

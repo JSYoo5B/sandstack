@@ -38,6 +38,9 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
 | `availability_zone_filter` | Availability Zone Filter Extension | `2018-06-22T10:00:00-00:00` | [definition][availability_zone_filter] |
 | `default-subnetpools` | Default Subnetpools | `2016-02-18T18:00:00-00:00` | [definition][default-subnetpools] |
+| `dns-integration` | DNS Integration | `2015-08-15T18:00:00-00:00` | [DNS attributes](#send-dns-attributes) |
+| `dns-domain-ports` | dns_domain for ports | `2017-04-24T10:00:00-00:00` | [DNS attributes](#send-dns-attributes) |
+| `dns-integration-domain-keywords` | DNS domain names with keywords allowed | `2020-06-15T18:00:00-00:00` | [DNS attributes](#send-dns-attributes) |
 | `dhcp_agent_scheduler` | DHCP Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][dhcp_agent_scheduler] |
 | `expose-port-forwarding-in-fip` | Expose Floating IP port forwardings | `2018-06-28T16:00:00-00:00` | [definition][expose-port-forwarding-in-fip] |
 | `external-net` | Neutron external network | `2013-01-14T10:00:00-00:00` | [definition][external-net] |
@@ -71,6 +74,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
 | `pagination` | Pagination support | `2016-06-12T00:00:00-00:00` | [definition][pagination] |
 | `binding` | Port Binding | `2014-02-03T10:00:00-00:00` | [definition][binding] |
+| `binding-extended` | Port Bindings Extended | `2017-07-17T10:00:00-00:00` | [several bindings](network-port-binding.md#several-bindings-of-one-port) |
 | `port-mac-address-regenerate` | Neutron Port MAC address regenerate | `2018-05-03T10:00:00-00:00` | [chosen MAC addresses](network-port-mac-address.md) |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
@@ -154,7 +158,7 @@ Gophercloud. A listed alias returns `200` with the entry wrapped in an
 Any other alias returns `404`, including the omitted extensions below:
 
 ```json
-{"NeutronError":{"type":"HTTPNotFound","message":"Extension with alias dns-integration does not exist","detail":""}}
+{"NeutronError":{"type":"HTTPNotFound","message":"Extension with alias uplink-status-propagation does not exist","detail":""}}
 ```
 
 The message comes from the extension controller, and Neutron's exception
@@ -230,6 +234,49 @@ A port `PUT` may change the addresses of a router interface port. Only the
 token's project ID, under the `get_floatingip_pool` rule; it applies no
 filters or paging. See the [floating IP pool query].
 
+## Send DNS attributes
+
+Neutron's OVN router plugin always lists `dns-integration`,
+`dns-domain-ports`, and `dns-integration-domain-keywords`, so the API accepts
+these attributes even though ML2 loads no DNS extension driver by default. See
+the [OVN router extension list] and the [default extension drivers].
+
+| Resource | Attribute | Create | Update | Response |
+| --- | --- | --- | --- | --- |
+| Network | `dns_domain` | Yes | Yes | Absent |
+| Port | `dns_name`, `dns_domain` | Yes | Yes | Absent |
+| Port | `dns_assignment` | No | No | Absent |
+| Floating IP | `dns_name`, `dns_domain` | Yes | No | Always `""` |
+
+SandStack checks accepted values and then drops them, as the default
+configuration does. An update that carries only these attributes leaves
+`revision_number` unchanged. ML2 stores and reports the network and port values,
+and derives `dns_assignment`, only in its [DNS extension driver]. The router
+plugin reads the floating IP values only when [ML2 itself lists] a DNS extension
+and an [external DNS driver] is configured. That includes the check that
+`dns_name` and `dns_domain` come together, so a floating IP with only one of
+them is created. No DNS records are published.
+
+Values are lowercased before they are checked. A value that is not a string
+returns `400 InvalidInput`; the other refusals return `400 HTTPBadRequest`.
+
+- Every nonempty value needs labels of 1 to 63 letters, digits, or hyphens that
+  neither start nor end with a hyphen, and a last label that is not all digits
+  when there are several. `<project_id>`, `<project_name>`, `<user_id>`, and
+  `<user_name>` also count as labels.
+- `dns_domain` must end with a period and hold at most 253 characters.
+- A floating IP's `dns_name` must not end with a period and holds at most 252
+  characters.
+- A port's `dns_name` holds at most 255 characters without a final period. The
+  default `dns_domain` option, `openstacklocal`, adds no further check.
+
+Neither attribute filters a list; `GET /network/v2.0/ports?dns_name=web` returns
+the [filter refusal](network.md#refused-list-filters). See the [DNS attribute
+definitions] and [DNS validators].
+
+In Gophercloud, the option types in `openstack/networking/v2/extensions/dns` send
+these attributes, and its result types decode the absent ones as empty values.
+
 ## Omissions
 
 `uplink-status-propagation`, `uplink-status-propagation-updatable`,
@@ -246,10 +293,6 @@ implements only in part. List sort and page support is judged under the
 the resources. No Neutron plugin advertises
 [`sort-key-validation`](https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/sort_key_validation.py),
 so SandStack does not either.
-
-| Alias | Reason |
-| --- | --- |
-| `dns-integration` | SandStack does not model these attributes. |
 
 Neutron refuses to start, or drops a default extension, when an
 extension's required extensions are not loaded. SandStack does not apply
@@ -291,6 +334,21 @@ and ignored queries. These checks follow Neutron
 upstream commits when added. They run against SandStack without a
 reference OpenStack deployment.
 
+The DNS attribute tests use Gophercloud to discover `dns-integration`, send the
+attributes on networks, ports, and floating IPs, and check that nothing is
+stored. Raw HTTP checks the refusal messages, the absent or blank response
+fields, and the refused filters. They follow Neutron
+`8b7193b8b7d88f216b6ab89814750d9e8a2ed779` and neutron-lib
+`0798dc5c39d7d4642365e76c0df04f93043c3062` and run against SandStack without a
+reference OpenStack deployment.
+
+[OVN router extension list]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/common/ovn/extensions.py#L130-L147
+[default extension drivers]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/plugins/ml2/config.py#L42-L47
+[DNS extension driver]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/extensions/dns_integration.py#L272-L340
+[ML2 itself lists]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L147-L155
+[external DNS driver]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/dns_db.py#L68-L86
+[DNS attribute definitions]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/dns.py#L68-L101
+[DNS validators]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/validators/dns.py#L23-L208
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
 [Neutron extension controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/extensions.py#L22-L59

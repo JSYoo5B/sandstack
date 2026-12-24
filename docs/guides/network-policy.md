@@ -32,6 +32,7 @@ with other roles.
 | Subnet pools, `add_prefixes`, `remove_prefixes` | `reader` of the owner, or any project for shared pools | `member` of the owner |
 | Address scopes | `reader` of the owner, or any project for shared scopes | `member` of the owner |
 | Availability zones | `reader` | none |
+| [Port bindings](network-port-binding.md#several-bindings-of-one-port) | `service` | `service`; not `admin` alone. Update: only `admin` |
 
 `service` also passes `get_network`, `get_subnet`, the port rules, and
 their attribute rules. See the [network],

@@ -58,7 +58,12 @@ func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subne
 	if !isUsableAddress(subnet, subnet.Gateway, domain.DeviceOwnerRouterInterface) {
 		return domain.Port{}, &PortInvalidIPForSubnetError{Address: subnet.Gateway}
 	}
-	if gatewayInUse {
+	address := subnet.Gateway
+	if subnet.CIDR == provisionalPDPrefix {
+		if address, err = selectPortAddress(subnet, nil, s.usedSubnetAddresses(subnetID, "")); err != nil {
+			return domain.Port{}, err
+		}
+	} else if gatewayInUse {
 		return domain.Port{}, &PortIPAllocatedError{Address: subnet.Gateway, SubnetID: subnetID}
 	}
 
@@ -74,8 +79,8 @@ func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subne
 		return domain.Port{}, err
 	}
 
-	added := domain.FixedIP{SubnetID: subnetID, Address: subnet.Gateway}
-	if !subnet.Gateway.Is4() {
+	added := domain.FixedIP{SubnetID: subnetID, Address: address}
+	if !address.Is4() && !isDelegatedSubnet(subnet) {
 		if port, found := s.routerIPv6Port(routerID, subnet.NetworkID); found {
 			updated := clonePort(port)
 			updated.SetFixedIPs(append(updated.FixedIPs(), added))
@@ -97,7 +102,7 @@ func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subne
 		RouterID:             routerID,
 		RouterPortType:       domain.DeviceOwnerRouterInterface,
 		SubnetID:             subnetID,
-		FixedIP:              subnet.Gateway,
+		FixedIP:              address,
 		PortSecurityDisabled: true,
 	}, usedMACs)
 	if err == nil {
@@ -224,7 +229,7 @@ func (s *Service) checkRouterSubnetConflicts(routerID string, subnets []domain.S
 	}
 	for _, existing := range attached {
 		for _, subnet := range subnets {
-			if subnet.CIDR.Overlaps(existing.CIDR) {
+			if subnet.CIDR != provisionalPDPrefix && subnet.CIDR.Overlaps(existing.CIDR) {
 				return refuseRouter(ErrRouterSubnetOverlap,
 					"Bad router request: Cidr %s of subnet %s overlaps with cidr %s of subnet %s.",
 					subnet.CIDR, subnet.ID, existing.CIDR, existing.ID)

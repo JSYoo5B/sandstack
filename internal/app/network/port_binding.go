@@ -24,7 +24,7 @@ func (u PortBindingUpdate) apply(binding *domain.PortBinding) {
 // bindDeviceHost binds a server's port to the compute host, as Nova does.
 func bindDeviceHost(port *domain.Port, deviceOwner string) {
 	if deviceOwner == domain.DeviceOwnerCompute {
-		port.Binding.Host = domain.BindingHost
+		bindPortTo(port, domain.BindingHost)
 	}
 }
 
@@ -38,7 +38,7 @@ func (s *Service) RebindDevicePorts(projectID, deviceID, host string) {
 		if port.ProjectID != projectID || port.DeviceID != deviceID || port.Binding.Host == host {
 			continue
 		}
-		port.Binding.Host = host
+		bindPortTo(&port, host)
 		s.revise(&port.StandardAttributes)
 		before := s.ports[id]
 		s.ports[id] = port

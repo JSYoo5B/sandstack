@@ -211,9 +211,28 @@ subnets unless a policy names the owner. Another `*` policy, or a target
 that is the owner, lets a targeted policy go. Deleting the scope share is
 allowed while the target only uses the owner's pool.
 
-## Omissions
+## Delegate an IPv6 prefix
 
-- IPv6 prefix delegation is not served.
+`subnetpool_id: "prefix_delegation"` with `ip_version: 6` and no `cidr` creates a
+subnet whose prefix a delegating router would assign. It holds the provisional
+prefix `::/64` with gateway `::`. No prefix delegation agent runs, so the prefix
+never changes. See the [Neutron delegated subnet].
+
+- `ipv6_ra_mode` and `ipv6_address_mode` must each be `slaac` or
+  `dhcpv6-stateless`, and may differ. Otherwise the request returns
+  `400 BadRequest`, as it does for IPv4 and for `allocation_pools`.
+- A network may hold several such subnets, and their prefixes do not count as
+  overlapping. Its other IPv6 subnets must not come from elsewhere:
+  `400 NetworkSubnetPoolAffinityError`.
+- With a `cidr`, the subnet is an ordinary one and `subnetpool_id` is `null`.
+- A router interface takes a free address of the pool instead of the gateway.
+
+Neutron picks that interface address at random; SandStack takes the lowest free
+one. `use_default_subnetpool` does not choose delegation, as
+[`ipv6_pd_enabled`] is off by default.
+
+[Neutron delegated subnet]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L963-L1012
+[`ipv6_pd_enabled`]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L937-L938
 
 [address scope API]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_scope.py
 [subnet pool API]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/subnetpool.py

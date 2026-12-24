@@ -69,12 +69,64 @@ Setting `binding:host_id` needs `admin` or `service`, `binding:profile` needs
 `service`, and `binding:vnic_type` is open to project members. See the
 [policy rules] and [Networking policy](network-policy.md).
 
+## Several bindings of one port
+
+The `binding-extended` extension serves the bindings of a port below
+`/v2.0/ports/{port_id}/bindings`. Gophercloud v2.15.0 has no client for it.
+
+| Request | Success | Allowed |
+| --- | --- | --- |
+| `GET /bindings`, `GET /bindings/{host}` | `200` | `admin`, `service` |
+| `POST /bindings` | `201` | `service` |
+| `PUT /bindings/{host}` | `200` | `admin` |
+| `DELETE /bindings/{host}` | `204` | `service` |
+| `PUT /bindings/{host}/activate` | `200`, the binding without a `binding` key | `service` |
+
+A binding has `host`, `vif_type`, `vnic_type`, `status`, `profile`, and
+`vif_details`. A create needs `host`, and `vnic_type` and `profile` are optional.
+An update without `profile` clears it. Lists filter by `host`, `vif_type`,
+`vnic_type`, and `status`, and accept `fields` and `limit`. No attribute sorts, and
+a `marker` with a `limit` returns `500`. Only ports whose `device_owner` starts with
+`compute:` or `manila:` have this API; others return `400 BadRequest`. Refused
+reads by other callers return an empty list or `404`. See the [binding
+definition], the [binding rules], and the [binding operations].
+
+At most one binding is `ACTIVE`, the one the port's `binding:` attributes
+report. An unbound port has an `ACTIVE` binding with an empty `host`.
+
+- Creating a binding beside an `ACTIVE` one makes it `INACTIVE` and binds it at
+  once. OVN binds a port only on a host with an OVN controller agent, as its
+  [host lookup] shows, so any host other than `sandstack` returns
+  `500 PortBindingError` and stores nothing. A VNIC type other than `normal` fails
+  the same way.
+- Activating a binding turns the previous one `INACTIVE` with `vif_type`
+  `unbound`. Neither is bound again, so activating the previous binding later
+  leaves the port `unbound` until its next update.
+- Updating the `ACTIVE` binding binds it again. A failure returns
+  `500 PortBindingError` and leaves `binding_failed`. An `INACTIVE` binding keeps
+  its `vif_type`. Updating one that is `unbound` returns `500`, since the binding
+  that Neutron [builds for it] names no port.
+- Deleting the `ACTIVE` binding removes the `binding:` attributes from the port,
+  and updates of the port return `404 PortNotFound` until a create adds an
+  `ACTIVE` binding.
+- An existing host returns `409 PortBindingAlreadyExists`, an active one
+  `409 PortBindingAlreadyActive`, and an unknown one `404 PortBindingNotFound`.
+
+Creating a binding on a missing port returns `500`, as does an update by a caller
+without `admin`, for which Neutron's default rule finds no project, and an
+activation with a body. A server operation that binds a port to `sandstack`
+replaces an `INACTIVE` binding there.
+
 ## Not supported
 
 - A failed binding during unshelve. A port whose `binding:vnic_type` changed
   while shelved reports `binding_failed`, and the server becomes `ACTIVE`.
-- The `binding-extended` extension.
 
+[binding definition]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/portbindings_extended.py
+[binding rules]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/policies/port_bindings.py
+[binding operations]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L2776-L3018
+[host lookup]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1389-L1397
+[builds for it]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L720-L741
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/portbindings.py#L171-L241
 [ML2 plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L592-L629
 [L2 agent]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/rpc.py#L70-L80

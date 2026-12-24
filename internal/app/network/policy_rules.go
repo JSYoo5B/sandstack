@@ -680,6 +680,30 @@ var policyRules = []policy.RuleDefault{
 		Source:     neutronPolicySource + "port.py",
 	},
 	{
+		Name:       "get_port_binding",
+		Check:      "(rule:admin_only) or (rule:service_api)",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "port_bindings.py",
+	},
+	{
+		Name:       "create_port_binding",
+		Check:      "rule:service_api",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "port_bindings.py",
+	},
+	{
+		Name:       "delete_port_binding",
+		Check:      "rule:service_api",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "port_bindings.py",
+	},
+	{
+		Name:       "activate",
+		Check:      "rule:service_api",
+		ScopeTypes: projectScope,
+		Source:     neutronPolicySource + "port_bindings.py",
+	},
+	{
 		Name:       "create_router",
 		Check:      "(rule:admin_only) or (role:member and project_id:%(project_id)s)",
 		ScopeTypes: projectScope,

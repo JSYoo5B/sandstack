@@ -88,8 +88,22 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 			version = prefixIPVersion(prefix)
 		}
 	}
-	if err := validateSubnetCreate(version, prefix, options); err != nil {
-		return domain.Subnet{}, err
+	delegated := poolID == domain.PrefixDelegationPoolID
+	if delegated && !prefix.IsValid() {
+		if err := validatePrefixDelegation(version, options); err != nil {
+			return domain.Subnet{}, err
+		}
+		prefix = provisionalPDPrefix
+		if !options.EnableDHCP {
+			options.IPv6RAMode, options.IPv6AddressMode = "", ""
+		}
+	} else {
+		if err := validateSubnetCreate(version, prefix, delegated, options); err != nil {
+			return domain.Subnet{}, err
+		}
+		if delegated {
+			poolID, delegated = "", false
+		}
 	}
 
 	network, ok := s.networks[networkID]
@@ -99,7 +113,7 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	if err := checkSubnetMTU(network, network.MTU(), version); err != nil {
 		return domain.Subnet{}, err
 	}
-	if poolID != "" {
+	if poolID != "" && !delegated {
 		options.CIDR = prefix
 		prefix, err = s.allocateFromSubnetPoolLocked(poolID, options)
 		if err != nil {
@@ -125,7 +139,7 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 		return domain.Subnet{}, ErrSubnetCIDR
 	}
 	for _, subnetID := range network.SubnetIDs {
-		if s.subnets[subnetID].CIDR.Overlaps(prefix) {
+		if cidr := s.subnets[subnetID].CIDR; cidr != provisionalPDPrefix && cidr.Overlaps(prefix) {
 			return domain.Subnet{}, &SubnetOverlapError{CIDR: prefix, NetworkID: networkID}
 		}
 	}

@@ -142,3 +142,45 @@ func TestGophercloudSchedulesL3Routers(t *testing.T) {
 	assert.Equal(t, agent, hosts[0].ID)
 	assert.NotContains(t, hosted(), router)
 }
+
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/l3agentscheduler.py#L76-L88
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_agentschedulers_db.py#L161-L169
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/resource.py#L69-L99
+func TestL3AgentRouterUpdateIsNotImplementedWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	member := authenticate(t, instance).Token()
+	const missing = "00000000-0000-0000-0000-000000000000"
+	path := agentsPath + "/" + missing + "/l3-routers/" + missing
+	unsupported := `{"NotImplementedError":{"type":"NotImplementedError",` +
+		`"message":"Updating a router in an L3 agent is not supported for this backend","detail":""}}`
+	malformed := neutronError("MalformedRequestBody", "Malformed request body: Cannot understand JSON.")
+	internal := neutronError("HTTPInternalServerError",
+		"Request Failed: internal server error while processing your request.")
+
+	for name, request := range map[string]struct {
+		body, token string
+		status      int
+		expected    string
+	}{
+		"with a priority":            {`{"ha_chassis_priority":3}`, admin, http.StatusNotImplemented, unsupported},
+		"without a priority":         {`{}`, admin, http.StatusNotImplemented, unsupported},
+		"with a list":                {`[]`, admin, http.StatusInternalServerError, internal},
+		"malformed":                  {`{`, admin, http.StatusBadRequest, malformed},
+		"malformed from a member":    {`{`, member, http.StatusBadRequest, malformed},
+		"without a body":             {``, admin, http.StatusInternalServerError, internal},
+		"without a body as a member": {``, member, http.StatusInternalServerError, internal},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, data := networkPolicySend(t, instance, http.MethodPut, path, request.body, request.token)
+
+			assert.Equal(t, request.status, status)
+			assert.JSONEq(t, request.expected, string(data))
+		})
+	}
+
+	status, data := networkPolicySend(t, instance, http.MethodPut, path, `[]`, member)
+
+	assert.Equal(t, http.StatusForbidden, status)
+	assert.Contains(t, string(data), "update_l3-router")
+}

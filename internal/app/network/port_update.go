@@ -53,7 +53,7 @@ func (s *Service) updatePort(
 	defer s.mu.Unlock()
 
 	port, ok := s.ports[portID]
-	if !ok || port.ProjectID != projectID {
+	if !ok || port.ProjectID != projectID || port.ActiveBindingDeleted {
 		return domain.Port{}, ErrPortNotFound
 	}
 	owned := port
@@ -103,6 +103,7 @@ func (s *Service) updatePort(
 		if err != nil {
 			return domain.Port{}, err
 		}
+		s.releaseDelegatedAddresses(automatic, original.FixedIPs(), *changes.FixedIPs)
 		if err := checkAutomaticAddresses(fixedIPs, automatic); err != nil {
 			return domain.Port{}, err
 		}
@@ -143,6 +144,10 @@ func (s *Service) updatePort(
 		port.SecurityGroups = groupIDs
 	}
 	changes.PortBindingUpdate.apply(&port.Binding)
+	port.Binding.Rebind(port.Binding != original.Binding)
+	if port.Binding.Host != original.Binding.Host && hasInactiveBinding(port, port.Binding.Host) {
+		return domain.Port{}, ErrPortBindingState
+	}
 	if changes.Name != nil {
 		port.Name = *changes.Name
 	}

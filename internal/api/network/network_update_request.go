@@ -82,7 +82,7 @@ func parseUpdateNetworkFields(data []byte) (app.NetworkUpdate, error) {
 			changes.MTU = &mtu
 			continue
 		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField,
-			externalField, isDefaultField, qosPolicyIDField:
+			externalField, isDefaultField, qosPolicyIDField, dnsDomainField:
 			continue
 		default:
 			return app.NetworkUpdate{}, errInvalidCreateRequest

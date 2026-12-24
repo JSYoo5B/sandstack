@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
@@ -50,6 +51,7 @@ var networkAttributeSpecs = slices.Concat(
 	},
 	readOnlyAttributes("revision_number", "created_at", "updated_at", "tags"),
 	[]attributeSpec{{name: "project_id", post: true}},
+	networkDNSAttributeSpecs,
 )
 
 // https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/api/definitions/subnet.py#L31-L152
@@ -141,6 +143,7 @@ var portAttributeSpecs = slices.Concat(
 	},
 	readOnlyAttributes("revision_number", "created_at", "updated_at"),
 	[]attributeSpec{{name: "project_id", post: true}},
+	portDNSAttributeSpecs,
 )
 
 // https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/api/definitions/subnetpool.py#L33-L130
@@ -238,7 +241,7 @@ func checkNonNegativeInteger(field string, value json.RawMessage) error {
 }
 
 func checkSubnetPoolID(field string, value json.RawMessage) error {
-	if pythonText(value) == "prefix_delegation" {
+	if pythonText(value) == domain.PrefixDelegationPoolID {
 		return nil
 	}
 	return checkUUIDOrNoneAttribute(field, value)

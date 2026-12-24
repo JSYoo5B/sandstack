@@ -65,6 +65,9 @@ func (s *Service) BindPort(projectID, portID, deviceID, deviceOwner string) (dom
 	if port.DeviceID != "" {
 		return domain.Port{}, ErrPortInUse
 	}
+	if port.ActiveBindingDeleted {
+		return domain.Port{}, ErrPortNotFound
+	}
 	port.DeviceID = deviceID
 	port.DeviceOwner = deviceOwner
 	oldHost := port.Binding.Host
@@ -91,7 +94,7 @@ func (s *Service) UnbindPort(projectID, portID, deviceID string) error {
 	if port.DeviceID == deviceID {
 		port.DeviceID = ""
 		port.DeviceOwner = ""
-		port.Binding.Host = ""
+		bindPortTo(&port, "")
 		s.revise(&port.StandardAttributes)
 		before := s.ports[portID]
 		s.ports[portID] = port

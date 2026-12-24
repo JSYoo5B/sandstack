@@ -143,6 +143,7 @@ func (s *Service) checkSubnetPoolPrefixQuotaLocked(pool domain.SubnetPool, prefi
 func (s *Service) checkNetworkSubnetPoolsLocked(network domain.Network, version int, poolID string) error {
 	scope := s.networkAddressScopeLocked(network.ID, version)
 	pool, hasPool := s.subnetPools[poolID]
+	hasPool = hasPool || poolID == domain.PrefixDelegationPoolID
 	if scope != "" && hasPool && pool.AddressScopeID != scope {
 		return ErrNetworkAddressScopeAffinity
 	}

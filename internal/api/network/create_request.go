@@ -99,7 +99,7 @@ func parseCreateNetwork(data []byte) (createNetworkParams, error) {
 			}
 			continue
 		case providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField, segmentsField,
-			externalField, isDefaultField, qosPolicyIDField, vlanTransparentField, qinqField:
+			externalField, isDefaultField, qosPolicyIDField, vlanTransparentField, qinqField, dnsDomainField:
 			continue
 		default:
 			return createNetworkParams{}, errInvalidCreateRequest

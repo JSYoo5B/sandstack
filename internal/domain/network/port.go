@@ -37,6 +37,8 @@ type Port struct {
 	Tags                 []string
 	ExtraDHCPOptions     []ExtraDHCPOption
 	Binding              PortBinding
+	InactiveBindings     []PortBinding
+	ActiveBindingDeleted bool
 	TrunkWired           bool
 	RouterID             string
 	RouterPortType       string

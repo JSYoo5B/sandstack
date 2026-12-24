@@ -54,6 +54,7 @@ var floatingIPAttributeSpecs = slices.Concat(
 	readOnlyAttributes("status"),
 	[]attributeSpec{{name: "description", post: true, put: true, check: checkDescriptionAttribute}},
 	readOnlyAttributes("router", "port_details", "revision_number", "created_at", "updated_at", "tags"),
+	floatingIPDNSAttributeSpecs,
 )
 
 var securityGroupAttributeSpecs = slices.Concat(

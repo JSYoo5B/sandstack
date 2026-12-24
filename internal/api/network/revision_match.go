@@ -121,7 +121,8 @@ func checkRevisionHeader(w http.ResponseWriter, r *http.Request) bool {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return false
 	}
-	nested := strings.HasSuffix(pattern, "_rules") || strings.HasSuffix(pattern, "/port_forwardings")
+	nested := strings.HasSuffix(pattern, "_rules") || strings.HasSuffix(pattern, "/port_forwardings") ||
+		strings.HasSuffix(pattern, "/bindings")
 	if expected != nil && (uncontrolled || nested || !strings.Contains(pattern, "{")) {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")

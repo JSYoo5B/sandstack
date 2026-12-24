@@ -81,6 +81,25 @@ var implementedExtensions = []extension{
 		updated:     "2016-02-18T18:00:00-00:00",
 	},
 	{
+		name:        "DNS Integration",
+		alias:       "dns-integration",
+		description: "Provides integration with DNS.",
+		updated:     "2015-08-15T18:00:00-00:00",
+	},
+	{
+		name:        "dns_domain for ports",
+		alias:       "dns-domain-ports",
+		description: "Allows the DNS domain to be specified for a network port.",
+		updated:     "2017-04-24T10:00:00-00:00",
+	},
+	{
+		name:  "DNS domain names with keywords allowed",
+		alias: "dns-integration-domain-keywords",
+		description: "Allows to use keywords like <project_id>, <project_name>, " +
+			"<user_id> and <user_name> as DNS domain name",
+		updated: "2020-06-15T18:00:00-00:00",
+	},
+	{
 		name:        "Empty String Filtering Extension",
 		alias:       "empty-string-filtering",
 		description: "Allow filtering by attributes with empty string value",
@@ -279,6 +298,12 @@ var implementedExtensions = []extension{
 		alias:       "binding",
 		description: "Expose port bindings of a virtual port to external application",
 		updated:     "2014-02-03T10:00:00-00:00",
+	},
+	{
+		name:        "Port Bindings Extended",
+		alias:       "binding-extended",
+		description: "Expose port bindings of a virtual port to external application",
+		updated:     "2017-07-17T10:00:00-00:00",
 	},
 	{
 		name:        "Neutron Port MAC address regenerate",

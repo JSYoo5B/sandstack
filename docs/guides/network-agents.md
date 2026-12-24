@@ -77,11 +77,13 @@ The `l3_agent_scheduler` extension records which L3 agent hosts a router.
 | --- | --- |
 | `GET /v2.0/agents/{agent_id}/l3-routers` | `200` with the hosted `routers` |
 | `POST /v2.0/agents/{agent_id}/l3-routers` with `{"router_id": ...}` | `201` with `null` |
+| `PUT /v2.0/agents/{agent_id}/l3-routers/{router_id}` | `501` |
 | `DELETE /v2.0/agents/{agent_id}/l3-routers/{router_id}` | `204` |
 | `GET /v2.0/routers/{router_id}/l3-agents` | `200` with the hosting `agents` |
 
 Gophercloud's `ListL3Routers`, `ScheduleL3Router`, and `RemoveL3Router` send
-the first three. All four require the administrator role. The hosting agents
+the list, `POST`, and `DELETE`. All five require the administrator role. The
+hosting agents
 carry the same extra attributes as DHCP agents and a `null` `ha_state`.
 
 An unhosted router is bound to the L3 agent when Neutron would announce a
@@ -103,14 +105,24 @@ JSON or lacks `router_id`, the agent list of an unknown router, and a revision
 in `If-Match` behave as for DHCP scheduling. See the [L3 scheduler extension]
 and the [L3 scheduler database].
 
+`PUT` answers `501` without looking up the agent or the router:
+
+```json
+{"NotImplementedError":{"type":"NotImplementedError","message":"Updating a router in an L3 agent is not supported for this backend","detail":""}}
+```
+
+The [scheduler update] of a legacy L3 agent, which the sandbox agent is,
+refuses every request. The body is decoded and the policy checked first, so
+malformed JSON answers `400` and a caller without the role `403`. The [OVN
+router plugin] changes the chassis priority of a router on an OVN gateway
+agent instead. SandStack models no such agent.
+
 ## Differences from Neutron
 
 - SandStack creates no `network:dhcp` port for a hosted network, so removing a
   binding reserves no port.
 - A change of a gateway subnet's gateway address does not schedule its
   routers.
-- `PUT /v2.0/agents/{agent_id}/l3-routers/{router_id}`, which Neutron answers
-  with `501` for this agent, is not served.
 - Networks and routers report their availability zone hints, as
   [ML2/OVN does](network-availability-zones.md#read-zone-fields), not the zones
   of their agents.
@@ -127,4 +139,6 @@ and the [L3 scheduler database].
 [L3 notifications]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L2225-L2450
 [L3 scheduler]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/scheduler/l3_agent_scheduler.py
 [L3 scheduler extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/l3agentscheduler.py
+[scheduler update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_agentschedulers_db.py#L161-L169
+[OVN router plugin]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L654-L681
 [L3 scheduler database]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_agentschedulers_db.py

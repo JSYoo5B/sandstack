@@ -91,7 +91,8 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 			params.adminStateUp = *enabled
 			continue
 		case "fixed_ips", "security_groups", "port_security_enabled", "allowed_address_pairs", "tags", "extra_dhcp_opts",
-			"mac_address", bindingHostField, bindingVNICField, bindingProfileField, qosPolicyIDField:
+			"mac_address", bindingHostField, bindingVNICField, bindingProfileField, qosPolicyIDField,
+			dnsNameField, dnsDomainField:
 			continue
 		case "project_id":
 			target = &params.projectID
@@ -223,7 +224,7 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 			}
 			changes.ExtraDHCPOptions = options
 			continue
-		case bindingHostField, bindingVNICField, bindingProfileField:
+		case bindingHostField, bindingVNICField, bindingProfileField, dnsNameField, dnsDomainField:
 			continue
 		case "name":
 			target = &changes.Name

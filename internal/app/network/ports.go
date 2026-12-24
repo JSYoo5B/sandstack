@@ -352,6 +352,7 @@ func clonePort(port domain.Port) domain.Port {
 	port.Tags = slices.Clone(port.Tags)
 	port.ExtraDHCPOptions = slices.Clone(port.ExtraDHCPOptions)
 	port.ExtraFixedIPs = slices.Clone(port.ExtraFixedIPs)
+	port.InactiveBindings = slices.Clone(port.InactiveBindings)
 	return port
 }
 
@@ -401,7 +402,9 @@ func (f PortListFilter) matches(port domain.Port) bool {
 		(len(f.FixedSubnetIDs) == 0 || slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
 			return slices.Contains(f.FixedSubnetIDs, fixedIP.SubnetID)
 		})) &&
-		(len(f.BindingHosts) == 0 || slices.Contains(f.BindingHosts, port.Binding.Host)) &&
+		(len(f.BindingHosts) == 0 || slices.ContainsFunc(hostBindings(port), func(binding HostBinding) bool {
+			return slices.Contains(f.BindingHosts, binding.Host)
+		})) &&
 		(len(f.IPAllocations) == 0 || slices.Contains(f.IPAllocations,
 			cmp.Or(port.IPAllocation, domain.IPAllocationImmediate))) &&
 		f.Tags.matches(port.Tags)

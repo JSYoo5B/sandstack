@@ -32,6 +32,10 @@ const (
 	IPv6ModeDHCPv6Stateless = "dhcpv6-stateless"
 )
 
+// PrefixDelegationPoolID stands for a subnet pool on subnets that take their
+// prefix from IPv6 prefix delegation.
+const PrefixDelegationPoolID = "prefix_delegation"
+
 type AllocationPool struct {
 	Start netip.Addr
 	End   netip.Addr

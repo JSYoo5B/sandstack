@@ -25,6 +25,17 @@ type PortBinding struct {
 	VNICType string
 	Profile  string
 	Trunked  bool
+	// Cleared marks a binding that lost its bound state and keeps its host, and
+	// Bound one that keeps its bound state after its attributes changed.
+	Cleared bool
+	Bound   bool
+}
+
+// Rebind binds a cleared binding again and, once its attributes changed, any
+// other one.
+func (b *PortBinding) Rebind(changed bool) {
+	b.Cleared = false
+	b.Bound = b.Bound && !changed
 }
 
 func (b PortBinding) VNIC() string {
@@ -39,9 +50,9 @@ func (b PortBinding) VIFType() string {
 	switch {
 	case b.Trunked:
 		return VIFTypeOVS
-	case b.Host == "":
+	case b.Host == "" || b.Cleared:
 		return VIFTypeUnbound
-	case b.Host == BindingHost && b.VNIC() == VNICTypeNormal:
+	case b.Bound || b.Host == BindingHost && b.VNIC() == VNICTypeNormal:
 		return VIFTypeOVS
 	}
 	return VIFTypeBindingFailed

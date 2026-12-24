@@ -41,6 +41,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"availability_zone",
 		"availability_zone_filter",
 		"default-subnetpools",
+		"dns-integration", "dns-domain-ports", "dns-integration-domain-keywords",
 		"empty-string-filtering", "expose-port-forwarding-in-fip",
 		"external-net",
 		"extra_dhcp_opt",
@@ -67,7 +68,7 @@ func TestListExtensionsKeepsNeutronLoadOrder(t *testing.T) {
 		"net-mtu-writable",
 		"network_availability_zone",
 		"pagination",
-		"binding",
+		"binding", "binding-extended",
 		"port-mac-address-regenerate",
 		"port-security",
 		"project-id",
@@ -131,7 +132,7 @@ func TestShowExtensionByAlias(t *testing.T) {
 	known := show("port-security")
 	dhcp := show("extra_dhcp_opt")
 	tagCreation := show("tag-creation")
-	omitted := show("dns-integration")
+	omitted := show("uplink-status-propagation")
 
 	assert.Equal(t, http.StatusOK, known.Code)
 	assert.JSONEq(t, `{"extension":{"name":"Port Security","alias":"port-security",`+
@@ -156,5 +157,5 @@ func TestShowExtensionByAlias(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, omitted.Code)
 	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
-		`"message":"Extension with alias dns-integration does not exist","detail":""}}`, omitted.Body.String())
+		`"message":"Extension with alias uplink-status-propagation does not exist","detail":""}}`, omitted.Body.String())
 }

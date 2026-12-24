@@ -74,7 +74,7 @@ func (s *Service) validateSubnetGatewayChange(subnet domain.Subnet, requested *n
 	if err != nil || gateway == subnet.Gateway {
 		return gateway, err
 	}
-	if subnet.Gateway.IsValid() {
+	if subnet.Gateway.IsValid() && !isDelegatedSubnet(subnet) {
 		for _, port := range s.ports {
 			if port.RouterID != "" && slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool {
 				return fixedIP.SubnetID == subnet.ID && fixedIP.Address == subnet.Gateway

@@ -350,7 +350,8 @@ func (s *Service) checkGatewaySubnetConflicts(routerID string, subnets []domain.
 	}
 	for _, used := range existing {
 		for _, subnet := range subnets {
-			if _, shared := gateway[subnet.ID]; !shared && subnet.CIDR.Overlaps(used.CIDR) {
+			if _, shared := gateway[subnet.ID]; !shared && subnet.CIDR != provisionalPDPrefix &&
+				subnet.CIDR.Overlaps(used.CIDR) {
 				return refuseRouter(ErrRouterSubnetOverlap,
 					"Bad router request: Cidr %s of subnet %s overlaps with cidr %s of subnet %s.",
 					subnet.CIDR, subnet.ID, used.CIDR, used.ID)

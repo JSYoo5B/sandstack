@@ -27,6 +27,9 @@ func (s *Service) allocatePortFixedIPs(
 			}
 			return nil, err
 		}
+		if subnet.CIDR == provisionalPDPrefix {
+			requested = nil
+		}
 		if requested == nil && isAutoAddressSubnet(subnet) && !takesNoAutomaticAddress(owner) {
 			continue
 		}

@@ -108,6 +108,7 @@ func Register(
 	h.registerSegments(router)
 	h.registerTrunks(router)
 	h.registerPortForwardings(router)
+	h.registerPortBindings(router)
 	h.registerIPAvailabilities(router)
 	h.registerFloatingIPPools(router)
 	h.registerAutoAllocatedTopology(router)

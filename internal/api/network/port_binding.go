@@ -56,39 +56,51 @@ func parsePortBinding(fields map[string]json.RawMessage) (portBindingChanges, er
 		changes.host = &host
 	}
 	if raw, found := fields[bindingProfileField]; found {
-		profile := ""
-		if !isNull(raw) {
-			var object map[string]any
-			decoder := json.NewDecoder(bytes.NewReader(raw))
-			decoder.UseNumber()
-			if decoder.Decode(&object) != nil || object == nil {
-				return invalid(bindingProfileField, fmt.Sprintf("'%s' is not a dictionary", pythonText(raw)))
-			}
-			if len(object) > 0 {
-				encoded, err := json.Marshal(object)
-				if err != nil {
-					return portBindingChanges{}, err
-				}
-				profile = string(encoded)
-			}
-		}
-		var reason string
-		switch {
-		case strings.Contains(profile, "trusted"):
-			reason = "Marking VIF as 'trusted' directly through the 'binding:profile' field of the port is not " +
-				"allowed. Please enable the 'port_trusted_vif' ML2 plugin's extension and use the 'trusted' " +
-				"field of the port instead"
-		case len(profile) > maxBindingProfileLength:
-			reason = "binding:profile value too large"
-		}
+		profile, reason := parseBindingProfile(raw)
 		if reason != "" {
-			return portBindingChanges{}, portBindingError{
-				kind: "InvalidInput", message: "Invalid input for operation: " + reason + ".",
-			}
+			return invalid(bindingProfileField, reason)
+		}
+		if err := checkBindingProfile(profile); err != nil {
+			return portBindingChanges{}, err
 		}
 		changes.profile = &profile
 	}
 	return changes, nil
+}
+
+func parseBindingProfile(raw json.RawMessage) (string, string) {
+	if isNull(raw) {
+		return "", ""
+	}
+	var object map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if decoder.Decode(&object) != nil || object == nil {
+		return "", fmt.Sprintf("'%s' is not a dictionary", pythonText(raw))
+	}
+	if len(object) == 0 {
+		return "", ""
+	}
+	encoded, err := json.Marshal(object)
+	if err != nil {
+		return "", err.Error()
+	}
+	return string(encoded), ""
+}
+
+func checkBindingProfile(profile string) error {
+	var reason string
+	switch {
+	case strings.Contains(profile, "trusted"):
+		reason = "Marking VIF as 'trusted' directly through the 'binding:profile' field of the port is not " +
+			"allowed. Please enable the 'port_trusted_vif' ML2 plugin's extension and use the 'trusted' " +
+			"field of the port instead"
+	case len(profile) > maxBindingProfileLength:
+		reason = "binding:profile value too large"
+	default:
+		return nil
+	}
+	return portBindingError{kind: "InvalidInput", message: "Invalid input for operation: " + reason + "."}
 }
 
 func (c portBindingChanges) binding() domain.PortBinding {
@@ -121,7 +133,7 @@ type vifDetails struct {
 }
 
 type portBindingBody struct {
-	VNICType   string           `json:"binding:vnic_type"`
+	VNICType   *string          `json:"binding:vnic_type,omitempty"`
 	HostID     *string          `json:"binding:host_id,omitempty"`
 	VIFType    *string          `json:"binding:vif_type,omitempty"`
 	VIFDetails *vifDetails      `json:"binding:vif_details,omitempty"`
@@ -131,7 +143,11 @@ type portBindingBody struct {
 // describePortBinding reports the attributes the get_port rules let the caller
 // read.
 func (h handler) describePortBinding(caller policyCaller, port domain.Port) portBindingBody {
-	body := portBindingBody{VNICType: port.Binding.VNIC()}
+	if port.ActiveBindingDeleted {
+		return portBindingBody{}
+	}
+	vnicType := port.Binding.VNIC()
+	body := portBindingBody{VNICType: &vnicType}
 	target, _ := h.service.PortTarget(port.ID)
 	allowed := func(attribute string) bool { return caller.allowed("get_port:binding:"+attribute, target) }
 	if allowed("host_id") {
@@ -142,17 +158,25 @@ func (h handler) describePortBinding(caller policyCaller, port domain.Port) port
 		body.VIFType = &vifType
 	}
 	if allowed("vif_details") {
-		body.VIFDetails = &vifDetails{}
-		if vifType == domain.VIFTypeOVS && !port.Binding.Trunked {
-			body.VIFDetails = &vifDetails{PortFilter: true, Connectivity: "l2"}
-		}
+		body.VIFDetails = describeVIFDetails(port.Binding)
 	}
 	if allowed("profile") {
-		profile := json.RawMessage("{}")
-		if port.Binding.Profile != "" {
-			profile = json.RawMessage(port.Binding.Profile)
-		}
+		profile := describeBindingProfile(port.Binding)
 		body.Profile = &profile
 	}
 	return body
+}
+
+func describeVIFDetails(binding domain.PortBinding) *vifDetails {
+	if binding.VIFType() == domain.VIFTypeOVS && !binding.Trunked {
+		return &vifDetails{PortFilter: true, Connectivity: "l2"}
+	}
+	return &vifDetails{}
+}
+
+func describeBindingProfile(binding domain.PortBinding) json.RawMessage {
+	if binding.Profile == "" {
+		return json.RawMessage("{}")
+	}
+	return json.RawMessage(binding.Profile)
 }

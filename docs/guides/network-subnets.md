@@ -362,7 +362,8 @@ one from the IPv6 subnets of its network, and fails when either family has
 subnets but no free address ([port allocation]).
 [Service subnets](#reserve-subnets-with-service-types) narrow both families,
 automatic addresses included. Gophercloud sets
-`subnets.CreateOpts.IPv6AddressMode` and `IPv6RAMode`.
+`subnets.CreateOpts.IPv6AddressMode` and `IPv6RAMode`. An IPv6 subnet can also
+use [prefix delegation](network-subnet-pools.md#delegate-an-ipv6-prefix).
 
 ### Automatic addresses
 
@@ -479,8 +480,9 @@ SandStack stores a repeated entry once. See the [service type validator], the
 [subnet selection query], and the [address allocation].
 
 Subnets also accept and report the boolean `dns_publish_fixed_ip`, which
-defaults to `false`. SandStack publishes no DNS records and does not implement
-the `dns-integration` extension that Neutron requires beside it. See the
+defaults to `false`. SandStack publishes no DNS records, and it accepts the
+related network, port, and floating IP attributes
+[without storing them](network-extensions.md#send-dns-attributes). See the
 [DNS publishing definition].
 
 [service type validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L1492-L1520
