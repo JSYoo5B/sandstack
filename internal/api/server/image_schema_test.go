@@ -107,7 +107,7 @@ func TestGlanceImageSchemaDescribesGlancePropertiesWire(t *testing.T) {
 		`"enum":[null,"ami","ari","aki","vhd","vhdx","vmdk","raw","qcow2","vdi","iso","ploop"]}`,
 		string(schema.Properties["disk_format"]))
 	assert.JSONEq(t, `{"type":["null","string"],"description":"Format of the container",`+
-		`"enum":[null,"ami","ari","aki","bare","ovf","ova","docker","compressed"]}`,
+		`"enum":[null,"ami","ari","aki","bare","ovf","ova","docker","compressed","luks"]}`,
 		string(schema.Properties["container_format"]))
 	assert.JSONEq(t, `{"type":"string","is_base":false,"description":"Common name of operating system `+
 		`distribution as specified in https://docs.openstack.org/python-glanceclient/latest/cli/property-keys.html"}`,

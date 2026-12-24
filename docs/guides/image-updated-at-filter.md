@@ -28,19 +28,17 @@ images or combine a creation condition with the update condition.
 
 ## Dates and precision
 
-The supported form uses a four-digit year, uppercase `T`, hours, minutes
-and seconds, and uppercase `Z` or an explicit `+HH:MM`/`-HH:MM` offset.
-An optional dot fraction contains one through nine digits. Checkpoints
+The filter accepts the forms of pyiso8601 `2.1.0`, such as
+`2026-01-02T03:04:05Z`, `2026-01-02 03:04`, `2026-01-02`, and `20260102`. A
+missing offset means UTC, and a missing time means midnight. Checkpoints
 normalize to UTC and truncate to microseconds, and comparison copies of
 stored update timestamps use the same precision. Stored timestamps are
 unchanged. Thus `eq:2026-01-02T03:04:05.123456999Z` compares at
 `03:04:05.123456Z`. Equivalent offsets select the same images.
 
-Years must remain within `0001` through `9999` after UTC normalization;
-offset hours range from `00` through `23` and minutes from `00` through
-`59`. Date-only, timezone-free, lowercase-separator, comma-fraction and
-wider native ISO8601 forms are outside this initial subset. Whitespace is
-not trimmed from operators or dates.
+A date that leaves the years `0001` through `9999` after UTC normalization
+returns `500`, as Glance does not handle the overflow. Whitespace is not
+trimmed from operators or dates.
 
 The pinned SDK formats `ImageDateQuery.Date` with RFC3339 at **second
 precision**, dropping fractional seconds. Use raw HTTP when checking

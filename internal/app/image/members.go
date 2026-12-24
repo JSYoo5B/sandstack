@@ -32,6 +32,9 @@ func (s *Service) AddMember(caller Caller, imageID, memberID string) (domain.Mem
 	if _, exists := members[memberID]; exists {
 		return domain.Member{}, ErrMemberExists
 	}
+	if hasFourByteRune(memberID) {
+		return domain.Member{}, fourByteValueError("member")
+	}
 	now := s.now().UTC()
 	member := domain.Member{
 		ImageID:   imageID,

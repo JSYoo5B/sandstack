@@ -10,8 +10,8 @@ image's ID when creating a Nova server. See
 Raw `created_at` accepts a timestamp for equality or a lowercase `eq:`,
 `neq:`, `gt:`, `gte:`, `lt:` or `lte:` prefix followed by a timestamp.
 It uses the same [date grammar and precision](image-updated-at-filter.md#dates-and-precision)
-as `updated_at`: explicit-zone RFC3339 with one through nine optional
-fractional digits, UTC normalization and microsecond comparisons.
+as `updated_at`: ISO 8601 dates, UTC normalization and microsecond
+comparisons.
 The pinned SDK serializes `ImageDateQuery.Date` at second precision.
 Stored timestamps remain unchanged, and default list order remains
 creation time descending with the existing ID tie-breaker.
@@ -28,8 +28,7 @@ An invalid or empty date returns `400` with
 `Bad "created_at" query filter format. Use ISO 8601 DateTime notation.`
 A valid date with an unknown operator returns the shared
 `Unable to filter on a unknown operator.` error. Date validation precedes
-operator validation. Wider native ISO8601 forms remain outside the grammar
-subset linked above.
+operator validation.
 
 A selected image's pending
 [detail failure](image.md#fail-the-next-image-metadata-read) survives

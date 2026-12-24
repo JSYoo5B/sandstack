@@ -49,8 +49,9 @@ No image metadata or bytes change on rejection. This does not add an
 Only the owner can change formats, as the [Image policy](image-policy.md)
 describes. Other projects receive `403` for visible images and `404` for
 images they cannot see. Valid queued updates
-change `updated_at` only when a value changes and retain all unrelated
-metadata. Updates, uploads, downloads, and rejected format changes leave
+[refresh `updated_at`](image-properties.md#ownership-state-and-quota) and
+retain all unrelated metadata. Updates, uploads, downloads, and rejected
+format changes leave
 the [metadata failure](image.md#fail-the-next-image-metadata-read) pending.
 
 ## Sources and verification
@@ -68,6 +69,6 @@ Assembled-server tests use Gophercloud v2.15.0 to create a formatless image,
 complete its formats, upload and download bytes, and observe active-format
 rejection with an independent metadata failure. Raw HTTP checks cover null,
 invalid values, ownership, and uploading/active/deactivated errors. App tests
-cover lifecycle checks before mutation, same-value rejection, queued no-ops,
+cover lifecycle checks before mutation, same-value rejection, repeated values,
 and upload readiness after clearing and restoring formats. These are
 source-backed checks against SandStack; no reference Glance deployment was run.

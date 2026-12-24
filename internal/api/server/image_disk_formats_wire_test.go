@@ -17,7 +17,7 @@ const (
 		"     'description': 'Format of the container',\n" +
 		"     'enum': [None,\n" +
 		"              'ami',\n              'ari',\n              'aki',\n              'bare',\n" +
-		"              'ovf',\n              'ova',\n              'docker',\n              'compressed']}"
+		"              'ovf',\n              'ova',\n              'docker',\n              'compressed',\n              'luks']}"
 	diskFormatSchemaRepr = "{'type': ['null', 'string'],\n" +
 		"     'description': 'Format of the disk',\n" +
 		"     'enum': [None,\n" +
@@ -35,7 +35,7 @@ func formatSchemaMessage(field, validator, message, schema, instance string) str
 		"    "+instance, "\n", " ")
 }
 
-// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L94-L107
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/config.py#L94-L107
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1327-L1333
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1450-L1483
 func TestGlanceAcceptsDefaultImageFormatsWire(t *testing.T) {
@@ -91,7 +91,7 @@ func TestGlanceRejectsUnknownImageFormatsWithSchemaErrorsWire(t *testing.T) {
 		{"unknown disk format", "disk_format", `"qcow3"`, formatSchemaMessage("disk_format", "enum",
 			"'qcow3' is not one of "+diskFormatEnumRepr, diskFormatSchemaRepr, "'qcow3'")},
 		{"uppercase container format", "container_format", `"BARE"`, formatSchemaMessage("container_format", "enum",
-			"'BARE' is not one of [None, 'ami', 'ari', 'aki', 'bare', 'ovf', 'ova', 'docker', 'compressed']",
+			"'BARE' is not one of [None, 'ami', 'ari', 'aki', 'bare', 'ovf', 'ova', 'docker', 'compressed', 'luks']",
 			containerFormatSchemaRepr, "'BARE'")},
 		{"empty disk format", "disk_format", `""`, formatSchemaMessage("disk_format", "enum",
 			"'' is not one of "+diskFormatEnumRepr, diskFormatSchemaRepr, "''")},

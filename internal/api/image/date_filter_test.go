@@ -22,6 +22,8 @@ func TestImageUpdatedAtFilterParsesExplicitDatesAndOperators(t *testing.T) {
 		{"gte:2026-01-02T03:04:05.123456Z", app.DateGreaterThanOrEqual},
 		{"lt:2026-01-02T03:04:05.123456Z", app.DateLessThan},
 		{"lte:2026-01-02T03:04:05.123456Z", app.DateLessThanOrEqual},
+		{"2026-01-02 03:04:05,1234567890", app.DateEqual},
+		{"gte:20260102T030405.123456Z", app.DateGreaterThanOrEqual},
 	} {
 		t.Run(tc.value, func(t *testing.T) {
 			filter, err := parseImageDateFilter("updated_at", tc.value)
@@ -29,7 +31,7 @@ func TestImageUpdatedAtFilterParsesExplicitDatesAndOperators(t *testing.T) {
 			assert.Equal(t, &app.DateFilter{Comparison: tc.comparison, Value: checkpoint}, filter)
 		})
 	}
-	for _, value := range []string{"", "bad", "gt:", "bogus:bad", "2026-01-02", "2026-01-02T03:04:05", "2026-01-02t03:04:05z", "2026-01-02T03:04:05,1Z", "2026-01-02T03:04:05.1234567890Z", "0000-01-01T00:00:00Z", "2026-01-02T03:04:05+24:00", "2026-02-30T03:04:05Z"} {
+	for _, value := range []string{"", "bad", "gt:", "bogus:bad", "202601", "2026-01-02t03:04:05z", "0000-01-01T00:00:00Z", "2026-01-02T03:04:05+24:00", "2026-02-30T03:04:05Z"} {
 		filter, err := parseImageDateFilter("updated_at", value)
 		assert.Nil(t, filter)
 		assert.ErrorIs(t, err, errImageUpdatedAtDate, value)
@@ -38,6 +40,12 @@ func TestImageUpdatedAtFilterParsesExplicitDatesAndOperators(t *testing.T) {
 		_, err := parseImageDateFilter("updated_at", value)
 		assert.ErrorIs(t, err, errImageDateOperator, value)
 	}
+}
+
+func TestImageDateFilterOverflowIsAServerError(t *testing.T) {
+	_, err := parseImageDateFilter("created_at", "gt:9999-12-31T23:59:59-01:00")
+
+	assert.ErrorIs(t, err, errImageServer)
 }
 
 func TestImageCreatedAtFilterUsesSharedGrammarAndOwnDateError(t *testing.T) {

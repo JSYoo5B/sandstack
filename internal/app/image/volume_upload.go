@@ -9,8 +9,14 @@ import (
 
 var ErrImageFormat = errors.New("image container or disk format is not supported")
 
+// CreateVolumeImage refuses the luks container, which Glance accepts only with
+// encryption properties that Cinder does not send.
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L152-L158
 func (s *Service) CreateVolumeImage(projectID string, template domain.Image) (domain.Image, error) {
 	if template.ContainerFormat != "" && !slices.Contains(domain.ContainerFormats(), template.ContainerFormat) {
+		return domain.Image{}, ErrImageFormat
+	}
+	if template.ContainerFormat == domain.ContainerFormatLUKS {
 		return domain.Image{}, ErrImageFormat
 	}
 	if template.DiskFormat != "" && !slices.Contains(domain.DiskFormats(), template.DiskFormat) {

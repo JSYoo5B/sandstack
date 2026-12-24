@@ -49,8 +49,11 @@ Names remain exact strings; substrings and case folding are not applied.
 
 Unknown comparison operators and malformed quoted operands return `400`
 with the shared Glance operand-parser explanation. This scenario covers
-ordinary names and explicit `eq:` and `in:` operands. Native Glance's
-implicit ISO8601 operand exception is outside the supported subset. Other
+ordinary names and explicit `eq:` and `in:` operands. A value that is a whole
+ISO 8601 date, such as `2026-12-01T10:00:00Z`, selects that exact name
+although it contains colons. The `id`, `status`, and format filters read
+values the same way; see the [date exception](https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/utils.py#L746-L773).
+Other
 list keys retain their documented parsing rules. See [status alternatives](image-status-filter.md)
 to select more than one lifecycle status with the same operand syntax.
 

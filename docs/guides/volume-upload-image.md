@@ -115,11 +115,12 @@ size. See [Cinder upload volume].
 
 Cinder sends `disk_format` and `container_format` to Glance, which checks
 them against its configured lists. Glance defaults to the container
-formats `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, `docker`, and
-`compressed` and the disk formats `ami`, `ari`, `aki`, `vhd`, `vhdx`,
+formats `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, `docker`,
+`compressed`, and `luks` and the disk formats `ami`, `ari`, `aki`, `vhd`, `vhdx`,
 `vmdk`, `raw`, `qcow2`, `vdi`, `iso`, and `ploop`, so every disk format
 that Cinder accepts reaches an active image. Glance rejects an empty or
-unknown `container_format`. Cinder restores the volume status and returns
+unknown `container_format`, and `luks` without the encryption properties that
+Cinder does not send. Cinder restores the volume status and returns
 `400`. SandStack creates no image and leaves the volume unchanged. See the
 [Glance format defaults] and the [Glance format schema].
 

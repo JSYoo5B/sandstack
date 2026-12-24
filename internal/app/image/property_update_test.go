@@ -32,6 +32,8 @@ func TestImagePropertyChangesPreserveSnapshotsAndPendingDetailFailures(t *testin
 			now = now.Add(time.Hour)
 			unchanged, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})
 			require.NoError(t, err)
+			assert.Equal(t, now, unchanged.UpdatedAt)
+			unchanged.UpdatedAt = added.UpdatedAt
 			assert.Equal(t, added, unchanged)
 			change.Value = "worker"
 			overwritten, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Property: &change})

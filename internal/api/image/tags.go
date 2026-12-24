@@ -29,6 +29,7 @@ func (h handler) addTag(w http.ResponseWriter, r *http.Request, caller app.Calle
 	case errors.As(err, &limit):
 		writeError(w, r, "Image tag limit exceeded for image "+imageID+": "+limit.Error()+":",
 			http.StatusRequestEntityTooLarge)
+	case writeStoredValueError(w, r, err, "Could not update image: "):
 	default:
 		writeImageTagError(w, r, imageID, err)
 	}

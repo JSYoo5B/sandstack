@@ -83,6 +83,8 @@ func TestProtectedImagesRejectDeletionUntilUnprotected(t *testing.T) {
 	assert.ErrorIs(t, service.Delete(seed.ProjectID, seed.ID), app.ErrImageProtected)
 	same, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{Protected: &protected})
 	require.NoError(t, err)
+	assert.Equal(t, now, same.UpdatedAt)
+	same.UpdatedAt = baseline.UpdatedAt
 	assert.Equal(t, baseline, same)
 	_, _, err = service.Download(seed.ProjectID, seed.ID)
 	assert.ErrorIs(t, err, app.ErrDownloadUnavailable)

@@ -66,6 +66,7 @@ func (h handler) createImage(w http.ResponseWriter, r *http.Request, caller app.
 		writeError(w, r, err.Error(), http.StatusConflict)
 	case errors.As(err, &ownerForbidden):
 		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)
+	case writeStoredValueError(w, r, err, ""):
 	case writePolicyError(w, r, err):
 	case err != nil:
 		writeError(w, r, "Unable to create the image.", http.StatusInternalServerError)

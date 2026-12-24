@@ -10,8 +10,8 @@ These operations use `PATCH /image/v2/images/{image_id}` with
 `Content-Type: application/openstack-images-v2.1-json-patch`. Each request
 contains one `replace` operation for `/min_disk` or `/min_ram` and returns
 `200` with the updated image. Detail and list responses expose the current
-values. A changed value updates `updated_at`; assigning the existing value
-leaves it unchanged. Other metadata, image state, and image bytes are retained.
+values. Each update refreshes `updated_at`, even when it assigns the existing
+value. Other metadata, image state, and image bytes are retained.
 
 For example:
 
@@ -35,8 +35,9 @@ below the current minimum is rejected; equality satisfies the RAM check.
 Values must be nonnegative JSON integers. Whole-valued JSON numbers such
 as `1.0` or `1e0` are also accepted by this PATCH path and returned as
 integers. `-0.0` becomes zero. Strings, booleans, null, objects, arrays,
-fractional values, and numbers outside the sandbox's integer range return
-`400`. Extreme database or runtime limits are outside this scenario.
+and fractional values return `400`. A value above `2147483647` returns `400`
+with `'min_disk' value out of range, must not exceed 2147483647.`, on create
+as well. See the [database integer limit](https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/db/sqlalchemy/api.py#L108-L122).
 This addition does not change the image creation parser.
 
 A negative whole value returns `400` in the [error format](image.md#error-responses). For example, setting
@@ -80,6 +81,6 @@ accepts whole-valued floats under the
 Assembled-server tests use Gophercloud v2.15.0 to update both minimums,
 observe list/detail projections, reject a too-small image-backed volume,
 and provision it after clearing the minimum. Raw HTTP checks cover numeric
-forms, invalid values, no-op timestamps, ownership, unchanged fields, and
+forms, invalid values, repeated values, ownership, unchanged fields, and
 a pending metadata failure. These are source-backed checks against
 SandStack; no reference OpenStack deployment was run for this scenario.

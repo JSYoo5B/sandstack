@@ -7,13 +7,16 @@ import (
 
 const (
 	ContainerFormatBare = "bare"
+	ContainerFormatLUKS = "luks"
 	DiskFormatQCOW2     = "qcow2"
 	DiskFormatRaw       = "raw"
 )
 
 var (
-	containerFormats = []string{"ami", "ari", "aki", ContainerFormatBare, "ovf", "ova", "docker", "compressed"}
-	diskFormats      = []string{
+	containerFormats = []string{
+		"ami", "ari", "aki", ContainerFormatBare, "ovf", "ova", "docker", "compressed", ContainerFormatLUKS,
+	}
+	diskFormats = []string{
 		"ami", "ari", "aki", "vhd", "vhdx", "vmdk", DiskFormatRaw, DiskFormatQCOW2, "vdi", "iso", "ploop",
 	}
 )

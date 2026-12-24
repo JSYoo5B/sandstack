@@ -101,12 +101,12 @@ func guidBytes(first uint32, second, third uint16, rest ...byte) []byte {
 	return append(guid, rest...)
 }
 
-// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/config.py#L94-L107
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/config.py#L94-L107
 func TestDefaultFormatsFollowGlanceConfiguration(t *testing.T) {
 	containerFormats := domain.ContainerFormats()
 	diskFormats := domain.DiskFormats()
 
-	assert.Equal(t, []string{"ami", "ari", "aki", "bare", "ovf", "ova", "docker", "compressed"}, containerFormats)
+	assert.Equal(t, []string{"ami", "ari", "aki", "bare", "ovf", "ova", "docker", "compressed", "luks"}, containerFormats)
 	assert.Equal(t, []string{"ami", "ari", "aki", "vhd", "vhdx", "vmdk", "raw", "qcow2", "vdi", "iso", "ploop"},
 		diskFormats)
 

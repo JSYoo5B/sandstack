@@ -39,7 +39,7 @@ func (s *Service) Create(projectID string, options CreateOptions) (domain.Image,
 	if options.Visibility == domain.VisibilityPublic {
 		return domain.Image{}, ErrImagePublicize
 	}
-	return s.create(projectID, options)
+	return s.create(projectID, options, false)
 }
 
 func (s *Service) CreateImage(caller Caller, options CreateOptions) (domain.Image, error) {
@@ -58,10 +58,12 @@ func (s *Service) CreateImage(caller Caller, options CreateOptions) (domain.Imag
 	if options.Owner != nil {
 		projectID = options.Owner.projectID()
 	}
-	return s.create(projectID, options)
+	return s.create(projectID, options, true)
 }
 
-func (s *Service) create(projectID string, options CreateOptions) (domain.Image, error) {
+// create checks the stored values only for public requests; other services
+// report such refusals in their own terms.
+func (s *Service) create(projectID string, options CreateOptions, checked bool) (domain.Image, error) {
 	if options.FactoryRefusal != nil {
 		return domain.Image{}, options.FactoryRefusal
 	}
@@ -80,6 +82,14 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 	}
 	if attempted := countedProperties(options.Properties); attempted > MaxImageProperties {
 		return domain.Image{}, &PropertyQuotaError{Attempted: attempted, Maximum: MaxImageProperties}
+	}
+	if checked {
+		if err := checkStoredImage(domain.Image{}, domain.Image{
+			Name: options.Name, ProjectID: projectID, Properties: options.Properties,
+			MinDiskGiB: options.MinDiskGiB, MinRAMMiB: options.MinRAMMiB,
+		}); err != nil {
+			return domain.Image{}, err
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -113,6 +123,12 @@ func (s *Service) create(projectID string, options CreateOptions) (domain.Image,
 	if len(options.Properties) != 0 {
 		image.Properties = maps.Clone(options.Properties)
 		image.NullProperties = maps.Clone(options.NullProperties)
+	}
+	if checked {
+		if err := checkStoredTags(options.Tags); err != nil {
+			s.images[id] = image
+			return domain.Image{}, err
+		}
 	}
 	if len(options.Tags) != 0 {
 		image.Tags = normalizeTags(options.Tags)

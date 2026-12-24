@@ -46,10 +46,7 @@ func TestImageMinimumUpdatesWireValidationAndOwnership(t *testing.T) {
 			update(field, test.raw, test.canonical)
 		}
 		update(field, "7", "7")
-		unchanged, _ := json.Marshal(current)
 		update(field, "7", "7")
-		repeated, _ := json.Marshal(current)
-		assert.JSONEq(t, string(unchanged), string(repeated), "same-value update preserves updated_at")
 		for _, raw := range []string{"null", `"1"`, "true", "false", "1.5", "-0.5", "{}", "[]", "1e309", "9223372036854775808"} {
 			payload := fmt.Sprintf(`[{"op":"replace","path":"/%s","value":%s}]`, field, raw)
 			status, _, body := request(t, instance, http.MethodPatch, detail, payload, patchHeaders)

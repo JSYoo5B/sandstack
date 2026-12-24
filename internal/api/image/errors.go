@@ -1,8 +1,10 @@
 package image
 
 import (
+	"errors"
 	"net/http"
 
+	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
@@ -22,6 +24,15 @@ func writeError(w http.ResponseWriter, r *http.Request, explanation string, code
 
 func writeErrorDetail(w http.ResponseWriter, r *http.Request, explanation, detail string, code int) {
 	webob.Write(w, r, code, explanation, detail)
+}
+
+func writeStoredValueError(w http.ResponseWriter, r *http.Request, err error, prefix string) bool {
+	var stored *app.StoredValueError
+	if !errors.As(err, &stored) {
+		return false
+	}
+	writeError(w, r, prefix+stored.Error(), http.StatusBadRequest)
+	return true
 }
 
 func writeUnsupportedMedia(w http.ResponseWriter, r *http.Request, mediaType, detail string) {

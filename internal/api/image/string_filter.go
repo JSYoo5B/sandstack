@@ -1,21 +1,29 @@
 package image
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 )
 
 // The first capture is a quoted operand and the third is an unquoted operand.
 var imageStringOperands = regexp.MustCompile(`"([^"\\]*(\\.[^"\\]*)*)",?|([^,]+),?|,`)
 
-// parseImageStringFilter supports ordinary scalar values and explicit eq/in
-// operands. Implicit ISO8601 date-like operands are outside this subset.
-// https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/common/utils.py#L749-L822
+func isImageDate(value string) bool {
+	_, err := isotime.Parse(value)
+	return err == nil || errors.Is(err, isotime.ErrUTCOverflow)
+}
+
+// parseImageStringFilter reads a plain value or eq/in operands. A whole ISO
+// 8601 date is a plain value although it contains colons.
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/utils.py#L746-L819
 func parseImageStringFilter(input string) (map[string]struct{}, error) {
 	operator, value, explicit := strings.Cut(input, ":")
 	switch {
-	case !explicit:
+	case !explicit || isImageDate(input):
 		return map[string]struct{}{input: {}}, nil
 	case operator == "eq":
 		return map[string]struct{}{value: {}}, nil

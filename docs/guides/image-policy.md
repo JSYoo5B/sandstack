@@ -143,7 +143,8 @@ Access was denied to this resource.
 The plain text body ends with two spaces after the detail. With
 `Accept: application/json`, the message is
 `Access was denied to this resource.<br /><br />\nOwner can't be updated by non admin.\n\n`.
-An image the token cannot see returns `404` with
+An `add` of `/owner` is refused the same way, in both patch formats. See the
+[Glance owner add guard]. An image the token cannot see returns `404` with
 `No image found with ID <image_id>`.
 
 After the change, the new owner project owns the image under every rule
@@ -195,6 +196,7 @@ needs the `copy-image` import method, which SandStack does not offer. See the [G
 [Glance image task controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L775-L790
 [Glance task visibility check]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L1968-L1983
 [Glance owner replacement]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L833-L861
+[Glance owner add guard]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L863-L884
 [Glance owner schema]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L2169-L2173
 [Glance owner canonicalization]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/db/sqlalchemy/api.py#L1023-L1025
 [Glance create owner default]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L241-L245

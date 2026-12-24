@@ -58,6 +58,7 @@ func (h handler) updateImage(w http.ResponseWriter, r *http.Request, caller app.
 	var badValue *imagePatchValueError
 	switch {
 	case writePolicyError(w, r, err):
+	case writeStoredValueError(w, r, err, ""):
 	case writeImagePatchRefusal(w, r, err):
 	case errors.Is(err, app.ErrOwnerUpdateForbidden), errors.As(err, &encrypted):
 		writeErrorDetail(w, r, accessDenied, err.Error(), http.StatusForbidden)

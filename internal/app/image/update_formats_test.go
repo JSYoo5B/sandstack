@@ -68,6 +68,8 @@ func TestQueuedImageFormatsCanBeSetAndClearedBeforeUpload(t *testing.T) {
 	now = now.Add(time.Hour)
 	unchanged, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{DiskFormat: &qcow2})
 	require.NoError(t, err)
+	assert.Equal(t, now, unchanged.UpdatedAt)
+	unchanged.UpdatedAt = configured.UpdatedAt
 	assert.Equal(t, configured, unchanged)
 	cleared, err := service.Update(asMember(seed.ProjectID), seed.ID, app.ImageUpdate{DiskFormat: &empty})
 	require.NoError(t, err)

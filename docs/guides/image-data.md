@@ -95,7 +95,7 @@ Creation, format updates, and the image schema accept Glance's default
 
 | Field | Values, in schema order |
 | --- | --- |
-| `container_format` | `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, `docker`, `compressed` |
+| `container_format` | `ami`, `ari`, `aki`, `bare`, `ovf`, `ova`, `docker`, `compressed`, `luks` |
 | `disk_format` | `ami`, `ari`, `aki`, `vhd`, `vhdx`, `vmdk`, `raw`, `qcow2`, `vdi`, `iso`, `ploop` |
 
 Another value returns `400` with Glance's JSON schema detail, for example

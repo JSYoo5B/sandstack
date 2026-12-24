@@ -784,8 +784,7 @@ null exclusion, SDK pages, and a metadata failure surviving filtered
 lists before one failure and a baseline retry. Existing image-ID checks
 also exercise the shared operand parser with their original validation
 contract. These checks cover ordinary format names and explicit `eq:` or
-`in:` operands; the native implicit ISO8601 operand exception is not
-modeled. They follow the Glance and WebOb revisions recorded for owner
+`in:` operands. They follow the Glance and WebOb revisions recorded for owner
 filtering, against SandStack without a reference OpenStack deployment.
 
 Protected-filter tests use a Gophercloud list-options builder to select

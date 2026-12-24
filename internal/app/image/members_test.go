@@ -216,3 +216,13 @@ func TestImageMembersFollowLimitRemovalDeletionAndReset(t *testing.T) {
 	assert.Empty(t, seedMembers)
 	assert.Empty(t, recreatedMembers)
 }
+
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/db/sqlalchemy/api.py#L1337-L1343
+func TestMemberIDRefusesFourByteCharacters(t *testing.T) {
+	seed := sharedSeed()
+	service := app.New(seed, time.Now, "", nil)
+
+	_, err := service.AddMember(asMember(memberOwner), seed.ID, "team \U0001F427")
+
+	assert.EqualError(t, err, "Member can't contain 4 byte unicode characters.")
+}

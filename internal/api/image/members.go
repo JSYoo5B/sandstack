@@ -217,6 +217,7 @@ func writeMemberError(w http.ResponseWriter, r *http.Request, err error, memberI
 		writeError(w, r, "Image member limit exceeded for image "+imageID+": The limit has been exceeded on the "+
 			"number of allowed image members for this image. Attempted: 129, Maximum: 128:",
 			http.StatusRequestEntityTooLarge)
+	case writeStoredValueError(w, r, err, ""):
 	case errors.Is(err, app.ErrMemberVisibility):
 		writeError(w, r, memberVisibilityMessage(r.Method, imageID), http.StatusForbidden)
 	case errors.Is(err, app.ErrMemberStatus):

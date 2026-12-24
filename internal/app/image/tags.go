@@ -36,8 +36,12 @@ func (s *Service) AddTag(caller Caller, imageID, tag string) error {
 	if len(tags) > MaxImageTags {
 		return &TagLimitError{Attempted: len(tags), Maximum: MaxImageTags}
 	}
-	image.Tags = tags
 	image.UpdatedAt = s.now().UTC()
+	if err := checkStoredTags([]string{tag}); err != nil {
+		s.images[imageID] = image
+		return err
+	}
+	image.Tags = tags
 	s.images[imageID] = image
 	return nil
 }

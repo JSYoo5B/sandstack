@@ -114,7 +114,8 @@
         "ovf",
         "ova",
         "docker",
-        "compressed"
+        "compressed",
+        "luks"
       ]
     },
     "disk_format": {

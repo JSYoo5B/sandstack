@@ -42,7 +42,8 @@ func parseImageMinimumUpdate(raw json.RawMessage, field string) (*int, error) {
 		return negative(text)
 	}
 	if *number >= math.Ldexp(1, strconv.IntSize-1) {
-		return nil, errImageMinimum
+		largest := math.MaxInt
+		return &largest, nil
 	}
 	value := int(*number)
 	return &value, nil

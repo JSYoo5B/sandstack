@@ -99,7 +99,10 @@ func (e *EncryptedImageError) Error() string {
 	return "Cannot modify " + e.Attribute + " of encrypted images."
 }
 
-// Update applies the changes in order and stores all of them or none.
+// Update applies the changes in order and stores all of them or none, except
+// that a refused tag leaves the other changes stored. Every request with a
+// change refreshes updated_at, as Glance saves the image without comparing it.
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/db/__init__.py#L176-L190
 func (s *Service) Update(caller Caller, imageID string, changes ...ImageUpdate) (domain.Image, error) {
 	access := authorize(caller)
 	s.mu.Lock()
@@ -115,25 +118,33 @@ func (s *Service) Update(caller Caller, imageID string, changes ...ImageUpdate) 
 			return domain.Image{}, err
 		}
 	}
+	if len(changes) == 0 {
+		return snapshot(current), nil
+	}
 	if err := checkAddedProperties(current.Properties, image.Properties); err != nil {
 		return domain.Image{}, err
 	}
-	if image.Name != current.Name || image.NameNull != current.NameNull ||
-		!maps.Equal(image.NullProperties, current.NullProperties) || !slices.Equal(image.Tags, current.Tags) ||
-		image.Protected != current.Protected || image.Hidden != current.Hidden ||
-		image.Visibility != current.Visibility || image.MinDiskGiB != current.MinDiskGiB ||
-		image.MinRAMMiB != current.MinRAMMiB || image.ContainerFormat != current.ContainerFormat ||
-		image.DiskFormat != current.DiskFormat || image.ProjectID != current.ProjectID ||
-		!maps.Equal(image.Properties, current.Properties) {
-		image.UpdatedAt = s.now().UTC()
-		s.images[imageID] = image
-		return snapshot(image), nil
+	if err := checkStoredImage(current, image); err != nil {
+		return domain.Image{}, err
 	}
-	return snapshot(current), nil
+	image.UpdatedAt = s.now().UTC()
+	added := slices.DeleteFunc(slices.Clone(image.Tags), func(tag string) bool {
+		return slices.Contains(current.Tags, tag)
+	})
+	if err := checkStoredTags(added); err != nil {
+		image.Tags = current.Tags
+		s.images[imageID] = image
+		return domain.Image{}, err
+	}
+	s.images[imageID] = image
+	return snapshot(image), nil
 }
 
-// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L833-L901
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L833-L904
 func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (domain.Image, error) {
+	if changes.Owner != nil && !access.admin {
+		return domain.Image{}, ErrOwnerUpdateForbidden
+	}
 	if changes.Refusal != nil {
 		if changes.RefusalRule != "" {
 			if changes.Visibility != nil {
@@ -150,9 +161,6 @@ func applyImageUpdate(access access, image domain.Image, changes ImageUpdate) (d
 	if !changes.Added {
 		if err := checkEncryptedUpdate(image, changes); err != nil {
 			return domain.Image{}, err
-		}
-		if changes.Owner != nil && !access.admin {
-			return domain.Image{}, ErrOwnerUpdateForbidden
 		}
 	}
 	if changes.Visibility != nil {
