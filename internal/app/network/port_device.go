@@ -28,6 +28,14 @@ var routerInterfaceOwners = []string{
 	"network:router_interface_distributed",
 }
 
+// Ports of these owners do not keep their network or subnet from being deleted.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/common/_constants.py#L85-L87
+var autoDeletePortOwners = []string{
+	deviceOwnerDHCP,
+	"network:distributed",
+	"network:floatingip_agent_gateway",
+}
+
 // https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/constants.py#L80-L86
 func takesNoAutomaticAddress(deviceOwner string) bool {
 	return deviceOwner == "network:router_centralized_snat" || slices.Contains(routerInterfaceOwners, deviceOwner)

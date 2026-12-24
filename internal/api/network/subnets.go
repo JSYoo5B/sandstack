@@ -399,7 +399,7 @@ func writeSubnetError(w http.ResponseWriter, subnetID string, err error) {
 	if writeSubnetAllocationError(w, err) {
 		return
 	}
-	if writeSubnetSegmentError(w, err) {
+	if writeSubnetSegmentError(w, err) || writeMTUError(w, err) {
 		return
 	}
 	switch {

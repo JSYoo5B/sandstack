@@ -387,7 +387,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 	}
 	network.Segments = segments
 	if changes.MTU != nil {
-		if err := checkSubnetMTU(network, *changes.MTU); err != nil {
+		if err := s.checkNetworkSubnetsMTULocked(network, *changes.MTU); err != nil {
 			return domain.Network{}, err
 		}
 		if err := checkMaximumMTU(network, *changes.MTU); err != nil {
@@ -504,9 +504,13 @@ func (s *Service) DeleteAs(caller Caller, projectID, networkID string, ifMatch .
 	if err != nil {
 		return err
 	}
-	var inUse []string
+	var inUse, autoDeleted []string
 	for _, port := range s.ports {
-		if port.NetworkID == networkID {
+		switch {
+		case port.NetworkID != networkID:
+		case slices.Contains(autoDeletePortOwners, port.DeviceOwner):
+			autoDeleted = append(autoDeleted, port.ID)
+		default:
 			inUse = append(inUse, port.ID)
 		}
 	}
@@ -514,8 +518,17 @@ func (s *Service) DeleteAs(caller Caller, projectID, networkID string, ifMatch .
 		slices.Sort(inUse)
 		return &NetworkInUseError{NetworkID: networkID, PortIDs: inUse}
 	}
+	for _, portID := range autoDeleted {
+		if err := s.trunkPortDeletion(portID); err != nil {
+			return err
+		}
+	}
 	if err := checkRevision(ifMatch, network.StandardAttributes); err != nil {
 		return err
+	}
+	for _, portID := range autoDeleted {
+		s.disassociatePortFloatingIPs(portID)
+		s.deletePort(portID)
 	}
 	scope := projectID
 	if caller.Admin {

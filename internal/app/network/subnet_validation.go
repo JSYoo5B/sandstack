@@ -124,7 +124,7 @@ func checkSubnetDHCPPrefix(prefix netip.Prefix) error {
 	case prefix.Addr().IsLoopback():
 		return invalidSubnetInput("Loopback IP subnet is not supported if enable_dhcp is True")
 	case prefix.Addr() == netip.IPv4Unspecified():
-		return invalidSubnetInput("First IP '0.0.0.0' of network is not supported if enable_dhcp is True")
+		return invalidSubnetInput("First IP '0.0.0.0' of network is not supported if enable_dhcp is True.")
 	}
 	return nil
 }

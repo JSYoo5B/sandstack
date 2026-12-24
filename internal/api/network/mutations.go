@@ -249,6 +249,9 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 				"id for these ports is: %s.", networkID, strings.Join(inUse.PortIDs, ",")))
 		return
 	}
+	if writeTrunkRefusal(w, err) {
+		return
+	}
 	if errors.Is(err, app.ErrNetworkForeignSubnets) {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")

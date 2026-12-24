@@ -303,7 +303,8 @@ matching], [netaddr EUI48 parsing], and [netaddr integer fallback].
 
 Deleting an unbound port releases its IP. Network deletion returns
 `409` while ports remain on it. Subnet deletion returns `409` while a port
-holds an IP from it. Reset clears ports and their allocations.
+holds an IP from it. DHCP and other
+[automatically deleted ports](network-subnets.md) block neither. Reset clears ports and their allocations.
 
 ### Filter ports by fixed IP
 

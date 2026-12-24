@@ -113,8 +113,8 @@ func (s *Service) addSubnetAutoAddressesLocked(subnet domain.Subnet) {
 	}
 }
 
-// removeSubnetAutoAddressesLocked releases the addresses of a deleted automatic subnet.
-func (s *Service) removeSubnetAutoAddressesLocked(subnetID string) {
+// removeSubnetAddressesLocked releases the addresses that ports hold on a deleted subnet.
+func (s *Service) removeSubnetAddressesLocked(subnetID string) {
 	for id, port := range s.ports {
 		if !port.UsesSubnet(subnetID) {
 			continue

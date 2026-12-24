@@ -36,12 +36,20 @@ field on each `Subnet` returned by `subnets.Get` or `subnets.List`. See
 the [subnet create reference] and [Gophercloud subnet options].
 
 Network reads include the IDs of their subnets. Deleting a subnet removes
-its ID from the network. Deleting a network with no ports also deletes its subnets.
+its ID from the network. Deleting a network also deletes its subnets.
 Deleting a subnet with allocated addresses returns `409` `SubnetInUse` with
 `Unable to complete operation on subnet {subnet_id}: One or more ports have an IP allocation from this subnet.`
 Deleting a network with ports returns `409` `NetworkInUse` with
 `Unable to complete operation on network {network_id}. There are one or more ports still in use on the network, id for these ports is: {port_ids}.`,
 where the port IDs are sorted and joined with commas.
+
+Ports owned by `network:dhcp`, `network:distributed`, or
+`network:floatingip_agent_gateway` block neither deletion and are not listed in
+the message. Deleting the network deletes them, and deleting the subnet removes
+its addresses from them. See the [automatically deleted port owners] and
+[subnet deletion].
+
+[automatically deleted port owners]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/common/_constants.py#L78-L87
 
 A non-admin network owner does not see another project's subnet on the network
 unless the network is shared with the owner or external. Port creation skips

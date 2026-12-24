@@ -96,11 +96,21 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	if !ok || !options.Caller.Admin && network.ProjectID != projectID {
 		return domain.Subnet{}, ErrNetworkNotFound
 	}
+	if err := checkSubnetMTU(network, network.MTU(), version); err != nil {
+		return domain.Subnet{}, err
+	}
 	if poolID != "" {
 		options.CIDR = prefix
 		prefix, err = s.allocateFromSubnetPoolLocked(poolID, options)
 		if err != nil {
 			return domain.Subnet{}, err
+		}
+		if !options.CIDR.IsValid() && options.Gateway == nil {
+			// The subnet pool allocator gives both IP versions the first address after the network address.
+			// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/ipam/subnet_alloc.py#L132-L155
+			if first := prefix.Addr().Next(); first.IsValid() && first.Is6() {
+				options.Gateway = &first
+			}
 		}
 	}
 	gateway, err := subnetGateway(prefix, options.Gateway)
@@ -416,10 +426,11 @@ func (s *Service) DeleteSubnet(projectID, subnetID string, ifMatch ...*RevisionM
 	}
 	for _, port := range s.ports {
 		if port.UsesSubnet(subnetID) &&
-			(!isAutoAddressSubnet(subnet) || slices.Contains(routerInterfaceOwners, port.DeviceOwner)) {
+			(!isAutoAddressSubnet(subnet) && !slices.Contains(autoDeletePortOwners, port.DeviceOwner) ||
+				slices.Contains(routerInterfaceOwners, port.DeviceOwner)) {
 			return ErrSubnetInUse
 		}
-		if port.UsesSubnet(subnetID) && subnet.SegmentID != "" &&
+		if port.UsesSubnet(subnetID) && subnet.SegmentID != "" && isAutoAddressSubnet(subnet) &&
 			!slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool { return fixedIP.SubnetID != subnetID }) {
 			return ErrSubnetInUse
 		}
@@ -427,7 +438,7 @@ func (s *Service) DeleteSubnet(projectID, subnetID string, ifMatch ...*RevisionM
 	if err := checkRevision(ifMatch, subnet.StandardAttributes); err != nil {
 		return err
 	}
-	s.removeSubnetAutoAddressesLocked(subnetID)
+	s.removeSubnetAddressesLocked(subnetID)
 	network := s.networks[subnet.NetworkID]
 	network.SubnetIDs = slices.DeleteFunc(network.SubnetIDs, func(id string) bool { return id == subnetID })
 	s.revise(&network.StandardAttributes)

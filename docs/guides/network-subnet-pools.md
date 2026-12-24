@@ -138,7 +138,10 @@ allocates a free block of `default_prefixlen`, or of `prefixlen` when
 given, taking it from the smallest free range that fits, and returns the pool ID as the subnet's
 `subnetpool_id`. Set `use_default_subnetpool: true` with `ip_version` to
 use the default pool. A `cidr` within the pool requests that specific
-block. IPv4 and IPv6 pools are both allocated from. See [Neutron subnet creation] and the
+block. Without `gateway_ip`, an allocated block's gateway is the address after
+its network address for both IP versions, such as `2001:db8::1`; a specific
+IPv6 block keeps the [IPv6 default](network-subnets.md#ipv6-subnets-and-dual-stack-ports),
+its network address. IPv4 and IPv6 pools are both allocated from. See [Neutron subnet creation] and the
 [Neutron subnet allocator].
 
 | Condition | Response |

@@ -652,8 +652,12 @@ requested MTU until an update replaces it. See [Neutron MTU calculation].
 On update, a value below `68` on a network with subnets returns `409
 NetworkMTUSubnetConflict` with `MTU of {network_id} is not valid, subnet
 requires a minimum of 68`. This check runs before the maximum check and
-also rejects `0`. Networks without subnets accept any non-negative value.
-See [Neutron MTU change validation] and the [Neutron MTU conflict]. Sending
+also rejects `0`. A network with an IPv6 subnet needs at least `1280`, and a
+lower value returns the same error with that minimum. Networks without
+subnets accept any non-negative value. Creating a subnet applies the same
+minimums to the network's MTU before a subnet pool is read. See [Neutron MTU
+change validation], [Neutron subnet MTU validation], and the
+[Neutron MTU conflict]. Sending
 the current MTU leaves the revision unchanged. Setting `mtu` uses the
 `default` policy rule, which allows the owner and administrators, because
 Neutron registers no `create_network:mtu` or `update_network:mtu` rule.
@@ -1183,6 +1187,7 @@ OpenStack deployment.
 [Neutron non-negative validator]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/validators/__init__.py#L1345-L1366
 [Neutron MTU calculation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L1178-L1228
 [Neutron MTU change validation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L553-L584
+[Neutron subnet MTU validation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L848-L866
 [Neutron MTU conflict]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/exceptions/__init__.py#L839-L846
 [Neutron bulk body preparation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L712-L747
 [Neutron bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L165-L180
