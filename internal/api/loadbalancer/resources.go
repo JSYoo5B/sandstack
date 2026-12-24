@@ -21,7 +21,7 @@ var (
 	})
 	l7Policies = newCollection(l7PolicyBody(app.L7PolicyView{}), nil)
 	l7Rules    = newCollection(l7RuleBody(domain.L7Rule{}), nil)
-	quotas     = quotaCollection()
+	quotas     = untagged(quotaBody(app.ProjectQuota{}))
 )
 
 func parentBalancer(item body) body {
@@ -29,11 +29,11 @@ func parentBalancer(item body) body {
 	return body{"loadbalancer_id": id, "load_balancer_id": id}
 }
 
-// quotaCollection leaves out what other resources have and quotas do not.
-func quotaCollection() collection {
-	quotas := newCollection(quotaBody(app.ProjectQuota{}), nil)
-	quotas.fields = quotas.fields[1:]
-	return quotas
+// untagged describes resources that have no tags.
+func untagged(empty body) collection {
+	described := newCollection(empty, nil)
+	described.fields = described.fields[1:]
+	return described
 }
 
 func bodies[T any](items []T, render func(T) body) []body {
@@ -102,10 +102,11 @@ func (h handler) balancerStatus(c call) (any, error) {
 }
 
 func (h handler) balancerStats(c call) (any, error) {
-	if err := h.service.CheckLoadBalancerStats(c.caller, c.id("balancerID")); err != nil {
+	found, err := h.service.LoadBalancerStats(c.caller, c.id("balancerID"))
+	if err != nil {
 		return nil, err
 	}
-	return body{"stats": statsBody()}, nil
+	return body{"stats": statsBody(found)}, nil
 }
 
 func (h handler) failoverBalancer(c call) (any, error) {
@@ -157,10 +158,11 @@ func (h handler) deleteListener(c call) (any, error) {
 }
 
 func (h handler) listenerStats(c call) (any, error) {
-	if err := h.service.CheckListenerStats(c.caller, c.id("listenerID")); err != nil {
+	found, err := h.service.ListenerStats(c.caller, c.id("listenerID"))
+	if err != nil {
 		return nil, err
 	}
-	return body{"stats": statsBody()}, nil
+	return body{"stats": statsBody(found)}, nil
 }
 
 func (h handler) listPools(c call) (any, error) {
@@ -355,15 +357,4 @@ func (h handler) updateQuota(c call) (any, error) {
 
 func (h handler) deleteQuota(c call) (any, error) {
 	return nil, h.service.DeleteQuota(c.caller, c.id("projectID"))
-}
-
-func (h handler) listProviders(c call) (any, error) {
-	if err := h.service.CheckProviders(c.caller); err != nil {
-		return nil, err
-	}
-	providers := []body{
-		{"name": app.ProviderAmphora, "description": "The Octavia Amphora driver."},
-		{"name": app.ProviderOctavia, "description": "Deprecated alias of the Octavia Amphora driver."},
-	}
-	return body{"providers": selectFields(providers, c.page.fields)}, nil
 }

@@ -37,6 +37,13 @@ const (
 	l7RulePolicy   = "l7rule:"
 	quotaPolicy    = "quota:"
 	providerPolicy = "provider:"
+
+	flavorPolicy         = "flavor:"
+	flavorProfilePolicy  = "flavor-profile:"
+	zonePolicy           = "availability-zone:"
+	zoneProfilePolicy    = "availability-zone-profile:"
+	providerFlavorPolicy = "provider-flavor:"
+	providerZonePolicy   = "provider-availability-zone:"
 )
 
 // Credentials describe the token a request carries.
@@ -197,5 +204,21 @@ func policyRules() []policy.RuleDefault {
 		action(quotaPolicy, actionDefaults, quotaRead),
 	)
 	add("provider.py", action(providerPolicy, actionGetAll, read))
+	add("provider_flavor.py", action(providerFlavorPolicy, actionGetAll, admin))
+	add("provider_availability_zone.py", action(providerZonePolicy, actionGetAll, admin))
+	for _, offering := range []struct{ file, resource, view string }{
+		{"flavor.py", flavorPolicy, read},
+		{"flavor_profile.py", flavorProfilePolicy, admin},
+		{"availability_zone.py", zonePolicy, read},
+		{"availability_zone_profile.py", zoneProfilePolicy, admin},
+	} {
+		add(offering.file,
+			action(offering.resource, actionGetAll, offering.view),
+			action(offering.resource, actionGetOne, offering.view),
+			action(offering.resource, actionPost, admin),
+			action(offering.resource, actionPut, admin),
+			action(offering.resource, actionDelete, admin),
+		)
+	}
 	return rules
 }

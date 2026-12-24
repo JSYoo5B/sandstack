@@ -205,7 +205,11 @@ func (c collection) paginate(
 func (c collection) filter(filters url.Values, items []body) ([]body, error) {
 	kept := slices.Clone(items)
 	for name, values := range filters {
-		if slices.Contains(tagArguments, name) && slices.Contains(c.fields, "tags") {
+		if slices.Contains(tagArguments, name) && !slices.Contains(c.fields, "tags") {
+			// Octavia drops tag filters for resources without tags.
+			continue
+		}
+		if slices.Contains(tagArguments, name) {
 			kept = slices.DeleteFunc(kept, func(item body) bool {
 				return !matchesTags(name, values, item["tags"].([]string))
 			})

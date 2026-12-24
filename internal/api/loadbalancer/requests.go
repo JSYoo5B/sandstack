@@ -40,8 +40,8 @@ func balancerCreateRequest(given object) app.LoadBalancerCreate {
 			QoSPolicyID:      changed(given, "vip_qos_policy_id", ""),
 			SecurityGroupIDs: given.texts("vip_sg_ids"),
 		},
-		Provider: or(given, "provider", ""), FlavorID: or(given, "flavor_id", ""),
-		AvailabilityZone: or(given, "availability_zone", ""),
+		Provider: field[string](given, "provider"), FlavorID: field[string](given, "flavor_id"),
+		AvailabilityZone: field[string](given, "availability_zone"),
 	}
 	for _, vip := range given.objects("additional_vips") {
 		request.AdditionalVIPs = append(request.AdditionalVIPs, domain.AdditionalVIP{
@@ -136,7 +136,7 @@ func l7PolicyUpdateRequest(given object) app.L7PolicyUpdate {
 		RedirectURL:      changed(given, "redirect_url", ""),
 		RedirectPrefix:   changed(given, "redirect_prefix", ""),
 		RedirectHTTPCode: changed(given, "redirect_http_code", 0),
-		Position:         given.number("position"),
+		Position:         field[int](given, "position"),
 	}
 }
 

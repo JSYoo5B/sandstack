@@ -24,6 +24,7 @@ var statusByKind = map[app.ErrorKind]int{
 	app.KindConflict:    http.StatusConflict,
 	app.KindUnsupported: http.StatusNotImplemented,
 	app.KindDriver:      http.StatusInternalServerError,
+	app.KindInternal:    http.StatusInternalServerError,
 }
 
 func writeError(w http.ResponseWriter, err error) {

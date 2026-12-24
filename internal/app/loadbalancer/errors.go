@@ -15,6 +15,7 @@ const (
 	KindConflict
 	KindUnsupported
 	KindDriver
+	KindInternal
 )
 
 // Error is a refusal with the message Octavia gives for it.
@@ -28,6 +29,10 @@ func (e *Error) Error() string { return e.Message }
 var (
 	ErrLoadBalancerNotFound = errors.New("load balancer not found")
 	ErrOperationNotPending  = errors.New("load balancer has no pending operation")
+	ErrMemberNotFound       = errors.New("member not found")
+	ErrMemberNotMonitored   = errors.New("member has no health monitor that checks it")
+	ErrListenerNotFound     = errors.New("listener not found")
+	ErrLoadBalancerBusy     = errors.New("load balancer is not active")
 )
 
 // https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/common/exceptions.py
@@ -61,6 +66,16 @@ func overQuota(resource string) error {
 
 func unsupported(message string) error {
 	return refuse(KindUnsupported, "Provider '%s' does not support a requested option: %s", ProviderAmphora, message)
+}
+
+// driverError is what Octavia makes of an unexpected exception in a provider
+// driver.
+func driverError(provider, format string, values ...any) error {
+	return refuse(KindDriver, "Provider '%s' reports error: %s", provider, fmt.Sprintf(format, values...))
+}
+
+func inUse(resource, id string) error {
+	return refuse(KindConflict, "%s %s is in use and cannot be modified.", resource, id)
 }
 
 const (

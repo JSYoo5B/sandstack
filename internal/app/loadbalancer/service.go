@@ -22,6 +22,7 @@ const (
 type Service struct {
 	mu         sync.Mutex
 	networking Networking
+	hosting    Hosting
 	policy     *Policy
 	now        func() time.Time
 	newID      func() string
@@ -33,6 +34,8 @@ type Service struct {
 	pools      map[string]*domain.Pool
 	members    map[string]*domain.Member
 	monitors   map[string]*domain.HealthMonitor
+	flavors    *catalog
+	zones      *catalog
 	order      map[string]uint64
 	sequence   uint64
 	quotas     map[string]domain.Quota
@@ -48,8 +51,10 @@ type operation struct {
 	failover bool
 }
 
-func New(networking Networking, policy *Policy, now func() time.Time, newID func() string) *Service {
-	service := &Service{networking: networking, policy: policy, now: now, newID: newID}
+func New(
+	networking Networking, hosting Hosting, policy *Policy, now func() time.Time, newID func() string,
+) *Service {
+	service := &Service{networking: networking, hosting: hosting, policy: policy, now: now, newID: newID}
 	service.clear()
 	return service
 }
@@ -69,6 +74,7 @@ func (s *Service) clear() {
 	s.pools = make(map[string]*domain.Pool)
 	s.members = make(map[string]*domain.Member)
 	s.monitors = make(map[string]*domain.HealthMonitor)
+	s.flavors, s.zones = newCatalog(), newCatalog()
 	s.order = make(map[string]uint64)
 	s.sequence = 0
 	s.quotas = make(map[string]domain.Quota)
@@ -240,60 +246,6 @@ func activate(resource *domain.Resource, now time.Time) {
 	switch resource.ProvisioningStatus {
 	case domain.ProvisioningCreate, domain.ProvisioningUpdate:
 		resource.ProvisioningStatus, resource.UpdatedAt = domain.ProvisioningActive, now
-	}
-}
-
-// refreshOperatingStatuses reports what the health manager would see from
-// amphorae whose members all answer.
-// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/amphorae/drivers/health/heartbeat_base.py#L388-L600
-func (s *Service) refreshOperatingStatuses(balancer *domain.LoadBalancer) {
-	online := func(up bool) domain.OperatingStatus {
-		if up {
-			return domain.OperatingOnline
-		}
-		return domain.OperatingOffline
-	}
-	balancer.OperatingStatus = online(balancer.Enabled)
-	served := make(map[string]bool)
-	for _, listener := range s.listenersOf(balancer.ID) {
-		up := balancer.Enabled && listener.Enabled
-		listener.OperatingStatus = online(up)
-		if up {
-			for _, poolID := range s.poolsUsedBy(listener) {
-				served[poolID] = true
-			}
-		}
-		for _, policy := range s.l7PoliciesOf(listener.ID) {
-			for _, rule := range s.l7RulesOf(policy.ID) {
-				if rule.ProvisioningStatus == domain.ProvisioningActive {
-					rule.OperatingStatus = online(rule.Enabled)
-				}
-			}
-			if policy.ProvisioningStatus == domain.ProvisioningActive {
-				policy.OperatingStatus = online(policy.Enabled)
-			}
-		}
-	}
-	for _, pool := range s.poolsOf(balancer.ID) {
-		up := pool.Enabled && served[pool.ID]
-		pool.OperatingStatus = online(up)
-		monitor := s.monitorOf(pool.ID)
-		if monitor != nil {
-			monitor.OperatingStatus = online(monitor.Enabled)
-		}
-		if !up {
-			continue
-		}
-		for _, member := range s.membersOf(pool.ID) {
-			switch {
-			case !member.Enabled:
-				member.OperatingStatus = domain.OperatingOffline
-			case monitor == nil || !monitor.Enabled:
-				member.OperatingStatus = domain.OperatingNoMonitor
-			default:
-				member.OperatingStatus = domain.OperatingOnline
-			}
-		}
 	}
 }
 

@@ -122,7 +122,7 @@ func writeValue(text *strings.Builder, decoder *json.Decoder) {
 	token, _ := decoder.Token()
 	opening, nested := token.(json.Delim)
 	if !nested {
-		text.WriteString(pythonRepr(token))
+		text.WriteString(pythontext.ValueRepr(token))
 		return
 	}
 	text.WriteString(opening.String())

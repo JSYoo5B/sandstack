@@ -124,8 +124,8 @@ func (s *Service) CreateMember(caller Credentials, poolID string, request Member
 	if err := s.checkQuota(pool.ProjectID, memberResource, 1); err != nil {
 		return domain.Member{}, err
 	}
-	if request.RequestSRIOV {
-		return domain.Member{}, refuse(KindInvalid, "The load balancer flavor does not allow SR-IOV member ports.")
+	if err := s.checkDirectMember(pool, request); err != nil {
+		return domain.Member{}, err
 	}
 	if err := s.mutablePool(pool); err != nil {
 		return domain.Member{}, err
@@ -190,6 +190,7 @@ func (s *Service) addMember(
 		Address: request.Address, ProtocolPort: request.ProtocolPort, Weight: request.Weight,
 		Backup: request.Backup, SubnetID: request.SubnetID,
 		MonitorAddress: request.MonitorAddress, MonitorPort: request.MonitorPort,
+		Direct: request.RequestSRIOV,
 	}
 	member.OperatingStatus = status
 	s.members[member.ID] = member
@@ -312,6 +313,11 @@ func (s *Service) ReplaceMembers(
 	viewer := s.viewer(caller)
 	for _, subnetID := range subnetIDs {
 		if err := s.checkMemberSubnet(viewer, subnetID); err != nil {
+			return err
+		}
+	}
+	for _, request := range added {
+		if err := s.checkDirectMember(pool, request); err != nil {
 			return err
 		}
 	}

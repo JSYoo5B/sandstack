@@ -9,10 +9,7 @@ import (
 )
 
 // unserved are Octavia's resources that this version leaves out.
-var unserved = []string{
-	"flavors", "flavorprofiles", "availabilityzones", "availabilityzoneprofiles",
-	"amphorae", "octavia",
-}
+var unserved = []string{"amphorae", "octavia"}
 
 // refusedCollection describes how Pecan refuses a method on one of Octavia's
 // controllers. Pecan reaches a controller that takes an ID without one and
@@ -24,6 +21,8 @@ type refusedCollection struct {
 	postType string
 	// child is set for collections that only exist below a parent.
 	child bool
+	// deleted is the ID argument of DELETE where it has a name of its own.
+	deleted string
 }
 
 // parents are the resources whose children have paths of their own.
@@ -36,15 +35,27 @@ var parents = []struct {
 }
 
 var refusedCollections = map[string]refusedCollection{
-	"loadbalancers":  {"DELETE, GET, POST, PUT", "id", "load_balancer", "LoadBalancerRootPOST", false},
-	"listeners":      {"DELETE, GET, POST, PUT", "id", "listener_", "ListenerRootPOST", false},
-	"pools":          {"DELETE, GET, POST, PUT", "id", "pool_", "PoolRootPOST", false},
-	"members":        {"DELETE, GET, POST, PUT", "id", "member_", "MemberRootPOST", true},
-	"healthmonitors": {"DELETE, GET, POST, PUT", "id", "health_monitor_", "HealthMonitorRootPOST", false},
-	"l7policies":     {"DELETE, GET, POST, PUT", "id", "l7policy_", "L7PolicyRootPOST", false},
-	"rules":          {"DELETE, GET, POST, PUT", "id", "rule_", "L7RuleRootPOST", true},
-	"quotas":         {"DELETE, GET, PUT", "project_id", "quotas", "", false},
-	"providers":      {"GET", "", "", "", false},
+	"loadbalancers":  {"DELETE, GET, POST, PUT", "id", "load_balancer", "LoadBalancerRootPOST", false, ""},
+	"listeners":      {"DELETE, GET, POST, PUT", "id", "listener_", "ListenerRootPOST", false, ""},
+	"pools":          {"DELETE, GET, POST, PUT", "id", "pool_", "PoolRootPOST", false, ""},
+	"members":        {"DELETE, GET, POST, PUT", "id", "member_", "MemberRootPOST", true, ""},
+	"healthmonitors": {"DELETE, GET, POST, PUT", "id", "health_monitor_", "HealthMonitorRootPOST", false, ""},
+	"l7policies":     {"DELETE, GET, POST, PUT", "id", "l7policy_", "L7PolicyRootPOST", false, ""},
+	"rules":          {"DELETE, GET, POST, PUT", "id", "rule_", "L7RuleRootPOST", true, ""},
+	"quotas":         {"DELETE, GET, PUT", "project_id", "quotas", "", false, ""},
+	"providers":      {"GET", "", "", "", false, ""},
+	"flavors":        {"DELETE, GET, POST, PUT", "id", "flavor_", "FlavorRootPOST", false, "flavor_id"},
+	"flavorprofiles": {
+		"DELETE, GET, POST, PUT", "id", "flavor_profile_", "FlavorProfileRootPOST", false, "flavor_profile_id",
+	},
+	"availabilityzones": {
+		"DELETE, GET, POST, PUT", "name", "availability_zone_", "AvailabilityZoneRootPOST", false,
+		"availability_zone_name",
+	},
+	"availabilityzoneprofiles": {
+		"DELETE, GET, POST, PUT", "id", "availability_zone_profile_", "AvailabilityZoneProfileRootPOST", false,
+		"availability_zone_profile_id",
+	},
 }
 
 // Unrouted answers requests that match no route or method.
@@ -101,6 +112,8 @@ func (h handler) refuse(w http.ResponseWriter, r *http.Request) {
 		notFound()
 	case !slices.Contains(strings.Split(collection.methods, ", "), r.Method), collection.id == "":
 		notAllowed(collection.methods)
+	case len(path) == 1 && r.Method == http.MethodDelete && collection.deleted != "":
+		writeFault(w, http.StatusBadRequest, `Missing argument: "`+collection.deleted+`"`)
 	case len(path) == 1:
 		writeFault(w, http.StatusBadRequest, `Missing argument: "`+collection.id+`"`)
 	default:
@@ -115,5 +128,6 @@ func isView(collection, name string) bool {
 		"loadbalancers": {"status", "statuses", "stats"},
 		"listeners":     {"stats"},
 		"quotas":        {"default"},
+		"providers":     {"flavor_capabilities", "availability_zone_capabilities"},
 	}[collection], name)
 }

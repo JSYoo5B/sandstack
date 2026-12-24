@@ -32,7 +32,7 @@ type L7PolicyUpdate struct {
 	RedirectURL      *string
 	RedirectPrefix   *string
 	RedirectHTTPCode *int
-	Position         *int
+	Position         Field[int]
 }
 
 // redirect holds the attributes of a request that depend on each other.
@@ -177,6 +177,9 @@ func (s *Service) CreateL7Policy(caller Credentials, request L7PolicyCreate) (L7
 	target := request.redirect()
 	if err := target.settle(); err != nil {
 		return L7PolicyView{}, err
+	}
+	if len(request.Rules) > domain.MaxL7Rules {
+		return L7PolicyView{}, tooManyRules(s.newID())
 	}
 	if err := checkL7Rules(request.Rules); err != nil {
 		return L7PolicyView{}, err
@@ -323,8 +326,8 @@ func (s *Service) UpdateL7Policy(caller Credentials, id string, update L7PolicyU
 	}
 	update.apply(&policy.Resource)
 	target.apply(policy)
-	if update.Position != nil {
-		s.placeL7Policy(policy, *update.Position)
+	if update.Position.Value != nil {
+		s.placeL7Policy(policy, *update.Position.Value)
 	}
 	policy.ProvisioningStatus, policy.UpdatedAt = domain.ProvisioningUpdate, s.now().UTC()
 	s.start(listener.LoadBalancerID, &policy.Resource)

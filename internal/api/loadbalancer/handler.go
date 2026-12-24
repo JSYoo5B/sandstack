@@ -144,6 +144,20 @@ func (h handler) registerRoot(router chi.Router, root string) {
 	route(http.MethodDelete, quota, http.StatusAccepted, h.deleteQuota)
 
 	get("/providers", h.listProviders)
+	for _, kind := range offeringKinds {
+		offering, profile := "/"+kind.collection+"/{id}", "/"+kind.profiles+"/{id}"
+		get("/providers/{provider}/"+kind.capabilities, h.listCapabilities(kind))
+		get("/"+kind.collection, h.listOfferings(kind))
+		post("/"+kind.collection, h.createOffering(kind))
+		get(offering, h.getOffering(kind))
+		put(offering, h.updateOffering(kind))
+		remove(offering, h.deleteOffering(kind))
+		get("/"+kind.profiles, h.listProfiles(kind))
+		post("/"+kind.profiles, h.createProfile(kind))
+		get(profile, h.getProfile(kind))
+		put(profile, h.updateProfile(kind))
+		remove(profile, h.deleteProfile(kind))
+	}
 }
 
 func (h handler) identify(next http.Handler) http.Handler {

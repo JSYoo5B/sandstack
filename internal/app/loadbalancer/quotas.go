@@ -148,8 +148,3 @@ func (s *Service) DeleteQuota(caller Credentials, projectID string) error {
 	s.quotas[projectID] = domain.DefaultQuota()
 	return nil
 }
-
-// CheckProviders reports whether the caller may list the providers.
-func (s *Service) CheckProviders(caller Credentials) error {
-	return s.policy.authorize(caller, providerPolicy+actionGetAll, caller.ProjectID)
-}

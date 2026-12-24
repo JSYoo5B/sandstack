@@ -22,9 +22,11 @@ type Resource struct {
 
 type LoadBalancer struct {
 	Resource
-	Provider       string
-	VIP            VIP
-	AdditionalVIPs []AdditionalVIP
+	Provider         string
+	FlavorID         string
+	AvailabilityZone string
+	VIP              VIP
+	AdditionalVIPs   []AdditionalVIP
 }
 
 type VIP struct {
@@ -34,6 +36,8 @@ type VIP struct {
 	NetworkID        string
 	QoSPolicyID      string
 	SecurityGroupIDs []string
+	// Direct is set when the flavor asks for an SR-IOV port.
+	Direct bool
 	// OwnsPort is set when the port was created for the load balancer, which
 	// then deletes it.
 	OwnsPort bool
@@ -85,6 +89,26 @@ type Listener struct {
 	HSTSMaxAge             *int
 	HSTSIncludeSubdomains  bool
 	HSTSPreload            bool
+	Statistics             Statistics
+}
+
+// Statistics count the traffic of a listener.
+type Statistics struct {
+	BytesIn           int64
+	BytesOut          int64
+	ActiveConnections int64
+	TotalConnections  int64
+	RequestErrors     int64
+}
+
+func (s Statistics) Plus(other Statistics) Statistics {
+	return Statistics{
+		BytesIn:           s.BytesIn + other.BytesIn,
+		BytesOut:          s.BytesOut + other.BytesOut,
+		ActiveConnections: s.ActiveConnections + other.ActiveConnections,
+		TotalConnections:  s.TotalConnections + other.TotalConnections,
+		RequestErrors:     s.RequestErrors + other.RequestErrors,
+	}
 }
 
 type SessionPersistence struct {
@@ -118,6 +142,10 @@ type Member struct {
 	SubnetID       string
 	MonitorAddress string
 	MonitorPort    int
+	// Direct is set for a member whose port uses SR-IOV.
+	Direct bool
+	// Failing is set while the member does not answer its health monitor.
+	Failing bool
 }
 
 type HealthMonitor struct {

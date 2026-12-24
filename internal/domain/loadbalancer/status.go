@@ -25,5 +25,8 @@ type OperatingStatus string
 const (
 	OperatingOnline    OperatingStatus = "ONLINE"
 	OperatingOffline   OperatingStatus = "OFFLINE"
+	OperatingDegraded  OperatingStatus = "DEGRADED"
+	OperatingDraining  OperatingStatus = "DRAINING"
+	OperatingError     OperatingStatus = "ERROR"
 	OperatingNoMonitor OperatingStatus = "NO_MONITOR"
 )

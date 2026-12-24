@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	app "github.com/JSYoo5B/sandstack/internal/app/loadbalancer"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/loadbalancer"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
@@ -356,42 +357,7 @@ func pythonString(value any) string {
 	if given, ok := value.(string); ok {
 		return given
 	}
-	return pythonRepr(value)
-}
-
-func pythonRepr(value any) string {
-	switch given := value.(type) {
-	case nil:
-		return "None"
-	case bool:
-		if given {
-			return "True"
-		}
-		return "False"
-	case string:
-		return pythontext.Repr(given)
-	case json.Number:
-		return pythontext.NumberRepr(given)
-	case []any:
-		entries := []string{}
-		for _, entry := range given {
-			entries = append(entries, pythonRepr(entry))
-		}
-		return "[" + strings.Join(entries, ", ") + "]"
-	case map[string]any:
-		names := []string{}
-		for name := range given {
-			names = append(names, name)
-		}
-		slices.Sort(names)
-		entries := []string{}
-		for _, name := range names {
-			entries = append(entries, pythontext.Repr(name)+": "+pythonRepr(given[name]))
-		}
-		return "{" + strings.Join(entries, ", ") + "}"
-	default:
-		return fmt.Sprint(value)
-	}
+	return pythontext.ValueRepr(value)
 }
 
 // or returns the attribute, or fallback when it is missing or null.
@@ -413,6 +379,15 @@ func changed[T any](given object, name string, reset T) *T {
 		return &converted
 	}
 	return &reset
+}
+
+// field keeps apart an attribute that is missing and one that is null.
+func field[T any](given object, name string) app.Field[T] {
+	result := app.Field[T]{Given: given.has(name)}
+	if value, ok := given[name].(T); ok {
+		result.Value = &value
+	}
+	return result
 }
 
 func (o object) has(name string) bool {

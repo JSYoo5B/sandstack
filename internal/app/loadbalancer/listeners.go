@@ -111,9 +111,9 @@ func (s *Service) GetListener(caller Credentials, id string) (ListenerView, erro
 	return s.readListener(caller, id, actionGetOne)
 }
 
-func (s *Service) CheckListenerStats(caller Credentials, id string) error {
-	_, err := s.readListener(caller, id, actionStats)
-	return err
+func (s *Service) ListenerStats(caller Credentials, id string) (domain.Statistics, error) {
+	listener, err := s.readListener(caller, id, actionStats)
+	return listener.Statistics, err
 }
 
 func (s *Service) readListener(caller Credentials, id, action string) (ListenerView, error) {

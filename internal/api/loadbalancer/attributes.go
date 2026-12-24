@@ -15,6 +15,8 @@ const (
 	maxQuota       = 2000000000
 	ciphersLength  = 2048
 	providerLength = 64
+
+	profileDataLength = 4096
 )
 
 var (
@@ -149,7 +151,7 @@ var (
 		optional("session_persistence", nested(persistenceCreate)),
 	}, owner, []attribute{
 		optional("healthmonitor", nested(monitorSingleCreate)),
-		optional("members", listOf(nested(memberCreate))),
+		optional("members", listOf(nested(memberSingleCreate))),
 		optional("tags", tags),
 	}, poolTLS)
 	poolSingleCreate = relaxed(except(poolCreate, "listener_id", "loadbalancer_id", "project_id", "tenant_id"))
@@ -173,7 +175,8 @@ var (
 		optional("tags", tags),
 		optional("request_sriov", boolean),
 	})
-	memberUpdate = except(memberCreate,
+	memberSingleCreate = except(memberCreate, "project_id", "tenant_id", "request_sriov")
+	memberUpdate       = except(memberCreate,
 		"address", "protocol_port", "subnet_id", "project_id", "tenant_id", "request_sriov")
 
 	monitorSingleCreate = []attribute{
@@ -223,10 +226,32 @@ var (
 		optional("availability_zone", text(longText)),
 	})
 
+	flavorUpdate = []attribute{
+		optional("name", text(longText)),
+		optional("description", text(longText)),
+		optional("enabled", boolean),
+	}
+	flavorCreate = []attribute{
+		required("name", text(longText)),
+		optional("description", text(longText)),
+		optional("enabled", boolean),
+		required("flavor_profile_id", identifier),
+	}
+	zoneUpdate = except(flavorUpdate, "name")
+	zoneCreate = join(flavorCreate[:3], []attribute{required("availability_zone_profile_id", identifier)})
+
 	quotaUpdate = quotaAttributes(
 		"loadbalancer", "load_balancer", "listener", "member", "pool",
 		"healthmonitor", "health_monitor", "l7policy", "l7rule")
 )
+
+func profileCreate(dataName string) []attribute {
+	return []attribute{
+		required("name", text(longText)),
+		required("provider_name", text(longText)),
+		required(dataName, text(profileDataLength)),
+	}
+}
 
 func quotaAttributes(names ...string) []attribute {
 	attributes := []attribute{}

@@ -81,13 +81,13 @@ func balancerBody(balancer app.LoadBalancerView) body {
 	response["vip_network_id"] = balancer.VIP.NetworkID
 	response["vip_qos_policy_id"] = orNull(balancer.VIP.QoSPolicyID)
 	response["vip_sg_ids"] = list(balancer.VIP.SecurityGroupIDs)
-	response["vip_vnic_type"] = "normal"
+	response["vip_vnic_type"] = vnicType(balancer.VIP.Direct)
 	response["additional_vips"] = additional
 	response["listeners"] = references(listeners...)
 	response["pools"] = references(pools...)
 	response["provider"] = balancer.Provider
-	response["flavor_id"] = nil
-	response["availability_zone"] = nil
+	response["flavor_id"] = orNull(balancer.FlavorID)
+	response["availability_zone"] = orNull(balancer.AvailabilityZone)
 	return response
 }
 
@@ -245,7 +245,7 @@ func memberBody(member domain.Member) body {
 	response["subnet_id"] = orNull(member.SubnetID)
 	response["monitor_address"] = orNull(member.MonitorAddress)
 	response["monitor_port"] = orNull(member.MonitorPort)
-	response["vnic_type"] = "normal"
+	response["vnic_type"] = vnicType(member.Direct)
 	return response
 }
 
@@ -319,8 +319,17 @@ func statusTree(balancer app.LoadBalancerView) body {
 	return body{"loadbalancer": tree}
 }
 
-func statsBody() body {
+func vnicType(direct bool) string {
+	if direct {
+		return "direct"
+	}
+	return "normal"
+}
+
+func statsBody(statistics domain.Statistics) body {
 	return body{
-		"bytes_in": 0, "bytes_out": 0, "active_connections": 0, "total_connections": 0, "request_errors": 0,
+		"bytes_in": statistics.BytesIn, "bytes_out": statistics.BytesOut,
+		"active_connections": statistics.ActiveConnections, "total_connections": statistics.TotalConnections,
+		"request_errors": statistics.RequestErrors,
 	}
 }

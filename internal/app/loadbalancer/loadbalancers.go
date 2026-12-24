@@ -13,9 +13,9 @@ type LoadBalancerCreate struct {
 	ProjectID        string
 	VIP              VIPRequest
 	AdditionalVIPs   []domain.AdditionalVIP
-	Provider         string
-	FlavorID         string
-	AvailabilityZone string
+	Provider         Field[string]
+	FlavorID         Field[string]
+	AvailabilityZone Field[string]
 	Listeners        []ListenerCreate
 	Pools            []PoolCreate
 }
@@ -57,10 +57,14 @@ func (s *Service) LoadBalancerStatus(caller Credentials, id string) (LoadBalance
 	return s.readBalancer(caller, id, actionStatus)
 }
 
-// CheckLoadBalancerStats reports whether the caller may read the statistics.
-func (s *Service) CheckLoadBalancerStats(caller Credentials, id string) error {
-	_, err := s.readBalancer(caller, id, actionStats)
-	return err
+// LoadBalancerStats adds up the statistics of the listeners.
+func (s *Service) LoadBalancerStats(caller Credentials, id string) (domain.Statistics, error) {
+	balancer, err := s.readBalancer(caller, id, actionStats)
+	total := domain.Statistics{}
+	for _, listener := range balancer.Listeners {
+		total = total.Plus(listener.Statistics)
+	}
+	return total, err
 }
 
 func (s *Service) readBalancer(caller Credentials, id, action string) (LoadBalancerView, error) {
@@ -107,20 +111,24 @@ func (s *Service) CreateLoadBalancer(caller Credentials, request LoadBalancerCre
 	if err != nil {
 		return LoadBalancerView{}, err
 	}
-	if err := checkPlacement(request); err != nil {
+	provider, err := s.selectProvider(request)
+	if err != nil {
 		return LoadBalancerView{}, err
 	}
 	if err := s.checkQuota(projectID, balancerResource, 1); err != nil {
 		return LoadBalancerView{}, err
 	}
+	vip.Direct, err = s.applyOfferings(provider, request, vip)
+	if err != nil {
+		return LoadBalancerView{}, err
+	}
 
 	balancer := &domain.LoadBalancer{
 		Resource: s.newResource(projectID, request.Settings),
-		Provider: request.Provider, VIP: vip, AdditionalVIPs: slices.Clone(request.AdditionalVIPs),
+		Provider: provider, VIP: vip, AdditionalVIPs: slices.Clone(request.AdditionalVIPs),
 	}
-	if balancer.Provider == "" {
-		balancer.Provider = ProviderAmphora
-	}
+	set(&balancer.FlavorID, request.FlavorID.Value)
+	set(&balancer.AvailabilityZone, request.AvailabilityZone.Value)
 	s.balancers[balancer.ID] = balancer
 	err = s.allocateVIP(balancer)
 	if err == nil {
@@ -137,23 +145,6 @@ func (s *Service) CreateLoadBalancer(caller Credentials, request LoadBalancerCre
 	view := s.viewBalancer(balancer)
 	s.settle(balancer.ID)
 	return view, nil
-}
-
-// checkPlacement refuses flavors and availability zones, of which none exist,
-// and providers Octavia does not enable by default.
-func checkPlacement(request LoadBalancerCreate) error {
-	if request.FlavorID != "" {
-		return invalid("Invalid flavor_id.")
-	}
-	if request.AvailabilityZone != "" {
-		return invalid("Invalid availability zone.")
-	}
-	switch request.Provider {
-	case "", ProviderAmphora, ProviderOctavia:
-		return nil
-	default:
-		return refuse(KindInvalid, "Provider '%s' is not enabled.", request.Provider)
-	}
 }
 
 // populate creates the pools and then the listeners of a create request.
@@ -308,6 +299,9 @@ func (s *Service) UpdateLoadBalancer(
 		if err := s.checkSecurityGroups(viewer, *update.SecurityGroupIDs); err != nil {
 			return LoadBalancerView{}, err
 		}
+	}
+	if groups := update.SecurityGroupIDs; balancer.VIP.Direct && groups != nil && len(*groups) > 0 {
+		return LoadBalancerView{}, directSecurityGroups()
 	}
 	if !balancer.ProvisioningStatus.Mutable() {
 		return LoadBalancerView{}, invalidState(balancer)

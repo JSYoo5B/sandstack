@@ -64,7 +64,9 @@ func TestL7PoliciesKeepConsecutivePositions(t *testing.T) {
 	assert.Equal(t, []string{"inserted", "first", "last"}, policyNames(t, service, listener.ID))
 
 	position := 3
-	moved, err := service.UpdateL7Policy(member, first.ID, app.L7PolicyUpdate{Position: &position})
+	moved, err := service.UpdateL7Policy(member, first.ID, app.L7PolicyUpdate{
+		Position: app.Field[int]{Given: true, Value: &position},
+	})
 	require.NoError(t, err)
 	assert.Equal(t, 3, moved.Position)
 	assert.Equal(t, []string{"inserted", "last", "first"}, policyNames(t, service, listener.ID))

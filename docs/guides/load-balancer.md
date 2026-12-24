@@ -18,9 +18,9 @@ and both roots without `lbaas` reach the same resources.
 | `GET`, `POST /loadbalancers` | Lists load balancers, or creates one with its VIP port and returns `201`. |
 | `GET`, `PUT`, `DELETE /loadbalancers/{id}` | Shows, changes, or deletes one. `DELETE` takes `cascade=true`. |
 | `GET /loadbalancers/{id}/status` | Returns the status tree. `/statuses` is the same. |
-| `GET /loadbalancers/{id}/stats` | Returns counters, which are always zero. |
+| `GET /loadbalancers/{id}/stats` | Returns the summed counters of its listeners. |
 | `PUT /loadbalancers/{id}/failover` | Returns `202`. Needs an administrator. |
-| `GET`, `POST /listeners` and `GET`, `PUT`, `DELETE /listeners/{id}` | Manages listeners. `/listeners/{id}/stats` returns zero counters. |
+| `GET`, `POST /listeners` and `GET`, `PUT`, `DELETE /listeners/{id}` | Manages listeners. `/listeners/{id}/stats` returns its counters. |
 | `GET`, `POST /pools` and `GET`, `PUT`, `DELETE /pools/{id}` | Manages pools. |
 | `GET`, `POST /pools/{id}/members` and `GET`, `PUT`, `DELETE /pools/{id}/members/{id}` | Manages members. |
 | `PUT /pools/{id}/members` | Replaces the members and returns `202`. `additive_only=true` keeps those not listed. |
@@ -28,7 +28,12 @@ and both roots without `lbaas` reach the same resources.
 | `GET`, `POST /l7policies` and `GET`, `PUT`, `DELETE /l7policies/{id}` | Manages the L7 policies of listeners. |
 | `GET`, `POST /l7policies/{id}/rules` and `GET`, `PUT`, `DELETE /l7policies/{id}/rules/{id}` | Manages the rules of a policy, at most 50. |
 | `GET /quotas` and `GET`, `PUT`, `DELETE /quotas/{project_id}` | Manages quotas. `/quotas/{project_id}/default` shows the defaults. |
+| `GET`, `POST /flavors` and `GET`, `PUT`, `DELETE /flavors/{id}` | Manages flavors. |
+| `GET`, `POST /flavorprofiles` and `GET`, `PUT`, `DELETE /flavorprofiles/{id}` | Manages the provider settings behind flavors. |
+| `GET`, `POST /availabilityzones` and `GET`, `PUT`, `DELETE /availabilityzones/{name}` | Manages availability zones. |
+| `GET`, `POST /availabilityzoneprofiles` and `GET`, `PUT`, `DELETE /availabilityzoneprofiles/{id}` | Manages the provider settings behind availability zones. |
 | `GET /providers` | Lists `amphora` and its alias `octavia`. |
+| `GET /providers/{name}/flavor_capabilities` and `GET /providers/{name}/availability_zone_capabilities` | Lists the settings that profiles can hold. |
 
 ## VIP port
 
@@ -48,6 +53,28 @@ monitor inside a pool and L7 policies with their rules inside a listener. A
 listener's `default_pool` and a policy's `redirect_pool` are either a full
 definition or the name of a pool in the same request. A refused request creates
 nothing.
+
+## Flavors and availability zones
+
+An administrator stores provider settings as a JSON string in the `flavor_data`
+or `availability_zone_data` of a profile, and creates a flavor or an availability
+zone from the profile. A create selects them with `flavor_id` and
+`availability_zone`. A disabled or unknown one returns `400`, as does a
+`provider` other than the one in the flavor's profile.
+
+| Setting | Check and effect |
+| --- | --- |
+| `loadbalancer_topology` | `SINGLE` or `ACTIVE_STANDBY`. No effect. |
+| `compute_flavor`, `amp_image_tag` | Must exist in Compute, or on an active image that the administrator's project sees. |
+| `sriov_vip` | The load balancer shows the `vip_vnic_type` `direct` and refuses `vip_sg_ids`. |
+| `allow_member_sriov` | Members can set `request_sriov` and show the `vnic_type` `direct`. |
+| `compute_zone`, `management_network` | Must exist in Compute and Networking. |
+| `volume_zone` | Not checked. |
+| `valid_vip_networks` | Must exist in Networking. Other VIP networks return `400`. |
+
+An unknown setting or a wrong type returns `501`, and a resource that does not
+exist returns `500`. A flavor, availability zone, or profile in use cannot be
+deleted and returns `409`. Neither can the settings of a profile in use change.
 
 ## L7 policies
 
@@ -72,7 +99,7 @@ A create, update, or delete is answered with `PENDING_CREATE`,
 result. While a load balancer is pending, a change to it or to anything below it
 returns `409`. A load balancer in `ERROR` accepts only a delete or a failover.
 
-Hold operations to observe the pending states. The controls take
+Hold operations to observe the pending states. All controls on this page take
 `SANDSTACK_ADMIN_TOKEN` in the `X-SandStack-Admin-Token` header.
 
 | Request | Result |
@@ -92,11 +119,25 @@ everything and stops holding.
 
 ## Operating statuses
 
-The statuses are those of a deployment in which everything answers. An enabled
-load balancer or listener is `ONLINE`. A pool is `ONLINE` when an online
-listener uses it. An enabled L7 policy or rule is `ONLINE`. A member is
-`NO_MONITOR` without a health monitor and `ONLINE` with one. Disabled resources
-are `OFFLINE`.
+Everything answers unless a control says otherwise. An enabled load balancer,
+listener, L7 policy, or L7 rule is `ONLINE`. A pool is `ONLINE` when an online
+listener uses it. A member is `NO_MONITOR` without a health monitor and `ONLINE`
+with one, or `DRAINING` when its weight is 0. Disabled resources are `OFFLINE`.
+
+| Request | Result |
+| --- | --- |
+| `PUT /_sandstack/load-balancer/members/{id}/operating-status` | Makes a member fail its health checks with `{"operating_status": "ERROR"}`, or pass them with `ONLINE`. |
+| `PUT /_sandstack/load-balancer/listeners/{id}/statistics` | Replaces the counters `bytes_in`, `bytes_out`, `active_connections`, `total_connections`, and `request_errors`. A missing counter becomes 0. |
+
+Both return `204`, `400` for another body, and `404` for an unknown resource. The
+first returns `409` when no enabled health monitor checks the member, or when the
+load balancer is not `ACTIVE`.
+
+A failing member makes its pool and load balancer `DEGRADED`. They become `ERROR`
+when no member of the pool works. Disabled members and those with a weight of 0 do
+not count as working, with or without a health monitor. For `UDP` and `SCTP` pools
+a weight of 0 still counts, and a pool with only disabled members stays `ONLINE`.
+A listener keeps its status, as Octavia does not derive it from pools.
 
 ## Lists
 
@@ -109,13 +150,17 @@ parameters return `400`. A page holds at most 1000 entries.
 
 A project's `reader` can read its resources and its `member` can change them.
 Another project's load balancer returns `403`. An administrator sees every
-project, sets quotas, and starts a failover. Limits are unlimited (`-1`) until
+project, sets quotas, manages flavors, availability zones, and their profiles, reads
+provider capabilities, and starts a failover. Every project can read flavors and
+availability zones. Limits are unlimited (`-1`) until
 an administrator sets them, and a create over a limit returns `403`.
 
 ## Differences from Octavia
 
 - References to TLS containers are stored and never fetched, so a missing
   certificate is not reported.
+- Failures that Octavia passes on from its database, such as a flavor with an
+  unknown profile, return `500` with a shorter message.
 - Octavia's security group and the amphorae with their ports are not created.
 - `port_id` in `additional_vips` is ignored in requests.
 - A body without its resource wrapper, such as `{}`, returns `400`. Octavia
@@ -138,11 +183,8 @@ an administrator sets them, and a create over a limit returns `403`.
 
 - `rules` in `POST /l7policies`, and `l7policies` or `default_pool` in
   `POST /listeners`. They return `500`, as Octavia only handles them inside a
-  whole tree.
-- Flavors, flavor profiles, and availability zones. Naming one in a create
-  returns `400`.
-- Amphora administration and provider capabilities.
-- Members or health monitors that fail their checks, and statistics.
+  whole tree. More than 50 `rules` return `409`.
+- Amphora administration.
 
 [controllers]: https://github.com/openstack/octavia/tree/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/controllers
 [request types]: https://github.com/openstack/octavia/tree/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/types

@@ -29,13 +29,13 @@ func loadBalancerCatalog(config Config) []identity.CatalogEntry {
 }
 
 func newLoadBalancers(
-	networks *appnetwork.Service, now func() time.Time,
+	networks *appnetwork.Service, hosting amphoraHosting, now func() time.Time,
 ) (*apploadbalancer.Service, error) {
 	policy, err := apploadbalancer.NewPolicy()
 	if err != nil {
 		return nil, err
 	}
-	return apploadbalancer.New(vipNetworking{networks: networks}, policy, now, randomUUID), nil
+	return apploadbalancer.New(vipNetworking{networks: networks}, hosting, policy, now, randomUUID), nil
 }
 
 func registerLoadBalancerControls(router chi.Router, service *apploadbalancer.Service) {
@@ -64,6 +64,7 @@ func registerLoadBalancerControls(router chi.Router, service *apploadbalancer.Se
 	const balancerPath = "/load-balancer/loadbalancers/{resourceID}"
 	router.Put(balancerPath+"/complete-operation", finish(false))
 	router.Put(balancerPath+"/fail-operation", finish(true))
+	registerLoadBalancerHealthControls(router, service)
 }
 
 // vipNetworking gives load balancers the part of Networking they use.

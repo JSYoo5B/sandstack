@@ -96,7 +96,7 @@ func newService(t *testing.T) (*app.Service, *fakeNetworking) {
 	networking := &fakeNetworking{ports: make(map[string]app.Port)}
 	next := 0
 	clock := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	service := app.New(networking, policy, func() time.Time { return clock }, func() string {
+	service := app.New(networking, fakeHosting{}, policy, func() time.Time { return clock }, func() string {
 		next++
 		return fmt.Sprintf("id-%d", next)
 	})
