@@ -21,7 +21,7 @@ func (h handler) oauth1Proof(r *http.Request, mode platformoauth1.Mode) appident
 	}
 	request := platformoauth1.Request{
 		Method: r.Method, URL: h.oauth1ProofURL(r, mode), Authorization: r.Header.Get("Authorization"),
-		ContentType: r.Header.Get("Content-Type"), BodyParameters: r.URL.Query(),
+		ContentType: r.Header.Get("Content-Type"), BodyParameters: requestQuery(r),
 	}
 	proof.Verify = func(consumerSecret, tokenSecret string, now time.Time) error {
 		valid, err := request.Verify(mode, consumerSecret, tokenSecret, now)

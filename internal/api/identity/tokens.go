@@ -166,7 +166,7 @@ func (h handler) issueToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func catalogRequested(r *http.Request) bool {
-	return !r.URL.Query().Has("nocatalog")
+	return !requestQuery(r).Has("nocatalog")
 }
 
 func (h handler) describeToken(r *http.Request, token domainidentity.Token, includeCatalog bool) tokenResponse {

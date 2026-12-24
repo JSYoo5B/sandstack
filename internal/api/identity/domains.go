@@ -38,7 +38,7 @@ func (h handler) listDomains(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if detail, valid := domainListQuerySchema.validate(queryObject(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return

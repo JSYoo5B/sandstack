@@ -34,7 +34,7 @@ func (h handler) listIdentityProviders(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if detail, valid := identityProviderQuerySchema.validate(firstValues(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return

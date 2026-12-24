@@ -34,7 +34,7 @@ func (h handler) listServices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	services, page, err := h.service.ListServices(token,
-		appidentity.NewListFilters(r.URL.Query(), appidentity.ServiceListFilters...), r.URL.Query().Get("limit"))
+		appidentity.NewListFilters(requestQuery(r), appidentity.ServiceListFilters...), requestQuery(r).Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_services", "Unable to list services.")
 		return
@@ -119,7 +119,7 @@ func (h handler) listEndpoints(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if detail, valid := endpointListQuerySchema.validate(firstValues(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return

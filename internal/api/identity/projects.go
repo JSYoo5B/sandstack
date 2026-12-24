@@ -45,7 +45,7 @@ func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	projects, page, err := h.service.ListUserProjects(token, pathParam(r, "userID"),
 		appidentity.NewListFilters(query, appidentity.UserProjectListFilters...), query.Get("limit"))
 	if err != nil {

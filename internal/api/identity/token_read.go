@@ -46,7 +46,7 @@ const (
 )
 
 func allowExpiredSubject(r *http.Request) bool {
-	return tokenQueryFlag(r.URL.Query().Get("allow_expired"), false)
+	return tokenQueryFlag(requestQuery(r).Get("allow_expired"), false)
 }
 
 func tokenQueryFlag(value string, defaultValue bool) bool {

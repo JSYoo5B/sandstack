@@ -50,7 +50,7 @@ func (h handler) listCredentials(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	credentials, page, err := h.service.ListCredentials(token, domainidentity.CredentialFilter{
 		UserIDs: query["user_id"],
 		Types:   query["type"],

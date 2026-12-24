@@ -580,6 +580,10 @@ accepted. SandStack's shared Go decoder replaces lone Unicode surrogates
 with U+FFFD and rejects nonstandard NaN/Infinity literals; Python's decoder
 retains those values. Those inputs remain compatibility limits.
 
+Query parameters are decoded as [Werkzeug's `request.args`][query-decoding]
+decodes them: a malformed percent escape and a semicolon stay in the value, so
+`name=%my%name%` filters on that literal name.
+
 A body or query string that breaks its schema in several places is answered
 with one error: the first in the order of Keystone's schema. Keywords are
 checked in the order the schema lists them, a nested value where its
@@ -588,6 +592,7 @@ checked in the order the schema lists them, a nested value where its
 requests keep their own message format. Keystone raises the first error in both its [request validator][first-error] and its
 [older validator][older-first-error].
 
+[query-decoding]: https://github.com/pallets/werkzeug/blob/6604c3b8784ecc7cf5ac0b7412d916989b4c7d45/src/werkzeug/sansio/request.py#L157-L177
 [first-error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/validation/validators.py#L175-L215
 [older-first-error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/validation/validators.py#L103-L123
 

@@ -81,7 +81,7 @@ func (h handler) listGroups(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if detail, valid := groupListQuerySchema.validate(queryObject(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return
@@ -158,7 +158,7 @@ func (h handler) listGroupUsers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	users, page, err := h.service.ListGroupUsers(token, pathParam(r, "groupID"), appidentity.GroupUserFilter{
 		DomainIDs:         query["domain_id"],
 		Enabled:           query["enabled"],

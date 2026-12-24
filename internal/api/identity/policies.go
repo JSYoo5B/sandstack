@@ -55,7 +55,7 @@ func registerPolicies(router chi.Router, h handler) {
 
 func (h handler) listPolicies(w http.ResponseWriter, r *http.Request) {
 	policies, page, err := h.service.ListPolicies(authToken(r),
-		appidentity.NewListFilters(r.URL.Query(), appidentity.PolicyListFilters...), r.URL.Query().Get("limit"))
+		appidentity.NewListFilters(requestQuery(r), appidentity.PolicyListFilters...), requestQuery(r).Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_policies", "Unable to list policies.")
 		return

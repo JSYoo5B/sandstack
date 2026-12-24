@@ -75,7 +75,7 @@ func (h handler) refuseWebSSO(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) refuseProviderWebSSO(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Query().Get("origin") == "" {
+	if requestQuery(r).Get("origin") == "" {
 		h.writeError(w, r, http.StatusBadRequest, "Request must have an origin query parameter")
 		return
 	}

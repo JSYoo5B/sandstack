@@ -275,9 +275,9 @@ func (h handler) listUserGroups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	groups, page, err := h.service.ListUserGroups(token, pathParam(r, "userID"), appidentity.GroupFilter{
-		Names:   r.URL.Query()["name"],
-		Inexact: appidentity.InexactListFilters(r.URL.Query(), "name"),
-	}, r.URL.Query().Get("limit"))
+		Names:   requestQuery(r)["name"],
+		Inexact: appidentity.InexactListFilters(requestQuery(r), "name"),
+	}, requestQuery(r).Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_groups_for_user", "Unable to list groups.")
 		return

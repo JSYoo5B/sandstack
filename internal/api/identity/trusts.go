@@ -84,7 +84,7 @@ func (h handler) listTrusts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if query.Get("trustor_user_id") == "" && query.Get("trustee_user_id") == "" &&
 		!h.acceptSubject(w, r, appidentity.SubjectAlways) {
 		return

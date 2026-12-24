@@ -25,7 +25,7 @@ func (h handler) listFederationServiceProviders(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	// Both Federation provider collections declare the same id/enabled query schema.
 	if detail, valid := identityProviderQuerySchema.validate(firstValues(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)

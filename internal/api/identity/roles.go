@@ -3,7 +3,6 @@ package identity
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -122,7 +121,7 @@ func (h handler) listRoles(w http.ResponseWriter, r *http.Request) {
 		request.PolicyValues[key] = value.(string)
 	}
 	request.DomainScoped = request.PolicyValues["domain_id"] != ""
-	request.Limit = r.URL.Query().Get("limit")
+	request.Limit = requestQuery(r).Get("limit")
 	for _, pair := range pairs {
 		if filter, supported := roleQueryFilter(pair[0], pair[1]); supported {
 			request.Filters = append(request.Filters, filter)
@@ -145,23 +144,6 @@ func (h handler) listRoles(w http.ResponseWriter, r *http.Request) {
 		Roles: bodies, Truncated: page.Truncated,
 		Links: h.pageLinks(r, lastID(roles, func(role domainidentity.RoleRecord) string { return role.ID }), page),
 	})
-}
-
-func orderedQuery(raw string) [][2]string {
-	var pairs [][2]string
-	for _, part := range strings.Split(raw, "&") {
-		if part == "" {
-			continue
-		}
-		key, value, _ := strings.Cut(part, "=")
-		key, keyErr := url.QueryUnescape(key)
-		value, valueErr := url.QueryUnescape(value)
-		if keyErr != nil || valueErr != nil {
-			continue
-		}
-		pairs = append(pairs, [2]string{key, value})
-	}
-	return pairs
 }
 
 func roleQueryFilter(key, value string) (appidentity.RoleQueryFilter, bool) {

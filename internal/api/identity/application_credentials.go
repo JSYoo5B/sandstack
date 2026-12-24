@@ -84,7 +84,7 @@ func (h handler) listApplicationCredentials(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	userID := pathParam(r, "userID")
-	query := r.URL.Query()
+	query := requestQuery(r)
 	credentials, page, err := h.service.ListApplicationCredentialsPage(
 		token, userID, query.Get("name"), query.Get("limit"), appidentity.InexactListFilters(query, "name")...)
 	if err != nil {

@@ -73,7 +73,7 @@ func (h handler) listEndpointGroups(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if detail, valid := endpointGroupListQuerySchema.validate(firstValues(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return

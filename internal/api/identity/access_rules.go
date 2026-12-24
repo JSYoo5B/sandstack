@@ -21,7 +21,7 @@ func (h handler) listAccessRules(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	rules, page, err := h.service.ListAccessRulesPage(token, pathParam(r, "userID"), appidentity.AccessRuleFilter{
 		Service: query.Get("service"), Path: query.Get("path"), Method: query.Get("method"),
 		Limit:   query.Get("limit"),

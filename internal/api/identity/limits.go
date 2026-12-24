@@ -49,7 +49,7 @@ func (h handler) listLimits(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if detail, valid := limitQuerySchema.validate(firstValues(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return

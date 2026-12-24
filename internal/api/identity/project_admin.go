@@ -30,7 +30,7 @@ func (h handler) listProjects(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	if detail, valid := projectListQuerySchema.validate(firstValues(query)); !valid {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return
@@ -58,7 +58,7 @@ func (h handler) getProject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := r.URL.Query()
+	query := requestQuery(r)
 	detail, err := h.service.GetProjectDetail(token, pathParam(r, "projectID"), appidentity.ProjectView{
 		ParentsAsList: queryFlag(query, "parents_as_list"),
 		ParentsAsIDs:  queryFlag(query, "parents_as_ids"),

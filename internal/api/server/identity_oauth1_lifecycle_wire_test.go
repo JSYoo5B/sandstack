@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -176,6 +177,7 @@ func TestIdentityOAuth1SignedRequestsAndAccessTokenWire(t *testing.T) {
 		"/OS-OAUTH1/authorize/missing", `{"roles":[{"id":"`+adminRoleID+`"}]}`)
 	assert.Equal(t, http.StatusForbidden, status, "%s", body)
 	assert.JSONEq(t, `{"error":{"code":403,"title":"Forbidden","message":"You are not authorized to perform the requested action."}}`, string(body))
+	assertOAuth1TokenManagesNoDelegation(t, instance, authorizer, identityToken.ID)
 	for _, path := range []string{accessPath + "/roles", accessPath + "/roles/" + adminRoleID} {
 		status, body = keystoneRequest(t, instance, identityToken.ID, http.MethodGet, path, "")
 		assert.Equal(t, http.StatusOK, status, "%s", body)
@@ -185,4 +187,48 @@ func TestIdentityOAuth1SignedRequestsAndAccessTokenWire(t *testing.T) {
 	assert.Empty(t, body)
 	status, body = keystoneRequest(t, instance, authorizer, http.MethodGet, accessPath, "")
 	assert.Equal(t, http.StatusNotFound, status, "%s", body)
+}
+
+func assertOAuth1TokenManagesNoDelegation(t *testing.T, instance *httptest.Server, owner, delegated string) {
+	t.Helper()
+	trustBody := fmt.Sprintf(`{"trust":{"trustor_user_id":%q,"trustee_user_id":%q,"project_id":%q,`+
+		`"impersonation":false,"roles":[{"id":%q}]}}`,
+		bootstrapAdminUserID, bootstrapAdminUserID, bootstrapProjectID, adminRoleID)
+	status, body := keystoneRequest(t, instance, owner, http.MethodPost, "/OS-TRUST/trusts", trustBody)
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+	var trust struct {
+		Trust struct {
+			ID string `json:"id"`
+		} `json:"trust"`
+	}
+	require.NoError(t, json.Unmarshal(body, &trust))
+	ec2Path := "/users/" + bootstrapAdminUserID + "/credentials/OS-EC2"
+	status, body = keystoneRequest(t, instance, owner, http.MethodPost, ec2Path, `{"tenant_id":"`+bootstrapProjectID+`"}`)
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+	var ec2 struct {
+		Credential struct {
+			Access string `json:"access"`
+		} `json:"credential"`
+	}
+	require.NoError(t, json.Unmarshal(body, &ec2))
+	trustPath, credentialPath := "/OS-TRUST/trusts/"+trust.Trust.ID, ec2Path+"/"+ec2.Credential.Access
+
+	for _, refused := range []struct{ method, path, body string }{
+		{http.MethodPost, "/OS-TRUST/trusts", trustBody},
+		{http.MethodGet, "/OS-TRUST/trusts", ""},
+		{http.MethodGet, trustPath, ""},
+		{http.MethodDelete, trustPath, ""},
+		{http.MethodPost, "/credentials", fmt.Sprintf(
+			`{"credential":{"type":"ec2","user_id":%q,"project_id":%q,"blob":"{\"access\":\"a\",\"secret\":\"s\"}"}}`,
+			bootstrapAdminUserID, bootstrapProjectID)},
+		{http.MethodGet, credentialPath, ""},
+		{http.MethodDelete, credentialPath, ""},
+	} {
+		status, body = keystoneRequest(t, instance, delegated, refused.method, refused.path, refused.body)
+		assert.Equal(t, http.StatusForbidden, status, "%s %s: %s", refused.method, refused.path, body)
+	}
+	for _, path := range []string{trustPath, credentialPath} {
+		status, body = keystoneRequest(t, instance, owner, http.MethodGet, path, "")
+		assert.Equal(t, http.StatusOK, status, "%s", body)
+	}
 }
