@@ -145,6 +145,10 @@ func TestGlanceImageUploadWire(t *testing.T) {
 		require.NoError(t, err)
 		expected := *queued
 		expected.OpenStackImageImportMethods = nil
+		if queued == prepared {
+			assert.False(t, detail.UpdatedAt.Before(queued.UpdatedAt))
+			expected.UpdatedAt = detail.UpdatedAt
+		}
 		assert.Equal(t, &expected, detail)
 	}
 

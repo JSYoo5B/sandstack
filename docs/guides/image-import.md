@@ -39,10 +39,13 @@ Glance:
 | Image the project cannot see | `404` | `No image found with ID <id>` |
 | Visible image of another project | `403` | `You are not authorized to complete modify_image action.` |
 | Image not `queued` | `409` | `Image status transition from <status> to uploading is not allowed` |
+| Size other than declared | `400` | The [declared size](image-data.md#declared-size) messages |
 | Payload above 16 MiB | `413` | `The incoming image is too large: The provided image is too large.` |
 
 The `409` follows the [Glance image status transitions]. A rejected stage
-leaves the image unchanged.
+keeps no data. A size refusal or an interrupted request leaves the image
+`queued` with a new `updated_at`, and the other errors leave it unchanged.
+Empty staged data reports size zero and imports like any other data.
 
 ## Import the staged image
 
@@ -95,7 +98,7 @@ Import errors match Glance and are checked in the same order:
 | Invalid JSON | `400` | `Malformed JSON in request body.` |
 | No `method` | `400` | `Import request requires a 'method' field.` |
 | No `method.name` | `400` | `Import request requires a 'name' field.` |
-| Method other than `glance-direct` | `400` | `Unknown import method name '<name>'.` |
+| Method other than `glance-direct` | `400` | `Unknown import method name '<name>'.`, where a name that is not a string appears as Python prints it |
 | Non-boolean `all_stores_must_succeed` | `400` | `'all_stores_must_succeed' must be boolean value only` |
 | Non-boolean `all_stores` | `400` | `'all_stores' must be boolean value only` |
 | Image the project cannot see | `404` | `No image found with ID <id>` |

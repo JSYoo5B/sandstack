@@ -37,7 +37,8 @@ func importMethods() importMethodsBody {
 }
 
 func (h handler) stageImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	if !acceptsImageData(w, r) {
+	declaredSize, accepted := acceptsImageData(w, r)
+	if !accepted {
 		return
 	}
 	imageID := pathParam(r, "imageID")
@@ -45,29 +46,15 @@ func (h handler) stageImage(w http.ResponseWriter, r *http.Request, caller app.C
 		writeImportError(w, r, imageID, err)
 		return
 	}
-	if r.ContentLength > MaxUploadBytes {
-		writeImageTooLarge(w, r)
+	data, received := h.receiveImageData(w, r, imageID, declaredSize)
+	if !received {
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxUploadBytes))
-	var sizeError *http.MaxBytesError
-	if errors.As(err, &sizeError) {
-		writeImageTooLarge(w, r)
-		return
-	}
-	if err != nil {
-		writeError(w, r, "Unable to read the staged image data.", http.StatusBadRequest)
-		return
-	}
-	if err := h.service.Stage(caller, imageID, string(data)); err != nil {
+	if err := h.service.Stage(caller, imageID, data); err != nil {
 		writeImportError(w, r, imageID, err)
 		return
 	}
 	writeNoContent(w)
-}
-
-func writeImageTooLarge(w http.ResponseWriter, r *http.Request) {
-	writeError(w, r, "The incoming image is too large: The provided image is too large.", http.StatusRequestEntityTooLarge)
 }
 
 func (h handler) importImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
@@ -147,7 +134,7 @@ func parseImportRequest(data []byte) (importRequest, error) {
 	}
 	nameText, _ := name.(string)
 	if !slices.Contains(app.ImportMethods(), nameText) {
-		return importRequest{}, fmt.Errorf("Unknown import method name '%s'.", pythonString(name))
+		return importRequest{}, fmt.Errorf("Unknown import method name '%s'.", importText(data, "name"))
 	}
 	request := importRequest{body: fields, uri: "None", allStoresMustSucceed: true}
 	if value, ok := fields["all_stores_must_succeed"]; ok {
@@ -162,10 +149,22 @@ func parseImportRequest(data []byte) (importRequest, error) {
 			return importRequest{}, errors.New("'all_stores' must be boolean value only")
 		}
 	}
-	if uri, ok := method["uri"]; ok {
-		request.uri = pythonString(uri)
+	if _, ok := method["uri"]; ok {
+		request.uri = importText(data, "uri")
 	}
 	return request, nil
+}
+
+// importText renders a member of the import method as Python's str does.
+func importText(data []byte, name string) string {
+	var body, method map[string]json.RawMessage
+	_ = json.Unmarshal(data, &body)
+	_ = json.Unmarshal(body["method"], &method)
+	var text *string
+	if json.Unmarshal(method[name], &text) == nil && text != nil {
+		return *text
+	}
+	return pythonJSONRepr(method[name])
 }
 
 func pythonString(value any) string {

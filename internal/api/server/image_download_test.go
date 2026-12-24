@@ -160,7 +160,7 @@ func TestImageDataRequestHeadersAndStatusesWire(t *testing.T) {
 
 	queued := create(`{"disk_format":"raw","container_format":"bare"}`)
 	status, _, body = send(http.MethodPut, queued, "01234567", map[string]string{
-		"X-Openstack-Image-Size": "3", "X-Image-Meta-Store": "unknown",
+		"X-Openstack-Image-Size": "8", "X-Image-Meta-Store": "unknown",
 	})
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 

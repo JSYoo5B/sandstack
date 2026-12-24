@@ -21,7 +21,8 @@ See the [Glance upload reference], [Glance upload tests], [Glance upload
 controller], and [Gophercloud image upload].
 
 SandStack receives the whole file before it starts the upload, so an image
-never reports `saving`, and an interrupted request leaves it `queued`.
+never reports `saving`, and an interrupted request leaves it `queued` with a
+new `updated_at`.
 
 The active image records the following values.
 
@@ -74,7 +75,8 @@ A missing or wrong media type returns `415`, and an upload to an active
 image returns `409`. Missing formats return `400`, such as `Properties
 disk_format, container_format must be set prior to saving data.` An
 `x-openstack-image-size` header that is not an integer returns `400` before
-the image is read; its value does not limit the upload. The
+the image is read. Another value must equal the received byte count, as
+described in [Declared size](#declared-size). The
 `x-image-meta-store` header is ignored without multiple stores. A missing
 image returns `404` with `No image found with ID <id>`. The `415` body is
 WebOb's unsupported media type text, `The request media type <type> is
@@ -83,10 +85,28 @@ type <type>`. A missing type renders `${CONTENT_TYPE}` in the first part
 and `None` in the detail, as Glance does. A payload above
 the limit returns `413` with `The incoming image is too large: The provided
 image is too large.`, as Glance does above its `image_size_cap`. See the
-[Glance upload size error]. A rejected upload leaves the image and existing
-bytes intact. An uploaded empty file becomes active with size zero and the
+[Glance upload size error]. A payload refused for its size
+leaves the image `queued` and updates its `updated_at`, as the
+[Glance restore] does. An uploaded empty file becomes active with size zero and the
 MD5 and SHA-512 of an empty payload. Its full download returns `200`
 with zero bytes.
+
+### Declared size
+
+An upload or stage request may declare its size in
+`x-openstack-image-size`. Zero counts as undeclared. The file store reads the
+data in 64 KiB chunks and refuses a different size with `400`:
+
+| Received data | Message |
+| --- | --- |
+| Shorter than declared, or empty | `Size mismatch: expected <declared> bytes, got <received> bytes` |
+| Longer than declared | `Size exceeds: expected <declared> bytes, got <read> bytes` |
+
+`<read>` counts the bytes through the first chunk that passes the declared
+size, so 200 KiB declared as `70000` reports `131072`. This check precedes the
+format inspection, and the 16 MiB limit when the declared size is below it.
+The image accepts the same request again with the correct size. Gophercloud
+does not send the header. See the [glance_store size checks].
 
 ## Image formats
 
@@ -301,5 +321,7 @@ upload described above, which the scenario does not record.
 [Glance download serializer]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L628-L715
 [Glance store error handling]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L689-L715
 [HTTP range semantics]: https://www.rfc-editor.org/rfc/rfc9110.html#name-content-range
+[Glance restore]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/image_data.py#L56-L71
+[glance_store size checks]: https://github.com/openstack/glance_store/blob/b2a68a286e2e52431b7ff89849aadb62e8e57a61/glance_store/_drivers/filesystem.py#L677-L718
 [Glance upload size error]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/image_data.py#L276-L281
 [Glance upload controller]: https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/image_data.py#L129-L152

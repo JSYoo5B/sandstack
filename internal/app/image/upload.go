@@ -99,6 +99,19 @@ func (s *Service) upload(image domain.Image, data string) error {
 	return nil
 }
 
+// RestoreQueued records that a queued image received data that was refused before it was kept.
+func (s *Service) RestoreQueued(imageID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	image, found := s.images[imageID]
+	if !found || !image.Queued {
+		return
+	}
+	image.UpdatedAt = s.now().UTC()
+	s.images[imageID] = image
+}
+
 func checkUploadState(image domain.Image) error {
 	if !image.Queued || image.Deactivated {
 		return fmt.Errorf("%w: %w", ErrImageUploadState,

@@ -2,7 +2,9 @@ package image
 
 import (
 	"errors"
+	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"regexp"
 	"strings"
@@ -10,12 +12,18 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 )
 
-const MaxUploadBytes = 16 * 1024 * 1024
+const (
+	MaxUploadBytes = 16 * 1024 * 1024
+
+	storeChunkBytes = 64 * 1024
+	imageTooLarge   = "The incoming image is too large: The provided image is too large."
+)
 
 var imageSizePattern = regexp.MustCompile(`^\s*[+-]?\d(_?\d)*\s*$`)
 
 func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	if !acceptsImageData(w, r) {
+	declaredSize, accepted := acceptsImageData(w, r)
+	if !accepted {
 		return
 	}
 	imageID := pathParam(r, "imageID")
@@ -23,45 +31,92 @@ func (h handler) uploadImage(w http.ResponseWriter, r *http.Request, caller app.
 		writeUploadError(w, r, err)
 		return
 	}
-	if r.ContentLength > MaxUploadBytes {
-		writeImageTooLarge(w, r)
+	data, received := h.receiveImageData(w, r, imageID, declaredSize)
+	if !received {
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxUploadBytes))
-	var sizeError *http.MaxBytesError
-	if errors.As(err, &sizeError) {
-		writeImageTooLarge(w, r)
-		return
-	}
-	if err != nil {
-		writeError(w, r, "Unable to read the image upload.", http.StatusBadRequest)
-		return
-	}
-	if err := h.service.UploadImage(caller, imageID, string(data)); err != nil {
+	if err := h.service.UploadImage(caller, imageID, data); err != nil {
 		writeUploadError(w, r, err)
 		return
 	}
 	writeNoContent(w)
 }
 
-func acceptsImageData(w http.ResponseWriter, r *http.Request) bool {
+// receiveImageData reads the payload, or restores the image and answers when its size is refused.
+func (h handler) receiveImageData(w http.ResponseWriter, r *http.Request, imageID string, declared *big.Int) (string, bool) {
+	received := r.ContentLength
+	var data []byte
+	var err error
+	if received <= MaxUploadBytes {
+		data, err = io.ReadAll(http.MaxBytesReader(w, r.Body, MaxUploadBytes))
+		received = int64(len(data))
+	}
+	var sizeError *http.MaxBytesError
+	if errors.As(err, &sizeError) {
+		err = nil
+		received = MaxUploadBytes + 1
+	}
+	message, status := "", http.StatusBadRequest
+	switch {
+	case err != nil:
+		message = "Unable to read the image data."
+	case declared.Cmp(big.NewInt(MaxUploadBytes)) < 0 || received <= MaxUploadBytes:
+		message = sizeMismatch(declared, received)
+	}
+	if message == "" && received > MaxUploadBytes {
+		message, status = imageTooLarge, http.StatusRequestEntityTooLarge
+	}
+	if message != "" {
+		h.service.RestoreQueued(imageID)
+		writeError(w, r, message, status)
+		return "", false
+	}
+	return string(data), true
+}
+
+// sizeMismatch describes received data that differs from a declared size, where zero declares none.
+// https://github.com/openstack/glance_store/blob/b2a68a286e2e52431b7ff89849aadb62e8e57a61/glance_store/_drivers/filesystem.py#L677-L718
+func sizeMismatch(declared *big.Int, received int64) string {
+	total := big.NewInt(received)
+	if declared.Sign() == 0 || declared.Cmp(total) == 0 {
+		return ""
+	}
+	if received == 0 || declared.Cmp(total) > 0 {
+		return fmt.Sprintf("Size mismatch: expected %d bytes, got %d bytes", declared, received)
+	}
+	var expected int64
+	if declared.Sign() > 0 {
+		expected = declared.Int64()
+	}
+	refusedAt := min((expected/storeChunkBytes+1)*storeChunkBytes, received)
+	return fmt.Sprintf("Size exceeds: expected %d bytes, got %d bytes", declared, refusedAt)
+}
+
+// acceptsImageData returns the size that the request declares apart from its content length, or zero.
+func acceptsImageData(w http.ResponseWriter, r *http.Request) (*big.Int, bool) {
 	contentType := r.Header.Values("Content-Type")
 	if len(contentType) == 0 {
 		writeUnsupportedMedia(w, r, "${CONTENT_TYPE}", "Invalid content type None")
-		return false
+		return nil, false
 	}
 	mediaType, _, _ := strings.Cut(contentType[0], ";")
 	mediaType = strings.TrimSpace(mediaType)
 	if mediaType != "application/octet-stream" {
 		writeUnsupportedMedia(w, r, contentType[0], "Invalid content type "+mediaType)
-		return false
+		return nil, false
 	}
 	sizes := r.Header.Values("X-Openstack-Image-Size")
-	if len(sizes) != 0 && !imageSizePattern.MatchString(strings.Join(sizes, ",")) {
-		writeError(w, r, "Invalid or missing image size in request headers.", http.StatusBadRequest)
-		return false
+	size := new(big.Int)
+	if len(sizes) == 0 {
+		return size, true
 	}
-	return true
+	text := strings.Join(sizes, ",")
+	if !imageSizePattern.MatchString(text) {
+		writeError(w, r, "Invalid or missing image size in request headers.", http.StatusBadRequest)
+		return nil, false
+	}
+	size.SetString(strings.ReplaceAll(strings.TrimSpace(text), "_", ""), 10)
+	return size, true
 }
 
 func writeUploadError(w http.ResponseWriter, r *http.Request, err error) {
