@@ -23,7 +23,8 @@ zone's records can be read only through this API.
 | `/v2/limits` | Show |
 
 Validation, errors, policy, filters, sorting, and paging follow Designate's
-default configuration. Another path returns `404` with the type `not_found`.
+default configuration. A `type` filter on `/v2/zones` therefore has no effect
+without the `admin` role. Another path returns `404` with the type `not_found`.
 
 ## Zone and record set states
 
@@ -65,8 +66,12 @@ without a body. Gophercloud sets these through `AllProjects` and
 
 To move a zone, the owner creates a transfer request and hands its `id` and
 `key` to the other project, which creates a transfer accept. A request with a
-`target_project_id` can be accepted by that project alone, and hides its key
-from it.
+`target_project_id` can be accepted only by that project or an administrator,
+and hides its key from the project.
+
+A record set belongs to the project that created it. One that an administrator
+adds to another project's zone appears in that zone's list, but not in the
+zone owner's `/v2/recordsets`.
 
 ## Differences from Designate
 
@@ -79,6 +84,12 @@ from it.
   unspecified.
 - The `OpenStack-DNS-Hide-Counts` header is not handled. Lists always contain
   `metadata.total_count`.
+- The `X-Designate-Hard-Delete` header is ignored. Designate refuses it with
+  `403` for other roles than `admin`.
+- `POST` and `PUT` on an unknown path below `/v2/zones/{zone_id}` return
+  `404`, where Designate returns `405`.
+- `POST /v2/zones/tasks/transfer_requests` returns `405`, where Designate
+  returns `500`.
 - The text of an `invalid_json` error differs.
 - `CATALOG` zones and the `BETWEEN` filter are not supported.
 - Networking does not create records from `dns_name` or `dns_domain`.

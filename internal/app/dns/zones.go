@@ -1,6 +1,8 @@
 package dns
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/dns"
@@ -52,6 +54,14 @@ func (s *Service) CreateZone(caller Caller, body any) (domain.Zone, error) {
 	}
 	parent, subzones, err := s.placeZone(*zone)
 	if err != nil {
+		return domain.Zone{}, err
+	}
+	// The managed record sets count against the quota of a new zone.
+	managed := 1
+	if zone.Type == domain.ZonePrimary {
+		managed = 2
+	}
+	if err := s.checkLimit(zone.ProjectID, "zone_recordsets", managed); err != nil {
 		return domain.Zone{}, err
 	}
 	if parent != nil {
@@ -175,15 +185,24 @@ func (s *Service) ZoneNameServers(caller Caller, zoneID string) ([]domain.NameSe
 // ZoneSortKeys are the sort keys of a zone list.
 var ZoneSortKeys = []string{"created_at", "id", "updated_at", "name", "tenant_id", "serial", "ttl", "status"}
 
+// ListZones ignores a type filter unless the caller is an administrator.
+// Designate replaces it with the one that hides catalog zones.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py#L1034-L1049
 func (s *Service) ListZones(caller Caller, query ListQuery) (Page[domain.Zone], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.check(caller, "find_zones", ownedBy(caller.projectID())); err != nil {
 		return Page[domain.Zone]{}, err
 	}
+	filters := query.Filters
+	if !slices.Contains(caller.Credentials.Roles, "admin") {
+		filters = maps.Clone(filters)
+		delete(filters, "type")
+	}
 	var visible []*domain.Zone
 	for _, zone := range s.zones {
-		if caller.sees(zone.ProjectID) && matchesAll(zone, query.Filters, zoneColumn) {
+		if caller.sees(zone.ProjectID) && matchesAll(zone, filters, zoneColumn) {
 			visible = append(visible, zone)
 		}
 	}

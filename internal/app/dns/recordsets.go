@@ -43,7 +43,9 @@ func (s *Service) CreateRecordSet(caller Caller, zoneID string, body any) (domai
 		return domain.RecordSet{}, errDeletingZone
 	}
 	set := &draft.RecordSet
-	set.ZoneID, set.ZoneName, set.ProjectID = zone.ID, zone.Name, zone.ProjectID
+	// The record set belongs to the caller, who may not own the zone.
+	// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/__init__.py#L985-L994
+	set.ZoneID, set.ZoneName, set.ProjectID = zone.ID, zone.Name, caller.projectID()
 	if err := s.check(caller, "create_recordset", recordSetTarget(*zone, *set)); err != nil {
 		return domain.RecordSet{}, err
 	}
@@ -183,16 +185,20 @@ var (
 	}
 )
 
-// ListRecordSets lists one zone, or every zone when zoneID is empty.
+// ListRecordSets lists one zone, or every zone when zoneID is empty. A zone's
+// owner also sees the record sets that other projects added to it.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py#L1654-L1684
 func (s *Service) ListRecordSets(caller Caller, zoneID string, query ListQuery) (Page[domain.RecordSet], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	ownsZone := false
 	if zoneID != "" {
 		zone, err := s.readableZone(caller, zoneID)
 		if err != nil {
 			return Page[domain.RecordSet]{}, err
 		}
-		zoneID = zone.ID
+		zoneID, ownsZone = zone.ID, zone.ProjectID == caller.projectID()
 	}
 	if err := s.check(caller, "find_recordsets", ownedBy(caller.projectID())); err != nil {
 		return Page[domain.RecordSet]{}, err
@@ -205,13 +211,18 @@ func (s *Service) ListRecordSets(caller Caller, zoneID string, query ListQuery) 
 	}
 	var visible []*domain.RecordSet
 	for _, set := range s.recordSets {
-		if (zoneID == "" || set.ZoneID == zoneID) && caller.sees(set.ProjectID) &&
+		if (zoneID == "" || set.ZoneID == zoneID) && (ownsZone || caller.sees(set.ProjectID)) &&
 			matchesAll(set, columns, recordSetColumn) && matchesRecord(*set, query.Filters) {
 			visible = append(visible, set)
 		}
 	}
 	page := Page[domain.RecordSet]{Total: len(visible)}
 	sets, err := paginate(s.recordSets, visible, query, recordSetColumn)
+	if len(sets) == 0 {
+		// Designate does not count behind an empty page.
+		// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/base.py#L392-L399
+		page.Total = 0
+	}
 	for _, set := range sets {
 		page.Items = append(page.Items, set.Clone())
 	}
