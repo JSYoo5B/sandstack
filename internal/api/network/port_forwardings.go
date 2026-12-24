@@ -47,6 +47,8 @@ type portForwardingParentBody struct {
 	FloatingIPID      string `json:"floatingip_id"`
 	FloatingIPAddress string `json:"floating_ip_address"`
 	RouterID          string `json:"router_id"`
+
+	standardAttributesBody
 }
 
 type portForwardingResponse struct {
@@ -88,11 +90,13 @@ func describeCreatedPortForwarding(forwarding domain.PortForwarding) portForward
 // bulk creation does not filter out.
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L402-L414
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/objects/port_forwarding.py#L48-L66
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/objects/extensions/standardattributes.py
 func (h handler) describeBulkPortForwarding(forwarding domain.PortForwarding) portForwardingBody {
 	body := describeCreatedPortForwarding(forwarding)
-	address, routerID := h.service.PortForwardingParent(forwarding.FloatingIPID)
+	address, routerID, created := h.service.PortForwardingParent(forwarding.FloatingIPID)
 	body.portForwardingParentBody = &portForwardingParentBody{
 		FloatingIPID: forwarding.FloatingIPID, FloatingIPAddress: address, RouterID: routerID,
+		standardAttributesBody: describeStandardAttributes(created),
 	}
 	return body
 }

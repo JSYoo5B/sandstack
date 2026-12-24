@@ -232,13 +232,18 @@ func (s *Service) PortForwardingParentTarget(floatingIPID string) (policy.Target
 	return policy.Target{"ext_parent:project_id": floatingIP.ProjectID}, true
 }
 
-// PortForwardingParent returns the address and router of a floating IP.
-func (s *Service) PortForwardingParent(floatingIPID string) (address, routerID string) {
+// PortForwardingParent returns the address and router of a floating IP, and the
+// standard attributes of a forwarding just added to it. Creating a forwarding
+// revises its floating IP, and its own revision number starts at zero.
+func (s *Service) PortForwardingParent(
+	floatingIPID string,
+) (address, routerID string, created domain.StandardAttributes) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	floatingIP := s.floatingIPs[floatingIPID]
-	return floatingIP.FloatingAddress.String(), floatingIP.RouterID
+	created.CreatedAt, created.UpdatedAt = floatingIP.UpdatedAt, floatingIP.UpdatedAt
+	return floatingIP.FloatingAddress.String(), floatingIP.RouterID, created
 }
 
 func (s *Service) forwardingParentLocked(scope PortForwardingScope, floatingIPID string) (domain.FloatingIP, error) {

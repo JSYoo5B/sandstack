@@ -409,8 +409,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		}
 		build.claimed = build.mappings.snapshot()
 		if !unscheduled {
-			build.failure = unusableNetworkResource(plan, foreignGroup, serverID)
-			build.rescheduled = build.failure != ""
+			build.failure, build.rescheduled = s.unusableNetworkResource(projectID, plan, foreignGroup, serverID)
 		}
 		if !unscheduled && build.failure == "" {
 			build.ports, build.failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
@@ -748,20 +747,30 @@ func networkCaller(projectID string, admin bool) appnetwork.Caller {
 
 // unusableNetworkResource returns why the compute host refuses a port or a
 // security group of another project, which Nova's API accepts from an
-// administrator. An external network is refused before the groups are read.
+// administrator, and whether Nova retries the build. An external network is
+// refused before the groups are read, and an automatic network is allocated by
+// then and outlives the failure.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L706-L905
-func unusableNetworkResource(plan []plannedPort, foreignGroup, serverID string) string {
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L1202-L1217
+func (s *Servers) unusableNetworkResource(
+	projectID string, plan []plannedPort, foreignGroup, serverID string,
+) (failure string, rescheduled bool) {
 	for _, planned := range plan {
 		if planned.foreign {
-			return fmt.Sprintf("Port %s not usable for instance %s.", planned.portID, serverID)
+			return fmt.Sprintf("Port %s not usable for instance %s.", planned.portID, serverID), true
 		}
 	}
 	if foreignGroup == "" || len(plan) == 0 ||
 		slices.ContainsFunc(plan, func(planned plannedPort) bool { return planned.external }) {
-		return ""
+		return "", false
 	}
-	return fmt.Sprintf("Security group %s not found.", foreignGroup)
+	if plan[0].autoAllocate {
+		if _, err := s.networks.AutoAllocatedTopology(appnetwork.Caller{ProjectID: projectID}, projectID); err != nil {
+			return fmt.Sprintf(autoAllocationFailure, projectID), false
+		}
+	}
+	return fmt.Sprintf("Security group %s not found.", foreignGroup), true
 }
 
 // allocatePorts binds requested ports and creates the others. It returns a
