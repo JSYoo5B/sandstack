@@ -109,7 +109,8 @@ report. An unbound port has an `ACTIVE` binding with an empty `host`.
   that Neutron [builds for it] names no port.
 - Deleting the `ACTIVE` binding removes the `binding:` attributes from the port,
   and updates of the port return `404 PortNotFound` until a create adds an
-  `ACTIVE` binding.
+  `ACTIVE` binding. A server that detaches a given port or is deleted meanwhile
+  cannot [clear the port], which keeps its `device_id` and `device_owner`.
 - An existing host returns `409 PortBindingAlreadyExists`, an active one
   `409 PortBindingAlreadyActive`, and an unknown one `404 PortBindingNotFound`.
 
@@ -127,6 +128,7 @@ replaces an `INACTIVE` binding there.
 [binding rules]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/policies/port_bindings.py
 [binding operations]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L2776-L3018
 [host lookup]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1389-L1397
+[clear the port]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L629-L698
 [builds for it]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L720-L741
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/portbindings.py#L171-L241
 [ML2 plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/plugin.py#L592-L629

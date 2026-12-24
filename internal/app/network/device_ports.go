@@ -82,13 +82,17 @@ func (s *Service) BindPort(projectID, portID, deviceID, deviceOwner string) (dom
 	return clonePort(port), nil
 }
 
-// UnbindPort clears the device binding when the port is still bound to the device.
+// UnbindPort clears the device binding when the port is still bound to the
+// device. A port without an active binding keeps its device.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L1968-L1971
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L629-L698
 func (s *Service) UnbindPort(projectID, portID, deviceID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	port, ok := s.ports[portID]
-	if !ok || port.ProjectID != projectID {
+	if !ok || port.ProjectID != projectID || port.ActiveBindingDeleted {
 		return ErrPortNotFound
 	}
 	if port.DeviceID == deviceID {

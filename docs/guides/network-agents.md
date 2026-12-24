@@ -92,9 +92,14 @@ the same extra attributes as DHCP agents, with a number as
 ### Hosts and priorities
 
 A router is hosted when it receives an external gateway, at priority `32767`.
-A change of its gateways, or of the zone hints of a router with a gateway,
-hosts it again at that priority, even after a `DELETE`. Other router,
-interface, and floating IP changes leave the hosts alone. Removing the gateway
+These changes host it again at that priority, even after a `DELETE`:
+
+- A change of its gateways, including the address that a gateway takes when its
+  external network gains a subnet of an IP version it lacks.
+- A change of the zone hints or `enable_default_route_bfd` of a router with a
+  gateway. [Turning BFD off] matters only to a gateway with an address.
+
+Other router, interface, and floating IP changes leave the hosts alone. Removing the gateway
 keeps the hosts, so the router still lists its agent, but the agent no longer
 lists the router. Disabling the agent changes nothing, and deleting it removes
 its routers. See the [gateway update] and the [chassis group removal].
@@ -129,6 +134,9 @@ router, and a revision in `If-Match` behave as for DHCP scheduling. See the
   only `public`, so a gateway on any external network is hosted.
 - ML2/OVN keeps the hosts of a router when only a gateway address changes and
   no SNAT rule uses it. SandStack hosts the router again.
+- ML2/OVN hosts a router again on every update while a gateway address is on a
+  subnet [without a default route], for example one without a `gateway_ip`.
+  SandStack hosts it again only on the changes above.
 - The OVN Neutron agent is not modeled.
 - Networks and routers report their availability zone hints, as
   [ML2/OVN does](network-availability-zones.md#read-zone-fields), not the zones
@@ -147,4 +155,6 @@ router, and a revision in `If-Match` behave as for DHCP scheduling. See the
 [L3 scheduler extension]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/l3agentscheduler.py
 [OVN router plugin]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L530-L694
 [gateway update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1692-L1803
+[Turning BFD off]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1561-L1575
+[without a default route]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1497-L1558
 [chassis group removal]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/commands.py#L1315-L1323

@@ -38,8 +38,8 @@ func routerGateways(router domain.Router) []domain.RouterGateway {
 }
 
 // scheduleGatewaysLocked hosts a router on every gateway agent once its
-// gateways or, for a router with a gateway, its zone hints change. The hosts
-// outlive the gateway.
+// gateways or, for a router with a gateway, its zone hints or default route BFD
+// change. The hosts outlive the gateway.
 //
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1692-L1803
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/commands.py#L1315-L1323
@@ -47,7 +47,8 @@ func (s *Service) scheduleGatewaysLocked(before, after domain.Router) {
 	gateways := routerGateways(after)
 	unchanged := slices.EqualFunc(routerGateways(before), gateways, func(a, b domain.RouterGateway) bool {
 		return a.NetworkID == b.NetworkID && slices.Equal(a.FixedIPs(), b.FixedIPs())
-	}) && slices.Equal(before.AvailabilityZoneHints, after.AvailabilityZoneHints)
+	}) && slices.Equal(before.AvailabilityZoneHints, after.AvailabilityZoneHints) &&
+		!changesGatewayBFD(before, after)
 	if len(gateways) == 0 || unchanged {
 		return
 	}
@@ -60,6 +61,17 @@ func (s *Service) scheduleGatewaysLocked(before, after domain.Router) {
 	if len(hosts) > 0 {
 		s.l3Bindings[after.ID] = hosts
 	}
+}
+
+// changesGatewayBFD reports whether a BFD change builds the gateways again. A
+// gateway without an address has no default route to stop monitoring.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1525-L1577
+func changesGatewayBFD(before, after domain.Router) bool {
+	return before.DefaultRouteBFD != after.DefaultRouteBFD &&
+		(after.DefaultRouteBFD || slices.ContainsFunc(routerGateways(after), func(gateway domain.RouterGateway) bool {
+			return len(gateway.FixedIPs()) > 0
+		}))
 }
 
 // ListL3AgentRouters lists the routers whose gateway the agent hosts.

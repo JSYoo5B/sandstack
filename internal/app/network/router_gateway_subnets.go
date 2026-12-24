@@ -33,6 +33,7 @@ func (s *Service) addSubnetToRouterGatewaysLocked(subnet domain.Subnet) {
 		router.Gateway = &gateway
 		s.reviseIfChanged(original, router, &router.StandardAttributes)
 		s.routers[routerID] = router
+		s.scheduleGatewaysLocked(original, router)
 	}
 }
 
