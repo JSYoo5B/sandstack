@@ -31,7 +31,7 @@ func TestNovaRebuildChecksKernelAndRamdiskWire(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	assert.JSONEq(t, `"web"`, string(decodeComputeObject(t, body, "server")["name"]))
 
-	addImageProperty(t, instance, token, "kernel_id", "nokernel")
+	addImageProperty(t, instance, token, "ramdisk_id", fixtureImageID)
 	status, _, body = rebuild()
 
 	assert.Equal(t, http.StatusAccepted, status, "%s", body)
