@@ -23,6 +23,7 @@ changes through a new record that supersedes the old one.
 | [0015](0015-load-balancer.md) | Optional Load Balancer Service | Proposed |
 | [0016](0016-dns.md) | DNS Service | Proposed |
 | [0017](0017-key-manager.md) | Key Manager as an Optional Test Double | Proposed |
+| [0018](0018-placement.md) | Placement as an Optional Service Fed by Compute | Proposed |
 
 ## Not Carried Over
 
