@@ -746,15 +746,24 @@ v2.91] and [Nova unshelve destination checks].
 ## Server topology
 
 From 2.78, `GET /servers/{id}/topology` returns `200` with the server's
-NUMA topology. SandStack servers have none, so every server returns
-`{"nodes":[],"pagesize_kb":null}`, as Nova does for a server without a
-NUMA topology. An unknown server returns `404` `Instance {id} could not
+NUMA topology. A server has one when its [flavor or image
+settings](compute-servers.md#flavor-and-image-guest-settings) request NUMA
+nodes, a page size, or dedicated CPUs. Any other server returns
+`{"nodes":[],"pagesize_kb":null}`. Each node holds `vcpu_set`, `memory_mb`,
+and `siblings`, which is empty because the sandbox host has one thread per
+core. `pagesize_kb` is `null` without a requested page size, `4` for `small`,
+`2048` for `large` and `any`, and otherwise the requested size.
+
+`compute:server:topology:host:index`, which defaults to `context_is_admin`,
+adds `host_node` and `cpu_pinning` to each node. SandStack models no host NUMA
+capacity: node N of each server is on host node N, and dedicated CPU N is
+pinned to host CPU N, so two servers can report the same host CPU.
+
+An unknown server returns `404` `Instance {id} could not
 be found.`, the query string is ignored below 2.102, and below 2.78 the route returns
 `404` `The resource could not be found.`. The route requires
 `compute:server:topology:index`, which defaults to
-`project_reader_or_admin`. `compute:server:topology:host:index`, which
-defaults to `context_is_admin`, would add host NUMA node and CPU pinning
-details to each node. Gophercloud v2.15.0 has no topology call. See the
+`project_reader_or_admin`. Gophercloud v2.15.0 has no topology call. See the
 [Nova server topology controller] and [Nova server topology policies].
 
 ## Delete attached volumes with the server
@@ -1084,8 +1093,9 @@ detailed list; `locked_reason` validation, storage, and views, and the
 unknown query parameter refusals, the full update and rebuild views for
 member and administrator tokens, and the numeric `swap`; and the
 unshelve `availability_zone` validation, its unknown zone refusal, and
-the value ignored at 2.76; and the empty server topology for member,
-reader, and administrator tokens, its unknown server, and the route below
+the value ignored at 2.76; and the server topology without NUMA nodes for
+member, reader, and administrator tokens and with them for member and
+administrator tokens, its unknown server, and the route below
 2.78; and `delete_on_termination` on attach, its faults, its attachment
 and server views, and the deletion of flagged volumes with the server;
 and each instance attribute filter for member tokens at 2.83, its

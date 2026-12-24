@@ -64,7 +64,7 @@ Reads use `project_reader_or_admin` and changes use
 | `/servers/{id}/ips` and `/ips/{label}` | `os_compute_api:ips:index`, `:show` | [Nova IP policies] |
 | `/servers/{id}/os-instance-actions` | `os_compute_api:os-instance-actions:list`, `:show`; the `events` fields check `:events` and `:events:details`, `context_is_admin` | [Nova instance action policies] |
 | `/servers/{id}/tags` and `/tags/{tag}` | `os_compute_api:os-server-tags:index`, `:show`, `:update_all` (`PUT` collection), `:update`, `:delete_all` (`DELETE` collection), `:delete` | [Nova server tag policies] |
-| `/servers/{id}/topology` | `compute:server:topology:index`; `compute:server:topology:host:index`, `context_is_admin`, would add host NUMA details, and SandStack servers have none | [Nova server topology policies] |
+| `/servers/{id}/topology` | `compute:server:topology:index`; `compute:server:topology:host:index`, `context_is_admin`, adds the host NUMA details | [Nova server topology policies] |
 | `/servers/{id}/os-interface` | `os_compute_api:os-attach-interfaces:list`, `:show`, `:create`, `:delete` | [Nova interface policies] |
 | `/servers/{id}/os-volume_attachments` | `os_compute_api:os-volumes-attachments:index`, `:show`, `:create`, `:delete`; `PUT` checks `:update`, or `:swap`, `service_or_admin`, below 2.85 or for another `volumeId` | [Nova volume attachment policies] |
 | `/os-keypairs` | `os_compute_api:os-keypairs:index`, `:create`, `:show`, `:delete`: `(rule:context_is_admin) or user_id:%(user_id)s` | [Nova key pair policies] |
