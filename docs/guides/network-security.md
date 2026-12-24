@@ -476,6 +476,27 @@ is looked up only among templates used in non-default groups and answers 409
 `DefaultSecurityGroupRuleExists`, as
 [upstream does](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L557-L590).
 
+## Default statefulness
+
+`/v2.0/security-groups-default-statefulness` serves the
+[`security-groups-default-statefulness`](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/security_groups_default_statefulness.py)
+extension, which is meant to set the `stateful` value of new groups for one
+project or for the cloud. At the pinned Neutron commit the API cannot store a
+setting, and SandStack answers the same way:
+
+| Request | Response |
+| --- | --- |
+| `GET` of the collection | `200` with an empty `security_groups_default_statefulness` list. `id`, `project_id`, `tenant_id`, and `stateful` filter and sort. |
+| `POST` with a valid `security_groups_default_statefulness` object | `500 HTTPInternalServerError` |
+| `GET`, `PUT`, or `DELETE` of a setting | `404 SecurityGroupDefaultStatefulnessNotFound` |
+
+The resource and its collection share one name, so Neutron's controller takes
+[the object for a list of items](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L458-L475)
+and fails before the policy check. Invalid bodies return `400` first. A group
+created without `stateful` is stateful, because neutron-lib fills in
+[`true`](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/stateful_security_group.py)
+before Neutron would look for a setting.
+
 ## Security group quota exhaustion
 
 Use the [security group quota scenario](network-quotas.md#exercise-security-group-quota-exhaustion)

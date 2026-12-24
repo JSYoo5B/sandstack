@@ -20,7 +20,7 @@ var legacyCollections = func() []string {
 		"security-group-rules", "qos/rule-types", "qos/policies", "trunks", "agents", "address-scopes",
 		"address-groups", "subnetpools", "rbac-policies", "segments",
 		"flavors", "flavors/{flavorID}/service_profiles", "service_profiles", defaultRuleCollection,
-		"ports/{portID}/bindings",
+		defaultStatefulnessCollection, "ports/{portID}/bindings",
 	}
 	for _, kind := range qosRuleKinds {
 		collections = append(collections, "qos/policies/{policyID}/"+kind.collection())
@@ -34,7 +34,7 @@ var legacyCollections = func() []string {
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/portbindings_extended.py#L57-L66
 var singleCreateCollections = []string{
 	"routers", "floatingips", "trunks", "agents", "subnetpools", "segments", "flavors", "service_profiles",
-	defaultRuleCollection, "ports/{portID}/bindings",
+	defaultRuleCollection, defaultStatefulnessCollection, "ports/{portID}/bindings",
 }
 
 type legacyRoute int
@@ -143,6 +143,9 @@ func checkCreateBody(w http.ResponseWriter, body any) bool {
 // memberName is the request body key of one resource of the collection.
 func memberName(collection string) string {
 	_, last, _ := cutLast(collection)
+	if last == defaultStatefulnessCollection {
+		return defaultStatefulnessResource
+	}
 	if stem, ok := strings.CutSuffix(last, "ies"); ok {
 		last = stem + "y"
 	}

@@ -435,16 +435,17 @@ func (h handler) deletePortForwarding(w http.ResponseWriter, r *http.Request, pr
 	writeNoContent(w)
 }
 
+var portForwardingFilters = []string{
+	"id", "external_port", "external_port_range", "protocol", "internal_port_id", "description",
+}
+
 // parsePortForwardingFilter converts the filter values as the API layer does
-// and returns the keys that the plugin or its object refuses.
+// and reports a port range that the plugin fails to read.
 func parsePortForwardingFilter(
 	rawQuery string, query url.Values,
-) (app.PortForwardingListFilter, []string, *resourceRequestError) {
-	var filter app.PortForwardingListFilter
-	var refused []string
+) (filter app.PortForwardingListFilter, unreadable bool, _ *resourceRequestError) {
 	for _, key := range orderedQueryKeys(rawQuery) {
 		switch key {
-		case "fields", "sort_key", "sort_dir", "limit", "marker", "page_reverse":
 		case "id":
 			filter.IDs = query[key]
 		case "description":
@@ -454,16 +455,9 @@ func parsePortForwardingFilter(
 		case "external_port_range":
 			starts, ends, ok := portRangeFilter(query[key][0])
 			if !ok {
-				refused = append(refused, key)
+				unreadable = true
 			} else if !query.Has("external_port") {
 				filter.ExternalStarts, filter.ExternalEnds = starts, ends
-			}
-		case "internal_port_range":
-			starts, ends, ok := portRangeFilter(query[key][0])
-			if !ok {
-				refused = append(refused, key)
-			} else {
-				filter.InternalStarts, filter.InternalEnds = starts, ends
 			}
 		case "external_port":
 			ports := make([]int, len(query[key]))
@@ -476,15 +470,13 @@ func parsePortForwardingFilter(
 				encoded, _ := json.Marshal(value)
 				protocol, err := convertProtocol(encoded)
 				if err != nil {
-					return filter, nil, err
+					return filter, false, err
 				}
 				filter.Protocols = append(filter.Protocols, protocol)
 			}
-		default:
-			refused = append(refused, key)
 		}
 	}
-	return filter, refused, nil
+	return filter, unreadable, nil
 }
 
 // filterPort returns a port that no entry holds for a value that is not one.
@@ -548,9 +540,12 @@ func (h handler) listPortForwardings(w http.ResponseWriter, r *http.Request, pro
 		writeError(w, http.StatusBadRequest, "BadRequest", "The port forwarding list query is malformed.")
 		return
 	}
-	filter, refused, requestErr := parsePortForwardingFilter(r.URL.RawQuery, query)
+	filter, unreadable, requestErr := parsePortForwardingFilter(r.URL.RawQuery, query)
 	if requestErr != nil {
 		writeResourceRequestError(w, requestErr)
+		return
+	}
+	if rejectInvalidFilters(w, r.URL.RawQuery, portForwardingFilters...) {
 		return
 	}
 	order, requestErr := parsePortForwardingOrder(query)
@@ -571,7 +566,7 @@ func (h handler) listPortForwardings(w http.ResponseWriter, r *http.Request, pro
 		writePortForwardingError(w, floatingIPID, "", nil, err)
 		return
 	}
-	if writePortForwardingQueryError(w, refused, order) {
+	if writePortForwardingQueryError(w, unreadable, order) {
 		return
 	}
 	var shown []string
@@ -594,26 +589,14 @@ func (h handler) listPortForwardings(w http.ResponseWriter, r *http.Request, pro
 	writeJSON(w, http.StatusOK, response)
 }
 
-// Refused filters and sort keys without a database column fail only after the
-// floating IP is found.
+// An unreadable port range and sort keys without a database column fail only
+// after the floating IP is found.
 func writePortForwardingQueryError(
-	w http.ResponseWriter, refused []string, order app.PortForwardingListOrder,
+	w http.ResponseWriter, unreadable bool, order app.PortForwardingListOrder,
 ) bool {
-	for _, key := range refused {
-		switch key {
-		case "internal_ip_address", "internal_port":
-			writeError(w, http.StatusBadRequest, "PortForwardingNotSupportFilterField",
-				fmt.Sprintf("Port Forwarding filter %s is not supported.", key))
-			return true
-		case "floatingip_id", "external_port_range", "internal_port_range":
-			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
-				"Request Failed: internal server error while processing your request.")
-			return true
-		}
-	}
-	if len(refused) > 0 {
-		writeResourceRequestError(w,
-			invalidResourceInput("'%s' is not supported for filtering", strings.Join(refused, ", ")))
+	if unreadable {
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
 		return true
 	}
 	for _, key := range order.Keys {

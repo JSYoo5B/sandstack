@@ -117,6 +117,10 @@ func TestFlavorRefusalsWire(t *testing.T) {
 			`{"service_providers":[{"service_type":"L3_ROUTER_NAT","name":"ovn","default":true}]}`},
 		{"provider filter", http.MethodGet, networkPath + "/v2.0/service-providers?name=ha", "", member,
 			http.StatusOK, `{"service_providers":[]}`},
+		{"unknown provider filter", http.MethodGet, networkPath + "/v2.0/service-providers?bogus=1", "", member,
+			http.StatusOK, `{"service_providers":[{"service_type":"L3_ROUTER_NAT","name":"ovn","default":true}]}`},
+		{"provider driver filter", http.MethodGet, networkPath + "/v2.0/service-providers?driver=x", "", member,
+			http.StatusOK, `{"service_providers":[]}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			status, body := networkPolicySend(t, instance, test.method, test.path, test.body, test.token)

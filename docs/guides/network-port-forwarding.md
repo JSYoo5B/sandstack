@@ -75,8 +75,11 @@ floating IP results have no field for it.
 ## Lists
 
 Lists accept the filters `id`, `external_port`, `protocol`,
-`internal_port_id`, `external_port_range`, `internal_port_range`, and
-`description`, plus `fields`, `limit`, `marker`, `page_reverse`, and
+`internal_port_id`, `external_port_range`, and `description`. Other attributes
+return the [refused filter](network.md#refused-list-filters) error, as
+[neutron-lib marks them](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/fip_pf_port_range.py).
+Gophercloud v2.15.0 still offers `InternalPort` and `InternalIPAddress`. Lists
+also take `fields`, `limit`, `marker`, `page_reverse`, and
 `sort_key` with `sort_dir`. `sort_key` takes `id` or `protocol`;
 `external_port`, `external_port_range`, and `internal_port_id` return `400` as
 in Neutron. Next and

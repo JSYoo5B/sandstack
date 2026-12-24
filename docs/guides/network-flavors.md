@@ -16,14 +16,15 @@ storage], [flavor policies], [flavor definition] and [OVN router drivers].
 {"service_providers":[{"service_type":"L3_ROUTER_NAT","name":"ovn","default":true}]}
 ```
 
-`service_type` and `name` filter the list. Any `default` filter matches
+`service_type`, `name` and `driver` filter the list, and [Neutron ignores other
+keys](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/servicetype_db.py#L31-L32). Any `default` filter matches
 nothing, because Neutron compares the query text with a boolean. Project
 readers may list providers.
 
 ## Flavors and service profiles
 
-A query key that the list cannot filter on, on flavors, service profiles or
-service providers, returns `400 HTTPBadRequest`.
+A query key that the list cannot filter on, on flavors or service
+profiles, returns `400 HTTPBadRequest`.
 
 | Operation | Request |
 | --- | --- |

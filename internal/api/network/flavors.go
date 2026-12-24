@@ -590,14 +590,15 @@ func (h handler) unbindServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 	writeNoContent(w)
 }
 
+// Neutron does not validate the filters of this list, and compares drivers.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/servicetype_db.py#L31-L32
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/provider_configuration.py#L253-L266
 func (h handler) listServiceProviders(w http.ResponseWriter, r *http.Request, _ string) {
-	if rejectInvalidFilters(w, r.URL.RawQuery, "service_type", "name", "default") {
-		return
-	}
 	query := r.URL.Query()
 	providers := []any{}
 	if h.policyCaller(r).allowed("get_service_provider", policy.Target{}) {
-		for _, provider := range h.service.ServiceProviders(query["service_type"], query["name"], query["default"]) {
+		for _, provider := range h.service.ServiceProviders(
+			query["service_type"], query["name"], query["driver"], query["default"]) {
 			providers = append(providers, selectFields(serviceProviderBody{
 				ServiceType: provider.ServiceType, Name: provider.Name, Default: provider.Default,
 			}, requestedFields(query)))

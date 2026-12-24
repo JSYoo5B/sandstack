@@ -29,37 +29,37 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 
 | Alias | Name | Updated | Source |
 | --- | --- | --- | --- |
-| `agent` | agent | `2013-02-03T10:00:00-00:00` | [definition][agent] |
-| `agent_sort_key` | Agents Sort Key | `2013-02-03T10:00:00-00:00` | [definition][agent_sort_key] |
 | `address-group` | Address group | `2020-07-15T10:00:00-00:00` | [definition][address-group] |
 | `address-scope` | Address scope | `2015-07-26T10:00:00-00:00` | [definition][address-scope] |
+| `agent` | agent | `2013-02-03T10:00:00-00:00` | [definition][agent] |
+| `agent_sort_key` | Agents Sort Key | `2013-02-03T10:00:00-00:00` | [definition][agent_sort_key] |
 | `allowed-address-pairs` | Allowed Address Pairs | `2013-07-23T10:00:00-00:00` | [definition][allowed-address-pairs] |
 | `auto-allocated-topology` | Auto Allocated Topology Services | `2016-01-01T00:00:00-00:00` | [definition][auto-allocated-topology] |
 | `availability_zone` | Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][availability_zone] |
 | `availability_zone_filter` | Availability Zone Filter Extension | `2018-06-22T10:00:00-00:00` | [definition][availability_zone_filter] |
 | `default-subnetpools` | Default Subnetpools | `2016-02-18T18:00:00-00:00` | [definition][default-subnetpools] |
+| `dhcp_agent_scheduler` | DHCP Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][dhcp_agent_scheduler] |
 | `dns-integration` | DNS Integration | `2015-08-15T18:00:00-00:00` | [DNS attributes](#send-dns-attributes) |
 | `dns-domain-ports` | dns_domain for ports | `2017-04-24T10:00:00-00:00` | [DNS attributes](#send-dns-attributes) |
 | `dns-integration-domain-keywords` | DNS domain names with keywords allowed | `2020-06-15T18:00:00-00:00` | [DNS attributes](#send-dns-attributes) |
-| `dhcp_agent_scheduler` | DHCP Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][dhcp_agent_scheduler] |
+| `empty-string-filtering` | Empty String Filtering Extension | `2018-05-01T10:00:00-00:00` | [empty filter values](network.md#empty-filter-values) |
 | `expose-port-forwarding-in-fip` | Expose Floating IP port forwardings | `2018-06-28T16:00:00-00:00` | [definition][expose-port-forwarding-in-fip] |
 | `external-net` | Neutron external network | `2013-01-14T10:00:00-00:00` | [definition][external-net] |
 | `extra_dhcp_opt` | Neutron Extra DHCP options | `2013-03-17T12:00:00-00:00` | [definition][extra_dhcp_opt] |
 | `extraroute` | Neutron Extra Route | `2013-02-01T10:00:00-00:00` | [definition][extraroute] |
 | `extraroute-atomic` | Atomically add/remove extra routes | `2019-07-10T00:00:00+00:00` | [definition][extraroute-atomic] |
-| `empty-string-filtering` | Empty String Filtering Extension | `2018-05-01T10:00:00-00:00` | [empty filter values](network.md#empty-filter-values) |
 | `filter-validation` | Filter parameters validation | `2018-07-04T10:00:00-00:00` | [refused list filters](network.md#refused-list-filters) |
-| `floating-ip-port-forwarding` | Floating IP Port Forwarding | `2018-01-19T10:00:00-00:00` | [definition][floating-ip-port-forwarding] |
-| `flavors` | Neutron Service Flavors | `2015-09-17T10:00:00-00:00` | [flavors](network-flavors.md) |
-| `floatingip-pools` | Floating IP Pools Extension | `2018-03-21T10:00:00-00:00` | [definition][floatingip-pools] |
 | `floating-ip-port-forwarding-description` | Floating IP Port Forwarding new attribute description | `2019-11-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-description] |
 | `floating-ip-port-forwarding-detail` | Floating IP port forwarding detail | `2022-05-06T10:00:00-00:00` | [definition][floating-ip-port-forwarding-detail] |
 | `floating-ip-port-forwarding-port-ranges` | Floating IP Port Forwarding support port ranges | `2020-07-01T10:00:00-00:00` | [definition][floating-ip-port-forwarding-port-ranges] |
 | `fip-port-details` | Floating IP Port Details Extension | `2018-04-09T10:00:00-00:00` | [definition][fip-port-details] |
+| `flavors` | Neutron Service Flavors | `2015-09-17T10:00:00-00:00` | [flavors](network-flavors.md) |
+| `floating-ip-port-forwarding` | Floating IP Port Forwarding | `2018-01-19T10:00:00-00:00` | [definition][floating-ip-port-forwarding] |
+| `floatingip-pools` | Floating IP Pools Extension | `2018-03-21T10:00:00-00:00` | [definition][floatingip-pools] |
 | `floating-ip-router-writable` | Floating IP Router (writable) | `2026-08-05T00:00:00-00:00` | [definition][floating-ip-router-writable] |
 | `ip_allocation` | IP Allocation | `2016-06-10T23:00:00-00:00` | [routed networks](network-segments.md) |
 | `ip-substring-filtering` | IP address substring filtering | `2017-11-28T09:00:00-00:00` | [definition][ip-substring-filtering] |
-| `l3_agent_scheduler` | L3 Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][l3_agent_scheduler] |
+| `l2_adjacency` | L2 Adjacency | `2016-04-12T16:00:00-00:00` | [routed networks](network-segments.md) |
 | `router` | Neutron L3 Router | `2012-07-20T10:00:00-00:00` | [definition][router] |
 | `l3-agent-scheduler-ha-chassis-priority` | L3 Agent Scheduler HA Chassis Priority | `2026-03-31T00:00:00-00:00` | [gateway agent](network-agents.md#hosts-and-priorities) |
 | `enable-default-route-bfd` | Enable Default Route BFD | `2023-02-27T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
@@ -68,20 +68,22 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `l3-ha` | HA Router extension | `2014-04-26T00:00:00-00:00` | [router HA](network-routers.md#high-availability-flag) |
 | `external-gateway-multihoming` | Neutron L3 External Gateway Multihoming | `2023-01-18T00:00:00-00:00` | [multiple gateways](network-routers.md#multiple-external-gateways) |
 | `l3-flavors` | Router Flavor Extension | `2016-05-17T00:00:00-00:00` | [router flavors](network-flavors.md#create-a-flavored-router) |
+| `l3_agent_scheduler` | L3 Agent Scheduler | `2013-02-07T10:00:00-00:00` | [definition][l3_agent_scheduler] |
 | `multi-provider` | Multi Provider Network | `2013-06-27T10:00:00-00:00` | [definition][multi-provider] |
-| `network-ip-availability` | Network IP Availability | `2015-09-24T00:00:00-00:00` | [definition][network-ip-availability] |
 | `net-mtu` | Network MTU | `2015-03-25T10:00:00-00:00` | [definition][net-mtu] |
 | `net-mtu-writable` | Network MTU (writable) | `2017-07-12T00:00:00-00:00` | [definition][net-mtu-writable] |
 | `network_availability_zone` | Network Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][network_availability_zone] |
+| `network-ip-availability` | Network IP Availability | `2015-09-24T00:00:00-00:00` | [definition][network-ip-availability] |
+| `network-ip-availability-details` | Network IP Availability Details Extension | `2025-10-31T00:00:00-00:00` | [definition](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/network_ip_availability_details.py) |
 | `pagination` | Pagination support | `2016-06-12T00:00:00-00:00` | [definition][pagination] |
-| `binding` | Port Binding | `2014-02-03T10:00:00-00:00` | [definition][binding] |
-| `binding-extended` | Port Bindings Extended | `2017-07-17T10:00:00-00:00` | [several bindings](network-port-binding.md#several-bindings-of-one-port) |
 | `port-device-profile` | Port device profile | `2020-12-17T10:00:00-00:00` | [scheduling attributes](#send-numa-and-device-profile-attributes) |
 | `port-mac-address-regenerate` | Neutron Port MAC address regenerate | `2018-05-03T10:00:00-00:00` | [chosen MAC addresses](network-port-mac-address.md) |
 | `port-numa-affinity-policy` | Port NUMA affinity policy | `2020-07-08T10:00:00-00:00` | [scheduling attributes](#send-numa-and-device-profile-attributes) |
 | `port-numa-affinity-policy-socket` | Port NUMA affinity policy "socket" | `2024-02-09T10:00:00-00:00` | [scheduling attributes](#send-numa-and-device-profile-attributes) |
 | `port-resource-request` | Port Resource Request | `2018-05-08T10:00:00-00:00` | [resource request](network-qos.md#resource-request) |
 | `port-resource-request-groups` | Port Resource Request Groups | `2021-08-02T10:00:00-00:00` | [resource request](network-qos.md#resource-request) |
+| `binding` | Port Binding | `2014-02-03T10:00:00-00:00` | [definition][binding] |
+| `binding-extended` | Port Bindings Extended | `2017-07-17T10:00:00-00:00` | [several bindings](network-port-binding.md#several-bindings-of-one-port) |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
@@ -94,6 +96,9 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `qos-fip-network-policy` | QoS floating IP network policy ID | `2021-11-15T10:00:00-00:00` | [definition][qos-fip-network-policy] |
 | `qos-gateway-ip` | Router gateway IP QoS | `2018-02-24T00:00:00-00:00` | [definition][qos-gateway-ip] |
 | `qos-port-network-policy` | QoS port network policy ID | `2019-11-01T10:00:00-00:00` | [definition][qos-port-network-policy] |
+| `qos-pps-minimum` | QoS minimum packet rate rule | `2021-07-14T10:00:00-00:00` | [definition](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/qos_pps_minimum_rule.py) |
+| `qos-pps-minimum-rule-alias` | QoS minimum packet rate rule alias | `2021-10-22T10:00:00-00:00` | [definition](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/qos_pps_minimum_rule_alias.py) |
+| `qos-pps` | QoS Rule Type Packet per Second Extension | `2021-05-12T10:00:00-00:00` | [definition](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/qos_pps_rule.py) |
 | `qos-rule-type-details` | Details of QoS rule types | `2017-06-22T10:00:00-00:00` | [definition][qos-rule-type-details] |
 | `qos-rule-type-filter` | Allow to filter the list of QoS rule types | `2022-02-02T10:00:00-00:00` | [definition][qos-rule-type-filter] |
 | `qos-rules-alias` | Quality of Service rules alias API | `2018-10-07T10:00:00-00:00` | [definition][qos-rules-alias] |
@@ -109,31 +114,32 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `revision-if-match` | If-Match constraints based on revision_number | `2016-12-11T00:00:00-00:00` | [conditional writes](network.md#make-a-write-conditional-on-a-revision) |
 | `standard-attr-revisions` | Resource revision numbers | `2016-04-11T10:00:00-00:00` | [extension][standard-attr-revisions] |
 | `router_availability_zone` | Router Availability Zone | `2015-01-01T10:00:00-00:00` | [definition][router_availability_zone] |
-| `router-enable-snat` | Exposes the router "enable_snat" read-only configuration flag | `2025-09-18T18:00:00-00:00` | [definition][router-enable-snat] |
 | `router-availability-zone-hints-writable` | Router Availability Zone Hints (writable) | `2026-10-16T00:00:00-00:00` | [definition][router-availability-zone-hints-writable] |
-| `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
+| `router-enable-snat` | Exposes the router "enable_snat" read-only configuration flag | `2025-09-18T18:00:00-00:00` | [definition][router-enable-snat] |
+| `security-groups-default-rules` | Default rules for security groups | `2022-12-19T10:00:00-00:00` | [extension][security-groups-default-rules] |
+| `security-groups-default-statefulness` | Security Groups Default Statefulness | `2026-04-13T00:00:00-00:00` | [default statefulness](network-security.md#default-statefulness) |
 | `security-groups-normalized-cidr` | Normalized CIDR field for security group rules | `2020-07-28T10:00:00-00:00` | [definition][security-groups-normalized-cidr] |
+| `port-security-groups-filtering` | Port filtering on security groups | `2018-01-09T09:00:00-00:00` | [definition][port-security-groups-filtering] |
 | `security-groups-remote-address-group` | Remote address group id field for security group rules | `2020-08-25T10:00:00-00:00` | [definition][security-groups-remote-address-group] |
 | `security-groups-rules-belongs-to-default-sg` | Security group rule belongs to the project's default security group | `2023-05-23T10:00:00-00:00` | [definition][security-groups-rules-belongs-to-default-sg] |
 | `security-groups-shared-filtering` | Security group filtering on the shared field | `2021-10-05T09:00:00-00:00` | [definition][security-groups-shared-filtering] |
+| `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
 | `segment` | Segment | `2016-02-24T17:00:00-00:00` | [routed networks](network-segments.md) |
 | `segments-peer-subnet-host-routes` | Segments peer-subnet host routes | `2018-06-12T10:00:00-00:00` | [routed networks](network-segments.md) |
-| `security-group` | security-group | `2012-10-05T10:00:00-00:00` | [extension][security-group] |
-| `security-groups-default-rules` | Default rules for security groups | `2022-12-19T10:00:00-00:00` | [extension][security-groups-default-rules] |
 | `service-type` | Neutron Service Type Management | `2013-01-20T00:00:00-00:00` | [service providers](network-flavors.md#service-providers) |
 | `sorting` | Sorting support | `2016-06-12T00:00:00-00:00` | [definition][sorting] |
 | `standard-attr-segment` | Standard Attribute Segment Extension | `2018-04-09T10:00:00-00:00` | [routed networks](network-segments.md) |
 | `standard-attr-description` | standard-attr-description | `2016-02-10T10:00:00-00:00` | [extension][standard-attr-description] |
 | `stateful-security-group` | Stateful security group | `2019-11-26T09:00:00-00:00` | [definition][stateful-security-group] |
-| `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
 | `subnet-dns-publish-fixed-ip` | Subnet DNS publish fixed IP | `2019-05-24T10:00:00-00:00` | [definition][subnet-dns-publish-fixed-ip] |
 | `subnet-external-network` | Subnet belongs to an external network | `2024-02-05T18:00:00-00:00` | [subnet bodies](network.md#make-a-network-external) |
 | `subnet_onboard` | Subnet Onboard | `2018-12-18T09:00:00-00:00` | [onboarding](network-subnet-pools.md#onboard-network-subnets) |
 | `subnet-segmentid-writable` | Subnet SegmentID (writable) | `2018-03-12T00:00:00-00:00` | [routed networks](network-segments.md) |
 | `subnet-service-types` | Subnet service types | `2016-03-15T18:00:00-00:00` | [definition][subnet-service-types] |
+| `subnet_allocation` | Subnet Allocation | `2015-03-30T10:00:00-00:00` | [extension][subnet_allocation] |
 | `subnetpool-prefix-ops` | Subnet Pool Prefix Operations | `2019-02-08T10:00:00-00:00` | [definition][subnetpool-prefix-ops] |
-| `tag-ports-during-bulk-creation` | Tag Ports During Bulk Creation | `2019-12-29T19:00:00-00:00` | [definition][tag-ports-during-bulk-creation] |
 | `tag-creation` | Tag creation extension | `2024-23-07T10:00:00-00:00` | [definition][tag-creation] |
+| `tag-ports-during-bulk-creation` | Tag Ports During Bulk Creation | `2019-12-29T19:00:00-00:00` | [definition][tag-ports-during-bulk-creation] |
 | `standard-attr-tag` | Tag support for resources with standard attribute: network, subnet, subnetpool, port, router, security_group, floatingip, trunk, policy | `2017-01-01T00:00:00-00:00` | [extension][standard-attr-tag] |
 | `standard-attr-timestamp` | Resource timestamps | `2016-09-12T10:00:00-00:00` | [extension][standard-attr-timestamp] |
 | `trunk` | Trunk Extension | `2016-01-01T10:00:00-00:00` | [definition][trunk] |
@@ -307,10 +313,6 @@ Other values return `400 HTTPBadRequest`. `port-resource-request` and
 [ML2 extension drivers]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/plugins/ml2/config.py#L41-L47
 
 ## Omissions
-
-SandStack does not serve the
-[`security-groups-default-statefulness`](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/security_groups_default_statefulness.py)
-resource, which Neutron lists by default.
 
 `uplink-status-propagation`, `uplink-status-propagation-updatable`,
 `port-hardware-offload-type`, and `port-trusted-vif` need an ML2 extension

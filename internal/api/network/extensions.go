@@ -17,30 +17,6 @@ type extension struct {
 
 var implementedExtensions = []extension{
 	{
-		name:        "agent",
-		alias:       "agent",
-		description: "The agent management extension.",
-		updated:     "2013-02-03T10:00:00-00:00",
-	},
-	{
-		name:        "Agents Sort Key",
-		alias:       "agent_sort_key",
-		description: "Enabling the keyword sort_key for sorting in agents.",
-		updated:     "2013-02-03T10:00:00-00:00",
-	},
-	{
-		name:        "DHCP Agent Scheduler",
-		alias:       "dhcp_agent_scheduler",
-		description: "Schedule networks among dhcp agents",
-		updated:     "2013-02-07T10:00:00-00:00",
-	},
-	{
-		name:        "L3 Agent Scheduler",
-		alias:       "l3_agent_scheduler",
-		description: "Schedule routers among l3 agents",
-		updated:     "2013-02-07T10:00:00-00:00",
-	},
-	{
 		name:        "Address group",
 		alias:       "address-group",
 		description: "Support address group",
@@ -51,6 +27,18 @@ var implementedExtensions = []extension{
 		alias:       "address-scope",
 		description: "Address scopes extension.",
 		updated:     "2015-07-26T10:00:00-00:00",
+	},
+	{
+		name:        "agent",
+		alias:       "agent",
+		description: "The agent management extension.",
+		updated:     "2013-02-03T10:00:00-00:00",
+	},
+	{
+		name:        "Agents Sort Key",
+		alias:       "agent_sort_key",
+		description: "Enabling the keyword sort_key for sorting in agents.",
+		updated:     "2013-02-03T10:00:00-00:00",
 	},
 	{
 		name:        "Allowed Address Pairs",
@@ -81,6 +69,12 @@ var implementedExtensions = []extension{
 		alias:       "default-subnetpools",
 		description: "Provides ability to mark and use a subnetpool as the default.",
 		updated:     "2016-02-18T18:00:00-00:00",
+	},
+	{
+		name:        "DHCP Agent Scheduler",
+		alias:       "dhcp_agent_scheduler",
+		description: "Schedule networks among dhcp agents",
+		updated:     "2013-02-07T10:00:00-00:00",
 	},
 	{
 		name:        "DNS Integration",
@@ -170,16 +164,16 @@ var implementedExtensions = []extension{
 		updated:     "2018-04-09T10:00:00-00:00",
 	},
 	{
-		name:        "Floating IP Port Forwarding",
-		alias:       "floating-ip-port-forwarding",
-		description: "Allow port forwarding from floating IP port to an internal port",
-		updated:     "2018-01-19T10:00:00-00:00",
-	},
-	{
 		name:        "Neutron Service Flavors",
 		alias:       "flavors",
 		description: "Flavor specification for Neutron advanced services.",
 		updated:     "2015-09-17T10:00:00-00:00",
+	},
+	{
+		name:        "Floating IP Port Forwarding",
+		alias:       "floating-ip-port-forwarding",
+		description: "Allow port forwarding from floating IP port to an internal port",
+		updated:     "2018-01-19T10:00:00-00:00",
 	},
 	{
 		name:        "Floating IP Pools Extension",
@@ -200,16 +194,16 @@ var implementedExtensions = []extension{
 		updated:     "2016-06-10T23:00:00-00:00",
 	},
 	{
-		name:        "L2 Adjacency",
-		alias:       "l2_adjacency",
-		description: "Display L2 Adjacency for Neutron Networks.",
-		updated:     "2016-04-12T16:00:00-00:00",
-	},
-	{
 		name:        "IP address substring filtering",
 		alias:       "ip-substring-filtering",
 		description: "Provides IP address substring filtering when listing ports",
 		updated:     "2017-11-28T09:00:00-00:00",
+	},
+	{
+		name:        "L2 Adjacency",
+		alias:       "l2_adjacency",
+		description: "Display L2 Adjacency for Neutron Networks.",
+		updated:     "2016-04-12T16:00:00-00:00",
 	},
 	{
 		name:        "Neutron L3 Router",
@@ -261,22 +255,16 @@ var implementedExtensions = []extension{
 		updated:     "2016-05-17T00:00:00-00:00",
 	},
 	{
+		name:        "L3 Agent Scheduler",
+		alias:       "l3_agent_scheduler",
+		description: "Schedule routers among l3 agents",
+		updated:     "2013-02-07T10:00:00-00:00",
+	},
+	{
 		name:        "Multi Provider Network",
 		alias:       "multi-provider",
 		description: "Expose mapping of virtual networks to multiple physical networks",
 		updated:     "2013-06-27T10:00:00-00:00",
-	},
-	{
-		name:        "Network IP Availability",
-		alias:       "network-ip-availability",
-		description: "Provides IP availability data for each network and subnet.",
-		updated:     "2015-09-24T00:00:00-00:00",
-	},
-	{
-		name:        "Network IP Availability Details Extension",
-		alias:       "network-ip-availability-details",
-		description: "Add ip_availability_details attribute to network-ip-availabilities resource.",
-		updated:     "2025-10-31T00:00:00-00:00",
 	},
 	{
 		name:        "Network MTU",
@@ -297,22 +285,22 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
+		name:        "Network IP Availability",
+		alias:       "network-ip-availability",
+		description: "Provides IP availability data for each network and subnet.",
+		updated:     "2015-09-24T00:00:00-00:00",
+	},
+	{
+		name:        "Network IP Availability Details Extension",
+		alias:       "network-ip-availability-details",
+		description: "Add ip_availability_details attribute to network-ip-availabilities resource.",
+		updated:     "2025-10-31T00:00:00-00:00",
+	},
+	{
 		name:        "Pagination support",
 		alias:       "pagination",
 		description: "Extension that indicates that pagination is enabled.",
 		updated:     "2016-06-12T00:00:00-00:00",
-	},
-	{
-		name:        "Port Binding",
-		alias:       "binding",
-		description: "Expose port bindings of a virtual port to external application",
-		updated:     "2014-02-03T10:00:00-00:00",
-	},
-	{
-		name:        "Port Bindings Extended",
-		alias:       "binding-extended",
-		description: "Expose port bindings of a virtual port to external application",
-		updated:     "2017-07-17T10:00:00-00:00",
 	},
 	{
 		name:        "Port device profile",
@@ -349,6 +337,18 @@ var implementedExtensions = []extension{
 		alias:       "port-resource-request-groups",
 		description: "Support requesting multiple groups of resources and traits from the same RP subtree in resource_request",
 		updated:     "2021-08-02T10:00:00-00:00",
+	},
+	{
+		name:        "Port Binding",
+		alias:       "binding",
+		description: "Expose port bindings of a virtual port to external application",
+		updated:     "2014-02-03T10:00:00-00:00",
+	},
+	{
+		name:        "Port Bindings Extended",
+		alias:       "binding-extended",
+		description: "Expose port bindings of a virtual port to external application",
+		updated:     "2017-07-17T10:00:00-00:00",
 	},
 	{
 		name:        "Port Security",
@@ -516,16 +516,16 @@ var implementedExtensions = []extension{
 		updated:     "2020-02-05T00:00:00-00:00",
 	},
 	{
-		name:        "Resource revision numbers",
-		alias:       "standard-attr-revisions",
-		description: "This extension will display the revision number of neutron resources.",
-		updated:     "2016-04-11T10:00:00-00:00",
-	},
-	{
 		name:        "If-Match constraints based on revision_number",
 		alias:       "revision-if-match",
 		description: "Extension indicating that If-Match based on revision_number is supported.",
 		updated:     "2016-12-11T00:00:00-00:00",
+	},
+	{
+		name:        "Resource revision numbers",
+		alias:       "standard-attr-revisions",
+		description: "This extension will display the revision number of neutron resources.",
+		updated:     "2016-04-11T10:00:00-00:00",
 	},
 	{
 		name:        "Router Availability Zone",
@@ -534,28 +534,41 @@ var implementedExtensions = []extension{
 		updated:     "2015-01-01T10:00:00-00:00",
 	},
 	{
-		name:        "Exposes the router \"enable_snat\" read-only configuration flag",
-		alias:       "router-enable-snat",
-		description: "Exposes the router \"enable_snat\" read-only configuration flag",
-		updated:     "2025-09-18T18:00:00-00:00",
-	},
-	{
 		name:        "Router Availability Zone Hints (writable)",
 		alias:       "router-availability-zone-hints-writable",
 		description: "Provides a writable availability_zone_hints attribute for routers.",
 		updated:     "2026-10-16T00:00:00-00:00",
 	},
 	{
-		name:        "Port filtering on security groups",
-		alias:       "port-security-groups-filtering",
-		description: "Provides security groups filtering when listing ports",
-		updated:     "2018-01-09T09:00:00-00:00",
+		name:        "Exposes the router \"enable_snat\" read-only configuration flag",
+		alias:       "router-enable-snat",
+		description: "Exposes the router \"enable_snat\" read-only configuration flag",
+		updated:     "2025-09-18T18:00:00-00:00",
+	},
+	{
+		name:        "Default rules for security groups",
+		alias:       "security-groups-default-rules",
+		description: "Configure set of security group rules used as default rules for every new security group",
+		updated:     "2022-12-19T10:00:00-00:00",
+	},
+	{
+		name:  "Security Groups Default Statefulness",
+		alias: "security-groups-default-statefulness",
+		description: "Allows configuring the default value of the 'stateful' attribute for new security groups, " +
+			"on a per-project or system-wide basis",
+		updated: "2026-04-13T00:00:00-00:00",
 	},
 	{
 		name:        "Normalized CIDR field for security group rules",
 		alias:       "security-groups-normalized-cidr",
 		description: "Add new field with normalized remote_ip_prefix cidr in SG rule",
 		updated:     "2020-07-28T10:00:00-00:00",
+	},
+	{
+		name:        "Port filtering on security groups",
+		alias:       "port-security-groups-filtering",
+		description: "Provides security groups filtering when listing ports",
+		updated:     "2018-01-09T09:00:00-00:00",
 	},
 	{
 		name:        "Remote address group id field for security group rules",
@@ -576,6 +589,12 @@ var implementedExtensions = []extension{
 		updated:     "2021-10-05T09:00:00-00:00",
 	},
 	{
+		name:        "security-group",
+		alias:       "security-group",
+		description: "The security groups extension.",
+		updated:     "2012-10-05T10:00:00-00:00",
+	},
+	{
 		name:        "Segment",
 		alias:       "segment",
 		description: "Segments extension.",
@@ -586,18 +605,6 @@ var implementedExtensions = []extension{
 		alias:       "segments-peer-subnet-host-routes",
 		description: "Add host routes to subnets on a routed network (segments)",
 		updated:     "2018-06-12T10:00:00-00:00",
-	},
-	{
-		name:        "security-group",
-		alias:       "security-group",
-		description: "The security groups extension.",
-		updated:     "2012-10-05T10:00:00-00:00",
-	},
-	{
-		name:        "Default rules for security groups",
-		alias:       "security-groups-default-rules",
-		description: "Configure set of security group rules used as default rules for every new security group",
-		updated:     "2022-12-19T10:00:00-00:00",
 	},
 	{
 		name:        "Neutron Service Type Management",
@@ -630,12 +637,6 @@ var implementedExtensions = []extension{
 		updated:     "2019-11-26T09:00:00-00:00",
 	},
 	{
-		name:        "Subnet Allocation",
-		alias:       "subnet_allocation",
-		description: "Enables allocation of subnets from a subnet pool",
-		updated:     "2015-03-30T10:00:00-00:00",
-	},
-	{
 		name:        "Subnet DNS publish fixed IP",
 		alias:       "subnet-dns-publish-fixed-ip",
 		description: "Support choosing to publish DNS records for IPs from a subnet",
@@ -666,22 +667,28 @@ var implementedExtensions = []extension{
 		updated:     "2016-03-15T18:00:00-00:00",
 	},
 	{
+		name:        "Subnet Allocation",
+		alias:       "subnet_allocation",
+		description: "Enables allocation of subnets from a subnet pool",
+		updated:     "2015-03-30T10:00:00-00:00",
+	},
+	{
 		name:        "Subnet Pool Prefix Operations",
 		alias:       "subnetpool-prefix-ops",
 		description: "Provides support for adjusting the prefix list of subnet pools",
 		updated:     "2019-02-08T10:00:00-00:00",
 	},
 	{
-		name:        "Tag Ports During Bulk Creation",
-		alias:       "tag-ports-during-bulk-creation",
-		description: "Allow to tag ports during bulk creation",
-		updated:     "2019-12-29T19:00:00-00:00",
-	},
-	{
 		name:        "Tag creation extension",
 		alias:       "tag-creation",
 		description: "Allow to create multiple tags for a resource",
 		updated:     "2024-23-07T10:00:00-00:00",
+	},
+	{
+		name:        "Tag Ports During Bulk Creation",
+		alias:       "tag-ports-during-bulk-creation",
+		description: "Allow to tag ports during bulk creation",
+		updated:     "2019-12-29T19:00:00-00:00",
 	},
 	{
 		name: "Tag support for resources with standard attribute: " +

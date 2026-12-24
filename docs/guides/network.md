@@ -407,7 +407,7 @@ Neutron's default [API pipeline] sends extension resources to its
 
 | Member | Response |
 | --- | --- |
-| `routers`, `floatingips`, `trunks`, `subnetpools`, `segments`, `agents`, `flavors`, `service_profiles`, `default_security_group_rules` | `400 HTTPBadRequest`, `Bulk operation not supported`, before any other check. An update with the member gets the same answer. |
+| `routers`, `floatingips`, `trunks`, `subnetpools`, `segments`, `agents`, `flavors`, `service_profiles`, `default_security_group_rules`, `security_groups_default_statefulnesss` | `400 HTTPBadRequest`, `Bulk operation not supported`, before any other check. An update with the member gets the same answer. |
 | `address_groups`, `address_scopes` | `500 HTTPInternalServerError` after the item and policy checks, because the core plugin claims [native bulk support][bulk dispatch] without such a method |
 | `rbac_policies`, `policies` for QoS | `400 HTTPBadRequest`, `Unable to find 'rbac_policy' in request body` or `Unable to find 'policy' in request body` |
 

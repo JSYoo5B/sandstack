@@ -198,8 +198,6 @@ type PortForwardingListFilter struct {
 	InternalPortIDs []string
 	ExternalStarts  []int
 	ExternalEnds    []int
-	InternalStarts  []int
-	InternalEnds    []int
 	Descriptions    []string
 }
 
@@ -209,7 +207,6 @@ func (f PortForwardingListFilter) matches(forwarding domain.PortForwarding) bool
 		(len(f.Protocols) == 0 || slices.Contains(f.Protocols, forwarding.Protocol)) &&
 		(len(f.InternalPortIDs) == 0 || slices.Contains(f.InternalPortIDs, forwarding.InternalPortID)) &&
 		among(f.ExternalStarts, forwarding.ExternalPorts.Start) && among(f.ExternalEnds, forwarding.ExternalPorts.End) &&
-		among(f.InternalStarts, forwarding.InternalPorts.Start) && among(f.InternalEnds, forwarding.InternalPorts.End) &&
 		(len(f.Descriptions) == 0 || slices.Contains(f.Descriptions, forwarding.Description))
 }
 

@@ -119,12 +119,12 @@ func cloneFlavor(flavor domain.Flavor) domain.Flavor {
 
 func FlavorTarget() policy.Target { return policy.Target{} }
 
-func (s *Service) ServiceProviders(serviceTypes, names, defaults []string) []domain.ServiceProvider {
+func (s *Service) ServiceProviders(serviceTypes, names, drivers, defaults []string) []domain.ServiceProvider {
 	providers := []domain.ServiceProvider{}
 	for _, provider := range serviceProviders {
 		if len(serviceTypes) > 0 && !slices.Contains(serviceTypes, provider.ServiceType) ||
 			len(names) > 0 && !slices.Contains(names, provider.Name) ||
-			len(defaults) > 0 {
+			len(drivers) > 0 && !slices.Contains(drivers, provider.Driver) || len(defaults) > 0 {
 			continue
 		}
 		providers = append(providers, provider)

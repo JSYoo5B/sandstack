@@ -12,7 +12,7 @@ func TestNeutronExtensionCollectionFiltersWire(t *testing.T) {
 	instance := startServer(t, "")
 	auth := map[string]string{"X-Auth-Token": authenticate(t, instance).Token()}
 
-	for _, collection := range []string{"flavors", "service_profiles", "service-providers"} {
+	for _, collection := range []string{"flavors", "service_profiles"} {
 		status, _, body := request(t, instance, http.MethodGet, "/network/v2.0/"+collection+"?bogus=1", "", auth)
 
 		assert.Equal(t, http.StatusBadRequest, status, collection)
