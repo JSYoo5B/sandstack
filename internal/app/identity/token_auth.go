@@ -9,6 +9,9 @@ import (
 
 var ErrDelegatedToken = errors.New("delegated identity token cannot be used for token authentication")
 
+const systemScopedProofAction = "Using a system-scoped token to create a project-scoped or domain-scoped token " +
+	"is not allowed."
+
 func (s *Service) Authenticate(credentials domain.Credentials) (domain.Token, error) {
 	return s.AuthenticateMethods(AuthenticationRequest{Methods: []string{"password"}, Password: &credentials})
 }
@@ -42,10 +45,14 @@ func (s *Service) AuthenticateToken(auth domain.TokenAuth) (domain.Token, error)
 	return s.AuthenticateMethods(AuthenticationRequest{Methods: []string{"token"}, Token: &auth})
 }
 
-func (s *Service) prepareTokenAuthentication(auth domain.TokenAuth) (authenticationProof, error) {
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/token.py#L35-L107
+func (s *Service) prepareTokenAuthentication(auth domain.TokenAuth, scope domain.Scope) (authenticationProof, error) {
 	proof, err := s.subject(auth.ID, false)
 	if err != nil {
 		return authenticationProof{}, err
+	}
+	if !accessRulesSupported(proof, "") {
+		return authenticationProof{}, ErrSubjectTokenNotFound
 	}
 	if proof.record.Federation != nil {
 		return s.prepareFederatedRescope(proof)
@@ -55,6 +62,9 @@ func (s *Service) prepareTokenAuthentication(auth domain.TokenAuth) (authenticat
 	}
 	if proof.trust != nil {
 		return authenticationProof{}, forbiddenAction(trustScopedProofAction)
+	}
+	if proof.record.System && (scope.Project != (domain.Selector{}) || scope.Domain != (domain.Selector{})) {
+		return authenticationProof{}, forbiddenAction(systemScopedProofAction)
 	}
 	if proof.credential != nil || proof.delegatedMethod() {
 		return authenticationProof{}, ErrDelegatedToken
@@ -95,7 +105,7 @@ func (s *Service) lookupAuthenticationCredential(auth domain.ApplicationCredenti
 	} else {
 		var found bool
 		if owner, found = s.lookupUser(auth.User); !found {
-			return domain.ApplicationCredential{}, domain.UserRecord{}, ErrInvalidCredentials
+			return domain.ApplicationCredential{}, domain.UserRecord{}, s.missingCredentialOwner(auth.User)
 		}
 		named := s.credentials.List(owner.ID, auth.Name)
 		if len(named) != 1 {
@@ -104,6 +114,18 @@ func (s *Service) lookupAuthenticationCredential(auth domain.ApplicationCredenti
 		credential = named[0]
 	}
 	return credential, owner, nil
+}
+
+// Only the credential's user name lookup lets Keystone's own 404 through.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/core.py#L247-L270
+func (s *Service) missingCredentialOwner(selector domain.Selector) error {
+	if selector.ID != "" {
+		return ErrInvalidCredentials
+	}
+	if namespace, found := s.lookupDomain(selector.DomainID, selector.DomainName); !found || !namespace.Enabled {
+		return ErrInvalidCredentials
+	}
+	return NotFoundError{Kind: "user", ID: selector.Name}
 }
 
 func (s *Service) prepareApplicationCredentialAuthentication(

@@ -27,7 +27,7 @@ include project, roles, and `is_domain: false`. Unscoped responses omit these
 scope fields and the catalog. Application credential tokens also retain their
 credential ID, name, and restricted flag. Each successful response echoes
 the subject ID in `X-Subject-Token`. A project-scoped GET includes its project's
-catalog by default. The presence of `nocatalog`, including
+catalog by default, as `[]` when it has no services. The presence of `nocatalog`, including
 `nocatalog=false`, omits it. See the [Keystone token handler] and
 [Keystone token renderer].
 
@@ -35,6 +35,9 @@ Tokens issued through [token proof authentication](identity-token-auth.md)
 also report the original audit chain and inherited expiry.
 
 ## Expired subjects
+
+A token expires exactly at its reported `expires_at`, which Keystone
+[truncates to the second][Keystone default expiry].
 
 By default, the subject must be live. Send `allow_expired=true` to inspect an
 expired subject strictly before `expires_at + 48 hours`, following
@@ -86,6 +89,13 @@ A restricted application credential token may revoke the same user's
 password or credential tokens. The application credential remains usable
 for fresh authentication, and its other issued tokens remain valid.
 See [Keystone token revocation handler] and [Keystone token revocation].
+
+A token from an application credential with
+[access rules](identity-application-credentials.md#access-rules) cannot be
+revoked: `DELETE` returns `404` with `Failed to validate token` even when the
+request sends `OpenStack-Identity-Access-Rules`, because Keystone
+[validates the subject again][Keystone revocation lookup] without that
+version. Deleting the credential invalidates its tokens.
 
 Revocation requires a subject within its ordinary lifetime. With
 `allow_expired=true`, an expired subject is considered during the ownership
@@ -147,6 +157,8 @@ strictly live. Revocation tests cover self-revocation, sibling-token isolation,
 application credential reuse, error precedence, concurrent removal, and
 rejected expired subjects. No reference OpenStack deployment was observed.
 
+[Keystone revocation lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L406-L407
+[Keystone default expiry]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L56-L66
 [Keystone token policies]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/token.py#L41-L70
 [token ownership rule]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/common/policies/base.py#L95-L105
 [Keystone token handler]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/auth.py#L278-L317

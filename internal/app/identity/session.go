@@ -308,6 +308,7 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 			record.ExpiresAt = *credential.ExpiresAt
 		}
 	}
+	record.ExpiresAt = record.ExpiresAt.Truncate(time.Second)
 	current, err := s.resolve(record)
 	if err != nil {
 		var refused RefusedError
@@ -316,7 +317,7 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 			return domain.Token{}, err
 		}
 		var dependency SubjectTokenError
-		if request.credential != nil && errors.As(err, &dependency) && !dependency.TokenMissing {
+		if (request.credential != nil || record.AccessTokenID != "") && errors.As(err, &dependency) && !dependency.TokenMissing {
 			return domain.Token{}, err
 		}
 		return domain.Token{}, ErrNoProjectAccess

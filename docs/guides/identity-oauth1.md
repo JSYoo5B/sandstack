@@ -52,7 +52,10 @@ The Identity token includes an `OS-OAUTH1` object containing
 closure of the authorized roles intersected with the user's current
 effective project roles. Removing grants therefore attenuates access.
 An explicit authentication scope is parsed before the signed proof; a
-successful proof then uses the access token's stored project.
+successful proof then uses the access token's stored project. When that
+project or its domain is disabled, authentication returns `404` with
+[Keystone's reason][disabled project], such as `Unable to validate token
+because project {id} is disabled`.
 
 An issued Identity token keeps its normal Identity expiry; it is not
 capped by the access token's expiry. Access expiry is checked for fresh
@@ -136,6 +139,7 @@ configured targets. Two in-process SandStack targets do not establish a
 reference-cloud result.
 
 [OpenStack constraints]: https://github.com/openstack/requirements/blob/9402f086b5810e051d480380f19eb05764b59323/upper-constraints.txt
+[disabled project]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/models/token_model.py#L470-L489
 [token endpoints]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_oauth1.py
 [user access routes]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py#L550-L668
 [Keystone validator]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/oauth1/validator.py

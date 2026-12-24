@@ -126,6 +126,17 @@ func TestAuthenticationReceiptAddsMethodsWithoutLosingCredentialRestrictions(t *
 	assert.Equal(t, expires, issued.ExpiresAt, "receipt expiry does not cap token lifetime")
 	assert.ElementsMatch(t, []string{"password", "application_credential"}, issued.Methods)
 	_, err = f.service.AuthenticateToken(domain.TokenAuth{ID: issued.ID})
+	assert.ErrorIs(t, err, app.ErrSubjectTokenNotFound, "a token with access rules is not a proof")
+	plain, plainSecret, err := f.service.CreateApplicationCredential(passwordToken.ID, f.fixture.User.ID,
+		domain.ApplicationCredentialRequest{Name: "receipt-client-without-rules", Secret: "secret"})
+	require.NoError(t, err)
+	delegated, err := f.service.AuthenticateMethods(app.AuthenticationRequest{
+		Methods:               []string{"application_credential"},
+		ApplicationCredential: &domain.ApplicationCredentialAuth{ID: plain.ID, Secret: plainSecret},
+		ReceiptID:             challenge.Receipt.ID,
+	})
+	require.NoError(t, err)
+	_, err = f.service.AuthenticateToken(domain.TokenAuth{ID: delegated.ID})
 	assert.ErrorIs(t, err, app.ErrDelegatedToken, "receipt methods do not make a delegated token primary")
 
 	_, err = f.service.AuthenticateMethods(app.AuthenticationRequest{
@@ -278,7 +289,7 @@ func (s *oauth1Suite) TestMixedOAuthAndCredentialUsesOAuthRolesWithCredentialMet
 	s.Equal(credential.ID, issued.ApplicationCredential.ID)
 	s.Equal(credential.Roles, issued.ApplicationCredential.Roles)
 	s.Equal(credential.AccessRules, issued.ApplicationCredential.AccessRules)
-	s.Equal(expires, issued.ExpiresAt)
+	s.Equal(expires.Truncate(time.Second), issued.ExpiresAt)
 	s.Require().NotNil(issued.OAuth1)
 	s.Equal(access.ID, issued.OAuth1.AccessTokenID)
 }

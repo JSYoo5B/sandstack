@@ -470,6 +470,7 @@ scope shape is checked first:
 | --- | --- |
 | `{}`, an unknown key, or two keys | `400` with `Expecting to find system, project, domain, OS-TRUST:trust or unscoped in scope.` and Keystone's validation suffix. |
 | `{"project":{}}` or `{"domain":{}}` | `400` with `Invalid input for field scope/project: id or name must be present.` or the `scope/domain` equivalent. |
+| A string naming one kind other than `system` or `unscoped`, such as `"project"` | `400` with `string indices must be integers, not 'str'`, Keystone's rendering of the [scope lookup]'s `TypeError`. |
 | `{"OS-TRUST:trust":{}}` | `400` with `Expecting to find trust_id in trust.` and Keystone's validation suffix. |
 
 Application credentials cannot request any scope and return `401` with
@@ -589,6 +590,7 @@ registers; upstream orders them arbitrarily. See the [Keystone application].
 
 [Keystone JSON precheck]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/json_body.py
 
+[scope lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/core.py#L311-L319
 [Keystone security errors]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L254-L317
 
 ## Verification

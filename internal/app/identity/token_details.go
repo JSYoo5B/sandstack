@@ -49,7 +49,9 @@ func (s *Service) RevokeToken(request SubjectTokenRequest, cascade bool) error {
 	if err != nil {
 		return err
 	}
-	if !s.now().Before(subject.record.ExpiresAt) {
+	// Keystone validates the subject again without the caller's access rules version.
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L406-L407
+	if !s.now().Before(subject.record.ExpiresAt) || !accessRulesSupported(subject, "") {
 		return ErrSubjectTokenNotFound
 	}
 	s.store.RemoveAudit(subject.record.AuditID, cascade)

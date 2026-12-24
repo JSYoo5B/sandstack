@@ -265,6 +265,9 @@ func parseApplicationCredentialProof(value any) (domainidentity.ApplicationCrede
 	if domain == nil {
 		return auth, appidentity.ErrUnexpected
 	}
+	if _, present := user.get("name"); !present {
+		return auth, appidentity.ErrUnexpected
+	}
 	auth.User = domainidentity.Selector{Name: looseText(user, "name")}
 	auth.User.DomainID, auth.User.DomainName = domainReference(domain)
 	return auth, nil
@@ -327,7 +330,9 @@ func parseTokenScope(value any) (domainidentity.Scope, error) {
 	case has("unscoped"):
 		return domainidentity.Scope{Unscoped: true}, nil
 	case !isObject:
-		return domainidentity.Scope{}, appidentity.ErrUnexpected
+		return domainidentity.Scope{}, appidentity.ValidationError{
+			Message: "string indices must be integers, not 'str'",
+		}
 	case has("project"):
 		project := subObject(scope, "project")
 		domain := subObject(project, "domain")

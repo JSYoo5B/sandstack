@@ -133,7 +133,10 @@ deletion also apply the restriction flag as described below. See
 [Unscoped Identity operations](identity-unscoped.md#identity-operations).
 
 A wrong or missing secret, an expired credential, a requested scope, and an
-unknown name return `401`. An unknown or deleted credential ID returns
+unknown credential name return `401`. An unknown user name beside a credential
+name returns `404` with `Could not find user: {name}.`, because the
+[credential name lookup] does not convert that error, while an unknown user ID
+or domain returns `401`. An unknown or deleted credential ID returns
 `404`, because Keystone resolves the ID while it determines the token scope
 and does not convert the missing-credential error. A credential whose project
 or its domain is disabled also returns `404` with the reason. A name without a user
@@ -179,10 +182,12 @@ manager] receives no user-disabled notification.
 
 A token from a credential with rules carries them in
 `token.application_credential.access_rules`, and every service
-[enforces them](#enforcement-by-the-services). As in Keystone, `GET`, `HEAD`, and `DELETE` on
+[enforces them](#enforcement-by-the-services). As in Keystone, `GET` and `HEAD` on
 `/identity/v3/auth/tokens` for such a subject token return `404` with
 `Failed to validate token` unless the request sends
-`OpenStack-Identity-Access-Rules` with version `1.0` or later. See the
+`OpenStack-Identity-Access-Rules` with version `1.0` or later. `DELETE`
+returns that `404` with or without the header; see
+[Revoke one token](identity-tokens.md#revoke-one-token). See the
 [Keystone access rule validation].
 
 ### Enforcement by the services
@@ -264,6 +269,7 @@ another user's rule ID, filters, policy, rules in use, user disabling,
 trust-token refusal, and the access-rules header; a Gophercloud test
 creates a credential with a rule and lists, reads, and deletes the rule.
 The `identity-access-rules` scenario in the
+[credential name lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/core.py#L247-L270
 [conformance harness](../contributing/conformance.md) creates a run-named
 domain and has run only with SandStack on both sides.
 Encoded-path SDK tests exercise creation, listing, reading, authentication,

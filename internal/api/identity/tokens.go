@@ -15,18 +15,18 @@ type tokenResponse struct {
 }
 
 type tokenBody struct {
-	AuditIDs  []string         `json:"audit_ids"`
-	Methods   []string         `json:"methods"`
-	IssuedAt  string           `json:"issued_at"`
-	ExpiresAt string           `json:"expires_at"`
-	User      tokenUser        `json:"user"`
-	Domain    *namedResource   `json:"domain,omitempty"`
-	Project   *scopedResource  `json:"project,omitempty"`
-	System    *systemScope     `json:"system,omitempty"`
-	IsDomain  *bool            `json:"is_domain,omitempty"`
-	Trust     *tokenTrust      `json:"OS-TRUST:trust,omitempty"`
-	Roles     []map[string]any `json:"roles,omitempty"`
-	Catalog   []catalogService `json:"catalog,omitempty"`
+	AuditIDs  []string          `json:"audit_ids"`
+	Methods   []string          `json:"methods"`
+	IssuedAt  string            `json:"issued_at"`
+	ExpiresAt string            `json:"expires_at"`
+	User      tokenUser         `json:"user"`
+	Domain    *namedResource    `json:"domain,omitempty"`
+	Project   *scopedResource   `json:"project,omitempty"`
+	System    *systemScope      `json:"system,omitempty"`
+	IsDomain  *bool             `json:"is_domain,omitempty"`
+	Trust     *tokenTrust       `json:"OS-TRUST:trust,omitempty"`
+	Roles     []map[string]any  `json:"roles,omitempty"`
+	Catalog   *[]catalogService `json:"catalog,omitempty"`
 
 	ApplicationCredential *tokenApplicationCredential `json:"application_credential,omitempty"`
 	OAuth1                *tokenOAuth1                `json:"OS-OAUTH1,omitempty"`
@@ -243,7 +243,8 @@ func (h handler) describeToken(r *http.Request, token domainidentity.Token) toke
 			if token.Trust != nil {
 				userID = token.Trust.TrustorUserID
 			}
-			response.Token.Catalog = h.catalog(r, h.service.Catalog(userID, projectID))
+			catalog := h.catalog(r, h.service.Catalog(userID, projectID))
+			response.Token.Catalog = &catalog
 		}
 	}
 	if credential := token.ApplicationCredential; credential != nil {

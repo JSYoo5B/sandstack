@@ -105,7 +105,12 @@ also has an ID. See Keystone's [authentication flow] and
 | Proof that was never a token | `404` with `Could not recognize Fernet token`. |
 | Revoked or expired proof | `404` with `Failed to validate token`. |
 | Application credential proof | `403` with the delegated-token message above. |
+| System-scoped proof with a project or domain scope | `403` with `Using a system-scoped token to create a project-scoped or domain-scoped token is not allowed.` as the action. See the [system proof check]. |
+| Proof from an application credential with access rules | `404` with `Failed to validate token`, because the [proof lookup] sends no access rules version. |
 | Unknown project or a project the proof user cannot access | `401`. |
+
+A system-scoped proof can still request the system scope, an unscoped token,
+or no scope.
 
 The requested project is resolved before proof validation. An unknown
 project and invalid proof together therefore return `401`. For an existing
@@ -125,6 +130,8 @@ Application and store race tests also cover repeated entropy, expiry,
 retained metadata, and concurrent root revocation. No reference OpenStack
 deployment was observed.
 
+[system proof check]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/token.py#L87-L93
+[proof lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/token.py#L35-L37
 [Keystone token proof plugin]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/auth/plugins/token.py#L35-L136
 [Keystone scoped-token configuration]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/conf/token.py#L95-L107
 [Keystone method inheritance]: https://github.com/openstack/keystone/blob/ffeba71ada0492f95c0e370b65d324005130000b/keystone/api/_shared/authentication.py#L171-L236

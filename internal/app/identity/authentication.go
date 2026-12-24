@@ -103,7 +103,7 @@ func (s *Service) authenticateMethodsLocked(request AuthenticationRequest) (doma
 		case "password":
 			proof, err = s.preparePasswordAuthentication(*request.Password)
 		case "token":
-			proof, err = s.prepareTokenAuthentication(*request.Token)
+			proof, err = s.prepareTokenAuthentication(*request.Token, requestedScope)
 		case "application_credential":
 			proof, err = s.prepareApplicationCredentialAuthentication(*request.ApplicationCredential)
 		case "oauth1":
