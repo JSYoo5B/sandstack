@@ -358,17 +358,28 @@ func (s *Service) UpdateProfile(
 		return domain.Profile{}, notFound(about.usedProfile, id)
 	}
 	found, known := catalog.profiles[id]
-	if !known {
-		return domain.Profile{}, notFound(about.profile, id)
-	}
-	// Octavia checks the provider only together with new data.
+	// Octavia checks the provider only together with new data, and looks the
+	// profile up before that only to learn its provider.
+	// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/controllers/flavor_profiles.py#L162-L191
 	if update.Data.Given {
-		provider := found.Provider
-		set(&provider, update.Provider.Value)
 		// An availability zone profile is refused with the flavor's option name.
-		if err := s.checkProfileData(kind, provider, update.Data.Value, Flavors.describe().dataOption); err != nil {
+		option := Flavors.describe().dataOption
+		if _, err := decodeSettings(*update.Data.Value); err != nil {
+			return domain.Profile{}, invalidOption(*update.Data.Value, option)
+		}
+		provider := update.Provider.Value
+		if !update.Provider.Given {
+			if !known {
+				return domain.Profile{}, notFound(about.profile, id)
+			}
+			provider = &found.Provider
+		}
+		if err := s.checkProfileData(kind, *provider, update.Data.Value, option); err != nil {
 			return domain.Profile{}, err
 		}
+	}
+	if !known {
+		return domain.Profile{}, notFound(about.profile, id)
 	}
 	set(&found.Name, update.Name.Value)
 	set(&found.Provider, update.Provider.Value)
