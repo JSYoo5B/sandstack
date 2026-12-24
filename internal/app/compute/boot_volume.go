@@ -178,7 +178,8 @@ func (s *Servers) checkBootImage(
 	request ActionRequest, imageID string, source bootSource, meta *domain.ImageMeta,
 	flavor domain.InstanceFlavor, volumeBacked bool,
 ) error {
-	constraints := newGuestConstraints(flavor, meta)
+	guestSource := s.bootGuestImage(request.ProjectID, imageID, source)
+	constraints := newGuestConstraints(flavor, meta).of(guestSource)
 	var image imagedomain.Image
 	if imageID != "" {
 		found, err := s.images.Get(request.ProjectID, imageID)
@@ -208,18 +209,23 @@ func (s *Servers) checkBootImage(
 	if meta == nil {
 		return constraints.checkSoundModel(nil)
 	}
-	var imageName *string
-	if imageID != "" {
-		imageName = &image.Name
-	} else if source.metaImageID != "" {
-		if mapped, err := s.images.Get(request.ProjectID, source.metaImageID); err == nil {
-			imageName = &mapped.Name
-		}
-	}
-	if err := constraints.checkGuestDevices(imageName); err != nil {
+	if err := constraints.checkGuestDevices(guestSource.name); err != nil {
 		return err
 	}
-	return constraints.checkSoundModel(imageName)
+	return constraints.checkSoundModel(guestSource.name)
+}
+
+// bootGuestImage names the image a new server boots from, directly or through a
+// root device built from it.
+func (s *Servers) bootGuestImage(projectID, imageID string, source bootSource) guestImage {
+	if imageID = cmp.Or(imageID, source.metaImageID); imageID == "" {
+		return guestImage{}
+	}
+	image, err := s.images.Get(projectID, imageID)
+	if err != nil {
+		return guestImage{}
+	}
+	return guestImage{id: image.ID, name: &image.Name}
 }
 
 func checkBootDisk(

@@ -410,7 +410,8 @@ server reports `OS-EXT-STS:vm_state` as `suspended`. Nova stores the
 power state reported by the hypervisor driver. SandStack reports `4`,
 the shutdown value the libvirt driver reports after it saves the guest
 memory state. Stop, start, pause, and soft reboot return `409` while the
-server is suspended. Hard reboot returns it to `ACTIVE`. See the [Nova
+server is suspended. A server with memory encryption or accelerators [cannot be
+suspended](compute-servers.md#servers-with-guest-security-settings). Hard reboot returns it to `ACTIVE`. See the [Nova
 suspend state checks], [Nova suspend completion], [libvirt suspend], and
 [libvirt power states].
 

@@ -162,7 +162,7 @@ func writeCreateError(w http.ResponseWriter, err error) {
 		writeUnexpectedFault(w, "NotImplementedError")
 	case errors.Is(err, appcompute.ErrSchedulerHintValue), errors.Is(err, appcompute.ErrExtraSpecNumber):
 		writeUnexpectedFault(w, "ValueError")
-	case errors.Is(err, appcompute.ErrCPUSetExpression), errors.Is(err, appcompute.ErrSoundModel):
+	case errors.Is(err, appcompute.ErrCPUSetExpression), errors.Is(err, appcompute.ErrGuestSetting):
 		writeUnexpectedFault(w, "nova.exception.Invalid")
 	case errors.Is(err, appcompute.ErrPCINUMAAffinity):
 		writeUnexpectedFault(w, "nova.exception.InvalidPCINUMAAffinity")

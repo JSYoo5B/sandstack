@@ -89,6 +89,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	if err := record.refuseShares(); err != nil {
 		return ServerDetail{}, err
 	}
+	if err := record.refuseTPM("rebuild"); err != nil {
+		return ServerDetail{}, err
+	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {
 		return ServerDetail{}, err
@@ -138,7 +141,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		return ServerDetail{}, rebuildError(ErrPersonalityQuota, "%s", message)
 	}
 	imageMeta := imageMetaFromImage(image, server.Flavor.DiskGiB, image.ID)
-	constraints := newGuestConstraints(server.Flavor, &imageMeta)
+	constraints := newGuestConstraints(server.Flavor, &imageMeta).of(guestImage{image.ID, &image.Name})
 	if err := checkRebuildImage(request, image, constraints, server.BootVolume); err != nil {
 		return ServerDetail{}, err
 	}

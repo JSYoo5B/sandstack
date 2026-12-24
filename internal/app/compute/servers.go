@@ -316,7 +316,8 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			return CreatedServer{}, createError(ErrKeyPairNotFound, "Invalid key_name provided.")
 		}
 	}
-	constraints := newGuestConstraints(guestFlavor, bootMeta)
+	guestSource := s.bootGuestImage(projectID, spec.ImageID, source)
+	constraints := newGuestConstraints(guestFlavor, bootMeta).of(guestSource)
 	if err := constraints.checkImageProperties(); err != nil {
 		return CreatedServer{}, err
 	}
@@ -335,6 +336,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		return CreatedServer{}, err
 	}
 	if err := checkMultipleVolumes(spec.BlockDevices, minCount, maxCount); err != nil {
+		return CreatedServer{}, err
+	}
+	if err := constraints.checkEphemeralEncryption(guestSource.name); err != nil {
 		return CreatedServer{}, err
 	}
 	if limit, ok := s.compute.metadataQuotaUnlocked(projectID, request.UserID, len(spec.Metadata)); !ok {

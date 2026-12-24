@@ -48,6 +48,7 @@ After the schema, Nova checks these conditions in order:
 | Condition | Status and message |
 | --- | --- |
 | Unknown server | `404` |
+| Server with an [emulated TPM](compute-servers.md#servers-with-guest-security-settings) | `400` |
 | Locked server | `409` `Instance {server_id} is locked` |
 | Server not `ACTIVE`, `SHUTOFF`, or `ERROR` | `409` `Cannot 'rescue' instance {server_id} while it is in vm_state {state}` |
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
@@ -178,8 +179,8 @@ writes, interface changes, and volume attachment and detachment return
 
 ## Omissions
 
-SandStack does not run a hypervisor driver or placement, so the vTPM and
-vDPA rejections, driver failures during rescue, and a disabled
+SandStack does not run a hypervisor driver or placement, so the
+vDPA rejection, driver failures during rescue, and a disabled
 `enable_instance_password` are absent. `hw_rescue_bus` and
 `hw_rescue_device` decide only whether a volume-backed server can be
 rescued. The guest's rescue disk is not modeled. A

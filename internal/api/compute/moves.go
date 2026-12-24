@@ -275,6 +275,7 @@ func writeMoveResult(w http.ResponseWriter, r *http.Request, action string, err 
 		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
 	case errors.Is(err, appcompute.ErrMigrateVolumeNotInUse):
 		writeUnexpectedFault(w, "nova.exception.InvalidVolume")
+	case writeGuestRefusal(w, err):
 	case errors.Is(err, appcompute.ErrForbiddenWithShare):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.As(err, &notReady), errors.As(err, &stateErr), errors.Is(err, appcompute.ErrServiceUnavailable):

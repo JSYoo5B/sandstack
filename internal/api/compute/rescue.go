@@ -40,6 +40,7 @@ func (h handler) rescueServer(w http.ResponseWriter, r *http.Request, scope requ
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case errors.Is(err, appvolume.ErrVolumeNotFound):
 		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
+	case writeGuestRefusal(w, err):
 	case errors.Is(err, appcompute.ErrImageMetadata):
 		writeUnexpectedFault(w, "ValueError")
 	case errors.Is(err, appcompute.ErrCPUSetExpression):

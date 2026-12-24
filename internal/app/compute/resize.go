@@ -52,6 +52,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if !ok {
 		return ErrServerNotFound
 	}
+	if err := refuseAccelerators(record.server.Flavor); err != nil {
+		return err
+	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {
 		return err
@@ -74,6 +77,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	if err != nil {
 		return resizeError("Flavor %s could not be found.", flavorID)
 	}
+	if err := refuseAccelerators(newFlavor); err != nil {
+		return err
+	}
 	flavor := newFlavor.Flavor
 	if flavor.DiskGiB == 0 && server.Flavor.DiskGiB != 0 && server.BootVolume == nil {
 		return resizeError("Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.")
@@ -86,6 +92,9 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 	}
 	constraints := newGuestConstraints(newFlavor, &imageMeta)
 	if err := checkResizeImage(request, constraints, imageMeta, server.BootVolume != nil); err != nil {
+		return err
+	}
+	if err := checkResizeTPM(newGuestConstraints(server.Flavor, &imageMeta), constraints); err != nil {
 		return err
 	}
 

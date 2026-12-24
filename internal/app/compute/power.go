@@ -75,6 +75,12 @@ func (s *Service) transition(
 		if err := record.refuseShares(); err != nil {
 			return err
 		}
+		if err := refuseAccelerators(record.server.Flavor); err != nil {
+			return err
+		}
+		if err := record.refuseMemoryEncryption("suspend"); err != nil {
+			return err
+		}
 	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {

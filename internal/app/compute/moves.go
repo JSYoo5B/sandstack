@@ -50,6 +50,9 @@ func (s *Servers) ColdMigrate(request ActionRequest, serverID, host string) erro
 	if !ok {
 		return ErrServerNotFound
 	}
+	if err := refuseAccelerators(record.server.Flavor); err != nil {
+		return err
+	}
 	server := record.server
 	if err := request.checkMove("migrate", server, domain.StatusActive, domain.StatusShutoff); err != nil {
 		return err
@@ -106,6 +109,12 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 	if err := record.refuseShares(); err != nil {
 		return nil, err
 	}
+	if err := refuseAccelerators(record.server.Flavor); err != nil {
+		return nil, err
+	}
+	if err := record.refuseLiveMigration(); err != nil {
+		return nil, err
+	}
 	server := record.server
 	if err := request.checkMove("os-migrateLive", server, domain.StatusActive, domain.StatusPaused); err != nil {
 		return nil, err
@@ -159,6 +168,9 @@ func (s *Servers) Evacuate(request ActionRequest, serverID string) error {
 		return ErrServerNotFound
 	}
 	if err := record.refuseShares(); err != nil {
+		return err
+	}
+	if err := record.refuseTPM("evacuate"); err != nil {
 		return err
 	}
 	server := record.server

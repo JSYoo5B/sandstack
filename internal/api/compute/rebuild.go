@@ -93,8 +93,9 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
 	case errors.Is(err, appcompute.ErrExtraSpecNumber):
 		writeUnexpectedFault(w, "ValueError")
-	case errors.Is(err, appcompute.ErrCPUSetExpression), errors.Is(err, appcompute.ErrSoundModel):
+	case errors.Is(err, appcompute.ErrCPUSetExpression):
 		writeUnexpectedFault(w, "nova.exception.Invalid")
+	case writeGuestRefusal(w, err):
 	case errors.Is(err, appcompute.ErrZeroDiskFlavor):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrKeyPairNotFound):

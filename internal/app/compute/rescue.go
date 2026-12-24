@@ -54,6 +54,9 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 	if !ok {
 		return ErrServerNotFound
 	}
+	if err := record.refuseTPM("rescue"); err != nil {
+		return err
+	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {
 		return err

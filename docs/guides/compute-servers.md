@@ -495,29 +495,36 @@ does:
 | `resources:VCPU`, `resources:PCPU`, `trait:HW_CPU_HYPERTHREADING` | They are combined with the policy they replace, or the PCPU count does not match the flavor |
 | `hw:numa_nodes`, `hw:numa_cpus.N`, `hw:numa_mem.N` | Flavor and image both set one, the resources do not divide evenly, or the nodes do not cover the flavor's CPUs and memory exactly |
 | `hw:mem_page_size`, `hw:locked_memory` | The size is invalid, the image sets a size that the flavor does not leave open, or memory is locked without a page size |
+| `hw:mem_encryption`, `hw:mem_encryption_model` | Flavor and image differ, or the image lacks what the model needs: `hw_firmware_type` `uefi`, a `q35` machine type if it sets one, `hw_firmware_stateless` for `amd-sev-snp` and `intel-tdx`, and `hw_video_model` `none` for `intel-tdx` |
 | `pci_passthrough:alias` | Always, with `PCI alias {name} is not defined`, because no alias is configured |
 
 After the disk checks, `hw:pmu`, `hw:serial_port_count`, `hw:cpu_sockets`,
 `hw:cpu_cores`, `hw:cpu_threads`, their `hw:cpu_max_` limits, and
 `hw:vif_multiqueue_enabled` are compared with the image, as [Nova's device
 checks](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L920-L952)
-do.
+do. Create then compares `hw:ephemeral_encryption` and, when encryption is
+requested, `hw:ephemeral_encryption_format`, as [Nova's disk encryption
+check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L3094-L3161)
+does. SandStack encrypts neither memory nor disks. See [Nova's memory
+encryption check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1397-L1546).
 
 Nova's create handler [lists the errors it
 expects](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L54-L92).
-The others keep their own status: a malformed CPU list answers `500` naming
+The others keep their own status: a malformed CPU list or an unknown memory
+encryption model or disk encryption format answers `500` naming
 `nova.exception.Invalid`, a flavor `hw:numa_mem.N` that is not a number or an
 alias without a count `500` naming `ValueError`, an unknown
 `hw:pci_numa_affinity_policy` `500` naming
 `nova.exception.InvalidPCINUMAAffinity`, and an image that changes that policy
 `403`. The metadata of a boot volume has no image name, which the refusal of an
-`hw:pmu` or `hw:vif_multiqueue_enabled` conflict
+`hw:pmu`, `hw:vif_multiqueue_enabled` or `hw:ephemeral_encryption` conflict
 [needs](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L2130-L2227),
 so such a conflict answers `500` naming `NotImplementedError`.
 
 A [rebuild](#rejected-rebuild-requests) uses the extra specs the server was
 built or resized with. It makes the packed ring and device checks and then the
-others, except for the PCI alias and `hw:pci_numa_affinity_policy`, as [Nova's
+others, except for the PCI alias, `hw:pci_numa_affinity_policy` and disk
+encryption, as [Nova's
 shared check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L780-L952)
 does. With another image it also fails when the resulting NUMA topology differs:
 the nodes with their CPUs and memory, the dedicated CPUs, the page size, or the
@@ -525,6 +532,25 @@ CPU policies. Settings that lead to the same topology, such as page sizes of
 `2MB` and `2048`, are accepted. A [resize](compute-resize.md#rejected-resize-requests)
 compares the new flavor with the properties the server kept. See [Nova's NUMA
 rebuild check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4051-L4091).
+
+### Servers with guest security settings
+
+Nova refuses some actions on a server by the extra specs it was built or
+resized with and the image properties it kept. The refusal is a `400` and
+comes before the lock and state checks:
+
+| Server | Refused actions | Message |
+| --- | --- | --- |
+| Emulated TPM: `hw:tpm_version` or `hw_tpm_version` | `rebuild`, `shelve`, `rescue`, `evacuate`, and `os-migrateLive` unless `hw:tpm_secret_security` is `host` | `Operation '{operation}' not supported for vTPM-enabled instance ({server_id}).` |
+| Memory encryption: `hw:mem_encryption` or `hw_mem_encryption` | `suspend`, `os-migrateLive` | `Operation '{operation}' not supported for mem encryption enabled instance ({server_id}).` |
+| Accelerators: `accel:device_profile` | `suspend`, `resize`, `migrate`, `os-migrateLive` | `Feature not supported with instances that have accelerators.` |
+
+A live migration is named `live-migration`. A server cannot be resized to a
+flavor with `accel:device_profile` either, nor between two TPM flavors when only
+one has the `deployment` secret security. SandStack emulates no TPM and binds no
+accelerators, so a server with these settings still builds. See
+[Nova's refusals](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L255-L396)
+and the [TPM secret check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4393-L4425).
 
 ### Server volumes
 
@@ -746,6 +772,7 @@ Nova checks the request in this order:
 | --- | --- |
 | Invalid request body | `400` |
 | Unknown server | `404` |
+| Server with an [emulated TPM](#servers-with-guest-security-settings) | `400` |
 | Locked server | `409` `Instance {server_id} is locked` |
 | Server not `ACTIVE`, `SHUTOFF`, or `ERROR` | `409` `Cannot 'rebuild' instance {server_id} while it is in vm_state {state}` |
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
@@ -1099,8 +1126,7 @@ placement, and a non-empty array of group IDs returns `400`.
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
 
-Create, rebuild, and resize do not check memory encryption settings. A resize
-does not compare `hw:sound_model` with the image, as only Nova's scheduler
+A resize does not compare `hw:sound_model` with the image, as only Nova's scheduler
 does so; create and rebuild do.
 
 A true `preserve_ephemeral` is accepted and the rebuild then fails in compute,
@@ -1122,9 +1148,8 @@ the same faults as another project's port. The reason for a forced host is
 never reads the group. See the [Nova create lookup].
 
 Interface attachments have no `tag` at v2.1. An address outside the
-network's subnets returns `500` with SandStack's Compute message, as Nova
-reports an unexpected error for it, without Nova's exception class in the
-message. Virtual interface records, PCI and accelerator ports, QoS resource
+network's subnets returns `500` naming
+`nova.exception_Remote.InvalidInput_Remote`, as Nova does not expect that error. Virtual interface records, PCI and accelerator ports, QoS resource
 requests, and DNS names are not modeled.
 
 ## Verification

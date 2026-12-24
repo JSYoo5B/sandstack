@@ -56,6 +56,9 @@ returns `500` naming `nova.exception.InvalidVolume`, or
 `nova.exception.VolumeNotFound` for a deleted volume, and records nothing. Nova's
 handler does not expect that refusal. See the [Nova live migration checks].
 
+A server with an emulated TPM, memory encryption or accelerators is [refused
+first](compute-servers.md#servers-with-guest-security-settings) with `400`.
+
 `evacuate` is admin only and needs a forced-down compute service; otherwise it
 returns `400` `Compute service of sandstack is still in use.`. Naming
 `sandstack` returns `400` and another host `404`. Its migration has no

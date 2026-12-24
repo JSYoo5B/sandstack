@@ -33,6 +33,9 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 	if err := record.refuseShares(); err != nil {
 		return err
 	}
+	if err := record.refuseTPM("shelve"); err != nil {
+		return err
+	}
 	server := &record.server
 	if err := request.checkLock(*server); err != nil {
 		return err

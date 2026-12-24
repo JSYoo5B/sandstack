@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"cmp"
 	"errors"
 	"regexp"
 	"slices"
@@ -52,6 +53,19 @@ func refuseConstraint(format string, args ...any) error {
 type guestConstraints struct {
 	flavor     domain.InstanceFlavor
 	properties map[string]string
+	image      guestImage
+}
+
+// guestImage names the image the properties come from. Both fields are empty
+// for a root volume and for an existing server.
+type guestImage struct {
+	id   string
+	name *string
+}
+
+func (c guestConstraints) of(image guestImage) guestConstraints {
+	c.image = image
+	return c
 }
 
 func newGuestConstraints(flavor domain.InstanceFlavor, meta *domain.ImageMeta) guestConstraints {
@@ -468,7 +482,11 @@ func (c guestConstraints) checkLockedMemory() error {
 	if locked && c.spec("mem_page_size") == "" && c.property("mem_page_size") == "" {
 		return refuseConstraint("locked_memory value in image or flavor is forbidden when mem_page_size is not set.")
 	}
-	return nil
+	if locked {
+		return nil
+	}
+	_, err := c.memoryEncryption()
+	return err
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1683-L1744
@@ -601,6 +619,9 @@ func (c guestConstraints) checkGuestDevices(imageName *string) error {
 	if err := c.checkImageProperties(); err != nil {
 		return err
 	}
+	if _, err := c.memoryEncryption(); err != nil {
+		return err
+	}
 	if err := c.checkFlagConflict("pmu", imageName); err != nil {
 		return err
 	}
@@ -636,8 +657,23 @@ func (c guestConstraints) checkFlagConflict(key string, imageName *string) error
 		"has hw_%s explicitly set to %s.", c.flavor.Name, key, pythonBool(*flavor), *imageName, key, pythonBool(*image))
 }
 
-// ErrSoundModel is a flavor's sound model that Nova's API does not expect.
-var ErrSoundModel = errors.New("invalid sound device model")
+// ErrGuestSetting is a flavor's setting that Nova's API does not expect.
+var ErrGuestSetting = errors.New("invalid guest setting")
+
+// uniqueSetting returns the text that the flavor and the image agree on.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L1360-L1394
+func (c guestConstraints) uniqueSetting(key string, imageName *string) (string, error) {
+	flavor, image := c.spec(key), c.property(key)
+	if flavor == "" || image == "" || flavor == image {
+		return cmp.Or(flavor, image), nil
+	}
+	if imageName == nil {
+		return "", ErrImageNameMissing
+	}
+	return "", refuseConstraint("Flavor %s has hw:%s extra spec explicitly set to %s, conflicting with image %s which "+
+		"has hw_%s explicitly set to %s.", c.flavor.Name, key, flavor, *imageName, key, image)
+}
 
 // checkSoundModel runs after the other image checks of a create or a rebuild.
 // A resize leaves a conflict to the scheduler.
@@ -645,17 +681,11 @@ var ErrSoundModel = errors.New("invalid sound device model")
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L3191-L3212
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L1074-L1091
 func (c guestConstraints) checkSoundModel(imageName *string) error {
-	flavor, image := c.spec("sound_model"), c.property("sound_model")
-	switch {
-	case flavor != "" && image != "" && flavor != image && imageName == nil:
-		return ErrImageNameMissing
-	case flavor != "" && image != "" && flavor != image:
-		return refuseConstraint("Flavor %s has hw:sound_model extra spec explicitly set to %s, conflicting with "+
-			"image %s which has hw_sound_model explicitly set to %s.", c.flavor.Name, flavor, *imageName, image)
-	case flavor != "" && !slices.Contains(soundModels, flavor):
-		return ErrSoundModel
+	model, err := c.uniqueSetting("sound_model", imageName)
+	if err == nil && model != "" && !slices.Contains(soundModels, model) {
+		return ErrGuestSetting
 	}
-	return nil
+	return err
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/hardware.py#L444-L485

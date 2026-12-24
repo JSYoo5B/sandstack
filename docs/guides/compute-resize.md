@@ -43,19 +43,22 @@ Nova checks the request in this order:
 | Condition | Status and message |
 | --- | --- |
 | Unknown server | `404` |
+| Server with [accelerators](compute-servers.md#servers-with-guest-security-settings) | `400` `Feature not supported with instances that have accelerators.` |
 | Locked server | `409` `Instance {server_id} is locked` |
 | Server not `ACTIVE` or `SHUTOFF` | `409` `Cannot 'resize' instance {server_id} while it is in vm_state {state}` |
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
 | No compute host, such as a shelved server whose state was reset to `active` | `409` `Instance {server_id} is not ready`. See the [Nova host check]. |
 | `AUTO` disk config on an image with `auto_disk_config` `disabled` | `400` `Requested image {image_id} has automatic disk resize disabled.` |
 | Unknown flavor | `400` `Flavor {flavor_ref} could not be found.` |
+| Flavor with `accel:device_profile` | `400` `Feature not supported with instances that have accelerators.` |
 | Zero-disk flavor for a server with a local root disk | `400` `Server disk was unable to be resized because: Resize to zero disk flavor is not allowed.`, for administrators too. See the [Nova zero disk resize check]. |
 | The current flavor | `400` `When resizing, instances must change flavor!` |
 | Flavor RAM below the image `min_ram` | `400` `Flavor's memory is too small for requested image.` |
 | Image-backed server whose image `min_disk` exceeds the flavor's root disk | `400` with both sizes in bytes |
 | Flavor extra specs that conflict with the image's [guest settings](compute-servers.md#flavor-and-image-guest-settings) | `400` with Nova's message |
-| A malformed CPU list, or an `img_config_drive` other than `optional` or `mandatory` on an image-backed server | `400` `Invalid instance image.` |
+| A malformed CPU list, an unknown memory encryption model, or an `img_config_drive` other than `optional` or `mandatory` on an image-backed server | `400` `Invalid instance image.` |
 | `hw:numa_mem.N` that is not a number, or a PCI alias without a count | `500` naming `ValueError` |
+| Two flavors with an emulated TPM, one of them with `hw:tpm_secret_security` `deployment` | `400` `Resize between 'deployment' TPM secret security and other TPM secret security modes is not supported.` |
 | A conflicting `hw:pmu` or `hw:vif_multiqueue_enabled` | `500` naming `NotImplementedError`, because the server keeps no image name for the message |
 
 An image-backed server's `img_config_drive` is checked before `min_ram`, and its
@@ -143,8 +146,8 @@ SandStack completes a resize, confirm, or revert before it answers, as it
 does for [builds](compute-servers.md#wait-for-the-server). Wait with
 `servers.WaitForStatus` for `VERIFY_RESIZE`, then for `ACTIVE` or
 `SHUTOFF` after confirming or reverting. Nova moves through `RESIZE` and
-`REVERT_RESIZE` while its compute service works. SandStack does not
-report these transient statuses. See [Gophercloud WaitForStatus].
+`REVERT_RESIZE` while its compute service works. SandStack reports them
+only while [actions are held](compute-actions.md). See [Gophercloud WaitForStatus].
 
 ## Actions during VERIFY_RESIZE
 
@@ -162,8 +165,8 @@ their pending resizes.
 ## Omissions
 
 A resized server waits for `confirmResize` or `revertResize`, as with Nova's
-default `resize_confirm_window` of `0`. SandStack does not report `RESIZE` or
-`REVERT_RESIZE`, model another confirm window, disabled flavors or the scheduling effect of flavor extra
+default `resize_confirm_window` of `0`. SandStack does not
+model another confirm window, disabled flavors or the scheduling effect of flavor extra
 specs, or apply the compute service check that rejects shrinking a local
 disk. A cold migration finds no second host; see
 [Compute migrations](compute-migrations.md). Creating an image-backed server with a flavor of

@@ -53,6 +53,7 @@ connection teardown], and the [Nova status mapping].
 | Condition | Status and message |
 | --- | --- |
 | Unknown server | `404` |
+| Server with an [emulated TPM](compute-servers.md#servers-with-guest-security-settings) | `400` |
 | Locked server | `409` `Instance {server_id} is locked` |
 | Server in another state | `409` `Cannot 'shelve' instance {server_id} while it is in vm_state {state}` |
 | A task in progress, such as a held snapshot | `409` with `task_state {task}` |
@@ -197,8 +198,8 @@ server. See the [Nova shelved image cleanup].
 ## Omissions
 
 SandStack has one compute host and does not model the scheduler beyond
-anti-affinity, so a positive or negative `shelved_offload_time`,
-accelerators, and vTPM are absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
+anti-affinity, so a positive or negative `shelved_offload_time`
+and accelerators are absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
 return `409` below microversion 2.20; see [Attach a volume to a shelved
 server](compute-microversion-changes.md#attach-a-volume-to-a-shelved-server).
 
