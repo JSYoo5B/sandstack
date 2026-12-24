@@ -33,7 +33,7 @@ type detailListOptions struct {
 func parseDetailListQuery(rawQuery, resource string, version Version, admin bool) (detailListOptions, error) {
 	options := detailListOptions{limit: maxDetailPageLimit, sort: app.SortCreatedAtDescending}
 	params := orderedQuery(rawQuery)
-	if err := options.applyListControls(params); err != nil {
+	if err := options.applyListControls(params, resource); err != nil {
 		return detailListOptions{}, err
 	}
 	if err := options.applyWithCount(params, version); err != nil {
@@ -101,33 +101,49 @@ func writeListQueryFault(w http.ResponseWriter, err error) {
 	writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 }
 
-func (options *detailListOptions) applyListControls(params []queryParam) error {
-	seen := map[string]bool{}
-	for _, param := range params {
-		if !slices.Contains(listControlKeys, param.key) || seen[param.key] {
-			continue
-		}
-		seen[param.key] = true
-		value := param.value
-		switch param.key {
-		case "marker":
-			options.marker = &value
-		case "limit":
-			limit, err := parseLimitParam(value)
-			if err != nil {
-				return err
-			}
-			options.limit = min(limit, maxDetailPageLimit)
-		case "offset":
-			offset, err := parseVolumeListOffset(value)
-			if err != nil {
-				return err
-			}
-			options.offset = offset
-		}
+// applyListControls reports a paging error before a sort conflict, except on
+// snapshot lists, which read the sort parameters first.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L160-L162
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/snapshots.py#L123-L124
+func (options *detailListOptions) applyListControls(params []queryParam, resource string) error {
+	first := map[string]string{}
+	for _, param := range slices.Backward(params) {
+		first[param.key] = param.value
 	}
-	if seen["sort"] && (seen["sort_key"] || seen["sort_dir"]) {
+	pagingErr, sortErr := options.applyPaging(first), checkSortParameters(first)
+	if resource == "snapshot" && sortErr != nil || pagingErr == nil {
+		return sortErr
+	}
+	return pagingErr
+}
+
+func checkSortParameters(first map[string]string) error {
+	_, sorted := first["sort"]
+	_, keyed := first["sort_key"]
+	_, directed := first["sort_dir"]
+	if sorted && (keyed || directed) {
 		return errors.New(sortParameterConflict)
+	}
+	return nil
+}
+
+func (options *detailListOptions) applyPaging(first map[string]string) error {
+	if value, ok := first["limit"]; ok {
+		limit, err := parseLimitParam(value)
+		if err != nil {
+			return err
+		}
+		options.limit = min(limit, maxDetailPageLimit)
+	}
+	if marker, ok := first["marker"]; ok {
+		options.marker = &marker
+	}
+	if value, ok := first["offset"]; ok {
+		offset, err := parseVolumeListOffset(value)
+		if err != nil {
+			return err
+		}
+		options.offset = offset
 	}
 	return nil
 }

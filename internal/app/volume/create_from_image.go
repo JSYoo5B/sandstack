@@ -106,6 +106,9 @@ func (s *Service) createFromImage(
 	if size <= 0 {
 		return domain.Volume{}, ErrInvalidVolumeSize
 	}
+	if creator.groupRefusal != nil {
+		return domain.Volume{}, creator.groupRefusal
+	}
 	if s.images == nil {
 		return domain.Volume{}, ErrVolumeSourceImageUnavailable
 	}

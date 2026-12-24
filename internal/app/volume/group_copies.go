@@ -157,12 +157,16 @@ func (s *Service) createGroupMembersLocked(
 	return ids, nil
 }
 
-// copyRefusal turns a quota error into the 400 that Cinder's copy routes answer
+// copyRefusal turns a quota or zone error into the 400 that Cinder's copy routes answer
 // for any failure.
 func copyRefusal(err error) error {
 	var exceeded QuotaExceededError
 	if errors.As(err, &exceeded) {
 		return GroupRefusalError{Message: exceeded.Message}
+	}
+	var zones TypeAvailabilityZonesError
+	if errors.As(err, &zones) {
+		return GroupRefusalError{Message: zones.Error()}
 	}
 	return err
 }

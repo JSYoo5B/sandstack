@@ -140,6 +140,7 @@ and type for each member of the source. The group and its volumes are
 | A source snapshot is not `available` | `400` | `Invalid snapshot: Originating snapshot status must be one of 'available' values` |
 | A source volume is not `available` or `in-use` | `400` | `Invalid volume: Originating source volume status must be one of 'available, in-use' values` |
 | The new volumes exceed a quota | `400` | the quota message |
+| A member's type is limited to other [availability zones](volume-discovery.md#limit-a-type-to-availability-zones) | `400` | the zone message |
 
 A copy from a group snapshot checks only the per-volume size limit and the
 `volumes` and `volumes_<type>` quotas. As in Cinder, it reserves no
@@ -333,7 +334,8 @@ sort key check].
 `POST /volumes` with a `group_id` adds the new volume to the group. It
 requires a `volume_type` the group supports and a group that is
 `available` or `creating`. An unknown group returns `404` `Group <id>
-could not be found.` A volume in a group cannot be deleted, retyped, or
+could not be found.` The [check
+order](volume-sources.md#check-order) lists when each is reported. A volume in a group cannot be deleted, retyped, or
 migrated on its own; each request returns `400`. From 3.13 volume details report `group_id`, and the
 `group_id` list filter matches it. See the [Cinder volume create] and
 [Cinder volume create schema].

@@ -128,10 +128,12 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	var ambiguousImage app.AmbiguousImageNameError
 	var virtualSize app.ReimageImageError
 	var unknownZone app.UnknownVolumeZoneError
+	var typeZones app.TypeAvailabilityZonesError
 	switch {
 	case errors.As(err, &ambiguousImage):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
-	case errors.As(err, &virtualSize), errors.As(err, &unknownZone), errors.Is(err, app.ErrMultiattachRemoved):
+	case errors.As(err, &virtualSize), errors.As(err, &unknownZone), errors.As(err, &typeZones),
+		errors.Is(err, app.ErrMultiattachRemoved):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.As(err, &refusal):
 		writePolicyRefusal(w, refusal.Action)

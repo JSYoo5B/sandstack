@@ -51,7 +51,9 @@ use the same QoS specs, or neither type's specs have a `front-end` or `both`
 consumer. See the [Cinder QoS retype filter].
 
 A type whose extra specs the [backend's pool](volume-backend.md#pools)
-does not satisfy is accepted with `202`, and the volume keeps its type
+does not satisfy, or whose [availability
+zones](volume-discovery.md#limit-a-type-to-availability-zones) leave out
+`nova`, is accepted with `202`, and the volume keeps its type
 and status without a user message. See the [Cinder retype scheduling].
 
 A rejected request leaves the volume unchanged. See the [Cinder retype

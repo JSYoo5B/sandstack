@@ -3,6 +3,7 @@ package volume
 import (
 	"errors"
 	"maps"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -79,6 +80,11 @@ func (s *Service) Retype(
 	volume.Multiattach = multiattach
 	s.volumes[volumeID] = volume
 	if s.scheduleFailureLocked(volumeType.ID, 0) != "" {
+		return nil
+	}
+	// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L1991-L1996
+	if zones, limited := s.typeAvailabilityZones(volumeType.ID); limited &&
+		!slices.Contains(zones, StandardAvailabilityZone) {
 		return nil
 	}
 	if !s.retypeEncryptionLocked(&volume, volumeType.ID, onDemand) {

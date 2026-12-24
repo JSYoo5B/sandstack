@@ -112,6 +112,8 @@ type owner struct {
 	zone              string
 	fromGroupSnapshot bool
 	admin             bool
+	// groupRefusal is raised once the other sources and the size are accepted.
+	groupRefusal error
 
 	emptyName        bool
 	emptyDescription bool
@@ -133,8 +135,15 @@ func (s *Service) createVolume(
 	metadata map[string]string,
 	source volumeSource,
 ) (domain.Volume, error) {
+	if creator.groupRefusal != nil {
+		return domain.Volume{}, creator.groupRefusal
+	}
 	if err := s.checkTypeSizeLocked(creator.sizeTypeID, size); err != nil {
 		return domain.Volume{}, err
+	}
+	if zones, limited := s.typeAvailabilityZones(source.typeID); limited &&
+		!slices.Contains(zones, StandardAvailabilityZone) {
+		return domain.Volume{}, TypeAvailabilityZonesError{Zones: zones}
 	}
 	if creator.zone != "" && creator.groupID == "" && creator.zone != StandardAvailabilityZone {
 		return domain.Volume{}, UnknownVolumeZoneError{Zone: creator.zone}
@@ -242,12 +251,6 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		projectID: projectID, userID: userID, requestID: request.RequestID, sizeTypeID: typeID, admin: request.Admin,
 		emptyName: request.EmptyName, emptyDescription: request.EmptyDescription, zone: request.AvailabilityZone,
 	}
-	if request.GroupID != nil {
-		if err := s.checkGroupedVolume(projectID, typeID, request); err != nil {
-			return domain.Volume{}, err
-		}
-		creator.groupID = *request.GroupID
-	}
 	request, err = s.resolveSources(projectID, request)
 	if err != nil {
 		return domain.Volume{}, err
@@ -265,6 +268,12 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	}
 	if err := s.checkRequestedTypeSize(typeID, projectID, request); err != nil {
 		return domain.Volume{}, err
+	}
+	if request.GroupID != nil {
+		creator.groupID = *request.GroupID
+		if creator.groupRefusal, err = s.checkGroupVolumeType(creator.groupID, typeID); err != nil {
+			return domain.Volume{}, err
+		}
 	}
 	if err := checkExclusiveSources(request); err != nil {
 		return domain.Volume{}, err
@@ -343,12 +352,15 @@ func (s *Service) resolveSources(projectID string, request CreateRequest) (Creat
 	_, snapshotFound := s.readableSnapshot(projectID, request.Admin, request.SnapshotID)
 	_, volumeFound := s.readableVolume(projectID, request.Admin, request.SourceVolumeID)
 	_, backupFound := s.readableBackup(projectID, request.Admin, request.BackupID)
+	groupFound := request.GroupID != nil && s.groupReadableLocked(projectID, request.Admin, *request.GroupID)
 	s.mu.RUnlock()
 	switch {
 	case request.SnapshotID != "" && !snapshotFound:
 		return CreateRequest{}, ErrSnapshotNotFound
 	case request.SourceVolumeID != "" && !volumeFound:
 		return CreateRequest{}, ErrVolumeSourceNotFound
+	case request.GroupID != nil && !groupFound:
+		return CreateRequest{}, ErrGroupNotFound
 	}
 	if request.ImageID != "" {
 		imageID, err := s.resolveImageReference(projectID, request.Admin, request.ImageID)
@@ -383,37 +395,39 @@ func checkExclusiveSources(request CreateRequest) error {
 	return nil
 }
 
-func (s *Service) checkGroupedVolume(projectID, typeID string, request CreateRequest) error {
+func (s *Service) groupReadableLocked(projectID string, admin bool, groupID string) bool {
+	index := s.groupIndexLocked(groupID)
+	return index >= 0 && (admin || s.groups[index].ProjectID == projectID)
+}
+
+// checkGroupVolumeType refuses a type the group does not support. The refusal
+// of the group's status comes back separately, because Cinder checks the status
+// only after the sources and the size.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L285-L296
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L454-L466
+func (s *Service) checkGroupVolumeType(groupID, typeID string) (refusal, err error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if _, ok := s.readableSnapshot(projectID, request.Admin, request.SnapshotID); request.SnapshotID != "" && !ok {
-		return ErrSnapshotNotFound
-	}
-	if _, ok := s.readableVolume(projectID, request.Admin, request.SourceVolumeID); request.SourceVolumeID != "" && !ok {
-		return ErrVolumeSourceNotFound
-	}
-	index := s.groupIndexLocked(*request.GroupID)
-	if index < 0 || !request.Admin && s.groups[index].ProjectID != projectID {
-		return ErrGroupNotFound
+	index := s.groupIndexLocked(groupID)
+	if index < 0 {
+		return nil, ErrGroupNotFound
 	}
 	group := s.groups[index]
 	reserved := group.GroupTypeID == s.cgsnapshotTypeIDLocked()
 	switch {
 	case reserved:
+		refusal = ErrGroupVolumeUnsupported
 	case typeID == "":
-		return GroupRefusalError{Message: "Invalid input received: volume_type must be provided when " +
+		return nil, GroupRefusalError{Message: "Invalid input received: volume_type must be provided when " +
 			"creating a volume in a group."}
 	case !slices.Contains(group.VolumeTypeIDs, typeID):
-		return GroupRefusalError{Message: "Invalid input received: Invalid volume_type provided: " + typeID +
+		return nil, GroupRefusalError{Message: "Invalid input received: Invalid volume_type provided: " + typeID +
 			" (requested type must be supported by this group)."}
 	}
 	if group.State != domain.StateAvailable && group.State != stateCreating {
-		return ErrGroupNotProceedable
+		refusal = ErrGroupNotProceedable
 	}
-	if reserved {
-		return ErrGroupVolumeUnsupported
-	}
-	return nil
+	return refusal, nil
 }
 
 func (s *Service) multiattachType(typeID string) bool {

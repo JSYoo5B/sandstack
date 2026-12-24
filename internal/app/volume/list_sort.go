@@ -119,10 +119,13 @@ var volumeSortColumns = newSortColumns(sortColumns[domain.Volume]{
 	"snapshot_id":         byText(func(v domain.Volume) string { return v.SnapshotID }),
 	"source_volid":        byText(func(v domain.Volume) string { return v.SourceVolumeID }),
 	"encryption_key_id":   byText(func(v domain.Volume) string { return v.EncryptionKeyID }),
+	"group_id":            byText(func(v domain.Volume) string { return v.GroupID }),
+	"multiattach":         byNumber(func(v domain.Volume) int { return boolRank(v.Multiattach) }),
+	"host":                byNumber(func(v domain.Volume) int { return boolRank(!v.Unscheduled) }),
 },
-	"_name_id", "use_quota", "cluster_name", "host", "availability_zone", "attach_status", "scheduled_at",
+	"_name_id", "ec2_id", "use_quota", "cluster_name", "availability_zone", "attach_status", "scheduled_at",
 	"launched_at", "terminated_at", "provider_location", "provider_auth", "provider_geometry", "provider_id",
-	"consistencygroup_id", "group_id", "multiattach", "replication_status", "replication_extended_status",
+	"consistencygroup_id", "replication_status", "replication_extended_status",
 	"replication_driver_data", "service_uuid", "shared_targets", "deleted_at", "deleted",
 )
 
@@ -138,8 +141,9 @@ var snapshotSortColumns = newSortColumns(sortColumns[domain.Snapshot]{
 	"user_id":             byText(func(s domain.Snapshot) string { return s.UserID }),
 	"project_id":          byText(func(s domain.Snapshot) string { return s.ProjectID }),
 	"volume_id":           byText(func(s domain.Snapshot) string { return s.VolumeID }),
+	"group_snapshot_id":   byText(func(s domain.Snapshot) string { return s.GroupSnapshotID }),
 },
-	"use_quota", "cgsnapshot_id", "group_snapshot_id", "scheduled_at", "encryption_key_id", "volume_type_id",
+	"use_quota", "cgsnapshot_id", "scheduled_at", "encryption_key_id", "volume_type_id",
 	"provider_location", "provider_id", "provider_auth", "deleted_at", "deleted",
 )
 

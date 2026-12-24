@@ -164,12 +164,14 @@ backend check when it finds exactly one disabled volume service. See the
 ## Check order
 
 The volume type is looked up first, then the snapshot, the source volume,
-the image, and the backup, so an unknown one is reported before any other
+the [group](volume-groups.md#volumes-in-a-group), the image, and the backup, so an unknown one is reported before any other
 fault. `multiattach: true` and a missing size follow. The volume type's
 `provisioning:min_vol_size` and `provisioning:max_vol_size` are checked
 next, against the requested size or the size taken from the source, as the
-[Cinder create API] does. Naming several sources, the source's status, its
-size, the image, the availability zone, and the type's encryption follow.
+[Cinder create API] does. The group's support for the type, naming several
+sources, the source's status, its size, the group's status, the image, the
+[availability zone](volume-discovery.md#limit-a-type-to-availability-zones),
+and the type's encryption follow.
 See the [Cinder create controller]. An image
 that is not `active` returns `400` `Invalid input received: Image <id> is not
 active.` The [Cinder create flow] lists the status and size messages.

@@ -111,6 +111,18 @@ Block Storage v3 package. The project endpoint's
 read the same name from the created volume. See the [Cinder zone
 reference], [Cinder zone response], and [Gophercloud zone operations].
 
+## Limit a type to availability zones
+
+The extra spec `RESKEY:availability_zones` holds a comma-separated list of
+zones. When the list leaves out `nova`, creating a volume of the type returns
+`400` `Volume type is only supported in these availability zones: ['az1',
+'az2']`, whatever zone the request names. A copy of a group with such a
+volume and a backup restore into a new volume return the same fault. When
+the list holds `nova`, a request for another zone returns `400`
+`Availability zone '<zone>' is invalid.`. A retype to a type without `nova`
+is accepted with `202`, and the volume keeps its type. See the [Cinder zone
+selection], [Cinder type zones], and [Cinder retype zones].
+
 ## Verification
 
 Run `go test ./...` to check type and zone discovery and volume creation
@@ -141,6 +153,9 @@ without a reference OpenStack deployment.
 [Cinder type list controller]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/types.py#L69-L118
 [Gophercloud volume type lookup]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumetypes/requests.go#L59-L66
 [Gophercloud volume type list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumetypes/requests.go#L74-L130
+[Cinder zone selection]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L254-L329
+[Cinder type zones]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/volume_utils.py#L689-L698
+[Cinder retype zones]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L1991-L2000
 [Cinder zone reference]: https://docs.openstack.org/api-ref/block-storage/v3/#list-availability-zone-information
 [Cinder zone response]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/availability_zones.py#L20-L30
 [Gophercloud zone operations]: https://github.com/gophercloud/gophercloud/tree/v2.15.0/openstack/blockstorage/v3/availabilityzones

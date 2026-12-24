@@ -196,11 +196,15 @@ Keys are database column names, so a volume sorts by `size` and a snapshot
 by `volume_size`. `name` means `display_name` on volume lists, on snapshot
 lists from 3.30, and on backup lists from 3.37. Any other key returns `400`
 with `Invalid input received: Invalid sort key`. Columns SandStack does not
-model, such as `host` or `launched_at`, are accepted and compare equal.
+model, such as `attach_status` or `launched_at`, are accepted and compare
+equal. A volume `host` is unset only when no backend accepted the volume.
 Unset values sort first in ascending order, and text compares by code
-point, not by a database collation. Repeating `sort`, `sort_key`, or
-`sort_dir` returns `400`, which Cinder does not. See the [sort parser],
+point, not by a database collation. See the [sort parser],
 [default sort keys], and [sort key validation].
+
+When several parameters are wrong, a volume or backup list reports `limit`,
+then `offset`, then the mix of both sort forms. A snapshot list reports the
+mix first. See the [volume list parameters] and [snapshot list parameters].
 
 Snapshot and backup lists accept `offset` with the
 [volume offset rules](volume-offset.md).
@@ -240,6 +244,8 @@ SandStack. No reference Cinder deployment was run for this scenario.
 [image metadata matching]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L3139-L3143
 [substring filters]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2290-L2328
 [attribute conversion]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L55-L58
+[volume list parameters]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L160-L162
+[snapshot list parameters]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/snapshots.py#L123-L124
 [sort parser]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L141-L195
 [default sort keys]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/db/api.py#L2960-L3016
 [volume controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L44-L189
