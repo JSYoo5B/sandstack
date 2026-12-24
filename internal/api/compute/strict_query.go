@@ -45,6 +45,33 @@ func nextLinkQuery(given url.Values, marker string, names ...string) url.Values 
 	return query
 }
 
+// refuseUndeclaredQuery answers a parameter on a route whose Nova query schema
+// is empty. Nova reads the missing "properties" key while it drops unknown
+// parameters, before the handler checks its policy.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L351-L376
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L738-L819
+func refuseUndeclaredQuery(w http.ResponseWriter, r *http.Request) bool {
+	if len(orderedQueryKeys(r.URL.RawQuery)) == 0 {
+		return false
+	}
+	writeUnexpectedFault(w, "KeyError")
+	return true
+}
+
+// emptyQuerySchema applies refuseUndeclaredQuery below the microversion that
+// removes the route.
+func emptyQuerySchema(
+	removed int, next func(http.ResponseWriter, *http.Request, requestScope),
+) func(http.ResponseWriter, *http.Request, requestScope) {
+	return func(w http.ResponseWriter, r *http.Request, scope requestScope) {
+		if !scope.version.atLeast(removed) && refuseUndeclaredQuery(w, r) {
+			return
+		}
+		next(w, r, scope)
+	}
+}
+
 func strictQuery(
 	next func(http.ResponseWriter, *http.Request, requestScope), allowed ...string,
 ) func(http.ResponseWriter, *http.Request, requestScope) {

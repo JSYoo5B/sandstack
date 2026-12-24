@@ -46,8 +46,11 @@ A request needs a valid token but no particular role, and the named
 resource is not looked up. Before the `410`, a `Content-Type` other than
 JSON, the Compute JSON media type, or `text/plain` gets `415`, and a
 `POST` or `PUT` body that is not JSON gets `400`. The action paths also
-get `400` for a body without exactly one known action. See the [Nova
-routes] and [Nova request handling].
+get `400` for a body without exactly one known action. A `GET` with a query
+parameter gets `500` naming `KeyError`, because Nova gives these routes an
+empty query schema. See the [Nova routes], [Nova request handling], and
+[Nova query validation].
 
 [Nova routes]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/routes.py
+[Nova query validation]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L351-L376
 [Nova request handling]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L505-L660

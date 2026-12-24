@@ -75,10 +75,11 @@ func nonEmptyArrayRule() schemaRule {
 func (h handler) registerHostAdministration(router chi.Router, prefix string) {
 	hosts := prefix + "/os-hosts"
 	router.Get(hosts, h.withProject(h.listHosts))
-	router.Get(hosts+"/{hostName}", h.withProject(h.showHost))
+	router.Get(hosts+"/{hostName}", h.withProject(emptyQuerySchema(hostsRemovedMicroversion, h.showHost)))
 	router.Put(hosts+"/{hostName}", h.withProject(h.updateHost))
 	for action, rule := range map[string]string{"startup": "start", "shutdown": "shutdown", "reboot": "reboot"} {
-		router.Get(hosts+"/{hostName}/"+action, h.withProject(h.hostPowerAction(action, rule)))
+		router.Get(hosts+"/{hostName}/"+action,
+			h.withProject(emptyQuerySchema(hostsRemovedMicroversion, h.hostPowerAction(action, rule))))
 	}
 	router.Delete(prefix+"/os-services/{serviceID}", h.withProject(h.deleteComputeService))
 	router.Post(prefix+"/os-aggregates/{aggregateID}/images", h.withProject(h.cacheAggregateImages))

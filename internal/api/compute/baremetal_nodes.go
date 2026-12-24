@@ -43,7 +43,10 @@ func (h handler) withBaremetalVersion(
 }
 
 func (h handler) readBaremetalNodes(action string) http.HandlerFunc {
-	return h.withBaremetalVersion(func(w http.ResponseWriter, _ *http.Request, scope requestScope) {
+	return h.withBaremetalVersion(func(w http.ResponseWriter, r *http.Request, scope requestScope) {
+		if refuseUndeclaredQuery(w, r) {
+			return
+		}
 		if h.authorize(w, scope, baremetalRulePrefix+action, policy.Target{}) {
 			writeUnexpectedFault(w, "nova.exception.ServiceUnavailable")
 		}

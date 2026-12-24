@@ -11,7 +11,7 @@ compute host. This guide follows Nova at commit
 SandStack has one compute host, `sandstack`, whose node has the same
 name. The node reports what Nova's fake virt driver reports: hypervisor
 type `fake`, version `1000`, `1000` vCPUs, `800000` MiB of memory,
-`600000` GiB of local disk, `disk_available_least` `0`, and an empty CPU
+`600000` GiB of local disk, `disk_available_least` `0`, and a fixed CPU
 description. `host_ip` is `127.0.0.1`. The node's `status` is `disabled`
 while its `nova-compute` service is disabled and `enabled` otherwise, and
 its `state` is `down` while the service is forced down and `up` otherwise.
@@ -41,9 +41,9 @@ Use `hypervisors.List`, `hypervisors.Get`, and `hypervisors.GetStatistics`
 in Gophercloud v2.15.0. `GET /os-hypervisors` returns `id`,
 `hypervisor_hostname`, `state`, and `status`. `GET /os-hypervisors/detail`
 and `GET /os-hypervisors/{hypervisor_id}` add the usage, the `service`
-with `id`, `host`, and `disabled_reason`, and `cpu_info`, which is the
-string `"{}"` below 2.28 and the object `{}` from 2.28. See the [Nova
-hypervisor view].
+with `id`, `host`, and `disabled_reason`, and `cpu_info`, which
+describes an `x86_64` Intel Nehalem CPU, as a JSON string below 2.28 and an
+object from 2.28. See the [Nova hypervisor view] and [Nova fake CPU].
 
 From 2.88, the detailed views drop `cpu_info` and the usage fields
 (`vcpus`, `vcpus_used`, `memory_mb`, `memory_mb_used`, `local_gb`,
@@ -94,9 +94,11 @@ found.`. Below 2.53,
 `GET /os-hypervisors/{pattern}/search` returns the list view of the nodes
 that match the pattern, and `GET /os-hypervisors/{pattern}/servers` adds
 `servers` when the node has placed servers; a pattern that matches
-nothing returns the `404` above. From 2.53 both routes return `404` `The
-resource could not be found.`. See the [Nova hypervisor routes] and
-[Nova compute node statistics].
+nothing returns the `404` above. While they are served, these three routes
+and the uptime route return `500` naming `KeyError` for any query parameter,
+because Nova gives them an empty query schema. From 2.53 the search and
+servers routes return `404` `The resource could not be found.`. See the [Nova hypervisor routes],
+[Nova compute node statistics], and [Nova query validation].
 
 ## Uptime
 
@@ -107,8 +109,7 @@ returns `501` `The requested functionality is not supported.` with the
 uptime statistic and does not implement the host uptime call. While the
 `nova-compute` service is [forced down](compute-services.md#effects-on-scheduling),
 Nova refuses the call first with `400` `Compute service of sandstack is
-unavailable at this time.`. Query
-parameters are ignored. In Gophercloud, `hypervisors.GetUptime` returns
+unavailable at this time.`. In Gophercloud, `hypervisors.GetUptime` returns
 the `501` error. From 2.88 the route returns `404` `The resource could not
 be found.`. See the [Nova hypervisor uptime], [Nova driver uptime],
 and [Nova feature not supported].
@@ -121,6 +122,8 @@ list-detail, show, statistics, search, servers, uptime}` rule, which defaults to
 policies](compute-policy.md) and the [Nova hypervisor policies].
 
 [Nova fake driver]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/fake.py#L136-L155
+[Nova fake CPU]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/fake.py#L507-L539
+[Nova query validation]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L351-L376
 [Nova resource tracker usage]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/resource_tracker.py#L1472-L1494
 [Nova resource tracker migrations]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/resource_tracker.py#L1519-L1593
 [Nova workload]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/stats.py#L70-L78

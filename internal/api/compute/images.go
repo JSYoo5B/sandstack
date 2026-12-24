@@ -461,6 +461,9 @@ func (h handler) saveImageProperties(
 func (h handler) listImageMetadata(
 	w http.ResponseWriter, r *http.Request, _ requestScope, caller appimage.Caller,
 ) {
+	if refuseUndeclaredQuery(w, r) {
+		return
+	}
 	if properties, ok := h.readImageProperties(w, r, caller); ok {
 		writeJSON(w, http.StatusOK, map[string]any{"metadata": proxyImageProperties(properties)})
 	}
@@ -469,6 +472,9 @@ func (h handler) listImageMetadata(
 func (h handler) showImageMetadatum(
 	w http.ResponseWriter, r *http.Request, _ requestScope, caller appimage.Caller,
 ) {
+	if refuseUndeclaredQuery(w, r) {
+		return
+	}
 	properties, ok := h.readImageProperties(w, r, caller)
 	if !ok {
 		return

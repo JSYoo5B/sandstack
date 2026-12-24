@@ -65,6 +65,9 @@ func (h handler) showRemovedResource(w http.ResponseWriter, r *http.Request, _ r
 	if !acceptRequestBody(w, r) {
 		return
 	}
+	if r.Method == http.MethodGet && refuseUndeclaredQuery(w, r) {
+		return
+	}
 	writeFault(w, http.StatusGone, "computeFault", removedActionFault)
 }
 

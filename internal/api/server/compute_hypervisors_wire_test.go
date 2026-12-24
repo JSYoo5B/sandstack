@@ -22,6 +22,11 @@ const (
 		`"vcpus":1000,"memory_mb":800000,"local_gb":600000,"vcpus_used":1,"memory_mb_used":1024,` +
 		`"local_gb_used":1,"free_ram_mb":798976,"free_disk_gb":599999,"current_workload":0,` +
 		`"running_vms":1,"disk_available_least":0`
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/fake.py#L507-L539
+	hypervisorCPU = `{"arch":"x86_64","model":"Nehalem","vendor":"Intel","features":["pge","clflush"],` +
+		`"topology":{"cores":1,"threads":1,"sockets":4}}`
+	hypervisorCPUText = `"{\"arch\": \"x86_64\", \"model\": \"Nehalem\", \"vendor\": \"Intel\", ` +
+		`\"features\": [\"pge\", \"clflush\"], \"topology\": {\"cores\": 1, \"threads\": 1, \"sockets\": 4}}"`
 )
 
 func hypervisorCall(t *testing.T, instance *httptest.Server, token, version, path string) (int, []byte) {
@@ -49,16 +54,16 @@ func TestComputeHypervisorViewsWire(t *testing.T) {
 		string(list))
 	require.Equal(t, http.StatusOK, showStatus, "%s", show)
 	assert.JSONEq(t, `{"hypervisor":{"id":1,"hypervisor_hostname":"sandstack","state":"up","status":"enabled",`+
-		`"service":{"id":1,"host":"sandstack","disabled_reason":null},"cpu_info":"{}",`+hypervisorUsage+`}}`,
+		`"service":{"id":1,"host":"sandstack","disabled_reason":null},"cpu_info":`+hypervisorCPUText+`,`+hypervisorUsage+`}}`,
 		string(show))
 	require.Equal(t, http.StatusOK, cpuStatus, "%s", cpu)
 	assert.JSONEq(t, `{"hypervisors":[{"id":1,"hypervisor_hostname":"sandstack","state":"up","status":"enabled",`+
-		`"service":{"id":1,"host":"sandstack","disabled_reason":null},"cpu_info":{},`+hypervisorUsage+`}]}`,
+		`"service":{"id":1,"host":"sandstack","disabled_reason":null},"cpu_info":`+hypervisorCPU+`,`+hypervisorUsage+`}]}`,
 		string(cpu))
 	require.Equal(t, http.StatusOK, uuidStatus, "%s", uuid)
 	assert.JSONEq(t, `{"hypervisor":{"id":"`+hypervisorUUID+`","hypervisor_hostname":"sandstack",`+
 		`"state":"up","status":"enabled","service":{"id":"`+hypervisorServiceUUID+`","host":"sandstack",`+
-		`"disabled_reason":null},"cpu_info":{},`+hypervisorUsage+`,`+
+		`"disabled_reason":null},"cpu_info":`+hypervisorCPU+`,`+hypervisorUsage+`,`+
 		`"servers":[{"name":"instance-00000001","uuid":"`+fixtureServerID+`"}]}}`,
 		string(uuid))
 	require.Equal(t, http.StatusOK, plainStatus, "%s", plain)
@@ -243,7 +248,7 @@ func TestComputeHypervisorUptimeWire(t *testing.T) {
 		status               int
 		body                 string
 	}{
-		{admin, "2.1", "/os-hypervisors/1/uptime?any=1", http.StatusNotImplemented, unsupported},
+		{admin, "2.1", "/os-hypervisors/1/uptime", http.StatusNotImplemented, unsupported},
 		{admin, "2.83", "/os-hypervisors/" + hypervisorUUID + "/uptime", http.StatusNotImplemented, unsupported},
 		{admin, "2.52", "/os-hypervisors/" + hypervisorUUID + "/uptime", http.StatusNotFound,
 			`{"itemNotFound":{"code":404,"message":"Hypervisor with ID '` + hypervisorUUID + `' could not be found."}}`},

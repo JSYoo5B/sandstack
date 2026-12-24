@@ -115,7 +115,7 @@ func (s *Servers) CreateSecurityGroup(
 	group, err := s.networks.CreateSecurityGroup(caller.ProjectID, name, description, true)
 	switch {
 	case errors.Is(err, appnetwork.ErrSecurityGroupDefaultName):
-		return ServerSecurityGroup{}, securityGroupError(ErrSecurityGroupLimit, "The default security group already exists.")
+		return ServerSecurityGroup{}, securityGroupError(ErrSecurityGroupLimit, "Default security group already exists.")
 	case errors.Is(err, appnetwork.ErrSecurityGroupOverQuota):
 		return ServerSecurityGroup{}, securityGroupError(ErrSecurityGroupLimit,
 			"Quota exceeded for resources: ['security_group'].")
@@ -172,6 +172,7 @@ func (s *Servers) DeleteSecurityGroup(caller SecurityGroupCaller, groupID string
 	if caller.Admin {
 		owner = group.ProjectID
 	}
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/securitygroup.py#L63-L86
 	err = s.networks.DeleteSecurityGroup(owner, groupID)
 	switch {
 	case errors.Is(err, appnetwork.ErrSecurityGroupForbidden):
@@ -179,7 +180,7 @@ func (s *Servers) DeleteSecurityGroup(caller SecurityGroupCaller, groupID string
 	case errors.Is(err, appnetwork.ErrSecurityGroupDefaultDelete):
 		return securityGroupError(ErrSecurityGroupInvalid, "Insufficient rights for removing default security group.")
 	case errors.Is(err, appnetwork.ErrSecurityGroupInUse):
-		return securityGroupError(ErrSecurityGroupInvalid, "The security group is bound to a port.")
+		return securityGroupError(ErrSecurityGroupInvalid, "Security Group %s in use.", groupID)
 	}
 	return err
 }
@@ -209,7 +210,8 @@ func (s *Servers) CreateSecurityGroupRule(
 		return none, securityGroupError(ErrSecurityGroupInvalid, "This rule already exists in group %s", parent.ID)
 	}
 	if rule.PortRangeMin == nil && rule.PortRangeMax != nil && rule.Protocol == "icmp" {
-		return none, securityGroupError(ErrSecurityGroupInvalid, "An ICMP code requires an ICMP type.")
+		return none, securityGroupError(ErrSecurityGroupInvalid,
+			"ICMP code (port-range-max) %d is provided but ICMP type (port-range-min) is missing.", *rule.PortRangeMax)
 	}
 	if rule.PortRangeMin != nil && rule.PortRangeMax != nil && *rule.PortRangeMin == 1 && *rule.PortRangeMax == 65535 {
 		rule.PortRangeMin, rule.PortRangeMax = nil, nil

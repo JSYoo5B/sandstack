@@ -20,6 +20,10 @@ The floating IP list holds the token project's addresses, also for an
 administrator. See the Nova [networks], [tenant networks],
 [floating IP pools], and [floating IPs] controllers.
 
+A query parameter on a `GET` here, or on an `os-baremetal-nodes` read, gets
+`500` naming `KeyError`, because Nova gives these routes an empty query schema.
+`os-floating-ip-pools` ignores it. See [Nova query validation].
+
 ## Associate an address with a server
 
 The `addFloatingIp` and `removeFloatingIp` server actions are served up to
@@ -69,6 +73,7 @@ Nova decodes a request body before it checks the microversion, so a `POST`
 here or to `/os-floating-ips` whose body is not JSON gets `400` at every
 microversion. See [Nova request handling].
 
+[Nova query validation]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L351-L376
 [networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/networks.py#L34-L97
 [tenant networks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/tenant_networks.py#L40-L108
 [floating IP pools]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/floating_ip_pools.py#L27-L58

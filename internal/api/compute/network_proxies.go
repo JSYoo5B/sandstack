@@ -48,6 +48,9 @@ func (h handler) networkProxy(
 			writeFault(w, http.StatusNotFound, "itemNotFound", resourceNotFoundFault)
 			return
 		}
+		if r.Method == http.MethodGet && rule != floatingIPPoolsRule && refuseUndeclaredQuery(w, r) {
+			return
+		}
 		if r.Method != http.MethodPost && !h.authorizeProject(w, scope, rule) {
 			return
 		}

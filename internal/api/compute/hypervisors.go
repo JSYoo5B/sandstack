@@ -191,10 +191,17 @@ func describeHypervisor(hypervisor appcompute.Hypervisor, view hypervisorView) h
 	return body
 }
 
+// fakeCPUInfo is the CPU description of Nova's fake virt driver as Python
+// serializes it.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/fake.py#L507-L539
+const fakeCPUInfo = `{"arch": "x86_64", "model": "Nehalem", "vendor": "Intel", ` +
+	`"features": ["pge", "clflush"], "topology": {"cores": 1, "threads": 1, "sockets": 4}}`
+
 func describeHypervisorUsage(hypervisor appcompute.Hypervisor, version microversion) *hypervisorUsageBody {
-	var cpuInfo any = "{}"
+	var cpuInfo any = fakeCPUInfo
 	if version.atLeast(hypervisorCPUInfoMicroversion) {
-		cpuInfo = struct{}{}
+		cpuInfo = json.RawMessage(fakeCPUInfo)
 	}
 	return &hypervisorUsageBody{
 		VCPUs:              hypervisor.VCPUs,
