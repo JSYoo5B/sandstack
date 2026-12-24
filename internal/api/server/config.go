@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+	"time"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
@@ -19,6 +20,7 @@ type Config struct {
 	PublicURL     string
 
 	CompleteVolumeOperations bool
+	ReclaimInstanceInterval  time.Duration
 }
 
 func (c Config) validate() error {
@@ -33,6 +35,9 @@ func (c Config) validate() error {
 	}
 	if c.AdminToken == c.Password {
 		return errors.New("SandStack admin token must differ from the fixture password")
+	}
+	if c.ReclaimInstanceInterval < 0 {
+		return errors.New("reclaim instance interval must not be negative")
 	}
 	if c.AdminPassword != "" && c.AdminPassword == c.AdminToken {
 		return errors.New("SandStack admin token must differ from the bootstrap admin password")

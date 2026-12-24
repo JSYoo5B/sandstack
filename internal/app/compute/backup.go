@@ -8,10 +8,9 @@ import (
 )
 
 const (
-	backupImageType  = "backup"
-	backupTypeKey    = "backup_type"
-	imageTypeKey     = "image_type"
-	restoreOperation = "restore"
+	backupImageType = "backup"
+	backupTypeKey   = "backup_type"
+	imageTypeKey    = "image_type"
 )
 
 var ErrBackupVolumeBacked = errors.New("Backup is not supported for volume-backed instances.")
@@ -97,22 +96,4 @@ func (s *Servers) rotateBackups(record *serverRecord, imageID string) {
 		return
 	}
 	s.images.RotateBackups(rotation.projectID, rotation.admin, record.server.ID, rotation.backupType, rotation.keep)
-}
-
-// Restore refuses every server, because SandStack deletes servers at once and
-// never holds one in the soft-deleted state.
-//
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2825-L2827
-func (s *Service) Restore(request ActionRequest, serverID string) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	record, ok := s.find(request.ProjectID, serverID)
-	if !ok {
-		return ErrServerNotFound
-	}
-	if err := request.checkLock(record.server); err != nil {
-		return err
-	}
-	return checkInstanceState(restoreOperation, record.server)
 }

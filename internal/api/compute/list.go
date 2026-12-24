@@ -95,6 +95,9 @@ func (h handler) listServers(w http.ResponseWriter, r *http.Request, scope reque
 		return
 	}
 	options.page.Filter.Deleted = options.deletedScope(allFilters)
+	if allFilters {
+		options.page.Filter.SoftDeleted = options.softDeleted
+	}
 	listOptions := appcompute.ServerListOptions{PageOptions: options.page, IP: options.ip, IP6: options.ip6}
 	if !detailed {
 		page, err := h.servers.ListBasicPage(projectID, listOptions)

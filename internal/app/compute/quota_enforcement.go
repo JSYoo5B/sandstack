@@ -117,6 +117,12 @@ func (s *Service) checkInstanceQuota(
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	return s.instanceQuota(projectID, userID, flavor, minCount, maxCount)
+}
+
+func (s *Service) instanceQuota(
+	projectID, userID string, flavor domain.Flavor, minCount, maxCount int,
+) (int, error) {
 	projectUsages := s.quotaUsage(projectID, "")
 	var userUsages map[string]int
 	if s.quotas.userQuotaSet(projectID, userID, instanceQuotaResources...) {

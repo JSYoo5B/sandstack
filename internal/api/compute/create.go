@@ -178,7 +178,7 @@ func (h handler) deleteServer(w http.ResponseWriter, r *http.Request, scope requ
 	if !allowed {
 		return
 	}
-	err := h.servers.Delete(scope.actionRequest(), pathParam(r, "serverID"))
+	err := h.servers.QueueDelete(scope.actionRequest(), pathParam(r, "serverID"))
 	switch {
 	case errors.Is(err, appcompute.ErrServerNotFound):
 		writeServerNotFound(w, r)

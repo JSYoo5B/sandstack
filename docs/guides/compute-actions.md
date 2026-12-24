@@ -192,6 +192,7 @@ While held, a server reports the task state Nova's API sets and keeps its
 | rescue, unrescue | `rescuing`, `unrescuing` | unchanged |
 | shelve, unshelve | `shelving`, `unshelving` | unchanged |
 | delete | `deleting` | unchanged |
+| [soft delete](compute-servers.md#soft-deletion), restore | `soft-deleting`, `restoring` | unchanged |
 
 Other actions are refused as Nova refuses them by task state. A hard reboot
 replaces a held reboot, pause, unpause, suspend or resume, and a delete
@@ -217,7 +218,8 @@ server with a host and a reachable compute service holds a delete.
 | reboot, rebuild, suspend, resume, rescue, unrescue, delete | `ERROR` with a fault |
 | confirm or revert resize | `ERROR` with a fault; the migration ends in `error` |
 | resize, migrate | the server keeps its state; the migration ends in `error` with `No valid host was found` |
-| other actions | the server keeps its state |
+| restore | `SOFT_DELETED` until the next request reclaims it, because [Nova's restore](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2844-L2852) has already cleared the deletion time |
+| other actions, including a soft delete | the server keeps its state |
 
 The action record's `message` becomes `Error`. A cold migrate has no other
 host to go to, so completing it has the same result. Both controls return

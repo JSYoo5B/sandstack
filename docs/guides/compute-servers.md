@@ -1015,6 +1015,41 @@ deallocation].
 [Reset the sandbox](reset.md) removes created servers, restores the
 fixture server if it was deleted, and stops holding builds.
 
+## Soft deletion
+
+`SANDSTACK_RECLAIM_INSTANCE_INTERVAL` stands for Nova's
+[`reclaim_instance_interval`](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/compute.py#L1155-L1168)
+and is `0` by default, so servers are deleted at once as described above. With
+a positive number of seconds, `DELETE` makes a server `SOFT_DELETED` with
+`OS-EXT-STS:vm_state` `soft-delete`. The server keeps its power state, ports,
+floating IPs, volumes and shares, and `GET /servers/{server_id}` still returns
+it. Its `delete` action has the event `compute_soft_delete_instance`. As in
+[Nova's delete](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2473-L2660):
+
+- Deleting a `VERIFY_RESIZE` server confirms the resize first, and deleting a
+  `SHELVED` server deletes its shelve image.
+- Repeating the `DELETE` records another action and restarts the interval.
+- A server that never became `ACTIVE` is deleted at once. So is a server that
+  is `SHELVED_OFFLOADED` or whose compute service is down, but its record keeps
+  the state `SOFT_DELETED` in lists of deleted servers.
+
+[`restore`](compute.md#force-delete-and-restore) returns the server to `ACTIVE`
+and `forceDelete` deletes it. Volumes can still be attached and detached; most
+other actions return `409`.
+
+A soft-deleted server counts toward neither the instance, core and RAM quotas
+nor the server group member quota. It is absent from its group's `members` and
+does not occupy the host for `anti-affinity`. Lists treat it as a
+[deleted server](compute-pagination.md#deleted-servers).
+
+Once the server has been deleted for longer than the interval, SandStack
+deletes it before it answers the next service request. [Nova's periodic
+task](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L11132-L11158)
+runs about once a minute instead. As there, reclaiming records no action, and
+waits while the compute service is down. If Networking refuses to delete a
+port, such as a trunk parent, the server becomes `ERROR` without a fault and is
+[not reclaimed again](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3138-L3167).
+
 ## Omissions
 
 SandStack validates and stores every [scheduler
@@ -1024,7 +1059,6 @@ placement, and a non-empty array of group IDs returns `400`.
 [Availability zones in the Compute sandbox](compute-availability-zones.md). Fields added
 after v2.1, such as `description`, `tags`, or network `tag`, and the
 `auto` and `none` network values also return `400`, as Nova v2.1 does.
-Soft deletion with `reclaim_instance_interval` is not modeled.
 
 Create ignores image properties whose own value is invalid, such as an unknown
 `hw_cpu_policy`, apart from `hw_architecture`, `hw_numa_cpus.N`, and

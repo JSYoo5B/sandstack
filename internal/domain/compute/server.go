@@ -15,6 +15,7 @@ const (
 	StatusShelved          Status = "shelved"
 	StatusShelvedOffloaded Status = "shelved_offloaded"
 	StatusRescued          Status = "rescue"
+	StatusSoftDeleted      Status = "soft_deleted"
 	StatusDeleted          Status = "deleted"
 )
 

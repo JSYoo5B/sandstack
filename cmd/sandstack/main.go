@@ -86,5 +86,13 @@ func loadConfig(getenv func(string) string) (server.Config, error) {
 		}
 		config.CompleteVolumeOperations = complete
 	}
+	const reclaimVariable = "SANDSTACK_RECLAIM_INSTANCE_INTERVAL"
+	if value := getenv(reclaimVariable); value != "" {
+		seconds, err := strconv.ParseUint(value, 10, 31)
+		if err != nil {
+			return server.Config{}, fmt.Errorf("%s must be a whole number of seconds from 0, not %q", reclaimVariable, value)
+		}
+		config.ReclaimInstanceInterval = time.Duration(seconds) * time.Second
+	}
 	return config, nil
 }

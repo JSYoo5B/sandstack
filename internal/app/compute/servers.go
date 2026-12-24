@@ -214,6 +214,8 @@ type Servers struct {
 	newID       func() string
 	newPassword func() string
 	allocation  *sync.Mutex
+
+	reclaimInterval time.Duration
 }
 
 func NewServers(
@@ -845,10 +847,14 @@ var deleteRecordedStates = []domain.Status{domain.StatusShelvedOffloaded, domain
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2606-L2656
 func (s *Servers) Delete(request ActionRequest, serverID string) error {
-	projectID := request.ProjectID
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
 
+	return s.delete(request, serverID)
+}
+
+func (s *Servers) delete(request ActionRequest, serverID string) error {
+	projectID := request.ProjectID
 	record, ok := s.compute.find(projectID, serverID)
 	if !ok {
 		return ErrServerNotFound

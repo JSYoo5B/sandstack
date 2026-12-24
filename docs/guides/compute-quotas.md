@@ -229,7 +229,8 @@ With Nova's default configuration, quotas never refuse two other actions:
 - `restore` checks the quota only after it finds the server `SOFT_DELETED`.
   With the default `reclaim_instance_interval` of `0` no server reaches that
   state, so [`restore`](compute.md#force-delete-and-restore) returns `409`
-  first. See the [Nova restore quota check] and [Nova reclaim option].
+  first. With [soft deletion](compute-servers.md#soft-deletion) enabled,
+  exceeding the quota returns `403`. See the [Nova restore quota check] and [Nova reclaim option].
 
 These two rules follow Nova at commit
 `f965b100c43f86fb9a92da68223ce60fce532bcb`.

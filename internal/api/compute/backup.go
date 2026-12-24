@@ -115,13 +115,15 @@ func (h handler) restoreServer(w http.ResponseWriter, r *http.Request, scope req
 		return
 	}
 	serverID := pathParam(r, "serverID")
-	err := h.service.Restore(scope.actionRequest(), serverID)
+	err := h.servers.Restore(scope.actionRequest(), serverID)
 	var stateErr *appcompute.InvalidStateError
 	switch {
 	case errors.Is(err, appcompute.ErrServerLocked):
 		writeFault(w, http.StatusConflict, "conflictingRequest", invalidStateFault(serverID, "restore"))
 	case errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.Is(err, appcompute.ErrQuotaExceeded):
+		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	default:
 		writeAdminActionResult(w, r, err)
 	}

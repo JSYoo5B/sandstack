@@ -212,6 +212,8 @@ func vmState(status domain.Status) string {
 		return "resized"
 	case domain.StatusRescued:
 		return "rescued"
+	case domain.StatusSoftDeleted:
+		return "soft-delete"
 	default:
 		return string(status)
 	}

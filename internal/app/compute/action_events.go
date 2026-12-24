@@ -32,6 +32,7 @@ const (
 	eventAttachInterface = "compute_attach_interface"
 	eventDetachInterface = "compute_detach_interface"
 	eventTerminate       = "compute_terminate_instance"
+	eventSoftDelete      = "compute_soft_delete_instance"
 	eventStop            = "compute_stop_instance"
 	eventSnapshot        = "compute_snapshot_instance"
 	eventBackup          = "compute_backup_instance"
@@ -42,6 +43,7 @@ const (
 
 var actionEventNames = map[string][]string{
 	domain.ActionDelete:           {eventTerminate},
+	domain.ActionRestore:          {"compute_restore_instance"},
 	domain.ActionStop:             {eventStop},
 	domain.ActionStart:            {eventStart},
 	domain.ActionReboot:           {eventReboot},

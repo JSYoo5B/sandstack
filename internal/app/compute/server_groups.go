@@ -75,7 +75,7 @@ func (g *ServerGroups) list(selected func(domain.ServerGroup) bool) []domain.Ser
 	var groups []domain.ServerGroup
 	for _, group := range g.compute.groups {
 		if selected(*group) {
-			groups = append(groups, cloneServerGroup(group))
+			groups = append(groups, g.compute.shownGroup(group))
 		}
 	}
 	return groups
@@ -101,7 +101,7 @@ func (g *ServerGroups) Get(projectID, groupID string) (domain.ServerGroup, error
 	if !ok {
 		return domain.ServerGroup{}, ErrServerGroupNotFound
 	}
-	return cloneServerGroup(group), nil
+	return g.compute.shownGroup(group), nil
 }
 
 func (g *ServerGroups) Delete(projectID, groupID string) error {
@@ -177,7 +177,7 @@ func (s *Servers) checkGroupMemberQuota(request ActionRequest, groupID string, a
 	}
 	count := 0
 	for _, member := range group.Members {
-		if record, ok := s.compute.servers[member]; ok && record.server.UserID == request.UserID {
+		if record, ok := s.compute.servers[member]; ok && !record.softDeleted() && record.server.UserID == request.UserID {
 			count++
 		}
 	}
@@ -204,7 +204,7 @@ func (s *Service) groupHostExceeded(groupID, serverID string, arriving int) bool
 	}
 	placed := 0
 	for _, member := range group.Members {
-		if record, ok := s.servers[member]; ok && member != serverID && record.server.Placed {
+		if record, ok := s.servers[member]; ok && member != serverID && record.server.Placed && !record.softDeleted() {
 			placed++
 		}
 	}
@@ -230,6 +230,18 @@ func (s *Service) leaveGroups(serverID string) {
 	for _, group := range s.groups {
 		group.Members = slices.DeleteFunc(group.Members, func(member string) bool { return member == serverID })
 	}
+}
+
+// shownGroup leaves soft-deleted servers out of the group's members.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/server_groups.py#L44-L75
+func (s *Service) shownGroup(group *domain.ServerGroup) domain.ServerGroup {
+	shown := cloneServerGroup(group)
+	shown.Members = slices.DeleteFunc(shown.Members, func(member string) bool {
+		record, ok := s.servers[member]
+		return ok && record.softDeleted()
+	})
+	return shown
 }
 
 func cloneServerGroup(group *domain.ServerGroup) domain.ServerGroup {

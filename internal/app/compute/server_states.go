@@ -23,6 +23,8 @@ func ServerStates(server domain.Server) (string, int, *string) {
 	switch status {
 	case domain.StatusDeleted:
 		powerState = domain.PowerNoState
+	case domain.StatusSoftDeleted:
+		vmState = "soft-delete"
 	case domain.StatusShutoff:
 		vmState = "stopped"
 	case domain.StatusResized:

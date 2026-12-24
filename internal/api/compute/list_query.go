@@ -29,6 +29,7 @@ type serverListOptions struct {
 	allTenants    *string
 	project       *string
 	deleted       *bool
+	softDeleted   *bool
 	unknownStatus bool
 	status        string
 	attributes    app.AttributeFilter
@@ -141,6 +142,9 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		case "deleted":
 			deleted, _ := strictBoolean(value)
 			options.deleted = &deleted
+		case "soft_deleted":
+			softDeleted := value != ""
+			options.softDeleted = &softDeleted
 		case "sort_key":
 			if fault := sortKeyFault(values, version); fault != "" {
 				return serverListOptions{}, fault

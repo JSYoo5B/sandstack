@@ -41,6 +41,7 @@ const (
 
 type ListFilter struct {
 	Deleted       DeletedScope
+	SoftDeleted   *bool
 	AllProjects   bool
 	CandidateIDs  map[string]struct{}
 	Status        *domain.Status
@@ -127,7 +128,7 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 	if options.Limit == 0 {
 		return nil, "", nil
 	}
-	sorted := s.listedRecords(options.Filter.Deleted)
+	sorted := s.listedRecords(options.Filter)
 	slices.SortStableFunc(sorted, func(a, b *serverRecord) int { return options.compare(a.server, b.server) })
 	records := make([]*serverRecord, 0)
 	for _, record := range sorted {
@@ -144,10 +145,24 @@ func (s *Service) listPageRecords(projectID string, options PageOptions) ([]*ser
 	return records, next, nil
 }
 
-func (s *Service) listedRecords(scope DeletedScope) []*serverRecord {
-	var records []*serverRecord
-	if scope != DeletedServers {
-		records = s.sortedRecords()
+// listedRecords counts a soft-deleted server as deleted, unless SoftDeleted
+// adds it to the live servers or takes it out of the deleted ones.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L1739-L1762
+func (s *Service) listedRecords(filter ListFilter) []*serverRecord {
+	scope := filter.Deleted
+	records := s.sortedRecords()
+	if scope != LiveAndDeletedServers {
+		softDeleted := scope == DeletedServers
+		if filter.SoftDeleted != nil {
+			softDeleted = *filter.SoftDeleted
+		}
+		records = slices.DeleteFunc(records, func(record *serverRecord) bool {
+			if record.softDeleted() {
+				return !softDeleted
+			}
+			return scope == DeletedServers
+		})
 	}
 	if scope != LiveServers {
 		records = append(records, slices.Collect(maps.Values(s.deleted))...)

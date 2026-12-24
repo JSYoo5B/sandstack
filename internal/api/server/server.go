@@ -172,6 +172,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	shareService := appshare.New()
 	computeService.WithShares(shareService, randomUUID)
 	keyPairs := appcompute.NewKeyPairs(now, rand.Reader)
+	servers := appcompute.NewServers(
+		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
+	).WithReclaimInterval(config.ReclaimInstanceInterval)
 	journal := sandbox.NewRequestJournal(128)
 	state := sandbox.NewState(
 		identityService.Reset,
@@ -185,7 +188,9 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	}
 	authenticate := authTokenMiddleware(identityService, endpointURL)
 	authToken := func(next http.Handler) http.Handler { return limitDeclaredBodies(authenticate(next)) }
-	services := router.With(guardSandboxState(state), recordServiceRequests(journal), authToken)
+	services := router.With(
+		guardSandboxState(state), reclaimDeletedServers(servers), recordServiceRequests(journal), authToken,
+	)
 	identityRouter := chi.NewRouter()
 	identityRouter.Use(
 		guardSandboxState(state), recordServiceRequests(journal), authToken,
@@ -194,9 +199,6 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	)
 	apiidentity.Register(identityRouter, identityService, endpointURL, openstackRequestID)
 	apiidentity.RegisterUnrouted(identityRouter)
-	servers := appcompute.NewServers(
-		computeService, imageService, networkService, volumeService, keyPairs, randomUUID, randomPassword,
-	)
 	computePolicy, err := appcompute.NewPolicy()
 	if err != nil {
 		return nil, err
@@ -271,6 +273,17 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		}
 		serviceRouter.ServeHTTP(w, r)
 	})), healthServices(identityPath)...), nil
+}
+
+// reclaimDeletedServers stands in for Nova's periodic reclaim task. It runs
+// before each service request, so reclaiming depends only on the clock.
+func reclaimDeletedServers(servers *appcompute.Servers) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			servers.ReclaimDeleted()
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // healthServices lists the services whose upstream API mounts a health check.

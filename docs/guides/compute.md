@@ -564,15 +564,20 @@ already shows the boot image's `disk_format` and `container_format`. See the [No
 
 `forceDelete` deletes a server as `DELETE` does, under
 `os_compute_api:os-deferred-delete:force`, and returns `202`. A locked server
-returns `409`. SandStack deletes servers at once, as Nova does with the
-default `reclaim_instance_interval` of `0`, so no server is `SOFT_DELETED`:
-`restore` returns `409` for every existing server and `404` for a deleted
-one. See the [Nova deferred delete actions].
+returns `409`.
+
+`restore` needs a `SOFT_DELETED` server, which exists only with [soft
+deletion](compute-servers.md#soft-deletion) enabled. It returns `202`, records a
+`restore` action, and makes the server `ACTIVE` with its power state unchanged.
+Any other existing server returns `409` and a deleted one `404`. Restoring past
+the instance, core or RAM quota of the server's project and user returns `403`.
+See the [Nova deferred delete actions] and [Nova restore].
 
 [Nova backup action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/create_backup.py
 [Nova backup checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3538-L3581
 [Nova backup rotation]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4745-L4791
 [Nova deferred delete actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/deferred_delete.py
+[Nova restore]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2822-L2859
 [Nova attachment request schema]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/volume_attachments.py#L44-L104
 
 ## Attach and detach a Cinder volume
@@ -598,8 +603,8 @@ for field/attribute volumeId. Value: x. 'x' is not a 'uuid'`.
 Create and delete ignore query parameters at every microversion, as
 [Nova attachment writes] declare no query schema.
 
-The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, or
-`VERIFY_RESIZE` to attach. See the [Nova attachment state checks]. A
+The fixture server must be `ACTIVE`, `PAUSED`, `SHUTOFF`, `VERIFY_RESIZE`, or
+`SOFT_DELETED` to attach. See the [Nova attachment state checks]. A
 volume that is not [multiattach](#attach-a-multiattach-volume) can have one
 attachment. The requested `device` only has to match the request schema's
 pattern, such as `/dev/vda`, `/dev/sdb`, or `/dev/xvdc1`; any other string

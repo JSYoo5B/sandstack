@@ -17,6 +17,7 @@ var ErrServerAttachmentState = errors.New(
 
 var attachStates = []computedomain.Status{
 	computedomain.StatusActive, computedomain.StatusPaused, computedomain.StatusShutoff, computedomain.StatusResized,
+	computedomain.StatusSoftDeleted,
 }
 
 var detachStates = append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded)

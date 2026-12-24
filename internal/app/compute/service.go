@@ -57,6 +57,7 @@ type serverRecord struct {
 	held              *heldAction
 	finished          *finishedAction
 	rotation          *backupRotation
+	softDeletedAt     time.Time
 }
 
 func (r *serverRecord) attachments(

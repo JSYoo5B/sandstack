@@ -5,6 +5,7 @@ import "time"
 const (
 	ActionCreate           = "create"
 	ActionDelete           = "delete"
+	ActionRestore          = "restore"
 	ActionStop             = "stop"
 	ActionStart            = "start"
 	ActionReboot           = "reboot"

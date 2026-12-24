@@ -67,7 +67,8 @@ The same `absolute` object reports the project's usage:
 - `totalServerGroupsUsed` counts the project's server groups.
 - `totalFloatingIpsUsed` and `totalSecurityGroupsUsed` are always `0`.
 
-A deleted server stops counting at once. Nova's default quota driver
+A deleted or [soft-deleted](compute-servers.md#soft-deletion) server stops
+counting at once. Nova's default quota driver
 counts non-deleted instances that are not soft-deleted from the
 instance records. A resource without a counter reports zero usage. See
 [Nova instance counts] and [Nova usage default].

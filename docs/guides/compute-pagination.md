@@ -116,6 +116,13 @@ deletion sets `updated` to its time. Other lists show only live servers, and
 `GET /servers/{id}` of a deleted server returns `404`. A marker may name a
 deleted server.
 
+A [soft-deleted server](compute-servers.md#soft-deletion) counts as deleted in
+these lists, so `status=SOFT_DELETED` alone returns nothing and
+`deleted=true&status=SOFT_DELETED` finds it. For a token with all filters, any
+nonempty `soft_deleted` value, even `False`, adds soft-deleted servers to a
+list of live servers, and an empty one takes them out of a `deleted=true` list,
+as the [Nova deleted filter] tests the text for truth.
+
 A deleted server has status `DELETED`, `OS-EXT-STS:vm_state` `deleted`, no
 task state, `OS-EXT-STS:power_state` `0`, and `OS-SRV-USG:terminated_at`. It
 has no addresses, security groups, metadata, tags, attached volumes, fault, or
