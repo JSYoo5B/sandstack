@@ -13,9 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// maxRequestTime is far above what the requests below take, and far below what
-// they took while their cost grew with the square of their size.
-const maxRequestTime = 10 * time.Second
+// maxRequestTime is above what the requests below take with the race detector,
+// which slows the largest to about nine seconds, and far below what that one
+// took while its cost grew with the square of its size: over 100 seconds.
+const maxRequestTime = 30 * time.Second
 
 func timedRequest(
 	t *testing.T, instance *httptest.Server, method, path, body string, headers map[string]string,
