@@ -76,7 +76,7 @@ func (c call) viewZone(zone domain.Zone) zoneView {
 type recordSetView struct {
 	ID          string        `json:"id"`
 	ZoneID      string        `json:"zone_id"`
-	ProjectID   string        `json:"project_id"`
+	ProjectID   *string       `json:"project_id"`
 	Name        string        `json:"name"`
 	ZoneName    string        `json:"zone_name"`
 	Type        string        `json:"type"`
@@ -96,8 +96,13 @@ func (c call) viewRecordSet(set domain.RecordSet) recordSetView {
 	for i, record := range set.Records {
 		records[i] = record.Data
 	}
+	// An administrator without a project can add a record set to a zone.
+	var projectID *string
+	if set.ProjectID != "" {
+		projectID = &set.ProjectID
+	}
 	return recordSetView{
-		ID: set.ID, ZoneID: set.ZoneID, ProjectID: set.ProjectID, Name: set.Name, ZoneName: set.ZoneName,
+		ID: set.ID, ZoneID: set.ZoneID, ProjectID: projectID, Name: set.Name, ZoneName: set.ZoneName,
 		Type: set.Type, Records: records, Description: set.Description, TTL: set.TTL,
 		Status: set.Status(), Action: set.Action(), Version: set.Version,
 		CreatedAt: set.CreatedAt.Format(timeFormat), UpdatedAt: formatTime(set.UpdatedAt),

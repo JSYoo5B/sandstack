@@ -101,6 +101,12 @@ func requireProject(caller Caller) error {
 	return nil
 }
 
+// ownedBy is a policy target. Like oslo.policy, it lets a caller without a
+// project match a resource without one.
 func ownedBy(projectID string) policy.Target {
-	return policy.Target{"project_id": projectID, "tenant_id": projectID}
+	target := policy.Target{"project_id": nil, "tenant_id": nil}
+	if projectID != "" {
+		target["project_id"], target["tenant_id"] = projectID, projectID
+	}
+	return target
 }

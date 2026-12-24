@@ -121,6 +121,11 @@ without a body. Gophercloud sets these through `AllProjects` and
 `MoreHeaders` on the service client there. Its `ZoneID` option for listing the
 record sets of every zone returns `400`, because Designate has no such filter.
 
+A system token receives `403` for almost every request. A domain token passes
+with its roles, but has no project: it lists nothing of its own, and creating a
+zone or accepting a transfer returns `401`. A domain administrator reaches the
+projects through the two headers.
+
 To move a zone, the owner creates a transfer request and hands its `id` and
 `key` to the other project, which creates a transfer accept. A request with a
 `target_project_id` can be accepted only by that project or an administrator,

@@ -60,9 +60,12 @@ func (h handler) serve(operate operation, identifiers []string, mediaType string
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+		// Designate's middleware does not hand the token's domain on, so the
+		// policies take a domain token for a project token without a project.
+		// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/api/middleware.py
 		credentials := policy.Credentials{
 			UserID: token.UserID, UserDomainID: token.UserDomainID,
-			ProjectID: token.ProjectID, ProjectDomainID: token.ProjectDomainID, DomainID: token.DomainID,
+			ProjectID: token.ProjectID, ProjectDomainID: token.ProjectDomainID,
 		}
 		if token.System {
 			credentials.SystemScope = "all"

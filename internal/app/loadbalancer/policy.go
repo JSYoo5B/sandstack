@@ -77,7 +77,11 @@ func (p *Policy) isAdmin(caller Credentials) bool {
 func (p *Policy) allowed(caller Credentials, action, projectID string) bool {
 	values := caller.contextValues()
 	values["is_admin"] = p.isAdmin(caller)
-	return p.enforcer.Allowed(actionPrefix+action, policy.Target{"project_id": projectID}, values)
+	target := policy.Target{"project_id": nil}
+	if projectID != "" {
+		target["project_id"] = projectID
+	}
+	return p.enforcer.Allowed(actionPrefix+action, target, values)
 }
 
 func (p *Policy) authorize(caller Credentials, action, projectID string) error {

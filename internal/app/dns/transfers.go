@@ -36,6 +36,9 @@ func (s *Service) CreateTransferRequest(caller Caller, zoneID string, body any) 
 	if err := s.check(caller, "create_zone_transfer_request", ownedBy(zone.ProjectID)); err != nil {
 		return domain.TransferRequest{}, err
 	}
+	if err := requireProject(caller); err != nil {
+		return domain.TransferRequest{}, err
+	}
 	for _, other := range s.requests {
 		if other.ZoneID == zone.ID && other.Status == domain.StatusActive && seesRequest(caller, *other) {
 			return domain.TransferRequest{}, &Error{Kind: KindDuplicateTransferRequest}
@@ -209,6 +212,9 @@ func (s *Service) AcceptTransfer(caller Caller, body any) (domain.TransferAccept
 	}
 	target := policy.Target{"target_project_id": optionalText(request.TargetProjectID)}
 	if err := s.check(caller, "create_zone_transfer_accept", target); err != nil {
+		return domain.TransferAccept{}, err
+	}
+	if err := requireProject(caller); err != nil {
 		return domain.TransferAccept{}, err
 	}
 	zone, ok := s.zones[request.ZoneID]
