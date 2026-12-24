@@ -213,7 +213,7 @@ func ruleAttributes(rule domain.InspectionRule) map[string]any {
 	return map[string]any{
 		"id": rule.ID, "uuid": rule.UUID, "created_at": timeText(&rule.CreatedAt),
 		"updated_at": timeText(rule.UpdatedAt), "description": optional(rule.Description),
-		"phase": rule.Phase, "priority": rule.Priority, "sensitive": rule.Sensitive,
+		"phase": optional(rule.Phase), "priority": rule.Priority, "sensitive": rule.Sensitive,
 		"actions": rule.Actions, "conditions": rule.Conditions,
 	}
 }
@@ -250,7 +250,7 @@ func isEmptyContainer(value any) bool {
 }
 
 func storeRule(rule *domain.InspectionRule, body map[string]any) {
-	rule.Description, rule.Phase = textOf(body["description"]), mainPhase
+	rule.Description, rule.Phase = textOf(body["description"]), textOf(body["phase"])
 	rule.Priority = 0
 	if priority, ok := parseInteger(body["priority"]); ok {
 		rule.Priority = int(priority.Int64())
@@ -288,6 +288,9 @@ func (s *Service) CreateInspectionRule(caller Caller, body map[string]any) (doma
 	}
 	rule := &domain.InspectionRule{CreatedAt: s.now()}
 	storeRule(rule, body)
+	if rule.Phase == nil {
+		rule.Phase = textOf(mainPhase)
+	}
 	rule.UUID, _ = body["uuid"].(string)
 	if rule.UUID == "" {
 		rule.UUID = s.newUUID()

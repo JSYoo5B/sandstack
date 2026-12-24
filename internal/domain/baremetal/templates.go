@@ -68,7 +68,7 @@ type InspectionRule struct {
 	UpdatedAt *time.Time
 
 	Description *string
-	Phase       string
+	Phase       *string
 	Priority    int
 	Sensitive   bool
 	Actions     []any

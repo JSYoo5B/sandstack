@@ -63,12 +63,18 @@ func runbookNotFound(ident string) error {
 	return refuse(KindNotFound, "Runbook %s could not be found.", ident)
 }
 
+// findRunbook finds a runbook by its UUID or name.
+//
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/utils.py#L725-L743
 func (s *Service) findRunbook(ident string) (*domain.Runbook, error) {
 	if uuids.IsLike(ident) {
 		if runbook := s.runbooks[ident]; runbook != nil {
 			return runbook, nil
 		}
 		return nil, runbookNotFound(ident)
+	}
+	if !IsLogicalName(ident) {
+		return nil, invalid("Expected a logical name or UUID but received %s.", ident)
 	}
 	for _, runbook := range s.runbooks {
 		if runbook.Name == ident {
