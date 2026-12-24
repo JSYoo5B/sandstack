@@ -305,11 +305,7 @@ func (s *Service) createTrunkLocked(owner string, caller TrunkCaller, request Tr
 	if err != nil {
 		return domain.Trunk{}, err
 	}
-	revision := 0
-	if len(trunk.SubPorts) > 0 {
-		revision = 1
-	}
-	trunk.StandardAttributes = s.newStandardAttributes(revision)
+	trunk.StandardAttributes = s.newStandardAttributes(0)
 	if s.trunkHandled(trunk.PortID) {
 		s.setSubPorts(trunk.PortID, trunk.SubPorts)
 		trunk.Status = domain.TrunkStatusActive
@@ -451,8 +447,7 @@ func (s *Service) AddSubPorts(
 	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
 		return domain.Trunk{}, err
 	}
-	trunk.Status = domain.TrunkStatusDown
-	s.reviseIfChanged(before, trunk, &trunk.StandardAttributes)
+	s.takeTrunkDown(&trunk)
 	response := cloneTrunk(trunk)
 	if len(validated) > 0 && s.trunkHandled(trunk.PortID) {
 		s.setSubPorts(trunk.PortID, validated)
@@ -461,6 +456,17 @@ func (s *Service) AddSubPorts(
 	}
 	s.trunks[id] = trunk
 	return response, nil
+}
+
+// takeTrunkDown marks the trunk DOWN while its subports change. The subports do
+// not revise their trunk, so only the change of status does.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/trunk/plugin.py#L342-L457
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/trunk/models.py#L55-L81
+func (s *Service) takeTrunkDown(trunk *domain.Trunk) {
+	if trunk.Status != domain.TrunkStatusDown {
+		trunk.Status = domain.TrunkStatusDown
+		s.revise(&trunk.StandardAttributes)
+	}
 }
 
 // CheckSubPortLimit reports whether the trunk can take more entries.
@@ -504,8 +510,7 @@ func (s *Service) RemoveSubPorts(projectID, id string, portIDs []string, ifMatch
 	if err := checkRevision(ifMatch, before.StandardAttributes); err != nil {
 		return domain.Trunk{}, err
 	}
-	trunk.Status = domain.TrunkStatusDown
-	s.reviseIfChanged(before, trunk, &trunk.StandardAttributes)
+	s.takeTrunkDown(&trunk)
 	response := cloneTrunk(trunk)
 	if len(portIDs) > 0 && s.trunkHandled(trunk.PortID) {
 		s.unsetSubPorts(portIDs)

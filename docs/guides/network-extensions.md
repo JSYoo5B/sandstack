@@ -297,6 +297,19 @@ the resources. No Neutron plugin advertises
 [`sort-key-validation`](https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/sort_key_validation.py),
 so SandStack does not either.
 
+SandStack leaves out `l3-agent-scheduler-ha-chassis-priority` because it does
+not schedule routers by priority.
+
+ML2/OVN limits the core plugin's extensions to [its own list][OVN extensions].
+That list lacks `agent_sort_key`, `availability_zone_filter`, and
+`port-security-groups-filtering`. SandStack implements and lists all three, as
+Neutron does with other mechanism drivers.
+
+Gophercloud v2.15.0 also has the packages `bgp`, `bgpvpns`, `fwaas_v2`, `taas`,
+and `vpnaas`, and `agents` calls for BGP speakers. Neutron defines none of
+these resources itself. They come from separate plugin projects that the
+default configuration does not load, and SandStack does not serve them.
+
 Neutron refuses to start, or drops a default extension, when an
 extension's required extensions are not loaded. SandStack does not apply
 that check. See [Neutron required extensions].
@@ -358,6 +371,7 @@ reference OpenStack deployment.
 [WSGI controller dispatch]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/wsgi.py#L504-L544
 [Neutron extension translation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L116-L124
 [Neutron extension loading]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L454-L492
+[OVN extensions]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/common/ovn/extensions.py#L162-L251
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
 [availability_zone_filter]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/availability_zone_filter.py
 [fip-port-details]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_port_details.py

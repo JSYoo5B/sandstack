@@ -468,7 +468,7 @@ Neutron's revision plugin records, and stays the same for a no-op update:
 | Floating IP | `0` | Each attribute change and status change |
 | Subnet pool | `0` | Each attribute change and tag set change |
 | Address group | `0`, plus one per address | Each attribute change, and one for each address added or removed |
-| Trunk | `0`, or `1` with subports | Each attribute change and subport addition or removal |
+| Trunk | `1`, or `0` when it [stays `DOWN`](network-trunks.md#trunk-status) | Each attribute change, status change, and tag set change |
 | QoS policy | `0` | Each attribute change and rule creation, change, or deletion |
 
 Creating, changing, or deleting a port does not revise its network. Adding

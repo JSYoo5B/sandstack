@@ -74,6 +74,11 @@ Releasing the parent from its host makes it `DOWN`, and the parent becoming
 `add_subports` and `remove_subports` answer with `DOWN`, and a later read shows
 `ACTIVE`. A request with an empty `sub_ports` list leaves the trunk `DOWN`.
 
+Each status change raises `revision_number`, and the subports themselves do
+not. A new trunk therefore reports `1`, and adding or removing subports raises
+it once in the response and once more in a later read. See the
+[subport actions].
+
 A parent with `binding:vnic_type` `direct`, `direct-physical`, `macvtap`, or
 `baremetal` is left to hardware outside OVN: the trunk stays `DOWN` and its
 subports are not changed when they are attached.
@@ -125,6 +130,7 @@ precedes the port checks. Subports are not counted.
 
 - The `BUILD`, `ERROR`, and `DEGRADED` statuses.
 
+[subport actions]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/trunk/plugin.py#L342-L457
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L115
 [port details definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk_details.py#L17-L57
 [trunk plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/plugin.py
