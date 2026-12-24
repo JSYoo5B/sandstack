@@ -239,7 +239,7 @@ func populatedRequest() app.LoadBalancerCreate {
 				{Settings: named("a"), Address: "10.0.0.50", ProtocolPort: 80, Weight: 1, SubnetID: subnetID},
 			},
 			Monitor: &app.MonitorCreate{
-				Settings: named("check"), Type: domain.MonitorHTTP, Delay: 5, Timeout: 3, MaxRetries: 3,
+				Settings: named("check"), Type: domain.MonitorHTTP, Delay: pointer(5), Timeout: pointer(3), MaxRetries: 3,
 			},
 		}},
 	}
@@ -449,7 +449,7 @@ func TestMonitorTypeFollowsThePoolProtocol(t *testing.T) {
 	pool := createPool(t, service, balancer.ID)
 	create := func(kind, method string) error {
 		_, err := service.CreateMonitor(member, app.MonitorCreate{
-			Settings: named("check"), PoolID: pool.ID, Type: kind, HTTPMethod: method, Delay: 5, Timeout: 3, MaxRetries: 3,
+			Settings: named("check"), PoolID: pool.ID, Type: kind, HTTPMethod: method, Delay: pointer(5), Timeout: pointer(3), MaxRetries: 3,
 		})
 		return err
 	}

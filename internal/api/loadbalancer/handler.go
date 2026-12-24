@@ -198,18 +198,24 @@ func (h handler) serve(status int, run func(call) (any, error)) http.HandlerFunc
 			}
 		}
 		response, err := run(current)
-		var tooLarge *http.MaxBytesError
 		switch {
-		case errors.As(err, &tooLarge):
-			webob.Write(w, r, http.StatusRequestEntityTooLarge, "Request is too large.", "")
 		case err != nil:
-			writeError(w, err)
+			writeRequestError(w, r, err)
 		case response == nil:
 			w.WriteHeader(status)
 		default:
 			writeJSON(w, status, response)
 		}
 	}
+}
+
+func writeRequestError(w http.ResponseWriter, r *http.Request, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		webob.Write(w, r, http.StatusRequestEntityTooLarge, "Request is too large.", "")
+		return
+	}
+	writeError(w, err)
 }
 
 // requireParent answers for an unknown parent before anything else is read, as

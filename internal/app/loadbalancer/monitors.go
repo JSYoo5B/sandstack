@@ -6,12 +6,14 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/loadbalancer"
 )
 
+// MonitorCreate has no delay or timeout where the request gave null, because
+// zero is a valid number for them. The other required options are never empty.
 type MonitorCreate struct {
 	Settings
 	PoolID         string
 	Type           string
-	Delay          int
-	Timeout        int
+	Delay          *int
+	Timeout        *int
 	MaxRetries     int
 	MaxRetriesDown int
 	HTTPMethod     string
@@ -86,7 +88,7 @@ func (s *Service) CreateMonitor(caller Credentials, request MonitorCreate) (doma
 	if err != nil {
 		return domain.HealthMonitor{}, err
 	}
-	if err := checkMonitorProtocol(request.Type, &request.Delay, pool.Protocol); err != nil {
+	if err := checkMonitorProtocol(request.Type, request.Delay, pool.Protocol); err != nil {
 		return domain.HealthMonitor{}, err
 	}
 	if err := s.checkQuota(pool.ProjectID, monitorResource, 1); err != nil {
@@ -129,6 +131,17 @@ func checkMonitorProtocol(monitorType string, delay *int, poolProtocol string) e
 }
 
 func (s *Service) addMonitor(pool *domain.Pool, request MonitorCreate) (*domain.HealthMonitor, error) {
+	for _, option := range []struct {
+		name    string
+		missing bool
+	}{
+		{"type", request.Type == ""}, {"delay", request.Delay == nil},
+		{"timeout", request.Timeout == nil}, {"max_retries", request.MaxRetries == 0},
+	} {
+		if option.missing {
+			return nil, invalidOption("None", option.name)
+		}
+	}
 	if domain.ChecksHTTP(request.Type) {
 		fillHTTPDefaults(&request)
 	} else {
@@ -149,7 +162,7 @@ func (s *Service) addMonitor(pool *domain.Pool, request MonitorCreate) (*domain.
 	}
 	monitor := &domain.HealthMonitor{
 		Resource: s.newResource(pool.ProjectID, request.Settings), PoolID: pool.ID, Type: request.Type,
-		Delay: request.Delay, Timeout: request.Timeout,
+		Delay: *request.Delay, Timeout: *request.Timeout,
 		MaxRetries: request.MaxRetries, MaxRetriesDown: request.MaxRetriesDown,
 		HTTPMethod: request.HTTPMethod, URLPath: request.URLPath, ExpectedCodes: request.ExpectedCodes,
 		HTTPVersion: request.HTTPVersion, DomainName: request.DomainName,

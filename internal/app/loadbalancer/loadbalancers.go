@@ -259,7 +259,7 @@ func (s *Service) populatePool(
 		if _, err := s.addMonitor(pool, *request.Monitor); err != nil {
 			return nil, err
 		}
-		if err := checkMonitorProtocol(request.Monitor.Type, &request.Monitor.Delay, pool.Protocol); err != nil {
+		if err := checkMonitorProtocol(request.Monitor.Type, request.Monitor.Delay, pool.Protocol); err != nil {
 			return nil, err
 		}
 	}

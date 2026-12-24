@@ -166,6 +166,9 @@ func (s *Service) addPool(
 	if err := checkAlgorithm(request.Algorithm); err != nil {
 		return nil, err
 	}
+	if request.Protocol == "" || request.Algorithm == "" {
+		return nil, missingColumn()
+	}
 	pool := &domain.Pool{
 		Resource:       s.newResource(balancer.ProjectID, request.Settings),
 		LoadBalancerID: balancer.ID, Protocol: request.Protocol, Algorithm: request.Algorithm,

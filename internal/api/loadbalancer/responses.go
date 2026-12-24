@@ -1,6 +1,7 @@
 package loadbalancer
 
 import (
+	"slices"
 	"time"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/loadbalancer"
@@ -64,7 +65,7 @@ func balancerBody(balancer app.LoadBalancerView) body {
 	additional := []body{}
 	for _, vip := range balancer.AdditionalVIPs {
 		additional = append(additional, body{
-			"subnet_id": vip.SubnetID, "ip_address": vip.Address, "port_id": vip.PortID,
+			"subnet_id": vip.SubnetID, "ip_address": orNull(vip.Address), "port_id": vip.PortID,
 		})
 	}
 	listeners, pools := []string{}, []string{}
@@ -146,7 +147,7 @@ func listenerBody(listener app.ListenerView) body {
 	response["protocol_port"] = listener.ProtocolPort
 	response["connection_limit"] = listener.ConnectionLimit
 	response["default_tls_container_ref"] = orNull(listener.DefaultTLSContainerRef)
-	response["sni_container_refs"] = list(listener.SNIContainerRefs)
+	response["sni_container_refs"] = list(slices.Sorted(slices.Values(listener.SNIContainerRefs)))
 	response["default_pool_id"] = orNull(listener.DefaultPoolID)
 	response["l7policies"] = references(policies...)
 	response["insert_headers"] = headers

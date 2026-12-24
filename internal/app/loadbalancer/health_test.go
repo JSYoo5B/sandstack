@@ -67,7 +67,7 @@ func TestMemberHealthReachesThePoolAndTheLoadBalancer(t *testing.T) {
 			require.NoError(t, err)
 			if !test.unchecked {
 				_, err := service.CreateMonitor(member, app.MonitorCreate{
-					Settings: named("check"), PoolID: pool.ID, Type: check, Delay: 5, Timeout: 3, MaxRetries: 3,
+					Settings: named("check"), PoolID: pool.ID, Type: check, Delay: pointer(5), Timeout: pointer(3), MaxRetries: 3,
 				})
 				require.NoError(t, err)
 			}

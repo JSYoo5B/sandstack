@@ -48,6 +48,12 @@ func invalidOption(value any, option string) error {
 	return refuse(KindInvalid, "%v is not a valid option for %s", value, option)
 }
 
+// missingColumn is the failure of a null in a column that must have a value,
+// which Octavia passes on without its reason.
+func missingColumn() error {
+	return refuse(KindInternal, "Something unknown went wrong")
+}
+
 func notFound(resource, id string) error {
 	return refuse(KindNotFound, "%s %s not found.", resource, id)
 }

@@ -36,6 +36,9 @@ type MemberUpdate struct {
 var reservedAddress = netip.MustParseAddr("169.254.169.254")
 
 func checkReservedAddress(text string) error {
+	if text == "" {
+		return refuse(KindInternal, "None does not appear to be an IPv4 or IPv6 address")
+	}
 	if address, err := netip.ParseAddr(text); err == nil && address == reservedAddress {
 		return invalidOption(reservedAddress, "member address")
 	}
@@ -150,12 +153,16 @@ func (s *Service) CreateMember(caller Credentials, poolID string, request Member
 	return view, nil
 }
 
+// checkMemberUnique applies the constraints of the member table.
 func (s *Service) checkMemberUnique(poolID string, request MemberCreate) error {
 	for _, member := range s.children.members[poolID] {
 		if member.Address == request.Address && member.ProtocolPort == request.ProtocolPort {
 			return refuse(KindConflict, "Another member on this pool is already using ip %s on protocol_port %d",
 				request.Address, request.ProtocolPort)
 		}
+	}
+	if request.ProtocolPort == 0 {
+		return missingColumn()
 	}
 	return nil
 }
@@ -316,6 +323,9 @@ func (s *Service) ReplaceMembers(
 	for _, request := range added {
 		if err := s.checkDirectMember(pool, request); err != nil {
 			return err
+		}
+		if request.ProtocolPort == 0 {
+			return missingColumn()
 		}
 	}
 	checkedFamilies := make(map[bool]bool)

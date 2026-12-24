@@ -1,6 +1,7 @@
 package loadbalancer
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -114,12 +115,44 @@ func (h handler) refuse(w http.ResponseWriter, r *http.Request) {
 		notAllowed(collection.methods)
 	case len(path) == 1 && r.Method == http.MethodDelete && collection.deleted != "":
 		writeFault(w, http.StatusBadRequest, `Missing argument: "`+collection.deleted+`"`)
+	case len(path) == 1 && r.Method == http.MethodPut:
+		writeRequestError(w, r, refusedUpdate(r, path[0], collection))
 	case len(path) == 1:
 		writeFault(w, http.StatusBadRequest, `Missing argument: "`+collection.id+`"`)
 	default:
 		writeError(w, inputError(collection.argument, path[1], "unable to convert to "+collection.postType+
 			". Error: Base.__init__() takes 1 positional argument but 2 were given"))
 	}
+}
+
+// updatedBodies are the bodies of the updates. WSME reads them before it misses
+// the ID.
+var updatedBodies = map[string]struct {
+	argument, name string
+	attributes     []attribute
+}{
+	"loadbalancers":  {"load_balancer", "loadbalancer", balancerUpdate},
+	"listeners":      {"listener_", "listener", listenerUpdate},
+	"pools":          {"pool_", "pool", poolUpdate},
+	"healthmonitors": {"health_monitor_", "healthmonitor", monitorUpdate},
+	"l7policies":     {"l7policy_", "l7policy", l7PolicyUpdate},
+	"rules":          {"l7rule_", "rule", l7RuleUpdate},
+	"quotas":         {"quotas", "quota", quotaUpdate},
+}
+
+// refusedUpdate is the answer to an update of a collection.
+func refusedUpdate(r *http.Request, name string, collection refusedCollection) error {
+	missingID := missingArgument(collection.id)
+	updated, known := updatedBodies[name]
+	if !known {
+		return missingID
+	}
+	_, err := readObject(r, updated.argument, updated.name, updated.attributes)
+	var empty *emptyWrapper
+	if err == nil || errors.As(err, &empty) || err.Error() == missingArgument(updated.argument).Error() {
+		return missingID
+	}
+	return err
 }
 
 // isView reports whether a path below a resource only answers GET.

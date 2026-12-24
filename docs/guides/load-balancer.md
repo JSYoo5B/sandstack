@@ -205,8 +205,11 @@ over a limit returns `403`.
   unknown profile, return `500` with a shorter message.
 - Octavia's security group and the amphorae with their ports are not created.
 - `port_id` in `additional_vips` is ignored in requests.
-- A body without its resource wrapper, such as `{}`, returns `400`. Octavia
-  fails with `500` after it has looked up the resource.
+- A body without its resource wrapper, such as `{}`, returns `400`, or `404`
+  when an update names an unknown resource. Octavia fails with `500` instead of
+  `400`.
+- A null `max_retries_down` in a new health monitor becomes 3. Octavia returns
+  `400`.
 - L7 policies and rules created inside a whole tree always use up quota for later
   creates. Octavia leaves them out when it already counts others of the project.
 - Broken regular expressions in L7 rules are refused with Go's explanation of

@@ -262,7 +262,7 @@ func memberUpdateRequest(given object) app.MemberUpdate {
 func monitorCreateRequest(given object) app.MonitorCreate {
 	return app.MonitorCreate{
 		Settings: settings(given), PoolID: or(given, "pool_id", ""), Type: or(given, "type", ""),
-		Delay: or(given, "delay", 0), Timeout: or(given, "timeout", 0),
+		Delay: field[int](given, "delay").Value, Timeout: field[int](given, "timeout").Value,
 		MaxRetries: or(given, "max_retries", 0), MaxRetriesDown: or(given, "max_retries_down", defaultMaxRetriesDown),
 		HTTPMethod: or(given, "http_method", ""), URLPath: or(given, "url_path", ""),
 		ExpectedCodes: or(given, "expected_codes", ""), HTTPVersion: or(given, "http_version", 0.0),

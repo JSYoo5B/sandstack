@@ -304,7 +304,17 @@ func (s *Service) checkListener(
 		return invalid("HSTS configuration options hsts_include_subdomains and " +
 			"hsts_preload only make sense if hsts_max_age is set as well.")
 	}
-	return checkHSTSProtocol(request.HSTSMaxAge, request.Protocol)
+	if err := checkHSTSProtocol(request.HSTSMaxAge, request.Protocol); err != nil {
+		return err
+	}
+	// Octavia blames the protocol for a null in either column.
+	if request.Protocol == "" {
+		return invalidOption("None", "protocol")
+	}
+	if request.ProtocolPort == 0 {
+		return invalidOption(request.Protocol, "protocol")
+	}
+	return nil
 }
 
 func missingClientCA(mode string) error {
