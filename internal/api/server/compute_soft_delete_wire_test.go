@@ -41,6 +41,7 @@ func (s *softDeleteSuite) SetupTest() {
 	s.instance = httptest.NewServer(handler)
 	s.T().Cleanup(s.instance.Close)
 	s.clients = newBootClients(s.T(), s.instance)
+	prepareBootNetwork(s.T(), s.clients.network)
 	var projectID string
 	s.token, projectID = primaryComputeToken(s.T(), s.instance)
 	s.admin = computeRoleToken(s.T(), s.instance, projectID, "admin")
@@ -105,7 +106,7 @@ func (s *softDeleteSuite) TestRestoreReturnsTheServerWithItsPortAndVolume() {
 
 	s.Equal("SOFT_DELETED", deleted.Status)
 	s.Equal("soft-delete", deleted.VmState)
-	s.Equal(servers.RUNNING, deleted.PowerState)
+	s.EqualValues(servers.RUNNING, deleted.PowerState)
 	s.Require().Len(deleted.AttachedVolumes, 1)
 	s.Equal(fixtureVolumeID, deleted.AttachedVolumes[0].ID)
 	s.Len(owned, 1)

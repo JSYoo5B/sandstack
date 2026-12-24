@@ -26,6 +26,7 @@ func (s *ServersSuite) softDeletedServer(name string) string {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3636-L3656
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3658-L3684
 func (s *ServersSuite) TestQueueDeleteAndRestoreRecordNovaActions() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	serverID := s.softDeletedServer("web")
 
 	deleted, err := s.servers.Get(serverProject, serverID)
@@ -52,6 +53,7 @@ func (s *ServersSuite) TestQueueDeleteAndRestoreRecordNovaActions() {
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L944-L957
 func (s *ServersSuite) TestQueueDeleteRemovesServersNovaCannotSoftDelete() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	immediate := s.bootFromImage("immediate", serverImage)
 	s.Require().NoError(s.servers.QueueDelete(s.request("req-immediate"), immediate))
 
@@ -69,6 +71,7 @@ func (s *ServersSuite) TestQueueDeleteRemovesServersNovaCannotSoftDelete() {
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L11132-L11158
 func (s *ServersSuite) TestReclaimDeletesServersOlderThanTheInterval() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	first := s.softDeletedServer("first")
 	s.start = s.start.Add(time.Minute)
 	repeated := s.bootFromImage("repeated", serverImage)
@@ -95,6 +98,7 @@ func (s *ServersSuite) TestReclaimDeletesServersOlderThanTheInterval() {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2822-L2836
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/instance.py#L1645-L1665
 func (s *ServersSuite) TestSoftDeletedServersLeaveTheQuotaUntilRestored() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	serverID := s.softDeletedServer("web")
 	s.setQuota(serverProject, "", app.QuotaValue{Resource: app.QuotaInstances, Limit: 1})
 
@@ -114,6 +118,7 @@ func (s *ServersSuite) TestSoftDeletedServersLeaveTheQuotaUntilRestored() {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/instance_group.py#L503-L525
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/server_groups.py#L44-L75
 func (s *ServersSuite) TestSoftDeletedMemberFreesTheAntiAffinityHost() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	s.servers.WithReclaimInterval(reclaimInterval)
 	groups := s.serverGroups()
 	group, err := groups.Create(s.request("req-group"), "web", domain.PolicyAntiAffinity, nil)
@@ -137,6 +142,7 @@ func (s *ServersSuite) TestSoftDeletedMemberFreesTheAntiAffinityHost() {
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2592-L2606
 func (s *ServersSuite) TestQueueDeleteConfirmsTheResize() {
+	s.addSubnet(serverNetwork, "10.20.0.0/24")
 	s.servers.WithReclaimInterval(reclaimInterval)
 	serverID := s.resizedServer("resized")
 
@@ -154,6 +160,7 @@ func (s *ServersSuite) TestHeldSoftDeleteFinishesOrKeepsTheServer() {
 	for _, failed := range []bool{false, true} {
 		s.Run(map[bool]string{false: "finished", true: "failed"}[failed], func() {
 			s.SetupTest()
+			s.addSubnet(serverNetwork, "10.20.0.0/24")
 			s.servers.WithReclaimInterval(reclaimInterval)
 			serverID := s.bootFromImage("web", serverImage)
 			s.compute.SetHoldActions(true)
