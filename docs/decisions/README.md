@@ -24,6 +24,7 @@ changes through a new record that supersedes the old one.
 | [0016](0016-dns.md) | DNS Service | Proposed |
 | [0017](0017-key-manager.md) | Key Manager as an Optional Test Double | Proposed |
 | [0018](0018-placement.md) | Placement as an Optional Service Fed by Compute | Proposed |
+| [0019](0019-bare-metal.md) | Optional Bare Metal Service | Proposed |
 
 ## Not Carried Over
 
