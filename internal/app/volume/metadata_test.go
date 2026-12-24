@@ -40,7 +40,7 @@ func TestVolumeMetadataReplacementPreservesAttachmentAndDetailFailure(t *testing
 	want := baseline
 	want.Metadata = map[string]string{"stage": "ready"}
 
-	updated, err := service.Update(seed.ProjectID, seed.ID, app.VolumeUpdate{})
+	updated, _, err := service.Update(seed.ProjectID, seed.ID, app.VolumeUpdate{})
 	require.NoError(t, err)
 	assert.Equal(t, want, updated)
 	updated.Metadata["stage"] = "mutated update"

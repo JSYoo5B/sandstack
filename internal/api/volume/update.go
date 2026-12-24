@@ -32,7 +32,7 @@ func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID 
 	if !h.guardVolume(w, r, projectID, pathParam(r, "volumeID"), volumeGetPolicy, volumeUpdatePolicy) {
 		return
 	}
-	volume, err := h.service.Update(projectID, pathParam(r, "volumeID"), changes)
+	volume, previousUpdatedAt, err := h.service.Update(projectID, pathParam(r, "volumeID"), changes)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, pathParam(r, "volumeID"))
@@ -41,6 +41,8 @@ func (h handler) updateVolume(w http.ResponseWriter, r *http.Request, projectID 
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to update the volume.")
 	default:
+		// Cinder renders the update response without reloading the database timestamp.
+		volume.UpdatedAt = previousUpdatedAt
 		writeJSON(w, http.StatusOK, volumeResponse{Volume: h.describeVolume(r, volume)})
 	}
 }

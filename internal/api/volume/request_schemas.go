@@ -127,6 +127,19 @@ func uploadImageBodySchema(withParams bool) jsonSchema {
 	return actionSchema("os-volume_upload_image", closedObject(fields, required("image_name")))
 }
 
+// schedulerHintsSchema is applied after the volume create schema, as Cinder's
+// controller does. It leaves unknown hints alone.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/schemas/scheduler_hints.py#L23-L78
+var schedulerHintsSchema = schemaOf(properties(property("OS-SCH-HNT:scheduler_hints", schemaOf(properties(
+	property("local_to_instance", optionalUUIDSchema),
+	property("different_host", hintedVolumesSchema),
+	property("same_host", hintedVolumesSchema),
+	property("query", schemaOf(typeIs("string", "object"))),
+)))))
+
+var hintedVolumesSchema = schemaOf(oneOf(uuidSchema, schemaOf(typeIs("array"), items(uuidSchema), uniqueItems())))
+
 func volumeCreateBodySchema(withGroup, withBackup, strict bool) jsonSchema {
 	fields := []schemaProperty{
 		property("name", strippedNameSchema),

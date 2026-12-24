@@ -400,7 +400,12 @@ snapshot create and update, transfer create and accept, and the
 `os-set_bootable`, `os-retype`, and `os-volume_upload_image` actions.
 Volume create accepts the legacy `display_name` and
 `display_description` fields and the top-level
-`OS-SCH-HNT:scheduler_hints` object. Below 3.53 it also accepts unknown
+`OS-SCH-HNT:scheduler_hints` object. In it `local_to_instance` takes a UUID
+or `null`, `different_host` and `same_host` take a volume UUID or an array of
+distinct ones, and `query` takes a string or an object; another value returns
+`400`. Other hints pass unchecked. No hint affects placement, because
+Cinder's default scheduler filters read none. See the [Cinder scheduler hints
+schema] and [Cinder default scheduler filters]. Below 3.53 it also accepts unknown
 `volume` fields; from 3.53 they return `400`, and an update must name a
 field. See [strict volume create and update
 schemas](volume-microversion-changes.md#strict-volume-create-and-update-schemas). Snapshot
@@ -502,6 +507,10 @@ Leave `Name` or `Description` nil to omit it, or pass a pointer to an
 empty string to write `""` explicitly. The update preserves volume status
 and attachments, including when the volume is `in-use`. See the
 [Gophercloud volume update options].
+
+The `200` response shows the new values with the previous `updated_at`, as
+Cinder returns the saved volume without reloading it. Read the volume again
+to observe the persisted timestamp. See the [Cinder volume object save].
 
 ## Set the volume bootable flag
 
@@ -1137,3 +1146,6 @@ above; they have not yet been run against the reference deployment.
 [Cinder cascade checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L488-L538
 [Cinder volume view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/volumes.py
 [Cinder backup view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/backups.py
+[Cinder volume object save]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/objects/volume.py#L395-L442
+[Cinder scheduler hints schema]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/schemas/scheduler_hints.py#L23-L78
+[Cinder default scheduler filters]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/scheduler/host_manager.py#L45-L52

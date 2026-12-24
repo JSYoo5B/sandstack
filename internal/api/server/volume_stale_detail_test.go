@@ -102,6 +102,8 @@ func TestCinderStaleDetailControlsAndReset(t *testing.T) {
 	assert.Empty(t, body)
 	status, _, body = request(t, instance, http.MethodPut, detail, `{"volume":{"name":"current-name"}}`, auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)
+	status, _, body = request(t, instance, http.MethodPut, detail, `{"volume":{}}`, auth)
+	require.Equal(t, http.StatusOK, status, "%s", body)
 	current := string(body)
 	status, _, body = request(t, instance, http.MethodDelete, staleVolumeDetailControl, "", wrongAdmin)
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)

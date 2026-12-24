@@ -46,6 +46,8 @@ func TestGophercloudManagesVolumeWithEscapedID(t *testing.T) {
 	assert.Equal(t, "in-use", updated.Status)
 	unchanged, err := volumes.Update(ctx, clients.volume, escaped, volumes.UpdateOpts{}).Extract()
 	require.NoError(t, err)
+	assert.True(t, unchanged.UpdatedAt.After(updated.UpdatedAt))
+	updated.UpdatedAt = unchanged.UpdatedAt
 	assert.Equal(t, updated, unchanged)
 	_, err = volumes.Get(ctx, clients.volume, escaped).Extract()
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusServiceUnavailable), "%v", err)

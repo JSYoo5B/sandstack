@@ -82,7 +82,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	case version.AtLeast(3, 13):
 		schema = volumeCreateV313Schema
 	}
-	if !checkRequestSchema(w, data, schema) {
+	if !checkRequestSchema(w, data, schema) || !checkRequestSchema(w, data, schedulerHintsSchema) {
 		return
 	}
 	params, err := parseCreateVolume(data)

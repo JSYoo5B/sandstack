@@ -61,6 +61,8 @@ func TestGophercloudRetriesCinderDetailAfterOneTransientFailure(t *testing.T) {
 
 	recovered, err := volumes.Get(ctx, client, fixtureVolumeID).Extract()
 	require.NoError(t, err)
+	assert.True(t, recovered.UpdatedAt.After(updated.UpdatedAt))
+	updated.UpdatedAt = recovered.UpdatedAt
 	assert.Equal(t, withVolumeTenant(updated, volumeProjectID(t, provider)), recovered)
 	repeated, err := volumes.Get(ctx, client, fixtureVolumeID).Extract()
 	require.NoError(t, err)

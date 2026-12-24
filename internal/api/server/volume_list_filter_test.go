@@ -68,7 +68,10 @@ func TestGophercloudFiltersDetailedVolumesAcrossChanges(t *testing.T) {
 	assert.Equal(t, []string{sameName.ID}, ids(list(nameOnly)))
 	assert.Empty(t, list(both))
 	both.Name = newName
-	assert.Equal(t, []volumes.Volume{*withVolumeTenant(renamed, volumeProjectID(t, provider))}, list(both))
+	matched := list(both)
+	require.Len(t, matched, 1)
+	renamed.UpdatedAt = matched[0].UpdatedAt
+	assert.Equal(t, []volumes.Volume{*withVolumeTenant(renamed, volumeProjectID(t, provider))}, matched)
 
 	_, err = volumeattach.Create(ctx, compute, fixtureServerID, volumeattach.CreateOpts{VolumeID: initial.ID}).Extract()
 	require.NoError(t, err)

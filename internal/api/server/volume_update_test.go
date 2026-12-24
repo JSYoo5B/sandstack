@@ -34,17 +34,17 @@ func TestGophercloudUpdatesAttachedVolumeMetadata(t *testing.T) {
 	check := func(want, got *volumes.Volume) {
 		t.Helper()
 		require.NotNil(t, got)
-		assert.False(t, got.UpdatedAt.Before(want.UpdatedAt))
 		expected := *want
-		expected.UpdatedAt = got.UpdatedAt
 		expected.TenantID = ""
 		assert.Equal(t, &expected, got)
 	}
-	checkReads := func(want *volumes.Volume) {
+	checkReads := func(updated *volumes.Volume) {
 		t.Helper()
-		want = withVolumeTenant(want, volumeProjectID(t, provider))
 		detail, err := volumes.Get(ctx, storage, fixtureVolumeID).Extract()
 		require.NoError(t, err)
+		assert.True(t, detail.UpdatedAt.After(updated.UpdatedAt))
+		updated.UpdatedAt = detail.UpdatedAt
+		want := withVolumeTenant(updated, volumeProjectID(t, provider))
 		assert.Equal(t, want, detail)
 		pages, err := volumes.List(storage, nil).AllPages(ctx)
 		require.NoError(t, err)
@@ -166,7 +166,10 @@ func TestVolumeMetadataUpdateWire(t *testing.T) {
 	status, headers, body = request(t, instance, http.MethodPut, detail, `{"volume":{}}`, auth)
 	require.Equal(t, http.StatusOK, status, "%s", body)
 	requireJSON(t, headers)
-	assert.Equal(t, cleared, read(body))
+	unchanged := read(body)
+	assert.NotEqual(t, cleared["updated_at"], unchanged["updated_at"])
+	cleared["updated_at"] = unchanged["updated_at"]
+	assert.Equal(t, cleared, unchanged)
 	expected := string(body)
 
 	for _, invalid := range []string{

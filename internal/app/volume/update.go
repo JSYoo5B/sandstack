@@ -1,6 +1,10 @@
 package volume
 
-import domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+import (
+	"time"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+)
 
 type TextUpdate struct {
 	Name        *domain.NullableText
@@ -13,16 +17,17 @@ type VolumeUpdate struct {
 	Metadata map[string]string
 }
 
-func (s *Service) Update(projectID, volumeID string, changes VolumeUpdate) (domain.Volume, error) {
+// Update returns the changed volume and the update time it had before.
+func (s *Service) Update(projectID, volumeID string, changes VolumeUpdate) (domain.Volume, time.Time, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	volume, ok := s.ownedVolume(projectID, volumeID)
 	if !ok {
-		return domain.Volume{}, ErrVolumeNotFound
+		return domain.Volume{}, time.Time{}, ErrVolumeNotFound
 	}
 	if volume.State == domain.StateMaintenance {
-		return domain.Volume{}, ErrVolumeInMaintenance
+		return domain.Volume{}, time.Time{}, ErrVolumeInMaintenance
 	}
 	before := volume
 	if changes.Name != nil {
@@ -38,5 +43,5 @@ func (s *Service) Update(projectID, volumeID string, changes VolumeUpdate) (doma
 		volume.Metadata = copyMetadata(changes.Metadata)
 	}
 	s.volumes[volumeID] = volume
-	return cloneVolume(volume), nil
+	return cloneVolume(volume), before.UpdatedAt, nil
 }
