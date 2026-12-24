@@ -32,6 +32,10 @@ With mapping schema `3.0`, direct project roles of the user that the mapping
 no longer names are removed. Earlier schemas only add roles. Changes made
 before a later failure remain.
 
+A `local` template that pads a value to more than 1048576 characters, such as
+`{0:>2000000}`, fails with `500`. SandStack sets this bound to protect its
+own memory; Python has no fixed limit.
+
 ## Federated tokens
 
 The token's auth method is the protocol ID. Only `mapped` is accepted, the

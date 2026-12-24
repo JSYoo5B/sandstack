@@ -11,7 +11,8 @@ tokens and restores the original fixture values, timestamps, and
 Nova key pairs,
 [host aggregates](compute-aggregates.md),
 [server groups](compute-server-groups.md), Glance image members,
-networks, subnets, subnet pools, address scopes, ports, routers, volumes, volume snapshots, volume
+networks, subnets, subnet pools, address scopes, ports, routers,
+[Networking flavors and service profiles](network-flavors.md), volumes, volume snapshots, volume
 backups, and volume transfers created by clients, including pending
 backup creations and restores, and
 [Block Storage user messages](volume-messages.md). It discards every

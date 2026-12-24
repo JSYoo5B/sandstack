@@ -487,6 +487,16 @@ func newVolumeMappings(devices []BlockDevice) volumeMappings {
 	return mappings
 }
 
+// snapshot keeps the current volumes while a build adds the ones it creates.
+func (m volumeMappings) snapshot() volumeMappings {
+	if m.root != nil {
+		root := *m.root
+		m.root = &root
+	}
+	m.attached = slices.Clone(m.attached)
+	return m
+}
+
 func (m *volumeMappings) readAnyImage() {
 	if m.root != nil {
 		m.root.AnyImage = true

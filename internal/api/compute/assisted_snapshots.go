@@ -53,6 +53,11 @@ func (h handler) createAssistedSnapshot(w http.ResponseWriter, r *http.Request, 
 	snapshot := body.fields["snapshot"]
 	volumeID := snapshot.fields["volume_id"].text
 	if err := h.attachments.CheckAssistedSnapshot(volumeID, "do_volume_snapshot_create", false); err != nil {
+		if errors.Is(err, appcompute.ErrVolumeMappingMultiattach) {
+			writeFault(w, http.StatusBadRequest, "badRequest", "Block Device Mapping "+volumeID+
+				" is a multi-attach volume and is not valid for this operation.")
+			return
+		}
 		writeAssistedSnapshotError(w, volumeID, err)
 		return
 	}
@@ -112,6 +117,9 @@ func writeAssistedSnapshotError(w http.ResponseWriter, volumeID string, err erro
 	case errors.Is(err, appcompute.ErrVolumeMappingNotFound):
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"No volume Block Device Mapping with id "+volumeID+".")
+	case errors.Is(err, appcompute.ErrVolumeMappingMultiattach):
+		// Nova catches this error only when creating.
+		writeUnexpectedFault(w, "nova.exception.VolumeBDMIsMultiAttach")
 	case errors.As(err, &instance):
 		writeFault(w, http.StatusBadRequest, "badRequest", instance.Message)
 	default:

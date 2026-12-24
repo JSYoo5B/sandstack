@@ -401,6 +401,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			s.abandonBuilds(projectID, builds)
 			return CreatedServer{}, err
 		}
+		build.claimed = build.mappings.snapshot()
 		if !unscheduled {
 			build.ports, build.failure, err = s.allocatePorts(projectID, serverID, plan, groupIDs)
 			if err != nil {
@@ -525,11 +526,17 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	return CreatedServer{Server: first, AdminPass: password}, nil
 }
 
-// abandonBuilds undoes the claims of servers that will not be recorded.
+// abandonBuilds undoes the claims of servers that will not be recorded. It
+// deletes only the volumes that the builds created.
 func (s *Servers) abandonBuilds(projectID string, builds []serverBuild) {
 	for _, build := range builds {
 		s.releasePorts(projectID, build.id, build.ports)
-		s.releaseVolumes(projectID, build.id, &build.mappings)
+		s.unreserveVolumes(projectID, build.id, build.claimed)
+		for _, created := range s.volumes.ListAttachments(build.id) {
+			if s.volumes.Detach(build.id, created.VolumeID) == nil {
+				_ = s.volumes.Delete(projectID, created.VolumeID)
+			}
+		}
 		s.volumes.ReleaseDevices(build.id)
 	}
 }

@@ -102,6 +102,10 @@ func pyStr(value any) string {
 	return pyRepr(value)
 }
 
+// Python raises MemoryError for a width it cannot allocate; without a bound the
+// padding would exhaust the memory of this process.
+const maxPyFormatWidth = 1 << 20
+
 var errPyFormat = errors.New("unsupported Python format string")
 
 var errPyFormatIndex = errors.New("Python format argument index out of range")
@@ -198,7 +202,7 @@ func pyFormatValue(value any, spec string) (string, error) {
 	width := 0
 	if match[4] != "" {
 		parsed, err := strconv.Atoi(match[4])
-		if err != nil {
+		if err != nil || parsed > maxPyFormatWidth {
 			return "", errPyFormat
 		}
 		width = parsed

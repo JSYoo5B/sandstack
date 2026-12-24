@@ -169,6 +169,7 @@ func (s *Service) restoreFixtures() {
 	s.trunks = make(map[string]domain.Trunk)
 	s.subnetPools = make(map[string]domain.SubnetPool)
 	s.qosPolicies = make(map[string]domain.QoSPolicy)
+	s.flavorState = flavorState{}
 	s.restoreAgents()
 	s.fipDetailUnavailable = make(map[string]struct{})
 	s.detailUnavailable = make(map[string]bool)

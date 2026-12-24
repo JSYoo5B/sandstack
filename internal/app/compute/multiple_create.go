@@ -21,6 +21,8 @@ var (
 type serverBuild struct {
 	id       string
 	mappings volumeMappings
+	// claimed are the request's own volumes, which outlive an abandoned build.
+	claimed  volumeMappings
 	ports    []domain.ServerPort
 	failure  string
 	local    []domain.LocalDisk

@@ -64,6 +64,11 @@ delete with
 `create_info.id`, or `null`, and delete returns `204`. SandStack has no
 compute host, so neither call changes a snapshot.
 
+A volume attached to several servers is refused, as in Nova: creating answers
+`400` with `Block Device Mapping {id} is a multi-attach volume and is not
+valid for this operation.` and deleting answers `500`. See the
+[Nova volume mapping lookup].
+
 See the [Nova assisted snapshot controller] and [Nova compute API].
 
 See the [Nova volume proxy], [Nova snapshot proxy], [Nova volume boot
@@ -76,4 +81,5 @@ controller], [Nova volume client], [Nova volume policies], and [python-cindercli
 [Nova volume policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/volumes.py
 [python-cinderclient errors]: https://github.com/openstack/python-cinderclient/blob/4ffbbc8de8471c1c87e94fae33bd6c56b89f0ae3/cinderclient/exceptions.py#L125-L321
 [Nova assisted snapshot controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/assisted_volume_snapshots.py
+[Nova volume mapping lookup]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/block_device.py#L310-L320
 [Nova compute API]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6121-L6169
