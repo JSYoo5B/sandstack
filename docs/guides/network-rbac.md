@@ -45,8 +45,10 @@ rbacpolicies.ActionAccessShared`, and the other project's ID as
 
 `object_type` is trimmed and lowercased, so `" NETWORK "` is stored as
 `network`. `target_tenant` must be UUID-like; Keystone's 32-character
-hexadecimal project IDs qualify. Only the network owner can create a
-policy, and a policy that names the owner itself is accepted. Below its project quota, a second
+hexadecimal project IDs qualify. Only the network owner or an administrator can
+create a policy. An administrator can name another `project_id` or `tenant_id` as
+the policy's owner, as [Neutron's owner check] allows. A policy that
+names the owner itself is accepted. Below its project quota, a second
 policy with the same network, action, and target returns `409
 DuplicateRbacPolicy`. See the [RBAC attribute map], [RBAC create], and
 [network RBAC validation].
@@ -174,7 +176,7 @@ check for both actions. See [external network RBAC handling].
 | Invalid `object_id` | `400 HTTPBadRequest`, `Invalid input for object_id. Reason: '<value>' is not a valid UUID.` |
 | Invalid `target_tenant` | `400 InvalidInput`, `... '<value>' is not a valid target project ID; expected a UUID or '*'.` |
 | Unknown `action` | `400 InvalidActionForType`, listing `('access_as_shared', 'access_as_external')`, without looking up the network. |
-| Missing required field, `id` on create, unknown field, foreign `project_id`/`tenant_id` | `400 HTTPBadRequest` with Neutron's body-preparation messages. |
+| Missing required field, `id` on create, unknown field, foreign `project_id`/`tenant_id` without an `admin` token | `400 HTTPBadRequest` with Neutron's body-preparation messages. |
 | Field other than `target_tenant` on update | `400 HTTPBadRequest`, `Cannot update read-only attribute <field>`. |
 
 The `403` messages spell out the composed rule, for example
@@ -242,3 +244,4 @@ without a reference OpenStack deployment.
 [address group check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_group_db.py#L181-L189
 [subnet pool check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L1466-L1472
 [address scope check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L122-L128
+[Neutron's owner check]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/attributes.py#L25-L31

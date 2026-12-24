@@ -609,7 +609,6 @@ func forwardingConflictValues(conflict *app.PortForwardingConflictError) string 
 func writePortForwardingError(
 	w http.ResponseWriter, floatingIPID, id string, internalPortID *string, err error,
 ) {
-	var binding *app.PortForwardingBindingError
 	var associated *app.PortForwardingAssociatedError
 	var noIPv4 *app.PortForwardingNoIPv4Error
 	var mismatch *app.PortForwardingIPMismatchError
@@ -630,8 +629,6 @@ func writePortForwardingError(
 	case errors.Is(err, app.ErrPortNotFound) && internalPortID != nil:
 		writeError(w, http.StatusNotFound, "PortNotFound",
 			fmt.Sprintf("Port %s could not be found.", *internalPortID))
-	case errors.As(err, &binding):
-		writeError(w, http.StatusConflict, "PortHasBindingFloatingIP", binding.Error())
 	case errors.As(err, &associated):
 		writeError(w, http.StatusConflict, "FloatingIPPortAlreadyAssociated", associated.Error())
 	case errors.As(err, &noIPv4):

@@ -84,18 +84,27 @@ func (s *Service) validateRouterRoutes(routerID string, routes []domain.RouterRo
 	return checkRouterRoutes(routes, attached, interfaceIPs)
 }
 
-func (s *Service) validateRouterGatewayRoutes(
-	routerID string, routes []domain.RouterRoute, gateway *domain.RouterGateway,
-) error {
-	attached, interfaceIPs := s.routerPortAddresses(func(port domain.Port) bool {
-		return recordedRouterInterface(port, routerID)
-	})
-	if gateway != nil {
-		for _, subnetID := range s.networks[gateway.NetworkID].SubnetIDs {
-			attached = append(attached, s.subnets[subnetID].CIDR)
-		}
+// validateRouterGatewayRoutes leaves out the gateway port that changes. Without
+// any other subnet, Neutron checks all current ports of the router instead.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/extraroute_db.py#L97-L124
+func (s *Service) validateRouterGatewayRoutes(router domain.Router, network domain.Network) error {
+	if len(router.Routes) == 0 {
+		return nil
 	}
-	return checkRouterRoutes(routes, attached, interfaceIPs)
+	changing := ""
+	if router.Gateway != nil {
+		changing = router.Gateway.PortID
+	}
+	attached, addresses := s.routerPortAddresses(func(port domain.Port) bool {
+		return port.RouterID == router.ID && port.ID != changing
+	})
+	for _, subnetID := range network.SubnetIDs {
+		attached = append(attached, s.subnets[subnetID].CIDR)
+	}
+	if len(attached) == 0 {
+		return s.validateRouterRoutes(router.ID, router.Routes)
+	}
+	return checkRouterRoutes(router.Routes, attached, addresses)
 }
 
 func (s *Service) routerPortAddresses(member func(domain.Port) bool) ([]netip.Prefix, map[netip.Addr]bool) {

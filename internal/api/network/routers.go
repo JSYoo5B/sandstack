@@ -185,7 +185,7 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 				writeError(w, http.StatusBadRequest, "BadRequest", "Router ownership must match the authenticated project.")
 				return routerCreatePlan{}, false
 			}
-			caller.bindGatewayQoS(projectID, &params.gateway)
+			caller.bindGateway(projectID, &params.gateway)
 			return routerCreatePlan{params: params, owner: owner, attributes: routerFlagAttributes(data, true)}, true
 		},
 		authorize: func(plan routerCreatePlan) bool {
@@ -320,7 +320,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	attributes = append(attributes, routerFlagAttributes(data, false)...)
 	if changes.Gateway != nil {
-		h.policyCaller(r).bindGatewayQoS(projectID, changes.Gateway)
+		h.policyCaller(r).bindGateway(projectID, changes.Gateway)
 	}
 	acting, ok := h.authorizeRouterChange(w, r, projectID, routerID, "update_router", attributes)
 	if !ok {

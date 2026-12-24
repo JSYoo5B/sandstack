@@ -43,12 +43,17 @@ side.
 | Case | Response |
 | --- | --- |
 | The floating IP is associated with a port | `409 FloatingIPPortAlreadyAssociated` |
-| The internal port has a floating IP | `409 PortHasBindingFloatingIP` |
 | Associating or deleting a floating IP that has entries | `409 FipInUseByPortForwarding` |
 | External ports or internal sockets overlap another entry | `400 BadRequest` |
 | The internal address is not on the internal port | `400 BadRequest` |
 | The floating network is not reachable from the internal subnet | `400 BadRequest` |
 | Removing the router interface that serves an entry | `409 RouterInterfaceInUseByFloatingIP` |
+
+The internal port may have a floating IP of its own, which stays associated.
+Neutron refuses that port only behind a [distributed router], which the emulated
+OVN router service does not provide.
+
+[distributed router]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/portforwarding/pf_plugin.py#L352-L372
 
 ## Effect on the floating IP and port
 

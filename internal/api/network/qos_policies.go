@@ -103,9 +103,10 @@ func (c policyCaller) qosAttachment(projectID string, id *string) *app.QoSAttach
 	return &app.QoSAttachment{PolicyID: *id, ProjectID: projectID, AllProjects: c.global || c.unscoped}
 }
 
-// bindGatewayQoS also describes the caller for a removal, which needs access to
-// the policy that the gateway already has.
-func (c policyCaller) bindGatewayQoS(projectID string, gateway *app.RouterGatewayUpdate) {
+// bindGateway describes the caller to a gateway change. A removal needs access to
+// the QoS policy that the gateway already has.
+func (c policyCaller) bindGateway(projectID string, gateway *app.RouterGatewayUpdate) {
+	gateway.AllNetworks = c.global
 	switch {
 	case gateway.QoS != nil:
 		gateway.QoS = c.qosAttachment(projectID, &gateway.QoS.PolicyID)

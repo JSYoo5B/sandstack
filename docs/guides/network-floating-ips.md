@@ -345,7 +345,8 @@ Floating IP responses
 report `dns_name` and `dns_domain` as empty strings, and `port_details`
 with the associated port's `name`, `network_id`, `mac_address`,
 `admin_state_up`, `status`, `device_id`, and `device_owner`, or `null`
-without a port. They include `qos_policy_id` and `qos_network_policy_id`, as
+without a port. An administrator can associate a port of another project, and
+`port_details` then describes that port too. They include `qos_policy_id` and `qos_network_policy_id`, as
 described under [Networking QoS](network-qos.md). A missing floating IP returns `404`
 `FloatingIPNotFound` with `Floating IP {floatingip_id} could not be found`,
 without a final period.
@@ -512,6 +513,7 @@ and a `fixed_ip_address` without a `port_id`. An unreachable port answers
 `404 ExternalGatewayForFloatingIPNotFound` with the external network, subnet, and
 port IDs, and an already associated fixed IP answers
 `409 FloatingIPPortAlreadyAssociated` with both addresses and IDs. A DHCP port
-cannot take a floating IP.
+cannot take a floating IP, and its message keeps the unfilled placeholder
+[`Port %(id)s`](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L1377-L1380) as Neutron's does.
 
 [unique constraint]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/models/l3.py#L109-L113

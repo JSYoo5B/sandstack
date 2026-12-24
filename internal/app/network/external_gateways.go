@@ -91,32 +91,7 @@ func (c *gatewayChange) validate(update RouterGatewayUpdate) error {
 	if update.NetworkID == "" {
 		return nil
 	}
-	s := c.service
-	network, ok := s.networks[update.NetworkID]
-	if !ok || !s.visibleNetwork(network, c.router.ProjectID) {
-		return &NetworkNotFoundError{ID: update.NetworkID}
-	}
-	if !network.External {
-		return refuseRouter(ErrNetworkNotExternal,
-			"Bad router request: Network %s is not an external network.", network.ID)
-	}
-	if err := s.checkRouterGatewayFixedIPs(network, update.ExternalFixedIPs); err != nil {
-		return err
-	}
-	if len(c.router.Routes) == 0 {
-		return nil
-	}
-	compatible := ""
-	if c.router.Gateway != nil {
-		compatible = c.router.Gateway.PortID
-	}
-	attached, addresses := s.routerPortAddresses(func(port domain.Port) bool {
-		return port.DeviceID == c.router.ID && port.ID != compatible
-	})
-	for _, subnetID := range network.SubnetIDs {
-		attached = append(attached, s.subnets[subnetID].CIDR)
-	}
-	return checkRouterRoutes(c.router.Routes, attached, addresses)
+	return c.service.validateRouterGateway(c.router, update)
 }
 
 func (c *gatewayChange) add(gateways []RouterGatewayUpdate) error {

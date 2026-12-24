@@ -133,12 +133,12 @@ func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 	if rejectUnsupportedBulk(w, data, "rbac_policies", "rbac_policy") {
 		return
 	}
-	request, err := parseCreateRBACPolicy(data, projectID)
+	caller := h.policyCaller(r)
+	request, projectID, err := caller.parseCreateRBACPolicy(data, projectID)
 	if err != nil {
 		writeRBACRequestError(w, err)
 		return
 	}
-	caller := h.policyCaller(r)
 	target := policy.Target{
 		"project_id": projectID, "tenant_id": projectID, "object_type": request.ObjectType,
 		"object_id": request.ObjectID, "target_tenant": request.TargetProject,

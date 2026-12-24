@@ -417,7 +417,9 @@ func (s *Service) associateFloatingIP(
 		return ErrPortNotFound
 	}
 	if port.DeviceOwner == deviceOwnerDHCP {
-		return badFloatingIP(ErrFloatingIPPortNotServiced, "Port %s is unable to be assigned a floating IP", port.ID)
+		// Neutron leaves the placeholder in this message.
+		// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L1377-L1380
+		return badFloatingIP(ErrFloatingIPPortNotServiced, "%s", "Port %(id)s is unable to be assigned a floating IP")
 	}
 	internal, err := floatingIPInternalAddress(port, fixedIP)
 	if err != nil {
@@ -640,4 +642,13 @@ func (s *Service) portFloatingIPAddresses(portID string) []netip.Addr {
 		}
 	}
 	return addresses
+}
+
+// FloatingIPPort returns the associated port, whichever project owns it.
+func (s *Service) FloatingIPPort(floatingIP domain.FloatingIP) (domain.Port, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	port, found := s.ports[floatingIP.PortID]
+	return clonePort(port), found
 }

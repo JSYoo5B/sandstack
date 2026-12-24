@@ -114,8 +114,9 @@ func (h handler) changeExternalGateways(name string, action app.ExternalGatewayA
 			return
 		}
 		for i := range gateways {
+			gateways[i].AllNetworks = caller.global
 			if gateways[i].QoS != nil {
-				caller.bindGatewayQoS(projectID, &gateways[i])
+				caller.bindGateway(projectID, &gateways[i])
 			}
 		}
 		router, err := h.service.ChangeExternalGateways(acting, routerID, action, gateways, ifMatch)

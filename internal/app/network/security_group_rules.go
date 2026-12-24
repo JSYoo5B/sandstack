@@ -49,6 +49,8 @@ type SecurityGroupRuleFilter struct {
 	ProjectIDs        []string
 	TenantIDs         []string
 	AllProjects       bool
+	// Admin may create the default group of a project that the filter names.
+	Admin bool
 }
 
 func (f SecurityGroupRuleFilter) matches(detail SecurityGroupRuleDetail) bool {
@@ -84,7 +86,7 @@ func (s *Service) ListSecurityGroupRulesPage(
 	rules := []SecurityGroupRuleDetail{}
 	var marker *SecurityGroupRuleDetail
 	s.mu.Lock()
-	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
+	if err := s.ensureListedDefaultGroup(projectID, filter.Admin, filter.ProjectIDs, filter.TenantIDs); err != nil {
 		s.mu.Unlock()
 		return Page[SecurityGroupRuleDetail]{}, err
 	}

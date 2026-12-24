@@ -97,7 +97,7 @@ func (s *Service) ListSecurityGroupsPage(
 	groups := []domain.SecurityGroup{}
 	var marker *domain.SecurityGroup
 	s.mu.Lock()
-	if _, err := s.ensureDefaultSecurityGroup(projectID); err != nil {
+	if err := s.ensureListedDefaultGroup(projectID, filter.AllProjects, filter.ProjectIDs, filter.TenantIDs); err != nil {
 		s.mu.Unlock()
 		return Page[domain.SecurityGroup]{}, err
 	}
@@ -178,6 +178,15 @@ func (s *Service) createSecurityGroupLocked(projectID, name, description string,
 }
 
 func (s *Service) DeleteSecurityGroup(projectID, groupID string, ifMatch ...*RevisionMatch) error {
+	return s.DeleteSecurityGroupAs(projectID, groupID, false, ifMatch...)
+}
+
+// DeleteSecurityGroupAs lets an administrator delete an unused default group,
+// which is created again when the project next needs it.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/securitygroups_db.py#L266-L305
+func (s *Service) DeleteSecurityGroupAs(
+	projectID, groupID string, admin bool, ifMatch ...*RevisionMatch,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	group, found := s.securityGroups[groupID]
@@ -187,18 +196,22 @@ func (s *Service) DeleteSecurityGroup(projectID, groupID string, ifMatch ...*Rev
 	if group.ProjectID != projectID {
 		return ErrSecurityGroupForbidden
 	}
-	if s.defaultSecurityGroups[projectID] == groupID {
-		return ErrSecurityGroupDefaultDelete
-	}
 	for _, port := range s.ports {
 		if slices.Contains(port.SecurityGroups, groupID) {
 			return ErrSecurityGroupInUse
 		}
 	}
+	isDefault := s.defaultSecurityGroups[projectID] == groupID
+	if isDefault && !admin {
+		return ErrSecurityGroupDefaultDelete
+	}
 	if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
 		return err
 	}
 	delete(s.securityGroups, groupID)
+	if isDefault {
+		delete(s.defaultSecurityGroups, projectID)
+	}
 	s.deleteRBACPoliciesForObject(domain.RBACObjectSecurityGroup, groupID)
 	for _, rule := range group.Rules {
 		delete(s.securityGroupRuleGroups, rule.ID)
@@ -226,6 +239,26 @@ func (s *Service) resetSecurityGroups() {
 	}
 	rules, _ := s.rulesFromTemplates(s.templateRules(true), ids)
 	s.publishDefaultSecurityGroup(defaultSecurityGroup(s.seed.ProjectID, ids[0], rules))
+}
+
+// ensureListedDefaultGroup creates the default group of the project that a list
+// filter names first. Only an administrator may create one for another project.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/securitygroups_db.py#L166-L189
+func (s *Service) ensureListedDefaultGroup(callerID string, admin bool, projectIDs, tenantIDs []string) error {
+	projectID := callerID
+	if len(projectIDs) > 0 {
+		projectID = projectIDs[0]
+	} else if len(tenantIDs) > 0 {
+		projectID = tenantIDs[0]
+	}
+	if projectID == "" {
+		projectID = callerID
+	}
+	if projectID != callerID && !admin {
+		return nil
+	}
+	_, err := s.ensureDefaultSecurityGroup(projectID)
+	return err
 }
 
 func (s *Service) ensureDefaultSecurityGroup(projectID string) (string, error) {

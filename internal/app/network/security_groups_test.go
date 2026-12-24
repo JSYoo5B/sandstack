@@ -163,7 +163,7 @@ func TestAdditionalProjectGetsItsOwnDefaultSecurityGroup(t *testing.T) {
 		assert.True(t, rule.BelongsToDefault)
 	}
 	assert.Equal(t, seedGroups, listSecurityGroups(t, service, seedProject, app.SecurityGroupFilter{}))
-	assert.ErrorIs(t, service.DeleteSecurityGroup(otherProject, group.ID), app.ErrSecurityGroupDefaultDelete)
+	assert.ErrorIs(t, service.DeleteSecurityGroup(otherProject, group.ID), app.ErrSecurityGroupInUse)
 	_, err = service.CreatePortWithOptions(seedProject, fixtureID(1000), "", false, nil, nil, &[]string{group.ID})
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
 	_, err = service.CreateSecurityGroupRule(seedProject, seedGroups[0].ID, domain.SecurityGroupRule{

@@ -91,7 +91,7 @@ func (h handler) updateSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeSecurityGroupNotFound(w, pathParam(r, "groupID"))
 	case errors.Is(err, app.ErrSecurityGroupInUse):
-		writeError(w, http.StatusConflict, "SecurityGroupInUse", "The security group is bound to a port.")
+		writeSecurityGroupInUse(w, pathParam(r, "groupID"))
 	case errors.Is(err, app.ErrSecurityGroupDefaultUpdate):
 		writeError(w, http.StatusConflict, "SecurityGroupCannotUpdateDefault", "Updating default security group not allowed.")
 	case err != nil:
@@ -114,7 +114,7 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	if !ok {
 		return
 	}
-	err := h.service.DeleteSecurityGroup(acting, pathParam(r, "groupID"), ifMatch)
+	err := h.service.DeleteSecurityGroupAs(acting, pathParam(r, "groupID"), h.policyCaller(r).admin(), ifMatch)
 	switch {
 	case errors.Is(err, app.ErrSecurityGroupForbidden):
 		writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "rule:delete_security_group is disallowed by policy")
@@ -123,7 +123,7 @@ func (h handler) deleteSecurityGroup(w http.ResponseWriter, r *http.Request, pro
 	case errors.Is(err, app.ErrSecurityGroupDefaultDelete):
 		writeError(w, http.StatusConflict, "SecurityGroupCannotRemoveDefault", "Insufficient rights for removing default security group.")
 	case errors.Is(err, app.ErrSecurityGroupInUse):
-		writeError(w, http.StatusConflict, "SecurityGroupInUse", "The security group is bound to a port.")
+		writeSecurityGroupInUse(w, pathParam(r, "groupID"))
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "NeutronError", "Unable to delete the security group.")
 	default:

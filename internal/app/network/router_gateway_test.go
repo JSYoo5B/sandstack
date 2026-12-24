@@ -138,16 +138,18 @@ func TestRouterGatewayKeepsRoutesReachable(t *testing.T) {
 	_, ownErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Routes: ownAddress})
 	routed, err := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Routes: upstream})
 	require.NoError(t, err)
-	_, clearErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &app.RouterGatewayUpdate{}})
-	current, err := service.GetRouter(seed.ProjectID, router.ID)
+	withoutGateway, clearErr := service.UpdateRouter(seed.ProjectID, router.ID,
+		app.RouterUpdate{Gateway: &app.RouterGatewayUpdate{}})
+	require.NoError(t, clearErr)
+	_, err = service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &gateway})
 	require.NoError(t, err)
 	replacement, err := service.CreateRouterWithGateway(seed.ProjectID, "replacement", "", true, gateway)
 	require.NoError(t, err)
 
 	assert.ErrorIs(t, ownErr, app.ErrInvalidRouterRoutes)
 	assert.Equal(t, upstream, routed.Routes)
-	assert.ErrorIs(t, clearErr, app.ErrInvalidRouterRoutes)
-	assert.Equal(t, routed, current)
+	assert.Nil(t, withoutGateway.Gateway)
+	assert.Equal(t, upstream, withoutGateway.Routes)
 	assert.NotEqual(t, router.Gateway.Address, replacement.Gateway.Address)
 
 	cleared, err := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{

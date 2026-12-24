@@ -40,7 +40,6 @@ func TestPortForwardingErrorsWire(t *testing.T) {
 	id := createPolicyNetworkResource(t, instance, collection, valid, token)
 	createPolicyNetworkResource(t, instance, collection,
 		portForwardingRequest(81, 81, "tcp", resources.portID, resources.fixedIP), token)
-	busyAddress := busy.FixedIPs[0].IPAddress
 	missing := "00000000-0000-0000-0000-000000000000"
 	collision := func(key string, port int) string {
 		return neutronError("BadRequest", fmt.Sprintf("Bad port_forwarding request: There is a port collision "+
@@ -85,11 +84,6 @@ func TestPortForwardingErrorsWire(t *testing.T) {
 		{"external port", http.MethodPost, collection,
 			portForwardingRequest(80, 90, "tcp", resources.portID, resources.fixedIP), http.StatusBadRequest,
 			collision("external_port_range", 80)},
-		{"bound port", http.MethodPost, collection,
-			portForwardingRequest(90, 90, "tcp", busy.ID, busyAddress), http.StatusConflict,
-			neutronError("PortHasBindingFloatingIP", "Cannot create port forwarding to floating IP "+
-				associated.FloatingIP+" ("+associated.ID+") with port "+busy.ID+" using fixed IP "+busyAddress+
-				", as that port already has a binding floating IP.")},
 		{"associated floating IP", http.MethodPost, floatingIPsPath + "/" + associated.ID + "/port_forwardings",
 			portForwardingRequest(90, 90, "tcp", resources.portID, resources.fixedIP), http.StatusConflict,
 			neutronError("FloatingIPPortAlreadyAssociated", "Cannot associate floating IP "+associated.FloatingIP+

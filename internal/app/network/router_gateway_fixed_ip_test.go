@@ -183,16 +183,11 @@ func TestRouterGatewayChangeChecksRoutesAgainstTheNewGatewaySubnets(t *testing.T
 	}}})
 	require.NoError(t, err)
 
-	_, clearErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &app.RouterGatewayUpdate{}})
-	read, err := service.GetRouter(seed.ProjectID, router.ID)
-	require.NoError(t, err)
 	moved, moveErr := service.UpdateRouter(seed.ProjectID, router.ID, app.RouterUpdate{Gateway: &app.RouterGatewayUpdate{
 		NetworkID:        external.ID,
 		ExternalFixedIPs: []app.FixedIPRequest{{Address: netip.MustParseAddr("203.0.113.5")}},
 	}})
 
-	assert.ErrorIs(t, clearErr, app.ErrInvalidRouterRoutes)
-	assert.Equal(t, router, read)
 	require.NoError(t, moveErr)
 	assert.Equal(t, netip.MustParseAddr("203.0.113.5"), moved.Gateway.Address)
 	assert.Equal(t, router.Routes, moved.Routes)

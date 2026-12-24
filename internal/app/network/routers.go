@@ -183,14 +183,11 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 		}
 		router.AvailabilityZoneHints = normalized
 	}
+	router.Routes = routes
 	undo := func() {}
 	if changes.Gateway != nil {
 		var err error
 		if undo, err = s.applyRouterGateway(&router, *changes.Gateway); err != nil {
-			return domain.Router{}, err
-		}
-		if err := s.validateRouterGatewayRoutes(routerID, routes, router.Gateway); err != nil {
-			undo()
 			return domain.Router{}, err
 		}
 	}
@@ -198,7 +195,6 @@ func (s *Service) UpdateRouter(projectID, routerID string, changes RouterUpdate,
 		undo()
 		return domain.Router{}, err
 	}
-	router.Routes = routes
 	if changes.Name != nil {
 		router.Name = *changes.Name
 	}

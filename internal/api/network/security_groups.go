@@ -124,6 +124,10 @@ func writeSecurityGroupNotFound(w http.ResponseWriter, groupID string) {
 	writeError(w, http.StatusNotFound, "SecurityGroupNotFound", fmt.Sprintf("Security group %s does not exist", groupID))
 }
 
+func writeSecurityGroupInUse(w http.ResponseWriter, groupID string) {
+	writeError(w, http.StatusConflict, "SecurityGroupInUse", fmt.Sprintf("Security Group %s in use.", groupID))
+}
+
 func writeSecurityGroupRuleNotFound(w http.ResponseWriter, ruleID string) {
 	writeError(w, http.StatusNotFound, "SecurityGroupRuleNotFound",
 		fmt.Sprintf("Security group rule %s does not exist", ruleID))

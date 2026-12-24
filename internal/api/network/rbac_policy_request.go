@@ -77,56 +77,63 @@ func readRBACPolicyFields(data []byte) (map[string]json.RawMessage, error) {
 	return fields, nil
 }
 
-func parseCreateRBACPolicy(data []byte, projectID string) (app.RBACPolicyCreate, error) {
+// parseCreateRBACPolicy also returns the project that will own the policy.
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/attributes.py#L25-L31
+func (c policyCaller) parseCreateRBACPolicy(data []byte, projectID string) (app.RBACPolicyCreate, string, error) {
 	fields, err := readRBACPolicyFields(data)
 	if err != nil {
-		return app.RBACPolicyCreate{}, err
+		return app.RBACPolicyCreate{}, "", err
 	}
-	if err := checkRBACOwnership(fields, projectID); err != nil {
-		return app.RBACPolicyCreate{}, err
+	ownership, err := readRBACOwnership(fields)
+	if err != nil {
+		return app.RBACPolicyCreate{}, "", err
+	}
+	owner, fault := c.resourceOwner(projectID, ownership)
+	if fault != nil {
+		return app.RBACPolicyCreate{}, "", rbacRequestError{kind: fault.kind, message: fault.message}
 	}
 	if _, ok := fields["id"]; ok {
-		return app.RBACPolicyCreate{}, rbacBadRequest("Attribute 'id' not allowed in POST")
+		return app.RBACPolicyCreate{}, "", rbacBadRequest("Attribute 'id' not allowed in POST")
 	}
 	for _, required := range []string{"object_id", "target_tenant", "action"} {
 		if _, ok := fields[required]; !ok {
-			return app.RBACPolicyCreate{}, rbacBadRequest(
+			return app.RBACPolicyCreate{}, "", rbacBadRequest(
 				"Failed to parse request. Required attribute '%s' not specified", required)
 		}
 	}
 	raw, ok := fields["object_type"]
 	if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return app.RBACPolicyCreate{}, rbacBadRequest(
+		return app.RBACPolicyCreate{}, "", rbacBadRequest(
 			"Failed to parse request. Required attribute 'object_type' not specified")
 	}
 	objectType, err := convertRBACObjectType(raw)
 	if err != nil {
-		return app.RBACPolicyCreate{}, err
+		return app.RBACPolicyCreate{}, "", err
 	}
 	if !app.SupportsRBACObject(objectType) {
-		return app.RBACPolicyCreate{}, rbacInvalidInput("'%s' is not a valid RBAC object type", pythonText(raw))
+		return app.RBACPolicyCreate{}, "", rbacInvalidInput("'%s' is not a valid RBAC object type", pythonText(raw))
 	}
 	var objectID string
 	if !decodeCreateField(fields["object_id"], &objectID) || !uuidLike(objectID) {
-		return app.RBACPolicyCreate{}, rbacBadRequest(
+		return app.RBACPolicyCreate{}, "", rbacBadRequest(
 			"Invalid input for object_id. Reason: '%s' is not a valid UUID.", pythonText(fields["object_id"]))
 	}
 	target, err := parseRBACTarget(fields["target_tenant"])
 	if err != nil {
-		return app.RBACPolicyCreate{}, err
+		return app.RBACPolicyCreate{}, "", err
 	}
 	var action string
 	if !decodeCreateField(fields["action"], &action) {
-		return app.RBACPolicyCreate{}, rbacBadRequest(
+		return app.RBACPolicyCreate{}, "", rbacBadRequest(
 			"Invalid input for action. Reason: '%s' is not a valid string.", pythonText(fields["action"]))
 	}
 	if utf8.RuneCountInString(action) > maxRBACActionLength {
-		return app.RBACPolicyCreate{}, rbacBadRequest(
+		return app.RBACPolicyCreate{}, "", rbacBadRequest(
 			"Invalid input for action. Reason: '%s' exceeds maximum length of %d.", action, maxRBACActionLength)
 	}
 	return app.RBACPolicyCreate{
 		ObjectType: objectType, ObjectID: objectID, TargetProject: target, Action: action,
-	}, nil
+	}, owner, nil
 }
 
 func parseUpdateRBACPolicy(data []byte) (string, error) {
@@ -146,7 +153,7 @@ func parseUpdateRBACPolicy(data []byte) (string, error) {
 	return parseRBACTarget(raw)
 }
 
-func checkRBACOwnership(fields map[string]json.RawMessage, projectID string) error {
+func readRBACOwnership(fields map[string]json.RawMessage) (requestOwnership, error) {
 	var ownership requestOwnership
 	for field, target := range map[string]**string{"project_id": &ownership.projectID, "tenant_id": &ownership.tenantID} {
 		raw, ok := fields[field]
@@ -155,19 +162,15 @@ func checkRBACOwnership(fields map[string]json.RawMessage, projectID string) err
 		}
 		var value string
 		if !decodeCreateField(raw, &value) {
-			return rbacBadRequest("Specifying 'project_id' other than the authenticated project in request " +
+			return ownership, rbacBadRequest("Specifying 'project_id' other than the authenticated project in request " +
 				"is not allowed for the current user.")
 		}
 		*target = &value
 	}
 	if ownership.projectID != nil && ownership.tenantID != nil && *ownership.projectID != *ownership.tenantID {
-		return rbacBadRequest("'project_id' and 'tenant_id' do not match")
+		return ownership, rbacBadRequest("'project_id' and 'tenant_id' do not match")
 	}
-	if !ownership.matches(projectID) {
-		return rbacBadRequest("Specifying 'project_id' other than the authenticated project in request " +
-			"is not allowed for the current user.")
-	}
-	return nil
+	return ownership, nil
 }
 
 func convertRBACObjectType(raw json.RawMessage) (string, error) {

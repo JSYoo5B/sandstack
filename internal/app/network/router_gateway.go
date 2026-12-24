@@ -33,26 +33,40 @@ type RouterGatewayUpdate struct {
 	ExternalFixedIPs []FixedIPRequest
 	QoS              *QoSAttachment
 	NetworkMissing   bool
+	// AllNetworks lets the caller use a network that the router's project cannot see.
+	AllNetworks bool
 }
 
 func (u RouterGatewayUpdate) snat() bool {
 	return u.EnableSNAT == nil || *u.EnableSNAT
 }
 
-func (s *Service) applyRouterGateway(router *domain.Router, change RouterGatewayUpdate) (func(), error) {
-	current := router.Gateway
+// validateRouterGateway checks the network of a gateway, then the routes that
+// must stay reachable through the interfaces and the new gateway network.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L413-L455
+func (s *Service) validateRouterGateway(router domain.Router, change RouterGatewayUpdate) error {
+	var network domain.Network
 	if change.NetworkID != "" {
-		network, ok := s.networks[change.NetworkID]
-		if !ok || !s.visibleNetwork(network, router.ProjectID) {
-			return nil, &NetworkNotFoundError{ID: change.NetworkID}
+		var ok bool
+		network, ok = s.networks[change.NetworkID]
+		if !ok || !change.AllNetworks && !s.visibleNetwork(network, router.ProjectID) {
+			return &NetworkNotFoundError{ID: change.NetworkID}
 		}
 		if !network.External {
-			return nil, refuseRouter(ErrNetworkNotExternal,
+			return refuseRouter(ErrNetworkNotExternal,
 				"Bad router request: Network %s is not an external network.", network.ID)
 		}
 		if err := s.checkRouterGatewayFixedIPs(network, change.ExternalFixedIPs); err != nil {
-			return nil, err
+			return err
 		}
+	}
+	return s.validateRouterGatewayRoutes(router, network)
+}
+
+func (s *Service) applyRouterGateway(router *domain.Router, change RouterGatewayUpdate) (func(), error) {
+	current := router.Gateway
+	if err := s.validateRouterGateway(*router, change); err != nil {
+		return nil, err
 	}
 	qosPolicyID, err := s.routerGatewayQoS(router.GatewayQoSPolicyID, change)
 	if err != nil {

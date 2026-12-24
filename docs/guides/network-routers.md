@@ -172,7 +172,10 @@ those addresses, including each address in `external_fixed_ips`. When a
 request changes `external_gateway_info`, Neutron checks the routes against
 the interface addresses and every subnet of the new gateway network, but
 not against the gateway's own addresses, so a gateway can move to an
-address that a route names as its next hop. An invalid route
+address that a route names as its next hop. Without an interface or a new
+gateway network, it checks the current gateway port instead, so clearing the
+gateway keeps the routes. This check runs before the check for floating IPs that
+use the gateway. An invalid route
 returns `400` and rejects the entire update. A next hop that fails these checks
 returns `InvalidRoutes` with `Invalid format for routes: {routes}, {reason}`,
 where the reason is `the nexthop is not connected with router` or `the nexthop
@@ -307,11 +310,11 @@ address. See [Neutron gateway replacement] and [Neutron router deletion].
 
 | Request | Result |
 | --- | --- |
-| Unknown or inaccessible `network_id` | `404` with `NetworkNotFound`. |
+| Unknown or inaccessible `network_id` | `404` with `NetworkNotFound`. An `admin` or `service` token can use any network, including on another project's router. |
 | Network without `router:external` | `400` with `BadRequest`. |
 | `external_gateway_info` not a dictionary, without `network_id`, with another key, or with a `network_id` that is not a UUID | `400` with `HTTPBadRequest` and `Invalid input for external_gateway_info. Reason: {reason}.` |
 | External subnet overlaps a router interface subnet | `400`. The reverse order, attaching an overlapping interface after the gateway, also returns `400`. |
-| Clearing a gateway that a static route uses for its next hop | `400` with `InvalidRoutes`. The gateway remains. |
+| Clearing a gateway that a static route uses for its next hop while the router has an interface | `400` with `InvalidRoutes`. The gateway remains. |
 | External allocation pool is exhausted | `409` with `IpAddressGenerationFailure`. A router creation request creates nothing. |
 | Clearing or replacing a gateway that serves floating IPs | `409` with `RouterExternalGatewayInUseByFloatingIp`. See [Dependent resources](network-floating-ips.md#dependent-resources). |
 

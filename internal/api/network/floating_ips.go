@@ -96,8 +96,8 @@ func (h handler) floatingIPPortDetails(floatingIP domain.FloatingIP) *floatingIP
 	if floatingIP.PortID == "" {
 		return nil
 	}
-	port, err := h.service.GetPort(floatingIP.ProjectID, floatingIP.PortID)
-	if err != nil {
+	port, found := h.service.FloatingIPPort(floatingIP)
+	if !found {
 		return nil
 	}
 	return &floatingIPPortDetails{

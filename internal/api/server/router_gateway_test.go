@@ -227,9 +227,6 @@ func TestRouterExternalGatewayWire(t *testing.T) {
 	upstreamRoute := `{"router":{"routes":[{"destination":"198.51.100.0/24","nexthop":"203.0.113.1"}]}}`
 	status, body = send(http.MethodPut, path, upstreamRoute)
 	require.Equal(t, http.StatusOK, status, "%s", body)
-	status, body = send(http.MethodPut, path, `{"router":{"external_gateway_info":null}}`)
-	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
-	assertPortNeutronError(t, body, "InvalidRoutes")
 	status, body = send(http.MethodPut, path, `{"router":{"routes":[],"external_gateway_info":null}}`)
 
 	require.Equal(t, http.StatusOK, status, "%s", body)

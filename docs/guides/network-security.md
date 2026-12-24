@@ -29,7 +29,9 @@ Each project has its own default group. The primary fixture project starts
 with one. Any other project gets its group the first time it lists security
 groups or rules, creates a security group, creates a network, or creates a
 port. The ingress rules of that group reference its own ID, so a project's
-default rules never name another project's group. Reset removes the default
+default rules never name another project's group. When an administrator filters
+the group or rule list by `project_id` or `tenant_id`, the first named project
+[gets its group](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/securitygroups_db.py#L166-L189). Reset removes the default
 groups of other projects and restores the fixture project's group. See the
 [Neutron default group creation]. The
 [rule quota](network-quotas.md#exercise-security-group-rule-quota-exhaustion)
@@ -108,8 +110,11 @@ Ordinary names can repeat and each create receives a distinct ID.
 The name `default` is reserved regardless of case and returns `409`.
 Use `groups.Delete` to remove a custom group and its rules. It returns
 `204` with an empty body. Group detail returns `404` after deletion.
-Deleting the project's default group with the project token returns
-`409`. See the [Neutron group name tests] and [Neutron group deletion].
+Deleting a group that a port uses returns `409 SecurityGroupInUse` with
+`Security Group {id} in use.`. Deleting the project's unused default group with
+the project token returns `409 SecurityGroupCannotRemoveDefault`. An
+administrator can [delete it](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/securitygroups_db.py#L266-L305),
+and the project gets a new one on its next request that needs it. See the [Neutron group name tests] and [Neutron group deletion].
 
 Group and rule deletion require an empty request body. A nonempty JSON
 body or whitespace returns `400 HTTPBadRequest` and leaves the group and

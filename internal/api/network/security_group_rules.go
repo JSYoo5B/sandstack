@@ -96,6 +96,7 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 		ProjectIDs:        query["project_id"],
 		TenantIDs:         query["tenant_id"],
 		// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/securitygroups_db.py#L1062-L1079
+		Admin:       caller.global,
 		AllProjects: caller.global || slices.ContainsFunc(securityGroupRuleFilters, query.Has),
 	}, options)
 	if writeSecurityGroupRuleQuotaError(w, err) {

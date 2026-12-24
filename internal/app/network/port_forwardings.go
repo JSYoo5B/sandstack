@@ -13,23 +13,9 @@ import (
 var (
 	ErrPortForwardingNotFound      = errors.New("port forwarding not found")
 	ErrFloatingIPInUseByForwarding = errors.New("floating IP is in use by port forwarding resources")
-	ErrPortForwardingNoBindingIP   = errors.New("port forwarding update has no internal IP address")
 	ErrPortForwardingPorts         = errors.New("port forwarding ports cannot be compared")
 	ErrPortForwardingRelation      = errors.New("port forwarding ranges are neither N-N nor 1-N")
 )
-
-type PortForwardingBindingError struct {
-	FloatingAddress netip.Addr
-	FloatingIPID    string
-	PortID          string
-	FixedIP         netip.Addr
-}
-
-func (e *PortForwardingBindingError) Error() string {
-	return "Cannot create port forwarding to floating IP " + e.FloatingAddress.String() + " (" + e.FloatingIPID +
-		") with port " + e.PortID + " using fixed IP " + e.FixedIP.String() +
-		", as that port already has a binding floating IP."
-}
 
 type PortForwardingAssociatedError struct {
 	FloatingAddress netip.Addr
@@ -286,22 +272,6 @@ func (s *Service) floatingIPForwarded(floatingIPID string) bool {
 	return false
 }
 
-func (s *Service) checkForwardingBinding(portID string, fixedIP netip.Addr) error {
-	for _, floatingIP := range s.floatingIPs {
-		if floatingIP.PortID != portID {
-			continue
-		}
-		if !fixedIP.IsValid() {
-			return ErrPortForwardingNoBindingIP
-		}
-		return &PortForwardingBindingError{
-			FloatingAddress: floatingIP.FloatingAddress, FloatingIPID: floatingIP.ID,
-			PortID: portID, FixedIP: fixedIP,
-		}
-	}
-	return nil
-}
-
 // checkForwardingCollisions compares the requested ranges with the other
 // entries. A side with an empty text is not compared.
 func (s *Service) checkForwardingCollisions(
@@ -438,9 +408,6 @@ func (s *Service) CreatePortForwarding(
 	if err := s.checkForwardingCollisions(forwarding, ports); err != nil {
 		return domain.PortForwarding{}, err
 	}
-	if err := s.checkForwardingBinding(request.InternalPortID, request.InternalIP); err != nil {
-		return domain.PortForwarding{}, err
-	}
 	floatingIP, err := s.forwardingParentLocked(scope, floatingIPID)
 	if err != nil {
 		return domain.PortForwarding{}, err
@@ -519,11 +486,6 @@ func (s *Service) UpdatePortForwarding(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if changes.InternalPortID != nil {
-		if err := s.checkForwardingBinding(*changes.InternalPortID, changes.InternalIP); err != nil {
-			return domain.PortForwarding{}, err
-		}
-	}
 	if _, err := s.forwardingParentLocked(scope, floatingIPID); err != nil {
 		return domain.PortForwarding{}, err
 	}
