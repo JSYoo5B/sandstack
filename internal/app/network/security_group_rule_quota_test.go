@@ -22,7 +22,7 @@ func quotaSecurityGroupRule(port int) domain.SecurityGroupRule {
 
 // Public requests reserve the whole batch before plugin resource lookups.
 // Generated templates separately enforce their requested rule count.
-// https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 func TestSecurityGroupRuleQuotaDefaultBulkAtomicityAndDeletionRecovery(t *testing.T) {
 	service, generated := newNetworkQuotaFixture()
 	group, err := service.CreateSecurityGroup("owner", "custom", "", true)

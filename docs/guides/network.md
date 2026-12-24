@@ -124,8 +124,14 @@ keys other than the resource or collection member are ignored.
 A method that a Networking v2.0 path does not accept returns
 `405 HTTPMethodNotAllowed` with the message `The server could not comply with
 the request since it is either malformed or otherwise incorrect.` The
-extension list and detail return `404` instead. See
+extension list and detail [return `404`](network-extensions.md) instead. See
 [Neutron's method handling].
+
+SandStack also gives this answer where Neutron has a route but no
+implementation. Neutron's extension router accepts `POST` on every extension
+collection and `PUT` and `DELETE` on every member, including security group
+rules, availability zones, IP availabilities, service providers, floating IP
+pools, and QoS rule types, and fails later.
 
 Networks, subnets, ports, routers, floating IPs, security groups and rules,
 default security group rules, port forwardings, QoS policies and rules, trunks,
@@ -136,7 +142,8 @@ also answer these requests on a collection URL:
   such as `404 NetworkNotFound`, `Network None could not be found.`, because
   [Neutron's policy hook][collection lookup] looks the resource up first. A
   `PUT` body that is not an object or holds the collection key returns `400`
-  first.
+  first. Neutron's extension router matches neither method on a collection, so
+  Pecan answers for every resource here.
 - `OPTIONS` answers as `GET` does and ignores the query, except `fields` on
   networks, subnets, and ports.
 
@@ -157,8 +164,7 @@ resource. The response uses this Neutron error shape:
 Empty-body requests retain their normal resource and ownership checks.
 See the [Neutron DELETE body validation],
 [Neutron DELETE body validation in WSGI], and [Neutron DELETE error serialization].
-Tag endpoints retain the sandbox's separately documented
-[request-body restriction](network-tags.md#manage-tags-on-a-resource).
+Tag and agent scheduler deletes ignore a JSON body.
 
 ## Make a write conditional on a revision
 
@@ -192,10 +198,13 @@ write that changes no record ignores the constraint: an update naming no
 attribute, or an address group member action with an empty address list.
 
 Every resource request parses the header, so a malformed one also returns `400`
-on reads and creation. A valid revision is ignored when reading one resource.
+on reads and creation. For [extension resources](#extension-resource-requests)
+that answer comes right after the check that the body is JSON, before any other
+body, lookup, or policy check. For networks, subnets, and ports it follows the
+body checks. A valid revision is ignored when reading one resource.
 It returns `500 HTTPInternalServerError` and changes nothing on a request
 without a resource ID, such as a list or a create, including those under a QoS
-policy or floating IP, and on every tag request, agent scheduler request, and
+policy, floating IP, or flavor, and on every tag request, agent scheduler request, and
 quota request for a project. The version and extension documents ignore the header.
 
 Neutron serves networks, subnets, and ports through its [Neutron If-Match hook]
@@ -293,10 +302,10 @@ a form of an existing resource's ID finds nothing.
 
 ## Extension resource requests
 
-Neutron serves routers, floating IPs and their port forwardings, security
-groups and rules, QoS policies and rules, trunks, agents, address scopes
-and groups, subnet pools, and RBAC policies through its extension router,
-which differs from networks, subnets, and ports as follows:
+Neutron's default [API pipeline] serves everything except the version index,
+networks, subnets, and ports through its extension router, which differs from
+those three as follows. The create and update rules cover resources with the
+usual body envelope, not tags, quotas, agent scheduling, or member actions.
 
 - Showing one reads `fields` and ignores every other query parameter.
 - A list with both a sorting and a `limit` error reports the sorting one.
@@ -365,29 +374,39 @@ the same way. See
 
 ## Create several resources in one request
 
-`POST /network/v2.0/networks`, `/subnets`, `/ports`, `/routers`,
-`/floatingips`, `/security-groups`, `/address-groups`, `/address-scopes`,
-`/subnetpools`, and `/trunks` also accept a
-collection body such as `{"networks":[{"name":"a"},{"name":"b"}]}`. Items
+`POST /network/v2.0/networks`, `/subnets`, `/ports`, and `/security-groups`
+also accept a collection body such as `{"networks":[{"name":"a"},{"name":"b"}]}`. Items
 may be wrapped in the singular name. The response is `201` with the
 collection in request order. Gophercloud v2.15.0 has no helper for these
 requests, so send them through its service client.
 
 The request is all or nothing. Every item is parsed first, then the quota
 is checked against the whole count (`409 OverQuota`), then each item is
-authorized and created. The first failure returns the single-create error
-and nothing remains. An empty collection returns `400 HTTPBadRequest`,
-`Resources required`. See [Neutron bulk body preparation],
-[Neutron bulk creation], and [ML2 bulk transaction].
+authorized and created. Security groups are authorized before the quota
+check. The first failure returns the single-create error and nothing remains.
+An empty collection returns `400 HTTPBadRequest`, `Resources required`. See
+[Neutron bulk body preparation], [Neutron bulk creation], and
+[ML2 bulk transaction].
 
 [Security group rules](network-security.md#create-and-delete-a-security-group-rule)
-have their own bulk checks. Neutron forms the collection member it looks
-for by appending `s` to the resource name, so it refuses
-`{"rbac_policies":[...]}` and `{"policies":[...]}` for QoS with
-`400 HTTPBadRequest`, `Unable to find 'rbac_policy' in request body` or
-`Unable to find 'policy' in request body`. Collections without native
-plugin bulk support are created one by one and deleted again on failure;
-see [Neutron emulated bulk creation].
+have their own bulk checks.
+[Port forwardings](network-port-forwarding.md#bulk-create) and
+[QoS rules](network-qos.md#rules) are created one by one and deleted again on
+failure; see [Neutron emulated bulk creation]. Flavor
+[profile associations](network-flavors.md) are created one by one too.
+
+Neutron's default [API pipeline] sends extension resources to its
+[extension controller][bulk body], which refuses these collection bodies:
+
+| Member | Response |
+| --- | --- |
+| `routers`, `floatingips`, `trunks`, `subnetpools`, `segments`, `agents`, `flavors`, `service_profiles`, `default_security_group_rules` | `400 HTTPBadRequest`, `Bulk operation not supported`, before any other check. An update with the member gets the same answer. |
+| `address_groups`, `address_scopes` | `500 HTTPInternalServerError` after the item and policy checks, because the core plugin claims [native bulk support][bulk dispatch] without such a method |
+| `rbac_policies`, `policies` for QoS | `400 HTTPBadRequest`, `Unable to find 'rbac_policy' in request body` or `Unable to find 'policy' in request body` |
+
+For the last row, body preparation looks for the resource name followed by
+`s`. A body with `rbac_policys` or `policys` has its items checked and then
+returns `500`, because the controller looks for the real collection name.
 
 ## Describe a network
 
@@ -1190,8 +1209,11 @@ OpenStack deployment.
 [Neutron subnet MTU validation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L848-L866
 [Neutron MTU conflict]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/exceptions/__init__.py#L839-L846
 [Neutron bulk body preparation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L712-L747
+[API pipeline]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/etc/neutron/api-paste.ini#L8-L11
+[bulk body]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L723-L755
+[bulk dispatch]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L514-L567
 [Neutron bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L165-L180
-[Neutron emulated bulk creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L229-L259
+[Neutron emulated bulk creation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L402-L436
 [Neutron sort parser]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L222-L254
 [timestamp plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/timestamp/timestamp_db.py#L28-L52
 [revision plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/revisions/revision_plugin.py

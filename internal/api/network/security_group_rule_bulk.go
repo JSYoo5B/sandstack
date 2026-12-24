@@ -53,7 +53,7 @@ func (h handler) createSecurityGroupRules(
 		}
 	}
 	projectID = owners[0]
-	projectID, ok := h.authorizeSecurityGroupRuleCreate(w, r, projectID, groupID, len(rules))
+	projectID, ok := h.authorizeSecurityGroupRuleCreate(w, r, projectID, groupID)
 	if !ok {
 		return
 	}

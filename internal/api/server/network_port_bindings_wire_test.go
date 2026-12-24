@@ -246,6 +246,8 @@ func TestPortBindingRefusalsWire(t *testing.T) {
 	}{
 		{"no host", http.MethodPost, port, `{"binding":{"vnic_type":"normal"}}`, http.StatusBadRequest,
 			bad("Failed to parse request. Required attribute 'host' not specified")},
+		{"bulk", http.MethodPost, port, `{"bindings":[{"host":"a"}]}`, http.StatusBadRequest,
+			bad("Bulk operation not supported")},
 		{"read-only status", http.MethodPost, port, `{"binding":{"host":"a","status":"ACTIVE"}}`, http.StatusBadRequest,
 			bad("Attribute 'status' not allowed in POST")},
 		{"VNIC type", http.MethodPost, port, `{"binding":{"host":"a","vnic_type":"x"}}`, http.StatusBadRequest,

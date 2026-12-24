@@ -48,6 +48,12 @@ Creating, changing, or deleting a rule raises the policy's revision number.
 Rates are integers from 0 to 2147483647. A policy holds one rule of
 each type and direction.
 
+A create also takes the collection, such as
+`{"bandwidth_limit_rules":[{"max_kbps":100}]}`. Every item is validated and
+authorized first. The rules are then created one by one, and the earlier ones
+are deleted if one fails. As in [Neutron's emulated bulk creation], the items
+of the response also carry `qos_policy_id` and `type`.
+
 | Case | Response |
 | --- | --- |
 | The policy does not exist or is not visible | `404 QosPolicyNotFound` |
@@ -188,6 +194,7 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 - Applying rules to traffic.
 - Tags on create. Set them through the [tag routes](network-tags.md).
 
+[Neutron's emulated bulk creation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L402-L436
 [driver checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/manager.py#L137-L164
 [port checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py#L425-L437
 [OVN driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/ovn/driver.py

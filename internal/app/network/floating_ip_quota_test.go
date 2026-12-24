@@ -90,7 +90,7 @@ func TestFloatingIPQuotaOwnershipDeletionAddressReuseAndClear(t *testing.T) {
 }
 
 // Quota enforcement precedes L3 allocation, association and backing-port work.
-// https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 // https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/l3_db.py#L1514-L1607
 func TestFloatingIPQuotaRejectsBeforeLookupOrMutation(t *testing.T) {
 	service, externalID, generated := newFloatingIPQuotaFixture("203.0.113.0/29")

@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/policy_enforcement.py#L111-L176
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L632-L692
 func TestDefaultSecurityGroupRuleUpdateWire(t *testing.T) {
 	instance := startServer(t, "")
 	admin := issueAdminToken(t, instance, "").ID
@@ -29,7 +29,11 @@ func TestDefaultSecurityGroupRuleUpdateWire(t *testing.T) {
 		{missing, empty, admin, http.StatusNotFound, "DefaultSecurityGroupRuleNotFound",
 			"Default Security Group rule absent does not exist"},
 		{existing, empty, admin, http.StatusInternalServerError, "HTTPInternalServerError", failure},
-		{existing, `{}`, admin, http.StatusBadRequest, "HTTPBadRequest",
+		{missing, `{}`, admin, http.StatusBadRequest, "HTTPBadRequest", "Resource body required"},
+		{missing, "", admin, http.StatusBadRequest, "BadRequest", "Bad body request: Invalid format: b''."},
+		{missing, `{`, admin, http.StatusBadRequest, "MalformedRequestBody",
+			"Malformed request body: Cannot understand JSON."},
+		{missing, `{"x":{}}`, admin, http.StatusBadRequest, "HTTPBadRequest",
 			"Unable to find 'default_security_group_rule' in request body"},
 		{existing, `{"default_security_group_rule":{"description":"x"}}`, admin, http.StatusBadRequest,
 			"HTTPBadRequest", "Cannot update read-only attribute description"},

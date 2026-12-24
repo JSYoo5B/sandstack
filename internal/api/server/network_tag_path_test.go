@@ -137,9 +137,9 @@ func TestNeutronTagRoutesDecodeParentIDOnce(t *testing.T) {
 				require.Equal(t, denied.status, status, "%s", body)
 			}
 			if operation.method == http.MethodDelete {
-				status, _, body := request(t, instance, operation.method, encoded+operation.suffix, `{}`, auth)
+				status, _, body := request(t, instance, operation.method, encoded+operation.suffix, `{`, auth)
 				require.Equal(t, http.StatusBadRequest, status, "%s", body)
-				assertPortNeutronError(t, body, "HTTPBadRequest")
+				assertPortNeutronError(t, body, "MalformedRequestBody")
 			}
 
 			status, headers, body := request(t, instance, operation.method, encoded+operation.suffix, operation.body, auth)

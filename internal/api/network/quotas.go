@@ -2,6 +2,7 @@ package network
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -30,6 +31,7 @@ type quotaBody struct {
 	SecurityGroup     int `json:"security_group"`
 	SecurityGroupRule int `json:"security_group_rule"`
 	RBACPolicy        int `json:"rbac_policy"`
+	Trunk             int `json:"trunk"`
 }
 
 type quotaDetailBody struct {
@@ -49,17 +51,32 @@ type quotaDetailsBody struct {
 	SecurityGroup     quotaDetailBody `json:"security_group"`
 	SecurityGroupRule quotaDetailBody `json:"security_group_rule"`
 	RBACPolicy        quotaDetailBody `json:"rbac_policy"`
+	Trunk             quotaDetailBody `json:"trunk"`
 }
 
 func (h handler) registerQuotas(router chi.Router) {
-	router.Get(Path+"/quotas", h.withProject(h.listQuotas))
+	router.Get(Path+"/quotas", h.withProject(withoutBody(h.listQuotas)))
 	router.Post(Path+"/quotas", h.withIdentity(h.refuseQuotaCreate))
-	router.Get(Path+"/quotas/{quotaProjectID}", h.withIdentity(h.showQuota))
-	router.Get(Path+"/quotas/{quotaProjectID}/default", h.withProject(h.showDefaultQuota))
-	router.Get(Path+"/quotas/{quotaProjectID}/details", h.withProject(h.showQuotaDetails))
-	router.Get(Path+"/quotas/{quotaProjectID}/details.json", h.withProject(h.showQuotaDetails))
+	router.Get(Path+"/quotas/{quotaProjectID}", h.withIdentity(withoutBody(h.showQuota)))
+	router.Get(Path+"/quotas/{quotaProjectID}/default", h.withProject(withoutBody(h.showDefaultQuota)))
+	router.Get(Path+"/quotas/{quotaProjectID}/details", h.withProject(withoutBody(h.showQuotaDetails)))
+	router.Get(Path+"/quotas/{quotaProjectID}/details.json", h.withProject(withoutBody(h.showQuotaDetails)))
 	router.Put(Path+"/quotas/{quotaProjectID}", h.withProject(h.updateQuota))
-	router.Delete(Path+"/quotas/{quotaProjectID}", h.withProject(h.deleteQuota))
+	router.Delete(Path+"/quotas/{quotaProjectID}", h.withProject(withoutBody(h.deleteQuota)))
+}
+
+// withoutBody fails on a request body as Neutron's quota controller does, whose
+// read and delete methods take none.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/quotasv2.py#L82-L128
+func withoutBody(next projectHandler) projectHandler {
+	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		if n, _ := io.ReadFull(r.Body, make([]byte, 1)); n > 0 {
+			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+				"Request Failed: internal server error while processing your request.")
+			return
+		}
+		next(w, r, projectID)
+	}
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/quotasv2.py#L92
@@ -132,6 +149,7 @@ func (h handler) showQuotaDetails(w http.ResponseWriter, r *http.Request, projec
 		SecurityGroup:     detail(details.Limit.SecurityGroup, details.Used.SecurityGroup),
 		SecurityGroupRule: detail(details.Limit.SecurityGroupRule, details.Used.SecurityGroupRule),
 		RBACPolicy:        detail(details.Limit.RBACPolicy, details.Used.RBACPolicy),
+		Trunk:             detail(details.Limit.Trunk, details.Used.Trunk),
 	}})
 }
 

@@ -19,13 +19,23 @@ var legacyCollections = func() []string {
 		"routers", "floatingips", "floatingips/{floatingIPID}/port_forwardings", "security-groups",
 		"security-group-rules", "qos/rule-types", "qos/policies", "trunks", "agents", "address-scopes",
 		"address-groups", "subnetpools", "rbac-policies", "segments",
-		"flavors", "flavors/{flavorID}/service_profiles", "service_profiles", "ports/{portID}/bindings",
+		"flavors", "flavors/{flavorID}/service_profiles", "service_profiles", defaultRuleCollection,
+		"ports/{portID}/bindings",
 	}
 	for _, kind := range qosRuleKinds {
 		collections = append(collections, "qos/policies/{policyID}/"+kind.collection())
 	}
 	return collections
 }()
+
+// Neutron registers these collections without allow_bulk.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/l3.py#L34-L41
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/segment.py#L31-L41
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/portbindings_extended.py#L57-L66
+var singleCreateCollections = []string{
+	"routers", "floatingips", "trunks", "agents", "subnetpools", "segments", "flavors", "service_profiles",
+	defaultRuleCollection, "ports/{portID}/bindings",
+}
 
 type legacyRoute int
 
@@ -68,17 +78,30 @@ func cutLast(path string) (string, string, bool) {
 	return path[:index], path[index+1:], true
 }
 
-// checkLegacyBody answers the request bodies Neutron's extension resources
-// refuse before their handlers read them.
+// extensionRoute reports whether Neutron's extension router serves the request.
+// It matches no PUT, DELETE, or OPTIONS on a collection, which then reach the
+// pecan controllers, and serves the extension documents without this wrapper.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L185-L189
+func extensionRoute(method, pattern string) bool {
+	if _, core := classifyCoreRoute(pattern); core || pattern == Path+"/" ||
+		strings.HasPrefix(pattern, Path+"/extensions") {
+		return false
+	}
+	return classifyRoute(pattern) != legacyCollectionRoute || method == http.MethodGet || method == http.MethodPost
+}
+
+// checkLegacyRequest answers what Neutron's extension resources refuse before
+// their handlers run: a body that is not JSON, then the If-Match header, then
+// the shape of the body.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L65-L98
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L619-L630
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L712-L752
-func checkLegacyBody(w http.ResponseWriter, r *http.Request) bool {
+func checkLegacyRequest(w http.ResponseWriter, r *http.Request) bool {
 	pattern := chi.RouteContext(r.Context()).RoutePattern()
-	route := classifyRoute(pattern)
-	if route == otherRoute {
+	if !extensionRoute(r.Method, pattern) {
 		return true
 	}
+	route := classifyRoute(pattern)
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxCreateBody+1))
 	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(data), r.Body))
 	if err != nil || len(data) > maxCreateBody {
@@ -88,16 +111,19 @@ func checkLegacyBody(w http.ResponseWriter, r *http.Request) bool {
 		writeError(w, http.StatusBadRequest, "MalformedRequestBody", "Malformed request body: Cannot understand JSON.")
 		return false
 	}
+	if !checkRevisionHeader(w, r) {
+		return false
+	}
 	var body any
 	if len(data) > 0 && json.Unmarshal(data, &body) != nil {
 		return true
 	}
 	switch {
 	case r.Method == http.MethodPost && route == legacyCollectionRoute:
-		return checkCreateBody(w, body) && checkRootKey(w, memberName(pattern), body)
+		return checkCreateBody(w, body) && checkRootKey(w, pattern, body)
 	case r.Method == http.MethodPut && route == legacyMemberRoute:
 		collection, _, _ := cutLast(pattern)
-		return checkUpdateBody(w, data, body) && checkRootKey(w, memberName(collection), body)
+		return checkUpdateBody(w, data, body) && checkRootKey(w, collection, body)
 	}
 	return true
 }
@@ -123,10 +149,17 @@ func memberName(collection string) string {
 	return strings.ReplaceAll(strings.TrimSuffix(last, "s"), "-", "_")
 }
 
-// checkRootKey leaves a body with the collection key to the bulk checks.
-func checkRootKey(w http.ResponseWriter, member string, body any) bool {
+// checkRootKey leaves the collection key to the bulk checks of the collections
+// that allow it.
+func checkRootKey(w http.ResponseWriter, collection string, body any) bool {
+	member := memberName(collection)
 	object, _ := body.(map[string]any)
-	if _, bulk := object[member+"s"]; bulk || object[member] != nil {
+	_, bulk := object[member+"s"]
+	if bulk && slices.Contains(singleCreateCollections, strings.TrimPrefix(collection, Path+"/")) {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Bulk operation not supported")
+		return false
+	}
+	if bulk || object[member] != nil {
 		return true
 	}
 	writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Unable to find '"+member+"' in request body")

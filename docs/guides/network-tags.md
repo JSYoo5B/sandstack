@@ -22,7 +22,7 @@ same collection name as the `resourceType` argument to the
 | Request | Gophercloud | Behavior |
 | --- | --- | --- |
 | `GET /network/v2.0/{resources}/{id}/tags` | `attributestags.List` | Returns `200` with `{"tags":[...]}`. |
-| `POST /network/v2.0/{resources}/{id}/tags` | `ServiceClient.Post` | Adds the `tags` list while retaining existing tags. Returns `200` and echoes the request body, the [status Neutron assigns](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/utils.py#L176-L181) to an action its tag extension does not list. |
+| `POST /network/v2.0/{resources}/{id}/tags` | `ServiceClient.Post` | Adds the `tags` list while retaining existing tags. Returns `200` and echoes the request body, the [status Neutron assigns](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/resource.py#L112-L121) to an action its tag extension does not list. |
 | `PUT /network/v2.0/{resources}/{id}/tags` | `attributestags.ReplaceAll` | Replaces every tag with the `tags` list in the body. Returns `200` and echoes the request body. |
 | `DELETE /network/v2.0/{resources}/{id}/tags` | `attributestags.DeleteAll` | Removes every tag. Returns `204`. |
 | `GET /network/v2.0/{resources}/{id}/tags/{tag}` | `attributestags.Confirm` | Returns `204` when the tag is present, or `404 TagNotFound`. |
@@ -33,8 +33,8 @@ same collection name as the `resourceType` argument to the
 list responses for each resource include a `tags` array, which is `[]`
 for an untagged resource. Neutron does not define an order for these
 arrays. SandStack returns tags in ascending order. The tag endpoints ignore
-query parameters, including `fields`, and the `DELETE` requests reject a
-request body with `400`.
+query parameters, including `fields`, and the `DELETE` requests ignore a JSON
+request body.
 
 Each operation decodes its parent resource ID URL segment once. An
 equivalent encoded UUID addresses the same resource. A double-encoded ID
@@ -126,13 +126,16 @@ more than 50 stored tags. Individual deletion and clearing still work on
 that set. See [Neutron additive tag requests], [Neutron additive tag storage],
 the [Neutron tag limits], and [neutron-lib string validators].
 
-The replacement or bulk-add body must be an object with a `tags` list. Each failure
+A missing replacement or bulk-add body returns `500`, because the
+[tag methods](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/tagging.py#L227-L268) cannot run without one, and a body that is not JSON returns
+`400 MalformedRequestBody`.
+Otherwise the body must be an object with a `tags` list. Each failure
 below returns `400 InvalidInput` with the message
 `Invalid input for operation: <detail>.`:
 
 | Request | Detail |
 | --- | --- |
-| A missing or non-object body, or a body without `tags` | `Invalid tags body` |
+| A non-object body, or a body without `tags` | `Invalid tags body` |
 | A `tags` value that is not a list | `'<value>' is not a list` |
 | A repeated tag | `Duplicate items in the list: '<tag>, <tag>'` |
 | A list item that is not a string | `'<value>' is not a valid string` |
@@ -253,9 +256,6 @@ parsing].
 - Inline tags are supported only on single and bulk port creation, as in
   Neutron.
 - Neutron also tags network segment ranges, which SandStack does not model.
-- Neutron's handling of a malformed JSON body on the replacement request
-  could not be determined from source. SandStack returns
-  `Invalid tags body` for it.
 
 ## Verification
 

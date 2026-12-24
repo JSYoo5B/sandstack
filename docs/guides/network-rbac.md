@@ -177,6 +177,7 @@ check for both actions. See [external network RBAC handling].
 | Invalid `target_tenant` | `400 InvalidInput`, `... '<value>' is not a valid target project ID; expected a UUID or '*'.` |
 | Unknown `action` | `400 InvalidActionForType`, listing `('access_as_shared', 'access_as_external')`, without looking up the network. |
 | Missing required field, `id` on create, unknown field, foreign `project_id`/`tenant_id` without an `admin` token | `400 HTTPBadRequest` with Neutron's body-preparation messages. |
+| Body with `rbac_policies` in place of `rbac_policy` | `400 HTTPBadRequest`, `Unable to find 'rbac_policy' in request body`, as for [other collections](network.md#create-several-resources-in-one-request). |
 | Field other than `target_tenant` on update | `400 HTTPBadRequest`, `Cannot update read-only attribute <field>`. |
 
 The `403` messages spell out the composed rule, for example
@@ -191,8 +192,9 @@ composition], and [policy refusal message].
 - A `null` or missing `object_type`, non-string `object_type`, and an
   update without `target_tenant` return `400`. Upstream behavior in those
   cases is not a stable contract.
-- [Bulk creation](network.md#create-several-resources-in-one-request) of
-  `rbac_policies` is refused.
+- A create body with both `rbac_policy` and `rbac_policies` returns `400`.
+  Neutron validates the first, then takes the [second as the items][RBAC
+  bulk dispatch] and fails.
 - Moving a policy onto an existing target reports `DuplicateRbacPolicy`.
   Neutron reports the database duplicate from its object layer instead.
 
@@ -225,6 +227,7 @@ usage, and reset. These source-backed checks run against SandStack
 without a reference OpenStack deployment.
 
 [RBAC attribute map]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/extensions/rbac.py#L31-L116
+[RBAC bulk dispatch]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L465-L545
 [RBAC controller]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/extensions/rbac.py#L142-L155
 [RBAC create]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/db/rbac_db_mixin.py#L36-L72
 [RBAC update and delete]: https://github.com/openstack/neutron/blob/d1f42cc3c03afe83c7b58c7630abb2a3af1c682a/neutron/db/rbac_db_mixin.py#L74-L168

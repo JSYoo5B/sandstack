@@ -12,7 +12,7 @@ import (
 )
 
 // https://www.rfc-editor.org/rfc/rfc3986#section-2.3
-// https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L110-L147
 // https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L116-L124
 func TestGophercloudDiscoversExtensionsWithEscapedAlias(t *testing.T) {
 	instance := startServer(t, "")
@@ -53,7 +53,7 @@ func TestGophercloudDiscoversExtensionsWithEscapedAlias(t *testing.T) {
 }
 
 // https://www.rfc-editor.org/rfc/rfc3986#section-2.4
-// https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L110-L147
 // https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/tagging.py#L323-L341
 func TestNeutronExtensionRoutesDecodeAliasOnce(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
@@ -77,11 +77,11 @@ func TestNeutronExtensionRoutesDecodeAliasOnce(t *testing.T) {
 		{networkExtensionsPath + "/%2573tandard-attr-tag", escaped},
 		{networkExtensionsPath + "/missing%2Dextension", "missing-extension"},
 	} {
-		status, headers, body := request(t, instance, http.MethodGet, missing.path, "", auth)
+		status, headers, body := request(t, instance, http.MethodGet, missing.path, "",
+			map[string]string{"X-Auth-Token": provider.Token(), "Accept": "application/json"})
 		require.Equal(t, http.StatusNotFound, status, "%s", body)
 		requireJSON(t, headers)
-		assert.JSONEq(t, fmt.Sprintf(`{"NeutronError":{"type":"HTTPNotFound","message":%q,"detail":""}}`,
-			"Extension with alias "+missing.decoded+" does not exist"), string(body))
+		assert.JSONEq(t, webobNotFound("Extension with alias "+missing.decoded+" does not exist"), string(body))
 	}
 	status, _, baseline := request(t, instance, http.MethodGet, canonical, "", auth)
 	require.Equal(t, http.StatusOK, status, "%s", baseline)

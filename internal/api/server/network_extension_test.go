@@ -14,7 +14,7 @@ import (
 
 const networkExtensionsPath = networkPath + "/v2.0/extensions"
 
-// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L110-L147
 // https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L116-L124
 func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	instance := startServer(t, "")
@@ -68,8 +68,8 @@ func TestGophercloudDiscoversNeutronExtensions(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(missingErr, http.StatusNotFound), "%v", missingErr)
 }
 
-// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/pecan_wsgi/controllers/extensions.py#L46-L59
-// https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L110-L147
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/wsgi.py#L504-L544
 // https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L304-L318
 // https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3_ext_gw_mode.py#L28-L35
 // https://github.com/openstack/neutron-lib/blob/e80ebb3510605e7f703abffad23f2b7a8d0a9c1b/neutron_lib/api/definitions/l3.py#L20-L47
@@ -84,7 +84,8 @@ func TestNeutronExtensionWire(t *testing.T) {
 	gatewayStatus, _, gatewayBody := request(t, instance, http.MethodGet,
 		networkExtensionsPath+"/ext-gw-mode", "", auth)
 	missingStatus, _, missingBody := request(t, instance, http.MethodGet,
-		networkExtensionsPath+"/uplink-status-propagation", "", auth)
+		networkExtensionsPath+"/uplink-status-propagation", "",
+		map[string]string{"X-Auth-Token": provider.Token(), "Accept": "application/json"})
 	tagCreationStatus, tagCreationHeaders, tagCreationBody := request(t, instance, http.MethodGet,
 		networkExtensionsPath+"/tag-creation", "", auth)
 	tagStatus, _, tagBody := request(t, instance, http.MethodGet,
@@ -139,8 +140,7 @@ func TestNeutronExtensionWire(t *testing.T) {
 		`whether SNAT should occur on the external gateway","updated":"2013-03-28T10:00:00-00:00","links":[]}}`,
 		string(gatewayBody))
 	assert.Equal(t, http.StatusNotFound, missingStatus)
-	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
-		`"message":"Extension with alias uplink-status-propagation does not exist","detail":""}}`,
+	assert.JSONEq(t, webobNotFound("Extension with alias uplink-status-propagation does not exist"),
 		string(missingBody))
 	// https://github.com/openstack/neutron-lib/blob/cca43bd8ff1609f6310487d1f8f9c9bc4640fa6e/neutron_lib/api/definitions/tag_creation.py#L23-L34
 	const tagCreation = `{"name":"Tag creation extension","alias":"tag-creation",` +

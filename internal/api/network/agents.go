@@ -138,20 +138,18 @@ func (h handler) createAgent(w http.ResponseWriter, r *http.Request, _ string) {
 		writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Body contains invalid data")
 		return
 	}
-	if _, bulk := body["agents"]; !bulk {
-		attributes, names, err := readOrderedObject(body["agent"])
-		if err != nil || attributes == nil {
-			writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Object 'agent' contains invalid data")
-			return
+	attributes, names, err := readOrderedObject(body["agent"])
+	if err != nil || attributes == nil {
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Object 'agent' contains invalid data")
+		return
+	}
+	for _, name := range names {
+		message := "Unrecognized attribute(s) '" + name + "'"
+		if slices.Contains(agentFields, name) {
+			message = "Attribute '" + name + "' not allowed in POST"
 		}
-		for _, name := range names {
-			message := "Unrecognized attribute(s) '" + name + "'"
-			if slices.Contains(agentFields, name) {
-				message = "Attribute '" + name + "' not allowed in POST"
-			}
-			writeError(w, http.StatusBadRequest, "HTTPBadRequest", message)
-			return
-		}
+		writeError(w, http.StatusBadRequest, "HTTPBadRequest", message)
+		return
 	}
 	if !h.policyCaller(r).authorizeCreate(w, "create_agent", nil, policy.Target{}) {
 		return

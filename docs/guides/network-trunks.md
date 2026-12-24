@@ -111,9 +111,18 @@ trunks. Creating, changing, and deleting a trunk, including both subport
 actions, needs the `member` role in the owning project or `admin`, as the
 [policy rules] declare. See [Networking policy](network-policy.md).
 
+## Quota
+
+Neutron [registers a `trunk` quota][trunk quota registration] without an option
+of its own, so it takes `default_quota` and is unlimited (`-1`). After an
+administrator sets a limit through the
+[quota API](network-quotas.md#administer-quotas), a create that would exceed
+it returns `409 OverQuota` with `Quota exceeded for resources: ['trunk'].`
+The check follows the request body and [policy checks][create order] and
+precedes the port checks. Subports are not counted.
+
 ## Not supported
 
-- Trunk quotas.
 - The `BUILD`, `ERROR`, and `DEGRADED` statuses.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk.py#L17-L115
@@ -121,4 +130,6 @@ actions, needs the `member` role in the owning project or `admin`, as the
 [trunk plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/plugin.py
 [validation rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rules.py
 [OVN trunk driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/drivers/ovn/trunk_driver.py
+[trunk quota registration]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/trunk.py#L26-L36
+[create order]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/trunk.py

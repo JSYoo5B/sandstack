@@ -261,13 +261,6 @@ func (h handler) createSubnetPool(w http.ResponseWriter, r *http.Request, projec
 		create: func(plan subnetPoolCreatePlan) (domain.SubnetPool, error) {
 			return h.service.CreateSubnetPool(plan.owner, caller.appCaller(), plan.params.request)
 		},
-		createAll: func(plans []subnetPoolCreatePlan) ([]domain.SubnetPool, error) {
-			items := make([]app.SubnetPoolBulkItem, len(plans))
-			for i, plan := range plans {
-				items[i] = app.SubnetPoolBulkItem{ProjectID: plan.owner, Caller: caller.appCaller(), Request: plan.params.request}
-			}
-			return h.service.CreateSubnetPools(items)
-		},
 		fail: func(_ subnetPoolCreatePlan, _ domain.SubnetPool, err error) {
 			writeSubnetPoolError(w, "", err)
 		},

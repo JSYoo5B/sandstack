@@ -126,6 +126,11 @@ func TestNeutronRBACPolicyLifecycleWire(t *testing.T) {
 	assert.False(t, networkSharedFlag(t, f.send(http.MethodGet, networksPath+"/"+f.networkID,
 		"", f.owner, http.StatusOK)))
 
+	assert.Equal(t, wireNeutronError{
+		Type: "HTTPBadRequest", Message: "Unable to find 'rbac_policy' in request body",
+	}, decodeNeutronError(t, f.send(http.MethodPut, rbacPoliciesPath+"/"+policyID,
+		`{"rbac_policies":[{"target_tenant":"*"}]}`, f.owner, http.StatusBadRequest)))
+
 	updated := f.send(http.MethodPut, rbacPoliciesPath+"/"+policyID,
 		fmt.Sprintf(`{"rbac_policy":{"target_tenant":%q}}`, rbacThirdProjectID), f.owner, http.StatusOK)
 

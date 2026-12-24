@@ -158,9 +158,7 @@ func (h handler) presentQoSPolicy(r *http.Request, projectID string, item domain
 func describeQoSPolicy(item domain.QoSPolicy, shared bool) qosPolicyBody {
 	rules := []map[string]any{}
 	for _, rule := range item.Rules {
-		body := describeQoSRule(rule)
-		body["qos_policy_id"], body["type"] = item.ID, rule.Type
-		rules = append(rules, body)
+		rules = append(rules, describePolicyRule(item.ID, rule))
 	}
 	return qosPolicyBody{
 		ID: item.ID, Name: item.Name, Description: item.Description, Shared: shared,
@@ -168,6 +166,12 @@ func describeQoSPolicy(item domain.QoSPolicy, shared bool) qosPolicyBody {
 		IsDefault:              item.IsDefault,
 		standardAttributesBody: describeStandardAttributes(item.StandardAttributes),
 	}
+}
+
+func describePolicyRule(policyID string, rule domain.QoSRule) map[string]any {
+	body := describeQoSRule(rule)
+	body["qos_policy_id"], body["type"] = policyID, rule.Type
+	return body
 }
 
 func describeQoSRule(rule domain.QoSRule) map[string]any {
@@ -355,18 +359,22 @@ func (h handler) createQoSPolicy(w http.ResponseWriter, r *http.Request, project
 	if !ok {
 		return
 	}
-	if rejectUnsupportedBulk(w, data, "policies", "policy") {
-		return
-	}
-	request, ownership, requestErr := parseCreateQoSPolicy(data)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
-		return
-	}
 	caller := h.policyCaller(r)
-	owner, requestErr := caller.resourceOwner(projectID, ownership)
-	if requestErr != nil {
-		writeResourceRequestError(w, requestErr)
+	var request app.QoSPolicyCreate
+	var owner string
+	plan := func(data []byte) bool {
+		var ownership requestOwnership
+		var requestErr *resourceRequestError
+		if request, ownership, requestErr = parseCreateQoSPolicy(data); requestErr == nil {
+			owner, requestErr = caller.resourceOwner(projectID, ownership)
+		}
+		if requestErr != nil {
+			writeResourceRequestError(w, requestErr)
+			return false
+		}
+		return true
+	}
+	if failMisnamedBulk(w, data, "policy", plan) || !plan(data) {
 		return
 	}
 	target := policy.Target{"project_id": owner, "tenant_id": owner, "shared": request.Shared}
@@ -472,31 +480,45 @@ func (h handler) qosRuleTarget(policyID string) (policy.Target, policy.Target, b
 
 func (h handler) createQoSRule(kind qosRuleKind) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		data, ok := readCreateBody(w, r, "QoS rule")
-		if !ok {
-			return
-		}
-		request, requestErr := parseQoSRule(data, kind, true)
-		if requestErr != nil {
-			writeResourceRequestError(w, requestErr)
-			return
-		}
 		policyID := pathParam(r, "policyID")
 		caller := h.policyCaller(r)
 		parent, target, found := h.qosRuleTarget(policyID)
-		if !found {
-			writeQoSError(w, policyID, "", app.ErrQoSPolicyNotFound)
-			return
-		}
-		if !caller.authorizeCreate(w, kind.action("create"), nil, target) {
-			return
-		}
-		rule, err := h.service.CreateQoSRule(caller.acting(projectID, parent, found), policyID, kind.name, request)
-		if err != nil {
-			writeQoSError(w, policyID, "", err)
-			return
-		}
-		writeJSON(w, http.StatusCreated, map[string]any{kind.member(): describeQoSRule(rule)})
+		acting := caller.acting(projectID, parent, found)
+		serveCreate(h, w, r, createSteps[app.QoSRuleUpdate, domain.QoSRule, map[string]any]{
+			label:      "QoS rule",
+			resource:   kind.member(),
+			collection: kind.collection(),
+			plan: func(data []byte) (app.QoSRuleUpdate, bool) {
+				request, requestErr := parseQoSRule(data, kind, true)
+				if requestErr != nil {
+					writeResourceRequestError(w, requestErr)
+				}
+				return request, requestErr == nil
+			},
+			authorize: func(app.QoSRuleUpdate) bool {
+				if !found {
+					writeQoSError(w, policyID, "", app.ErrQoSPolicyNotFound)
+					return false
+				}
+				return caller.authorizeCreate(w, kind.action("create"), nil, target)
+			},
+			create: func(request app.QoSRuleUpdate) (domain.QoSRule, error) {
+				return h.service.CreateQoSRule(acting, policyID, kind.name, request)
+			},
+			createAll: func(requests []app.QoSRuleUpdate) ([]domain.QoSRule, error) {
+				return h.service.CreateQoSRules(acting, policyID, kind.name, requests)
+			},
+			fail: func(_ app.QoSRuleUpdate, _ domain.QoSRule, err error) {
+				writeQoSError(w, policyID, "", err)
+			},
+			describe: func(_ app.QoSRuleUpdate, rule domain.QoSRule) map[string]any {
+				return describeQoSRule(rule)
+			},
+			// Neutron strips the internal attributes from single creates only.
+			describeBulk: func(_ app.QoSRuleUpdate, rule domain.QoSRule) map[string]any {
+				return describePolicyRule(policyID, rule)
+			},
+		})
 	}
 }
 

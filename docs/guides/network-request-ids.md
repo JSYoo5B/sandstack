@@ -40,7 +40,8 @@ so its response coverage is broader than this bounded implementation.
 The baseline is Neutron `be191840c3d7a746ed33717b74fad1d57cbbbe6b`,
 verified as the latest default-branch commit for this scenario. The
 [default API pipeline] uses `oslo_middleware.RequestId`; its named
-[API router] delegates to Pecan. The [Pecan application] installs context
+[API router] delegates networks, subnets, and ports to Pecan, after an
+extensions filter that serves the other resources. The [Pecan application] installs context
 and exception-translation hooks. Its [authentication context] checks the
 user identity without requiring a project; the existing handlers and
 policies decide access afterward. The [exception translation] produces

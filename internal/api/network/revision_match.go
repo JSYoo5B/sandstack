@@ -97,10 +97,10 @@ func refuseRevisionMatch(
 }
 
 // checkRevisionHeader applies what Neutron does with If-Match before a
-// resource handler runs. Updates and deletes parse it in their handlers, after
-// the body. A revision fails inside Neutron where its controller cannot take a
-// constraint: on a request without a resource ID, and on quotas, tags, and
-// agent scheduler bindings.
+// resource handler runs. Updates and deletes of networks, subnets, and ports
+// parse it in their handlers, after the body. A revision fails inside Neutron
+// where its controller cannot take a constraint: on a request without a
+// resource ID, and on quotas, tags, and agent scheduler bindings.
 // Extension resources are served by Neutron's legacy controllers, networks,
 // subnets, and ports by its Pecan hook.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/resource.py#L93-L101
@@ -110,20 +110,19 @@ func checkRevisionHeader(w http.ResponseWriter, r *http.Request) bool {
 	if pattern == Path+"/" || strings.HasPrefix(pattern, Path+"/extensions") {
 		return true
 	}
-	uncontrolled := strings.HasPrefix(pattern, Path+"/quotas/") || strings.Contains(pattern, "/tags") ||
-		strings.Contains(pattern, "/dhcp-") || strings.Contains(pattern, "/l3-")
-	if !uncontrolled && !strings.HasPrefix(pattern, Path+"/auto-allocated-topology/") &&
-		(r.Method == http.MethodPut || r.Method == http.MethodDelete) {
+	_, core := classifyCoreRoute(pattern)
+	if core && (r.Method == http.MethodPut || r.Method == http.MethodDelete) {
 		return true
 	}
+	uncontrolled := strings.HasPrefix(pattern, Path+"/quotas/") || strings.Contains(pattern, "/tags") ||
+		strings.Contains(pattern, "/dhcp-") || strings.Contains(pattern, "/l3-")
 	expected, err := parseRevisionConstraint(strings.Join(r.Header.Values("If-Match"), ", "))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", err.Error())
 		return false
 	}
-	nested := strings.HasSuffix(pattern, "_rules") || strings.HasSuffix(pattern, "/port_forwardings") ||
-		strings.HasSuffix(pattern, "/bindings")
-	if expected != nil && (uncontrolled || nested || !strings.Contains(pattern, "{")) {
+	collection := !strings.Contains(pattern, "{") || classifyRoute(pattern) == legacyCollectionRoute
+	if expected != nil && (uncontrolled || collection) {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")
 		return false

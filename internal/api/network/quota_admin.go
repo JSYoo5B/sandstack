@@ -37,16 +37,12 @@ func badQuotaRequest(message string) quotaRequestError {
 }
 
 func (h handler) listQuotas(w http.ResponseWriter, r *http.Request, projectID string) {
-	caller := h.policyCaller(r)
-	if !caller.allowed("get_quota", policy.Target{"project_id": projectID, "tenant_id": projectID}) {
+	if !h.policyCaller(r).allowed("get_quota", policy.Target{"project_id": projectID, "tenant_id": projectID}) {
 		writeQuotaPolicyRefusal(w, "get_quota")
 		return
 	}
 	entries := []quotaListEntry{}
 	for _, quota := range h.service.ListProjectQuotas() {
-		if !caller.allowed("get_quota", policy.Target{"project_id": quota.ProjectID, "tenant_id": quota.ProjectID}) {
-			continue
-		}
 		entries = append(entries, quotaListEntry{
 			quotaBody: quotaBody(quota.Limits), ProjectID: quota.ProjectID, TenantID: quota.ProjectID,
 		})
@@ -65,7 +61,7 @@ func (h handler) updateQuota(w http.ResponseWriter, r *http.Request, projectID s
 	if !ok {
 		return
 	}
-	if quotaBodyUnnamed(data) {
+	if quotaBodyUnreadable(data) {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")
 		return
@@ -89,20 +85,16 @@ func (h handler) updateQuota(w http.ResponseWriter, r *http.Request, projectID s
 	writeQuota(w, quota)
 }
 
-// Neutron's body hook skips a body that names no quota, which the controller
-// then fails to read.
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/quota.py#L105-L113
-func quotaBodyUnnamed(data []byte) bool {
-	if len(data) == 0 {
+// Neutron takes force out of the quota object before it checks the body, and
+// fails on a body without that object.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/quotasv2.py#L130-L132
+func quotaBodyUnreadable(data []byte) bool {
+	body, err := readObject(data)
+	if err != nil {
 		return true
 	}
-	var body map[string]json.RawMessage
-	if json.Unmarshal(data, &body) != nil || body == nil {
-		return false
-	}
-	_, single := body["quota"]
-	_, bulk := body["quotas"]
-	return !single && !bulk
+	quota, err := readObject(body["quota"])
+	return err != nil || quota == nil
 }
 
 func (h handler) deleteQuota(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -120,9 +112,6 @@ func (h handler) deleteQuota(w http.ResponseWriter, r *http.Request, projectID s
 }
 
 func parseQuotaUpdate(data []byte) ([]app.QuotaLimit, bool, error) {
-	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, false, badQuotaRequest("Resource body required")
-	}
 	body, bodyKeys, err := readOrderedObject(data)
 	if err != nil {
 		return nil, false, badQuotaRequest("Body contains invalid data")
@@ -130,11 +119,7 @@ func parseQuotaUpdate(data []byte) ([]app.QuotaLimit, bool, error) {
 	if slices.Contains(bodyKeys, "quotas") {
 		return nil, false, badQuotaRequest("Bulk operation not supported")
 	}
-	raw, found := body["quota"]
-	if !found || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return nil, false, badQuotaRequest("Unable to find 'quota' in request body")
-	}
-	values, keys, err := readOrderedObject(raw)
+	values, keys, err := readOrderedObject(body["quota"])
 	if err != nil {
 		return nil, false, badQuotaRequest("Object 'quota' contains invalid data")
 	}

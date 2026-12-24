@@ -64,8 +64,9 @@ Sharing grants read and attachment access. A visible foreign group's
 update or deletion returns `403 PolicyNotAuthorized`; tag writes also
 return `403`. The recipient can use a shared group as `remote_group_id`
 in a rule on its own group, but cannot create rules in the shared group.
-For rule creation, native quota enforcement precedes the ownership policy
-check, so an exhausted rule quota can return `409 OverQuota` first.
+For rule creation, the ownership policy check precedes [quota
+enforcement](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L481-L512), so an exhausted rule quota does not hide a
+`403`.
 
 The embedded rules in a shared group response do not grant standalone
 rule access. The separate rule list remains owner-only. Detail and delete

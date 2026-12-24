@@ -80,7 +80,7 @@ func floatingIPQuotaControlPath(projectID string) string {
 	return "/_sandstack/network/projects/" + projectID + "/floatingip-quota"
 }
 
-// https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 // https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L438-L446
 func TestGophercloudEnforcesFloatingIPQuotaWithoutChargingInternalPorts(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")

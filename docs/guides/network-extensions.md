@@ -155,16 +155,19 @@ Gophercloud. A listed alias returns `200` with the entry wrapped in an
 {"extension":{"name":"Port Security","alias":"port-security","description":"Provides port security","updated":"2012-07-23T10:00:00-00:00","links":[]}}
 ```
 
-Any other alias returns `404`, including the omitted extensions below:
+Any other alias returns `404`, including the omitted extensions below. The
+extension controller raises a WebOb error that nothing wraps in a Neutron
+error, so `Accept` selects an HTML, JSON, or plain text body. With
+`Accept: application/json` it is:
 
 ```json
-{"NeutronError":{"type":"HTTPNotFound","message":"Extension with alias uplink-status-propagation does not exist","detail":""}}
+{"message":"The resource could not be found.<br /><br />\nExtension with alias uplink-status-propagation does not exist\n\n","code":"404 Not Found","title":"Not Found"}
 ```
 
-The message comes from the extension controller, and Neutron's exception
-hook wraps the webob error. See [Neutron exception conversion]. Both reads
-require a token and ignore query parameters. Other methods on these paths
-are not routed.
+Both reads require a token and ignore query parameters and bodies. `POST` on
+the list and `DELETE` on a detail return the same error with
+`Resource not found.` Other methods return `404` as a Neutron error. See
+[Neutron extension controller] and [WSGI controller dispatch].
 
 Detail lookup decodes the alias URL segment once. Equivalent encoded
 aliases return the same metadata and canonical alias text. Double-encoded
@@ -351,10 +354,10 @@ reference OpenStack deployment.
 [DNS validators]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/validators/dns.py#L23-L208
 [URI equivalence]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.3
 [URI decoding]: https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4
-[Neutron extension controller]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/pecan_wsgi/controllers/extensions.py#L22-L59
+[Neutron extension controller]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L110-L147
+[WSGI controller dispatch]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/wsgi.py#L504-L544
 [Neutron extension translation]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L116-L124
 [Neutron extension loading]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/extensions.py#L454-L492
-[Neutron exception conversion]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/api_common.py#L486-L494
 [Neutron required extensions]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/api/extensions.py#L339-L421
 [availability_zone_filter]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/availability_zone_filter.py
 [fip-port-details]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/fip_port_details.py

@@ -203,18 +203,6 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 				plan.params.availabilityZoneHints, plan.params.options,
 			)
 		},
-		createAll: func(plans []routerCreatePlan) ([]domain.Router, error) {
-			items := make([]app.RouterBulkItem, len(plans))
-			for i, plan := range plans {
-				items[i] = app.RouterBulkItem{
-					ProjectID: plan.owner, Name: plan.params.name, Description: plan.params.description,
-					AdminStateUp: plan.params.adminStateUp, Gateway: plan.params.gateway,
-					AvailabilityZoneHints: plan.params.availabilityZoneHints,
-					Options:               plan.params.options,
-				}
-			}
-			return h.service.CreateRouters(items)
-		},
 		fail: func(_ routerCreatePlan, router domain.Router, err error) {
 			if errors.Is(err, app.ErrRouterOverQuota) {
 				writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['router'].")

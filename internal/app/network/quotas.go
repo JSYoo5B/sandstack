@@ -26,6 +26,7 @@ var (
 	ErrInvalidSubnetQuota            = errors.New("subnet quota must be -1 or between 0 and 2147483647")
 	ErrNetworkOverQuota              = errors.New("network quota exceeded")
 	ErrSubnetPoolCountOverQuota      = errors.New("subnet pool quota exceeded")
+	ErrTrunkOverQuota                = errors.New("trunk quota exceeded")
 	ErrInvalidNetworkQuota           = errors.New("network quota must be -1 or between 0 and 2147483647")
 )
 
@@ -40,6 +41,7 @@ type QuotaSet struct {
 	SecurityGroup     int
 	SecurityGroupRule int
 	RBACPolicy        int
+	Trunk             int
 }
 
 type QuotaDetails struct {
@@ -59,6 +61,7 @@ func DefaultQuota() QuotaSet {
 		SecurityGroup:     10,
 		SecurityGroupRule: 100,
 		RBACPolicy:        10,
+		Trunk:             unlimitedQuota,
 	}
 }
 
@@ -178,6 +181,9 @@ func (s *Service) quotaLocked(projectID string) QuotaSet {
 	}
 	if limit, exists := s.securityGroupRuleQuotaLimits[projectID]; exists {
 		quota.SecurityGroupRule = limit
+	}
+	if limit, exists := s.trunkQuotaLimits[projectID]; exists {
+		quota.Trunk = limit
 	}
 	return quota
 }
@@ -360,6 +366,24 @@ func (s *Service) checkSecurityGroupRuleQuotaLocked(projectID string, requested 
 	return nil
 }
 
+func (s *Service) trunkUsageLocked(projectID string) int {
+	used := 0
+	for _, trunk := range s.trunks {
+		if trunk.ProjectID == projectID {
+			used++
+		}
+	}
+	return used
+}
+
+func (s *Service) checkTrunkQuotaLocked(projectID string) error {
+	limit := s.quotaLocked(projectID).Trunk
+	if limit != unlimitedQuota && s.trunkUsageLocked(projectID) >= limit {
+		return ErrTrunkOverQuota
+	}
+	return nil
+}
+
 func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	var used QuotaSet
 	used.Network = s.networkUsageLocked(projectID)
@@ -371,10 +395,11 @@ func (s *Service) quotaUsageLocked(projectID string) QuotaSet {
 	used.SecurityGroup = s.securityGroupUsageLocked(projectID)
 	used.SecurityGroupRule = s.securityGroupRuleUsageLocked(projectID)
 	used.RBACPolicy = s.rbacPolicyUsageLocked(projectID)
+	used.Trunk = s.trunkUsageLocked(projectID)
 	return used
 }
 
-func (s *Service) WithinQuota(resource, projectID string, requested int) bool {
+func (s *Service) WithinQuota(resource, projectID string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -384,20 +409,8 @@ func (s *Service) WithinQuota(resource, projectID string, requested int) bool {
 		err = s.checkNetworkQuotaLocked(projectID)
 	case "subnet":
 		err = s.checkSubnetQuotaLocked(projectID)
-	case "subnetpool":
-		err = s.checkSubnetPoolQuotaLocked(projectID)
 	case "port":
 		err = s.checkPortQuotaLocked(projectID)
-	case "router":
-		err = s.checkRouterQuotaLocked(projectID)
-	case "floatingip":
-		err = s.checkFloatingIPQuotaLocked(projectID)
-	case "security_group":
-		err = s.checkSecurityGroupQuotaLocked(projectID)
-	case "security_group_rule":
-		err = s.checkSecurityGroupRuleQuotaLocked(projectID, requested)
-	case "rbac_policy":
-		err = s.checkRBACPolicyQuotaLocked(projectID)
 	}
 	return err == nil
 }

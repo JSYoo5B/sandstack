@@ -154,9 +154,6 @@ func (h handler) createSegment(w http.ResponseWriter, r *http.Request, projectID
 	if !ok {
 		return
 	}
-	if rejectUnsupportedBulk(w, data, "segments", "segment") {
-		return
-	}
 	request, ownership, requestErr := parseCreateSegment(data)
 	if requestErr != nil {
 		writeResourceRequestError(w, requestErr)

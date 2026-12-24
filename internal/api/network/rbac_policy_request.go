@@ -53,12 +53,12 @@ func readRBACPolicyFields(data []byte) (map[string]json.RawMessage, error) {
 	if err != nil {
 		return nil, rbacBadRequest("Body contains invalid data")
 	}
-	if _, bulk := envelope["rbac_policies"]; bulk {
-		return nil, rbacBadRequest("SandStack does not support bulk RBAC policy creation.")
-	}
 	raw, ok := envelope["rbac_policy"]
 	if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return nil, rbacBadRequest("Unable to find 'rbac_policy' in request body")
+	}
+	if _, bulk := envelope["rbac_policies"]; bulk {
+		return nil, rbacBadRequest("SandStack does not support bulk RBAC policy creation.")
 	}
 	fields, err := readObject(raw)
 	if err != nil {

@@ -124,6 +124,7 @@ func TestShowExtensionByAlias(t *testing.T) {
 		routeContext.URLParams.Add("alias", alias)
 		request := httptest.NewRequest(http.MethodGet, Path+"/extensions/"+alias, nil)
 		request = request.WithContext(context.WithValue(request.Context(), chi.RouteCtxKey, routeContext))
+		request.Header.Set("Accept", "application/json")
 		recorder := httptest.NewRecorder()
 		showExtension(recorder, request, "project")
 		return recorder
@@ -156,6 +157,6 @@ func TestShowExtensionByAlias(t *testing.T) {
 		`"updated":"2024-23-07T10:00:00-00:00","links":[]}}`, tagCreation.Body.String())
 
 	assert.Equal(t, http.StatusNotFound, omitted.Code)
-	assert.JSONEq(t, `{"NeutronError":{"type":"HTTPNotFound",`+
-		`"message":"Extension with alias uplink-status-propagation does not exist","detail":""}}`, omitted.Body.String())
+	assert.JSONEq(t, `{"message":"The resource could not be found.<br /><br />\nExtension with alias `+
+		`uplink-status-propagation does not exist\n\n","code":"404 Not Found","title":"Not Found"}`, omitted.Body.String())
 }

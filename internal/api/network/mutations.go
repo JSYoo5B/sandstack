@@ -119,7 +119,7 @@ func (h handler) authorizeNetworkCreate(w http.ResponseWriter, r *http.Request, 
 		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
 	}
 	caller := h.policyCaller(r)
-	return !h.service.WithinQuota("network", plan.owner, 1) ||
+	return !h.service.WithinQuota("network", plan.owner) ||
 		caller.authorizeCreate(w, "create_network", attributes, plan.target())
 }
 

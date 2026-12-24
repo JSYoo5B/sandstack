@@ -95,10 +95,9 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 	for _, test := range []struct {
 		name, body, kind, message string
 	}{
-		{"array", `[]`, "HTTPBadRequest", "Body contains invalid data"},
-		{"bulk", `{"quotas":[]}`, "HTTPBadRequest", "Bulk operation not supported"},
-		{"not object", `{"quota":5}`, "HTTPBadRequest", "Object 'quota' contains invalid data"},
-		{"unknown", `{"quota":{"trunk":1}}`, "HTTPBadRequest", "Unrecognized attribute(s) 'trunk'"},
+		{"bulk", `{"quota":{},"quotas":[]}`, "HTTPBadRequest", "Bulk operation not supported"},
+		{"malformed", `{`, "MalformedRequestBody", "Malformed request body: Cannot understand JSON."},
+		{"unknown", `{"quota":{"widget":1}}`, "HTTPBadRequest", "Unrecognized attribute(s) 'widget'"},
 		{"text", `{"quota":{"network":"many"}}`, "InvalidInput",
 			"Invalid input for operation: 'many' is not an integer."},
 		{"null", `{"quota":{"network":null}}`, "InvalidInput",
@@ -118,7 +117,7 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 		})
 	}
 
-	for _, body := range []string{"", `{}`, `{"limits":{}}`} {
+	for _, body := range []string{"", `{}`, `[]`, `{"limits":{}}`, `{"quotas":[]}`, `{"quota":null}`, `{"quota":5}`} {
 		status, response := networkPolicySend(t, instance, http.MethodPut, path, body, admin)
 
 		assert.Equal(t, http.StatusInternalServerError, status, "%q", body)
@@ -144,7 +143,7 @@ func TestNetworkQuotaAdministrationWire(t *testing.T) {
 
 	limits := func(network, subnet, router int) string {
 		return fmt.Sprintf(`{"network":%d,"subnet":%d,"subnetpool":-1,"port":500,"router":%d,"router_route":30,"floatingip":50,`+
-			`"security_group":10,"security_group_rule":100,"rbac_policy":10}`, network, subnet, router)
+			`"security_group":10,"security_group_rule":100,"rbac_policy":10,"trunk":-1}`, network, subnet, router)
 	}
 	assert.Equal(t, http.StatusForbidden, memberPut)
 	assert.JSONEq(t, neutronErrorBody("PolicyNotAuthorized", "rule:update_quota is disallowed by policy"), string(memberPutBody))

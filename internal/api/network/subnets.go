@@ -210,7 +210,7 @@ func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, p
 		writeResourceNotFound(w)
 		return false
 	}
-	return !plan.parentVisible || !h.service.WithinQuota("subnet", plan.owner, 1) ||
+	return !plan.parentVisible || !h.service.WithinQuota("subnet", plan.owner) ||
 
 		caller.authorizeCreate(w, "create_subnet",
 			withSegmentAttribute(serviceTypeAttributes(plan.params.serviceTypes), plan.params.segmentSet), plan.target)

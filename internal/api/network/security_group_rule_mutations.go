@@ -34,7 +34,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	ruleProject := projectID
-	projectID, ok = h.authorizeSecurityGroupRuleCreate(w, r, projectID, params.groupID, 1)
+	projectID, ok = h.authorizeSecurityGroupRuleCreate(w, r, projectID, params.groupID)
 	if !ok {
 		return
 	}
@@ -99,16 +99,14 @@ func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 }
 
 func (h handler) authorizeSecurityGroupRuleCreate(
-	w http.ResponseWriter, r *http.Request, projectID, groupID string, count int,
+	w http.ResponseWriter, r *http.Request, projectID, groupID string,
 ) (string, bool) {
 	caller := h.policyCaller(r)
-	ruleProject := projectID
 	target, found := h.service.SecurityGroupParentTarget(projectID, groupID)
 	if !found {
 		// The owner check loads the parent group for a member, so a missing
 		// group is reported before the plugin checks the rule.
-		if caller.unscoped || app.IsAdmin(caller.credentials) ||
-			!h.service.WithinQuota("security_group_rule", projectID, count) {
+		if caller.unscoped || app.IsAdmin(caller.credentials) {
 			return projectID, true
 		}
 		owned := policy.Target{"project_id": projectID, "tenant_id": projectID, "security_group:project_id": projectID}
@@ -121,8 +119,7 @@ func (h handler) authorizeSecurityGroupRuleCreate(
 		projectID = target["security_group:project_id"].(string)
 		target = withTarget(target, policy.Target{"project_id": projectID, "tenant_id": projectID})
 	}
-	if _, err := h.service.GetSecurityGroup(projectID, groupID); err != nil ||
-		!h.service.WithinQuota("security_group_rule", ruleProject, count) {
+	if _, err := h.service.GetSecurityGroup(projectID, groupID); err != nil {
 		return projectID, true
 	}
 	if !caller.authorizeCreate(w, "create_security_group_rule", nil, target) {

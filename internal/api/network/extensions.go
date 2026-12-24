@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type extension struct {
@@ -720,11 +722,19 @@ func listExtensions(w http.ResponseWriter, _ *http.Request, _ string) {
 	writeJSON(w, http.StatusOK, response)
 }
 
+// writeExtensionNotFound answers as Neutron's extension document controller,
+// whose errors keep WebOb's own body instead of a Neutron error.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L110-L147
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/wsgi.py#L504-L544
+func writeExtensionNotFound(w http.ResponseWriter, r *http.Request, detail string) {
+	webob.Write(w, r, http.StatusNotFound, resourceNotFound, detail)
+}
+
 func showExtension(w http.ResponseWriter, r *http.Request, _ string) {
 	alias := pathParam(r, "alias")
 	found, ok := findExtension(alias)
 	if !ok {
-		writeError(w, http.StatusNotFound, "HTTPNotFound", "Extension with alias "+alias+" does not exist")
+		writeExtensionNotFound(w, r, "Extension with alias "+alias+" does not exist")
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {

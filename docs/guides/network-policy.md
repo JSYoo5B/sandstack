@@ -82,9 +82,11 @@ A request without policy attributes names only the action, such as
 
 ## Order of checks
 
-Each route first validates the request body. A create then checks the
-resource quota and the creation rule, so `409 OverQuota` precedes a policy
-refusal. A create is refused with `403`.
+Each route first validates the request body. A network, subnet, or port
+create then checks the resource quota and the creation rule, so
+`409 OverQuota` precedes a policy refusal. Other creates check the rule
+first, as [Neutron's extension controller] does. A create is refused with
+`403`.
 
 Show, update, delete, and router member actions first find the resource as
 the database layer does. A project sees what it owns and what is shared
@@ -102,7 +104,7 @@ is:
 A show route returns the same `404` when its `get_*` rule fails. Router
 interface and extra-route actions check `get_router` this way before their
 own rule. Lists omit the entries whose `get_*` rule fails, so a token
-whose roles grant no `get_*` rule sees nothing of its own project. See the [Neutron policy hook] and the [Neutron controller].
+whose roles grant no `get_*` rule sees nothing of its own project. See the [Neutron policy hook] for networks, subnets, and ports, and the [Neutron controller] for the other resources.
 
 ## Network owner access
 
@@ -173,6 +175,7 @@ quotas and default quotas; quota details of another project require
 - Unscoped, domain-scoped, and system-scoped tokens keep their existing
   network and subnet reads without a rule check.
 
+[Neutron's extension controller]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 [Neutron base rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/base.py
 [neutron-lib rule strings]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/policy/rules.py
 [Neutron policy engine]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/policy.py

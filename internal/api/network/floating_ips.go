@@ -277,13 +277,6 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 		create: func(plan floatingIPCreatePlan) (domain.FloatingIP, error) {
 			return h.service.CreateFloatingIP(plan.owner, plan.request)
 		},
-		createAll: func(plans []floatingIPCreatePlan) ([]domain.FloatingIP, error) {
-			items := make([]app.FloatingIPBulkItem, len(plans))
-			for i, plan := range plans {
-				items[i] = app.FloatingIPBulkItem{ProjectID: plan.owner, Request: plan.request}
-			}
-			return h.service.CreateFloatingIPs(items)
-		},
 		fail: func(plan floatingIPCreatePlan, _ domain.FloatingIP, err error) {
 			writeFloatingIPCreateError(w, plan.request, err)
 		},

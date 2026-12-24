@@ -60,7 +60,7 @@ func TestNeutronTagsWire(t *testing.T) {
 
 	// https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/tagging.py#L206-L323
 	// https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/extensions/tagging.py#L345-L365
-	// https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/pecan_wsgi/controllers/utils.py#L91-L110
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/resource.py#L122-L134
 	for _, tc := range collections {
 		t.Run(tc.collection+" lifecycle", func(t *testing.T) {
 			tags := tc.path + "/" + tc.id + "/tags"
@@ -112,7 +112,7 @@ func TestNeutronTagsWire(t *testing.T) {
 		body    string
 		message string
 	}{
-		{"missing body", "", "Invalid tags body"},
+		{"null body", "null", "Invalid tags body"},
 		{"array body", `["red"]`, "Invalid tags body"},
 		{"missing tags", `{"tag":["red"]}`, "Invalid tags body"},
 		{"string tags", `{"tags":"red"}`, "'red' is not a list"},

@@ -128,6 +128,27 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 }
 
 func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
+	return h.authenticated(func(w http.ResponseWriter, r *http.Request, projectID string) {
+		if !checkLegacyRequest(w, r) {
+			return
+		}
+		route, core := corePattern(r)
+		if core && !checkCoreBody(w, r, route) {
+			return
+		}
+		if !extensionRoute(r.Method, chi.RouteContext(r.Context()).RoutePattern()) && !checkRevisionHeader(w, r) {
+			return
+		}
+		if core {
+			var send func()
+			w, send = filterUserFields(w, r, route)
+			defer send()
+		}
+		next(w, r, projectID)
+	})
+}
+
+func (h handler) authenticated(next projectHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tokens := r.Header.Values("X-Auth-Token")
 		if len(tokens) != 1 || tokens[0] == "" {
@@ -142,18 +163,6 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("X-Openstack-Request-Id", h.newRequestID())
-		if !checkLegacyBody(w, r) {
-			return
-		}
-		route, core := corePattern(r)
-		if core && !checkCoreBody(w, r, route) || !checkRevisionHeader(w, r) {
-			return
-		}
-		if core {
-			var send func()
-			w, send = filterUserFields(w, r, route)
-			defer send()
-		}
 		next(w, r, projectID)
 	}
 }

@@ -29,6 +29,16 @@ func TestNeutronCollectionMethodsWire(t *testing.T) {
 	status, body := wire.call(http.MethodPut, networksPath, `[]`)
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.JSONEq(t, neutronError("HTTPBadRequest", "Body contains invalid data"), string(body))
+	for _, path := range []string{networksPath, routersPath} {
+		status, body = wire.call(http.MethodPut, path, `{`)
+		assert.Equal(t, http.StatusBadRequest, status, path)
+		assert.JSONEq(t, neutronError("HTTPBadRequest", "Body contains invalid data"), string(body), path)
+	}
+	status, body = wire.call(http.MethodDelete, routersPath, `{`)
+	assert.Equal(t, http.StatusNotFound, status)
+	assert.JSONEq(t, neutronError("RouterNotFound", "Router None could not be found"), string(body))
+	status, _, _ = request(t, startServer(t, ""), http.MethodPut, routersPath, `{`, nil)
+	assert.Equal(t, http.StatusUnauthorized, status)
 	status, body = wire.call(http.MethodPut, networksPath, `{"networks":[]}`)
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.JSONEq(t, neutronError("HTTPBadRequest", "Bulk operation not supported"), string(body))

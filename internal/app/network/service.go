@@ -66,6 +66,7 @@ type Service struct {
 	fixtureAttributes            fixtureStandardAttributes
 	networkQuotaLimits           map[string]int
 	subnetPoolQuotaLimits        map[string]int
+	trunkQuotaLimits             map[string]int
 	subnetQuotaLimits            map[string]int
 	portQuotaLimits              map[string]int
 	routerQuotaLimits            map[string]int
@@ -127,6 +128,7 @@ func NewWithExternalNetwork(seed, external domain.Network, subnet domain.Subnet,
 func (s *Service) restoreFixtures() {
 	s.networkQuotaLimits = make(map[string]int)
 	s.subnetPoolQuotaLimits = make(map[string]int)
+	s.trunkQuotaLimits = make(map[string]int)
 	s.subnetQuotaLimits = make(map[string]int)
 	s.portQuotaLimits = make(map[string]int)
 	s.routerQuotaLimits = make(map[string]int)

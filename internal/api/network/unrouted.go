@@ -18,7 +18,8 @@ func Unrouted(
 }
 
 // RefuseMethod answers a method that a served path does not accept. The
-// extension list alone answers as a missing resource.
+// extension documents alone answer as a missing resource, a create or delete
+// from the extension router and any other method from pecan.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L47-L57
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/extensions.py#L36-L43
 func RefuseMethod(
@@ -26,7 +27,12 @@ func RefuseMethod(
 	newRequestID func() string,
 ) http.HandlerFunc {
 	return identified(tokenContext, newRequestID, func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, Path+"/extensions") {
+		if rest, found := strings.CutPrefix(r.URL.Path, Path+"/extensions"); found {
+			alias := strings.Trim(rest, "/") != ""
+			if !alias && r.Method == http.MethodPost || alias && r.Method == http.MethodDelete {
+				writeExtensionNotFound(w, r, "Resource not found.")
+				return
+			}
 			writeResourceNotFound(w)
 			return
 		}

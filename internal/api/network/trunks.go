@@ -300,6 +300,8 @@ func (h handler) createTrunk(w http.ResponseWriter, r *http.Request, projectID s
 		label:      "trunk",
 		resource:   "trunk",
 		collection: "trunks",
+		quota:      "trunk",
+		owner:      func(plan trunkCreatePlan) string { return plan.owner },
 		plan: func(data []byte) (trunkCreatePlan, bool) {
 			request, ownership, requestErr := parseCreateTrunk(data)
 			if requestErr != nil {
@@ -319,13 +321,6 @@ func (h handler) createTrunk(w http.ResponseWriter, r *http.Request, projectID s
 		},
 		create: func(plan trunkCreatePlan) (domain.Trunk, error) {
 			return h.service.CreateTrunk(plan.owner, caller.trunkCaller(projectID), plan.request)
-		},
-		createAll: func(plans []trunkCreatePlan) ([]domain.Trunk, error) {
-			items := make([]app.TrunkBulkItem, len(plans))
-			for i, plan := range plans {
-				items[i] = app.TrunkBulkItem{ProjectID: plan.owner, Caller: caller.trunkCaller(projectID), Request: plan.request}
-			}
-			return h.service.CreateTrunks(items)
 		},
 		fail: func(_ trunkCreatePlan, _ domain.Trunk, err error) {
 			writeTrunkError(w, err)
@@ -586,6 +581,10 @@ func writeTrunkRefusal(w http.ResponseWriter, err error) bool {
 }
 
 func writeTrunkError(w http.ResponseWriter, err error) {
+	if errors.Is(err, app.ErrTrunkOverQuota) {
+		writeError(w, http.StatusConflict, "OverQuota", "Quota exceeded for resources: ['trunk'].")
+		return
+	}
 	if !writeTrunkRefusal(w, err) {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")

@@ -42,7 +42,7 @@ func TestSecurityGroupQuotaDefaultUnlimitedAndReset(t *testing.T) {
 	assert.Zero(t, service.QuotaDetails("other").Used.SecurityGroup)
 }
 
-// Implicit default creation is below Pecan's public quota reservation. A fresh
+// Implicit default creation is below the public quota reservation. A fresh
 // explicit create can therefore add both a default group and the requested one.
 // https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/securitygroups_db.py#L88-L136
 // https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/securitygroups_db.py#L1169-L1205

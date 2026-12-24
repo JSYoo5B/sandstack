@@ -217,3 +217,64 @@ func TestPortForwardingRangeRepresentationWire(t *testing.T) {
 		`"internal_port_range":"22:22"}]}`, string(listed))
 	assert.JSONEq(t, `{"port_forwardings":[]}`, string(unmatched))
 }
+
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/floating_ip_port_forwarding.py#L40-L69
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L402-L436
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/portforwarding/pf_plugin.py#L374-L429
+func TestPortForwardingBulkCreateWire(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	resources := createFloatingIPResources(t, provider)
+	token := provider.Token()
+	reader := imagePolicyToken(t, instance, tokenProjectID(t, provider), "reader")
+	floating, err := floatingips.Create(t.Context(), resources.service, floatingips.CreateOpts{
+		FloatingNetworkID: resources.externalNetworkID,
+	}).Extract()
+	require.NoError(t, err)
+	collection := floatingIPsPath + "/" + floating.ID + "/port_forwardings"
+	item := func(port int) string {
+		return portForwardingRequest(port, port, "tcp", resources.portID, resources.fixedIP)
+	}
+	bare := string(mustField(t, []byte(item(81)), "port_forwarding"))
+	post := func(items, token string) (int, []byte) {
+		return networkPolicySend(t, instance, http.MethodPost, collection, `{"port_forwardings":[`+items+`]}`, token)
+	}
+	list := func() []byte {
+		_, body := networkPolicySend(t, instance, http.MethodGet, collection+"?fields=external_port", "", token)
+		return body
+	}
+
+	emptyStatus, empty := post("", token)
+	invalidStatus, invalid := post(item(80)+`,{}`, reader)
+	readerStatus, refused := post(item(80), reader)
+	duplicateStatus, duplicate := post(item(80)+`,`+bare+`,`+item(80), token)
+	undone := list()
+	released, err := floatingips.Get(t.Context(), resources.service, floating.ID).Extract()
+	require.NoError(t, err)
+	createdStatus, created := post(item(80)+`,`+bare, token)
+	singleStatus, single := networkPolicySend(t, instance, http.MethodPost, collection, item(80), token)
+
+	assert.Equal(t, http.StatusBadRequest, emptyStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest", "Resources required"), string(empty))
+	assert.Equal(t, http.StatusBadRequest, invalidStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest",
+		"Failed to parse request. Required attribute 'internal_ip_address' not specified"), string(invalid))
+	assert.Equal(t, http.StatusForbidden, readerStatus)
+	assert.JSONEq(t, neutronPolicyRefusal("rule:create_floatingip_port_forwarding"), string(refused))
+	assert.JSONEq(t, `{"port_forwardings":[]}`, string(undone))
+	assert.Empty(t, released.RouterID)
+	require.Equal(t, http.StatusCreated, createdStatus, "%s", created)
+	var response struct {
+		Forwardings []map[string]any `json:"port_forwardings"`
+	}
+	require.NoError(t, json.Unmarshal(created, &response))
+	require.Len(t, response.Forwardings, 2)
+	assert.EqualValues(t, 80, response.Forwardings[0]["external_port"])
+	assert.EqualValues(t, 81, response.Forwardings[1]["external_port"])
+	listed := list()
+	assert.Contains(t, string(listed), `{"external_port":80}`)
+	assert.Contains(t, string(listed), `{"external_port":81}`)
+	assert.Equal(t, singleStatus, duplicateStatus)
+	assert.Equal(t, http.StatusBadRequest, singleStatus)
+	assert.JSONEq(t, string(single), string(duplicate))
+}

@@ -231,12 +231,8 @@ func parsePortForwardingChanges(attributes resourceAttributes) (app.PortForwardi
 }
 
 func (h handler) readPortForwarding(
-	w http.ResponseWriter, r *http.Request, projectID string,
+	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
 ) (resourceAttributes, bool) {
-	data, ok := readCreateBody(w, r, "port forwarding")
-	if !ok {
-		return resourceAttributes{}, false
-	}
 	attributes, requestErr := readResourceAttributes(data, portForwardingResource, portForwardingFields)
 	if requestErr == nil {
 		var ownership requestOwnership
@@ -255,48 +251,76 @@ func (c policyCaller) forwardingScope(projectID string) app.PortForwardingScope 
 	return app.PortForwardingScope{ProjectID: projectID, AllProjects: c.global}
 }
 
-func (h handler) createPortForwarding(w http.ResponseWriter, r *http.Request, projectID string) {
-	attributes, ok := h.readPortForwarding(w, r, projectID)
+func (h handler) planPortForwardingCreate(
+	w http.ResponseWriter, r *http.Request, projectID string, data []byte,
+) (app.PortForwardingUpdate, bool) {
+	attributes, ok := h.readPortForwarding(w, r, projectID, data)
 	if !ok {
-		return
+		return app.PortForwardingUpdate{}, false
 	}
 	if attributes.has("id") {
 		writeResourceRequestError(w, badResourceRequest("Attribute '%s' not allowed in POST", "id"))
-		return
+		return app.PortForwardingUpdate{}, false
 	}
 	requestErr := attributes.require("internal_ip_address", "protocol", "internal_port_id")
 	if requestErr != nil {
 		writeResourceRequestError(w, requestErr)
-		return
+		return app.PortForwardingUpdate{}, false
 	}
 	values, requestErr := parsePortForwardingChanges(attributes)
 	if requestErr != nil {
 		writeResourceRequestError(w, requestErr)
-		return
+		return app.PortForwardingUpdate{}, false
 	}
+	return values, true
+}
+
+func portForwardingCreate(values app.PortForwardingUpdate) app.PortForwardingCreate {
+	request := app.PortForwardingCreate{
+		PortForwardingPorts: values.PortForwardingPorts, InternalIP: values.InternalIP,
+		Protocol: *values.Protocol, InternalPortID: *values.InternalPortID,
+	}
+	if values.Description != nil {
+		request.Description = *values.Description
+	}
+	return request
+}
+
+func (h handler) createPortForwarding(w http.ResponseWriter, r *http.Request, projectID string) {
 	floatingIPID := pathParam(r, "floatingIPID")
 	caller := h.policyCaller(r)
-	target, found := h.service.PortForwardingParentTarget(floatingIPID)
-	if !found {
-		target = policy.Target{"ext_parent:project_id": projectID}
-	}
-	if !caller.authorizeCreate(w, "create_floatingip_port_forwarding", nil, target) {
-		return
-	}
-	description := ""
-	if values.Description != nil {
-		description = *values.Description
-	}
-	forwarding, err := h.service.CreatePortForwarding(caller.forwardingScope(projectID), floatingIPID,
-		app.PortForwardingCreate{
-			PortForwardingPorts: values.PortForwardingPorts, InternalIP: values.InternalIP,
-			Protocol: *values.Protocol, InternalPortID: *values.InternalPortID, Description: description,
-		})
-	if err != nil {
-		writePortForwardingError(w, floatingIPID, "", values.InternalPortID, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, portForwardingResponse{PortForwarding: describeCreatedPortForwarding(forwarding)})
+	serveCreate(h, w, r, createSteps[app.PortForwardingUpdate, domain.PortForwarding, portForwardingBody]{
+		label:      "port forwarding",
+		resource:   portForwardingResource,
+		collection: "port_forwardings",
+		plan: func(data []byte) (app.PortForwardingUpdate, bool) {
+			return h.planPortForwardingCreate(w, r, projectID, data)
+		},
+		authorize: func(app.PortForwardingUpdate) bool {
+			target, found := h.service.PortForwardingParentTarget(floatingIPID)
+			if !found {
+				target = policy.Target{"ext_parent:project_id": projectID}
+			}
+			return caller.authorizeCreate(w, "create_floatingip_port_forwarding", nil, target)
+		},
+		create: func(values app.PortForwardingUpdate) (domain.PortForwarding, error) {
+			return h.service.CreatePortForwarding(
+				caller.forwardingScope(projectID), floatingIPID, portForwardingCreate(values))
+		},
+		createAll: func(plans []app.PortForwardingUpdate) ([]domain.PortForwarding, error) {
+			requests := make([]app.PortForwardingCreate, len(plans))
+			for i, values := range plans {
+				requests[i] = portForwardingCreate(values)
+			}
+			return h.service.CreatePortForwardings(caller.forwardingScope(projectID), floatingIPID, requests)
+		},
+		fail: func(values app.PortForwardingUpdate, _ domain.PortForwarding, err error) {
+			writePortForwardingError(w, floatingIPID, "", values.InternalPortID, err)
+		},
+		describe: func(_ app.PortForwardingUpdate, forwarding domain.PortForwarding) portForwardingBody {
+			return describeCreatedPortForwarding(forwarding)
+		},
+	})
 }
 
 func (h handler) showPortForwarding(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -330,7 +354,11 @@ func (h handler) authorizePortForwardingChange(
 }
 
 func (h handler) updatePortForwarding(w http.ResponseWriter, r *http.Request, projectID string) {
-	attributes, ok := h.readPortForwarding(w, r, projectID)
+	data, ok := readCreateBody(w, r, "port forwarding")
+	if !ok {
+		return
+	}
+	attributes, ok := h.readPortForwarding(w, r, projectID, data)
 	if !ok {
 		return
 	}

@@ -181,13 +181,6 @@ func (h handler) createAddressGroup(w http.ResponseWriter, r *http.Request, proj
 		create: func(plan addressGroupCreatePlan) (domain.AddressGroup, error) {
 			return h.service.CreateAddressGroup(plan.owner, plan.request)
 		},
-		createAll: func(plans []addressGroupCreatePlan) ([]domain.AddressGroup, error) {
-			items := make([]app.AddressGroupBulkItem, len(plans))
-			for i, plan := range plans {
-				items[i] = app.AddressGroupBulkItem{ProjectID: plan.owner, Request: plan.request}
-			}
-			return h.service.CreateAddressGroups(items)
-		},
 		fail: func(_ addressGroupCreatePlan, _ domain.AddressGroup, err error) {
 			writeAddressGroupError(w, "", err)
 		},

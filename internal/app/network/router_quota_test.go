@@ -68,8 +68,8 @@ func TestRouterQuotaOwnershipDeletionAndClear(t *testing.T) {
 	assert.Equal(t, 10, service.Quota("owner").Router)
 }
 
-// The default Pecan quota hook precedes plugin AZ callbacks and gateway work.
-// https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/pecan_wsgi/app.py#L27-L45
+// The quota reservation precedes plugin AZ callbacks and gateway work.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 // https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/availability_zone/router.py#L43-L66
 func TestRouterQuotaPrecedesAZAndGatewayWithoutMutation(t *testing.T) {
 	service, generated := newNetworkQuotaFixture()

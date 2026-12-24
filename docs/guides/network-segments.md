@@ -8,7 +8,7 @@ SandStack keeps one record for each segment of a network. The records back the
 | Request | Behavior |
 | --- | --- |
 | `GET /network/v2.0/segments` | Lists segments for administrators; other callers get an empty list. |
-| `POST /network/v2.0/segments` | Adds a segment to a network and returns `201`. |
+| `POST /network/v2.0/segments` | Adds a segment to a network and returns `201`. A `segments` body returns `400`, [`Bulk operation not supported`](network.md#create-several-resources-in-one-request). |
 | `GET /network/v2.0/segments/{id}` | Shows one segment. |
 | `PUT /network/v2.0/segments/{id}` | Changes `name` or `description`. |
 | `DELETE /network/v2.0/segments/{id}` | Deletes the segment and returns `204`. |

@@ -49,7 +49,7 @@ func quotaIngressRule(groupID string, port int) rules.CreateOpts {
 // Override controls are SandStack-specific; public and generated rule writes use
 // aggregate native quota checks, including callback failures from default creation.
 // https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/securitygroups_db.py#L88-L136
-// https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 func TestGophercloudEnforcesSecurityGroupRuleQuotaForSingleAndBulkWrites(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
 	primary, secondary := authenticate(t, instance), authenticateSecond(t, instance)
@@ -92,14 +92,21 @@ func TestGophercloudEnforcesSecurityGroupRuleQuotaForSingleAndBulkWrites(t *test
 	atCapGroup := readGroup()
 	_, err = rules.Create(t.Context(), client, quotaIngressRule(group.ID, 10002)).Extract()
 	assertSDKSecurityGroupRuleOverQuota(t, err)
-	for _, groupID := range []string{group.ID, foreign.ID, "00000000-0000-4000-8000-000000000000"} {
-		// The own-group request is also an existing duplicate: quota wins first.
-		status, headers, body := request(t, instance, http.MethodPost, securityGroupRulesPath,
+	createIn := func(groupID string) (int, http.Header, []byte) {
+		return request(t, instance, http.MethodPost, securityGroupRulesPath,
 			fmt.Sprintf(`{"security_group_rule":{"security_group_id":%q,"direction":"ingress",`+
 				`"ethertype":"IPv4","protocol":"tcp","port_range_min":10001,"port_range_max":10001}}`, groupID),
 			map[string]string{"X-Auth-Token": primary.Token()})
+	}
+	for _, groupID := range []string{group.ID, foreign.ID} {
+		// The own-group request is also an existing duplicate: quota wins first.
+		status, headers, body := createIn(groupID)
 		assertSecurityGroupRuleOverQuota(t, status, headers, body)
 	}
+	// The policy check looks the group up before the quota check.
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L481-L512
+	missingStatus, _, _ := createIn("00000000-0000-4000-8000-000000000000")
+	assert.Equal(t, http.StatusNotFound, missingStatus)
 	assert.Equal(t, atCapGroup, readGroup())
 	assert.ElementsMatch(t, atCapGroup.Rules, listRules())
 	atCap, err := quotas.GetDetail(t.Context(), client, projectID).Extract()

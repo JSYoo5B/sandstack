@@ -277,6 +277,9 @@ func (s *Service) CreateTrunk(owner string, caller TrunkCaller, request TrunkCre
 }
 
 func (s *Service) createTrunkLocked(owner string, caller TrunkCaller, request TrunkCreate) (domain.Trunk, error) {
+	if err := s.checkTrunkQuotaLocked(owner); err != nil {
+		return domain.Trunk{}, err
+	}
 	if err := checkSubPortLimit("new", len(request.SubPorts)); err != nil {
 		return domain.Trunk{}, err
 	}

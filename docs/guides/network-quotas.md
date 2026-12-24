@@ -8,7 +8,7 @@ uses. An `admin` token also [administers quotas](#administer-quotas). Source rev
 below.
 
 SandStack enforces network, subnet, port, router, floating IP, security
-group, security group rule, RBAC policy, and subnet pool limits for
+group, security group rule, RBAC policy, subnet pool, and trunk limits for
 supported resource creation in the authenticated project. Use these SandStack controls to make exhaustion
 and recovery repeatable:
 
@@ -44,15 +44,17 @@ controller] and [Gophercloud quotas].
 | `security_group` | 10 |
 | `security_group_rule` | 100 |
 | `rbac_policy` | 10 |
+| `trunk` | -1 |
 
 The key set is the resources registered by ML2, the L3 router plugin,
-and the `extraroute`, `security-group`, and `rbac-policies` extensions. The values are
-the defaults of Neutron's `[QUOTAS]` options. `subnetpool` has no option
-of its own, so it falls back to `default_quota`, which is `-1`
+and the `extraroute`, `security-group`, `rbac-policies`, and `trunk` extensions. The values are
+the defaults of Neutron's `[QUOTAS]` options. `subnetpool` and `trunk` have no
+option of their own, so they fall back to `default_quota`, which is `-1`
 (unlimited). See [Neutron quota defaults], [Neutron quota default
 lookup], [Neutron ML2 tracked resources], [Neutron L3 tracked
 resources], [Neutron extra route quota registration], [Neutron security
-group quota registration], and [Neutron RBAC quota registration].
+group quota registration], [Neutron RBAC quota registration], and [Neutron
+trunk quota registration].
 
 `router_route` limits the static routes of each router, not the project's
 total. A router update or `add_extraroutes` call that would leave a router
@@ -109,6 +111,7 @@ Neutron's default quota driver counts the database rows whose
 - `subnetpool` counts the [subnet pools](network-subnet-pools.md) the
   project owns. A pool's own `default_quota` limits the addresses its
   subnets allocate and is separate from this key.
+- `trunk` counts the [trunks](network-trunks.md#quota) the project owns.
 - `router_route` usage is always `0`, because the limit applies per
   router. See [Neutron extra route usage].
 - `reserved` is always `0`, because SandStack makes no reservations.
@@ -199,11 +202,11 @@ does not remove existing subnets; `-1` disables the limit.
 This scenario covers the sandbox's supported IPv4 payloads on owned
 private networks, with DHCP disabled and no ports for the deletion flow.
 IPv6, subnet pools, and shared-network subnet creation remain outside
-its scope. The source profile uses Neutron's default Pecan API, whose
+its scope. Neutron serves subnets through its Pecan API, whose
 [hook order] places quota enforcement before plugin work. For a valid UUID
 and supported payload, quota rejection precedes parent-network lookup,
 overlap checks, and IPAM work. Ordinary request syntax validation still
-precedes quota checks. The legacy v2 controller uses a different order.
+precedes quota checks.
 See the [quota enforcement hook],
 [subnet body preparation], [subnet attributes], and [subnet OverQuota exception].
 
@@ -232,7 +235,7 @@ group lookup or creation, address selection, and port ID allocation.
 Quota rejection leaves existing ports and network state unchanged. A
 failed address allocation below quota consumes no port capacity. Request
 syntax validation still runs before the quota hook. This follows the
-default Pecan [hook order], [quota enforcement hook], and [port attribute
+Pecan [hook order], [quota enforcement hook], and [port attribute
 validation]. The scenario covers single client-created ports with the
 sandbox's supported IPv4 modes.
 
@@ -268,11 +271,11 @@ routers. Deletion frees capacity.
 
 Only owned routers count. Quota rejection occurs before router IDs,
 attributes, insertion, or gateway work, leaving existing routers and
-ports unchanged. Under the default Pecan API, quota enforcement also
-precedes availability-zone existence and gateway-network lookup for
-otherwise valid requests. Request syntax validation remains earlier.
+ports unchanged. Quota enforcement also precedes availability-zone
+existence and gateway-network lookup for otherwise valid requests.
+Request syntax validation and the policy check remain earlier.
 A failed gateway setup below quota creates no stored router and consumes
-no capacity. See the [hook order], [quota enforcement hook],
+no capacity. See the [extension create order],
 [router creation], and [router availability-zone validation].
 
 The baseline scenario uses single, project-owned routers without an
@@ -316,9 +319,9 @@ address permits retry. See [IPAM pool exhaustion] and [IPAM exception].
 
 This scenario covers single, project-owned, unassociated Floating IPs
 on the fixture external network. It needs no NAT or dataplane runtime.
-The default Pecan [hook order] places quota enforcement before plugin
+The [extension create order] places quota enforcement before plugin
 network lookup and IPAM for supported valid payloads; syntax validation
-still runs first. Association retains its separate
+and the policy check still run first. Association retains its separate
 [Floating IP behavior](network-floating-ips.md).
 
 ## Exercise security group quota exhaustion
@@ -359,7 +362,7 @@ Neutron's implicit initialization order has two observable exceptions:
   detail reads do not initialize it. Network and port operations retain
   their existing implicit initialization paths.
 
-These rules follow the default Pecan [hook order], [security group
+These rules follow the [extension create order], [security group
 creation], [security group list initialization], [implicit default group],
 and [reserved group name validation]. Guards apply only to explicit
 public group creation, never to the implicit initializer.
@@ -400,7 +403,7 @@ when the project is over its current limit, subject to normal update
 checks. Network deletion removes its policies and frees capacity. See
 [RBAC policy creation], [RBAC quota count], and [RBAC network cascade].
 
-For supported valid payloads, the default Pecan [hook order] places quota
+For supported valid payloads, the [extension create order] places quota
 before network ownership callbacks, action validation, uniqueness
 checks, IDs, and network revision changes. Existing object-type and
 empty-target validation remain earlier. This scenario covers explicit
@@ -433,11 +436,11 @@ Deleting an owned rule frees capacity.
 
 Usage includes all rules in the project's groups: four stock default-group
 rules, two stock rules for each newly created custom group, and explicit
-client rules. A public batch checks its full requested count before
-looking up the group or remote references, checking duplicates, or
+client rules. A public batch checks its full requested count after
+the policy check, which looks up the group, and before remote references, checking duplicates, or
 allocating IDs. A rejected batch changes no rules or parent revision;
 a retry with exactly enough capacity succeeds atomically. Request syntax
-validation remains earlier. See the [rule quota hook] and [rule batch backend].
+validation remains earlier. See the [extension create order] and [rule batch backend].
 
 Generated rules also consume capacity. An absent default group needs
 four rule slots before any of its IDs are allocated. A custom group
@@ -495,13 +498,12 @@ resource creation enforces them.
 
 | Request | Gophercloud v2.15.0 call | Result |
 |---|---|---|
-| `GET /v2.0/quotas` | none | `200` with `quotas`: every project that has an overridden limit, ordered by project ID. Each entry holds all nine limits, defaults included, plus `project_id` and `tenant_id`. |
+| `GET /v2.0/quotas` | none | `200` with `quotas`: every project that has an overridden limit, ordered by project ID. Each entry holds all eleven limits, defaults included, plus `project_id` and `tenant_id`. |
 | `PUT /v2.0/quotas/{project_id}` | `quotas.Update` | `200` with the project's `quota` limits after the change. |
 | `DELETE /v2.0/quotas/{project_id}` | `quotas.Delete` | `204`. Every limit of the project returns to its default. |
 
 `GET /v2.0/quotas` checks `get_quota` against the token's own project,
-so `admin` and `manager` tokens pass. It then omits entries that fail
-`get_quota`, so a `manager` sees only its own project. Other tokens
+so `admin` and `manager` tokens pass and see every entry. Other tokens
 receive the `403` shown above. `PUT` and `DELETE` check `update_quota`
 and `delete_quota`, which require `admin`. Other tokens receive `403`
 with `rule:update_quota is disallowed by policy` or
@@ -509,18 +511,17 @@ with `rule:update_quota is disallowed by policy` or
 project ID needs no Keystone project. See the [Neutron quota controller]
 and [Neutron quota policies].
 
-The update body is `{"quota":{...}}` with any of the nine resource keys.
-An empty body, or an object with neither `quota` nor `quotas`, returns `500`,
-as the [quota controller fails to read
-it](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/quota.py#L105-L113).
+The update body is `{"quota":{...}}` with any of the eleven resource keys.
+A missing body, or one without a `quota` object, returns `500`, as the [quota
+controller fails to read it](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/quotasv2.py#L130-L132).
+A body on any other quota request except `POST` also returns `500`, because
+the controller methods take none. A body that is not JSON returns
+`400 MalformedRequestBody` before the policy check.
 Neutron's request body checks return `400` with `HTTPBadRequest`:
 
 | Body | Message |
 |---|---|
-| Not a JSON object | `Body contains invalid data` |
-| Contains `quotas` | `Bulk operation not supported` |
-| `quota` is `null` | `Unable to find 'quota' in request body` |
-| `quota` is not an object | `Object 'quota' contains invalid data` |
+| Also contains `quotas` | `Bulk operation not supported` |
 | Unknown key, including `project_id` and `tenant_id` | `Unrecognized attribute(s) '{keys}'` |
 
 Each value is converted with Python's `int()`: integers, booleans,
@@ -565,7 +566,7 @@ before sharing, quota rejection without access or revision changes,
 revocation, deletion/retry, independent project usage, defaults, and
 controls/reset. Application checks cover default 10, update while over
 quota, network cascade recovery, invalid limits, and concurrency. The
-source profile uses the same default Pecan Neutron and neutron-lib
+source profile uses the same Neutron and neutron-lib
 revisions as the subnet scenario below; no reference deployment
 observation is claimed.
 
@@ -575,7 +576,7 @@ isolation, limits/defaults, and control validation/reset. Separate fresh
 project flows check zero-limit list initialization and the one-limit
 implicit-default exception without listing prematurely. Application
 checks cover default 10, reserved-name precedence, ID preservation, and
-concurrent creation. This uses the same default Pecan Neutron and
+concurrent creation. This uses the same Neutron and
 neutron-lib revision pair as the subnet scenario below; no reference
 OpenStack observation is claimed.
 
@@ -595,7 +596,7 @@ delete and retry, unlimited mode, defaults, and control removal/reset.
 Raw HTTP checks cover quota precedence over unknown availability zones
 and gateway UUIDs. Application checks cover default 10, concurrency,
 invalid limits, and gateway-failure capacity rollback. The source profile
-is the same default Pecan Neutron and neutron-lib revision pair as the
+is the same Neutron and neutron-lib revision pair as the
 subnet scenario below; no reference deployment observation is claimed.
 
 Port quota checks use Gophercloud to observe address-allocation failure
@@ -615,7 +616,7 @@ delete and retry, and control removal/reset. Application checks cover
 owned counts, default exhaustion, failed-create capacity, and concurrent
 creation. This scenario follows Neutron
 `8acc61d783cadb98f377145ffc4ec2e7270b48fc` with neutron-lib
-`5da6489a724035ee44107a2ef114e157c08bff62` and the default Pecan API;
+`5da6489a724035ee44107a2ef114e157c08bff62` and its Pecan API;
 no reference deployment observation is claimed.
 
 The network exhaustion checks use Gophercloud v2.15.0 against the assembled
@@ -666,6 +667,7 @@ reference OpenStack deployment.
 [Neutron extra route usage]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/extraroute_db.py#L44-L53
 [Neutron security group quota registration]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/securitygroup.py#L320-L329
 [Neutron RBAC quota registration]: https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/rbac.py#L142-L149
+[Neutron trunk quota registration]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/trunk.py#L26-L36
 [Neutron detailed quotas]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/quota/driver.py#L79-L118
 [Neutron no-lock usage]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/quota/driver_nolock.py#L96-L98
 [Neutron row count]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/quota/resource.py#L346-L361
@@ -710,7 +712,7 @@ reference OpenStack deployment.
 [automatic shared-network policies]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/db_base_plugin_v2.py#L483-L532
 [automatic external-network policies]: https://github.com/openstack/neutron/blob/8acc61d783cadb98f377145ffc4ec2e7270b48fc/neutron/db/external_net_db.py#L104-L139
 
-[rule quota hook]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/pecan_wsgi/hooks/quota_enforcement.py#L32-L76
+[extension create order]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 [rule batch backend]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/securitygroups_db.py#L410-L505
 [generated rule creation]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/securitygroups_db.py#L88-L135
 [implicit rule callbacks]: https://github.com/openstack/neutron/blob/4d42ed43b40574400da4b931716a50e9752c5fe9/neutron/db/securitygroups_db.py#L1169-L1205

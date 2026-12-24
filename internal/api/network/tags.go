@@ -74,7 +74,7 @@ func (h handler) listTags(resource tagResource) projectHandler {
 
 func (h handler) replaceTags(resource tagResource) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		data, ok := readCreateBody(w, r, "tags")
+		data, ok := readTagsBody(w, r)
 		if !ok {
 			return
 		}
@@ -100,7 +100,7 @@ func (h handler) replaceTags(resource tagResource) projectHandler {
 
 func (h handler) addTags(resource tagResource) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		data, ok := readCreateBody(w, r, "tags")
+		data, ok := readTagsBody(w, r)
 		if !ok {
 			return
 		}
@@ -126,9 +126,6 @@ func (h handler) addTags(resource tagResource) projectHandler {
 
 func (h handler) clearTags(resource tagResource) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		if !requireEmptyDeleteBody(w, r) {
-			return
-		}
 		access, err := h.tagWriteAccess(r)
 		if err != nil {
 			writeUnauthorized(w)
@@ -187,9 +184,6 @@ func (h handler) addTag(resource tagResource) projectHandler {
 
 func (h handler) removeTag(resource tagResource) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		if !requireEmptyDeleteBody(w, r) {
-			return
-		}
 		tag, ok := pathTag(w, r)
 		if !ok {
 			return
@@ -221,6 +215,18 @@ func pathTag(w http.ResponseWriter, r *http.Request) (string, bool) {
 		return "", false
 	}
 	return tag, true
+}
+
+// Neutron's tag methods cannot run without a body argument.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/tagging.py#L227-L268
+func readTagsBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	data, ok := readCreateBody(w, r, "tags")
+	if ok && len(data) == 0 {
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+		return nil, false
+	}
+	return data, ok
 }
 
 func parseTagsBody(data []byte) (map[string]json.RawMessage, []string, error) {

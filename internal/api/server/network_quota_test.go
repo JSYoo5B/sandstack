@@ -64,7 +64,7 @@ func TestGophercloudReadsNeutronQuotaUsagePerProject(t *testing.T) {
 	assert.Equal(t, quotas.QuotaDetail{Limit: 500, Used: before.Port.Used + 1}, after.Port)
 	assert.Equal(t, &quotas.Quota{
 		FloatingIP: 50, Network: 100, Port: 500, RBACPolicy: 10, Router: 10,
-		SecurityGroup: 10, SecurityGroupRule: 100, Subnet: 100, SubnetPool: -1,
+		SecurityGroup: 10, SecurityGroupRule: 100, Subnet: 100, SubnetPool: -1, Trunk: -1,
 	}, limits)
 	assert.Equal(t, quotas.QuotaDetail{Limit: 100, Used: 1}, secondDetail.Network)
 	assert.Equal(t, quotas.QuotaDetail{Limit: 100}, secondDetail.Subnet)
@@ -78,6 +78,7 @@ func TestGophercloudReadsNeutronQuotaUsagePerProject(t *testing.T) {
 // https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/extensions/quotasv2.py#L51-L131
 // https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/policies/quotas.py#L27-L83
 // https://github.com/openstack/neutron/blob/b30db8579b9d89d961c5c76e61026dea7a60c576/neutron/conf/quota.py#L31-L40
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/trunk.py#L26-L36
 func TestNeutronQuotaWire(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
 	primary := authenticate(t, instance)
@@ -92,14 +93,14 @@ func TestNeutronQuotaWire(t *testing.T) {
 		return string(data)
 	}
 	limits := `{"quota":{"network":100,"subnet":100,"subnetpool":-1,"port":500,"router":10,"router_route":30,
-		"floatingip":50,"security_group":10,"security_group_rule":100,"rbac_policy":10}}`
+		"floatingip":50,"security_group":10,"security_group_rule":100,"rbac_policy":10,"trunk":-1}}`
 	detail := func(limit int) string {
 		return `{"limit":` + strconv.Itoa(limit) + `,"used":0,"reserved":0}`
 	}
 	details := `{"quota":{"network":` + detail(100) + `,"subnet":` + detail(100) +
 		`,"subnetpool":` + detail(-1) + `,"port":` + detail(500) + `,"router":` + detail(10) + `,"router_route":` + detail(30) +
 		`,"floatingip":` + detail(50) + `,"security_group":` + detail(10) +
-		`,"security_group_rule":` + detail(100) + `,"rbac_policy":` + detail(10) + `}}`
+		`,"security_group_rule":` + detail(100) + `,"rbac_policy":` + detail(10) + `,"trunk":` + detail(-1) + `}}`
 	refusal := func(kind, message string) string {
 		return `{"NeutronError":{"type":"` + kind + `","message":"` + message + `","detail":""}}`
 	}

@@ -136,13 +136,6 @@ func (h handler) createAddressScope(w http.ResponseWriter, r *http.Request, proj
 		create: func(plan addressScopeCreatePlan) (domain.AddressScope, error) {
 			return h.service.CreateAddressScope(plan.owner, plan.request)
 		},
-		createAll: func(plans []addressScopeCreatePlan) ([]domain.AddressScope, error) {
-			items := make([]app.AddressScopeBulkItem, len(plans))
-			for i, plan := range plans {
-				items[i] = app.AddressScopeBulkItem{ProjectID: plan.owner, Request: plan.request}
-			}
-			return h.service.CreateAddressScopes(items)
-		},
 		fail: func(_ addressScopeCreatePlan, _ domain.AddressScope, err error) {
 			writeAddressScopeError(w, "", err)
 		},

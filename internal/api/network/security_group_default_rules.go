@@ -3,7 +3,6 @@ package network
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -140,12 +139,6 @@ func (h handler) createDefaultRule(w http.ResponseWriter, r *http.Request, _ str
 	if !ok {
 		return
 	}
-	if envelope, err := readObject(data); err == nil {
-		if _, bulk := envelope[defaultRuleResource+"s"]; bulk {
-			writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Bulk operation not supported")
-			return
-		}
-	}
 	template, fault := parseCreateDefaultRule(data)
 	if fault != nil {
 		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
@@ -170,16 +163,13 @@ func (h handler) createDefaultRule(w http.ResponseWriter, r *http.Request, _ str
 
 // Neutron validates the body, looks up the rule, and enforces its default
 // policy before finding that the plugin cannot update a template.
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/policy_enforcement.py#L111-L176
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L59-L74
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L632-L692
 func (h handler) updateDefaultRule(w http.ResponseWriter, r *http.Request, _ string) {
-	data, err := io.ReadAll(io.LimitReader(r.Body, maxCreateBody+1))
-	if err != nil || len(data) > maxCreateBody {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest", "Body contains invalid data")
+	data, ok := readCreateBody(w, r, "default security group rule")
+	if !ok {
 		return
 	}
-	named, fault := checkDefaultRuleUpdate(data)
-	if fault != nil {
+	if fault := checkDefaultRuleUpdate(data); fault != nil {
 		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
 		return
 	}
@@ -192,39 +182,21 @@ func (h handler) updateDefaultRule(w http.ResponseWriter, r *http.Request, _ str
 		"get_default_security_group_rule", nil, policy.Target{}) {
 		return
 	}
-	if !named {
-		writeError(w, http.StatusBadRequest, "HTTPBadRequest",
-			"Unable to find '"+defaultRuleResource+"' in request body")
-		return
-	}
 	writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 		"Request Failed: internal server error while processing your request.")
 }
 
-// checkDefaultRuleUpdate reports whether the body names a rule. No attribute
-// of a template accepts an update.
-func checkDefaultRuleUpdate(data []byte) (bool, *neutronError) {
-	if len(data) == 0 {
-		return false, nil
-	}
-	refuse := func(message string) (bool, *neutronError) {
-		return false, &neutronError{Type: "HTTPBadRequest", Message: message}
+// checkDefaultRuleUpdate refuses every attribute, as no attribute of a
+// template accepts an update.
+func checkDefaultRuleUpdate(data []byte) *neutronError {
+	refuse := func(message string) *neutronError {
+		return &neutronError{Type: "HTTPBadRequest", Message: message}
 	}
 	body, err := readObject(data)
 	if err != nil {
 		return refuse("Body contains invalid data")
 	}
-	if _, bulk := body[defaultRuleResource+"s"]; bulk {
-		return refuse("Bulk operation not supported")
-	}
-	value, found := body[defaultRuleResource]
-	if !found {
-		return false, nil
-	}
-	if string(value) == "null" {
-		return refuse("Unable to find '" + defaultRuleResource + "' in request body")
-	}
-	attributes, names, err := readOrderedObject(value)
+	attributes, names, err := readOrderedObject(body[defaultRuleResource])
 	if err != nil || attributes == nil {
 		return refuse("Object '" + defaultRuleResource + "' contains invalid data")
 	}
@@ -234,7 +206,7 @@ func checkDefaultRuleUpdate(data []byte) (bool, *neutronError) {
 		}
 		return refuse("Unrecognized attribute(s) '" + name + "'")
 	}
-	return true, nil
+	return nil
 }
 
 func writeDefaultRuleNotFound(w http.ResponseWriter, id string) {

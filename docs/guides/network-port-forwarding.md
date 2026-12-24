@@ -90,10 +90,18 @@ and deleting need the `member` role and reading needs `reader`, as the
 [policy rules] declare. Another project's floating IP is not found, except that
 a create returns `403`.
 
-## Not supported
+## Bulk create
 
-- Bulk create.
+A `{"port_forwardings":[...]}` body creates several entries and returns `201`
+with the collection in request order. Items may be wrapped in
+`port_forwarding`. Every item is validated and authorized first, and an empty
+list returns `400 HTTPBadRequest`, `Resources required`. The entries are then
+created one by one. If one fails, the earlier ones are deleted and its
+single-create error is returned, as in [Neutron's emulated bulk
+creation][emulated bulk]. Neutron also leaves internal object fields such as
+`floatingip_id` and `router_id` in these items; SandStack omits them.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floating_ip_port_forwarding.py
 [plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/portforwarding/pf_plugin.py
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip_port_forwarding.py
+[emulated bulk]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L402-L436

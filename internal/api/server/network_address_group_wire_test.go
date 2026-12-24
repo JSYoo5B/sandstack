@@ -67,7 +67,7 @@ func TestAddressGroupAddressesWire(t *testing.T) {
 }
 
 // https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/address_group.py#L27-L69
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/controllers/resource.py#L231-L244
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L225-L272
 func TestAddressGroupRequestErrorsWire(t *testing.T) {
 	instance := startServer(t, "")
 	token := authenticate(t, instance).Token()
