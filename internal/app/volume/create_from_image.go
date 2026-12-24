@@ -2,6 +2,7 @@ package volume
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
@@ -12,7 +13,7 @@ const bytesPerGiB int64 = 1 << 30
 
 var (
 	ErrVolumeSourceImageUnavailable = errors.New("source image must be visible and active")
-	ErrVolumeSourceImageSize        = errors.New("volume size is smaller than required by the source image")
+	ErrVolumeSourceImageSize        = errors.New("volume size is smaller than the source image needs")
 )
 
 type imageLookup interface {
@@ -26,6 +27,16 @@ func (s *Service) sourceImage(projectID string, admin bool, imageID string) (ima
 	}
 	return s.images.Get(projectID, imageID)
 }
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_utils.py#L1101-L1126
+type VolumeSourceImageError struct {
+	Reason string
+	kind   error
+}
+
+func (e VolumeSourceImageError) Error() string { return "Invalid input received: " + e.Reason }
+
+func (e VolumeSourceImageError) Unwrap() error { return e.kind }
 
 // CreateFromImage captures the active source image's metadata for provisioning.
 func (s *Service) CreateFromImage(
@@ -67,15 +78,29 @@ func (s *Service) createFromImage(
 		return domain.Volume{}, ErrVolumeSourceImageUnavailable
 	}
 	image, err := s.sourceImage(creator.projectID, creator.admin, imageID)
-	if err != nil || imageID == "" || image.ID != imageID || image.Status() != "active" {
+	if err != nil || imageID == "" || image.ID != imageID {
 		return domain.Volume{}, ErrVolumeSourceImageUnavailable
+	}
+	if image.Status() != "active" {
+		return domain.Volume{}, VolumeSourceImageError{
+			Reason: fmt.Sprintf("Image %s is not active.", image.ID), kind: ErrVolumeSourceImageUnavailable,
+		}
 	}
 	minimumGiB := image.Size / bytesPerGiB
 	if image.Size%bytesPerGiB > 0 {
 		minimumGiB++
 	}
-	if int64(size) < minimumGiB || size < image.MinDiskGiB {
-		return domain.Volume{}, ErrVolumeSourceImageSize
+	if int64(size) < minimumGiB {
+		return domain.Volume{}, VolumeSourceImageError{Reason: fmt.Sprintf(
+			"Size of specified image %dGB is larger than volume size %dGB.", minimumGiB, size),
+			kind: ErrVolumeSourceImageSize,
+		}
+	}
+	if size < image.MinDiskGiB {
+		return domain.Volume{}, VolumeSourceImageError{Reason: fmt.Sprintf(
+			"Volume size %dGB cannot be smaller than the image minDisk size %dGB.", size, image.MinDiskGiB),
+			kind: ErrVolumeSourceImageSize,
+		}
 	}
 	source := domain.ImageSource{
 		ID:              image.ID,

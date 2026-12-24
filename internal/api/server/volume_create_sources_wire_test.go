@@ -237,7 +237,7 @@ func TestVolumeCreateFromComputeSnapshotImageByMicroversionWire(t *testing.T) {
 		{"image without size before 3.46", "3.45", ref(novaImage, ""), http.StatusBadRequest,
 			"The server could not comply with the request since it is either malformed or otherwise incorrect."},
 		{"queued image before 3.46", "3.45", ref(novaImage, `,"size":1`), http.StatusBadRequest,
-			"Invalid image identifier or unable to access requested image."},
+			"Invalid input received: Image " + novaImage + " is not active."},
 		{"missing boot snapshot", "3.46", ref(missingImage, ""), http.StatusNotFound,
 			"Nova specific image is found, but boot volume snapshot id:" + missingSourceID + " not found."},
 		{"unnamed boot snapshot", "3.46", ref(unnamedImage, ""), http.StatusNotFound,
@@ -249,7 +249,7 @@ func TestVolumeCreateFromComputeSnapshotImageByMicroversionWire(t *testing.T) {
 		{"data image without size", "3.46", ref(dataImage, ""), http.StatusBadRequest,
 			"The server could not comply with the request since it is either malformed or otherwise incorrect."},
 		{"queued data image", "3.46", ref(dataImage, `,"size":1`), http.StatusBadRequest,
-			"Invalid image identifier or unable to access requested image."},
+			"Invalid input received: Image " + dataImage + " is not active."},
 		{"snapshot image and source volume", "3.46", ref(novaImage, `,"source_volid":"`+fixtureVolumeID+`"`),
 			http.StatusBadRequest, "Invalid input received: May specify only one of backup, imageRef, snapshot, source volume"},
 	})

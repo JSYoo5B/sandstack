@@ -2,13 +2,28 @@ package volume
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
-var ErrVolumeSmallerThanSnapshot = errors.New("volume size must be at least the snapshot size")
+var ErrVolumeSmallerThanSnapshot = errors.New("volume size is smaller than the source snapshot")
+
+type VolumeSmallerThanSnapshotError struct {
+	Size         int
+	SnapshotSize int
+}
+
+func (e VolumeSmallerThanSnapshotError) Error() string {
+	return fmt.Sprintf("Invalid input received: Volume size '%d'GB cannot be smaller than the snapshot size %dGB. "+
+		"They must be >= original snapshot size.", e.Size, e.SnapshotSize)
+}
+
+func (e VolumeSmallerThanSnapshotError) Is(target error) bool {
+	return target == ErrVolumeSmallerThanSnapshot
+}
 
 func (s *Service) Create(projectID, userID, name, description string, size int) (domain.Volume, error) {
 	return s.CreateWithMetadata(projectID, userID, name, description, size, nil)
@@ -77,7 +92,7 @@ func (s *Service) createFromSnapshot(
 		return domain.Volume{}, ErrInvalidVolumeSize
 	}
 	if size < snapshot.Size {
-		return domain.Volume{}, ErrVolumeSmallerThanSnapshot
+		return domain.Volume{}, VolumeSmallerThanSnapshotError{Size: size, SnapshotSize: snapshot.Size}
 	}
 	if typeID == "" {
 		typeID = s.volumes[snapshot.VolumeID].TypeID
@@ -115,11 +130,11 @@ func (s *Service) createVolume(
 	metadata map[string]string,
 	source volumeSource,
 ) (domain.Volume, error) {
-	keyID, err := s.newVolumeEncryptionKeyID(source.typeID)
-	if err != nil {
+	if err := s.checkTypeSizeLocked(creator.sizeTypeID, size); err != nil {
 		return domain.Volume{}, err
 	}
-	if err := s.checkTypeSizeLocked(creator.sizeTypeID, size); err != nil {
+	keyID, err := s.newVolumeEncryptionKeyID(source.typeID)
+	if err != nil {
 		return domain.Volume{}, err
 	}
 	checkQuota := s.checkVolumeQuotaLocked
@@ -226,6 +241,9 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 			return domain.Volume{}, err
 		}
 	}
+	if err := s.checkRequestedTypeSize(typeID, projectID, request); err != nil {
+		return domain.Volume{}, err
+	}
 	if err := s.checkExclusiveSources(projectID, request); err != nil {
 		return domain.Volume{}, err
 	}
@@ -271,6 +289,27 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	default:
 		return s.createBlank(creator, defaultTypeID, request.Name, request.Description, request.Size, request.Metadata)
 	}
+}
+
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L271-L272
+func (s *Service) checkRequestedTypeSize(typeID, projectID string, request CreateRequest) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	size := request.Size
+	if snapshot, ok := s.readableSnapshot(projectID, request.Admin, request.SnapshotID); size == 0 && ok {
+		size = snapshot.Size
+	}
+	if source, ok := s.readableVolume(projectID, request.Admin, request.SourceVolumeID); size == 0 && ok {
+		size = source.Size
+	}
+	if backup, ok := s.readableBackup(projectID, request.Admin, request.BackupID); size == 0 && ok {
+		size = backup.Size
+	}
+	if size <= 0 {
+		return nil
+	}
+	return s.checkTypeSizeLocked(typeID, size)
 }
 
 // ErrMultipleVolumeSources reports a create that names more than one source

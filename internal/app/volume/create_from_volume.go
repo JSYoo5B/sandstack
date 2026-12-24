@@ -2,16 +2,32 @@ package volume
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 var (
-	ErrVolumeSourceNotFound    = errors.New("source volume not found")
-	ErrVolumeSourceState       = errors.New("source volume must be available or in-use")
-	ErrVolumeSmallerThanSource = errors.New("volume size must be at least the source volume size")
+	ErrVolumeSourceNotFound = errors.New("source volume not found")
+	ErrVolumeSourceState    = errors.New(
+		"Invalid volume: Originating source volume status must be one of 'available, in-use' values")
+	ErrVolumeSmallerThanSource = errors.New("volume size is smaller than the source volume")
 )
+
+type VolumeSmallerThanSourceError struct {
+	Size       int
+	SourceSize int
+}
+
+func (e VolumeSmallerThanSourceError) Error() string {
+	return fmt.Sprintf("Invalid input received: Volume size '%d'GB cannot be smaller than original volume size  %dGB. "+
+		"They must be >= original volume size.", e.Size, e.SourceSize)
+}
+
+func (e VolumeSmallerThanSourceError) Is(target error) bool {
+	return target == ErrVolumeSmallerThanSource
+}
 
 // CreateFromVolume accepts an owned source and captures its volume provenance.
 // A zero size inherits the source size.
@@ -47,7 +63,7 @@ func (s *Service) createFromVolume(
 		return domain.Volume{}, ErrInvalidVolumeSize
 	}
 	if size < source.Size {
-		return domain.Volume{}, ErrVolumeSmallerThanSource
+		return domain.Volume{}, VolumeSmallerThanSourceError{Size: size, SourceSize: source.Size}
 	}
 	if typeID == "" {
 		typeID = source.TypeID

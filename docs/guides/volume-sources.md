@@ -138,6 +138,18 @@ failures stay with the source volume. The clone retains its source ID
 after source deletion. See the [Cinder clone record] and [Cinder clone
 metadata copy].
 
+## Check order
+
+The volume type's `provisioning:min_vol_size` and
+`provisioning:max_vol_size` are checked first, against the requested size or
+the size taken from the source, as the [Cinder create API] does. The source's
+status follows, then its size, the image, and the type's encryption. An image
+that is not `active` returns `400` `Invalid input received: Image <id> is not
+active.` The [Cinder create flow] lists the status and size messages.
+
+[Cinder create API]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L255-L272
+[Cinder create flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L85-L232
+
 ## Verification
 
 Run `go test ./...` to exercise source selection and provisioning through

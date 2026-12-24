@@ -85,6 +85,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		},
 	})
 	var refusal app.PolicyError
+	var imageSource app.VolumeSourceImageError
 	var imageSnapshot app.ImageSnapshotNotFoundError
 	var backupSize app.VolumeSmallerThanBackupError
 	var mismatch app.EncryptionTypeMismatchError
@@ -121,11 +122,12 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"Invalid input received: May specify only one of backup, imageRef, snapshot, source volume")
 	case errors.Is(err, app.ErrSnapshotStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest", "The source snapshot must be available.")
+		writeFault(w, http.StatusBadRequest, "badRequest",
+			"Invalid snapshot: Originating snapshot status must be one of 'available' values")
+	case errors.As(err, &imageSource):
+		writeFault(w, http.StatusBadRequest, "badRequest", imageSource.Error())
 	case errors.Is(err, app.ErrVolumeSourceImageUnavailable):
 		writeFault(w, http.StatusBadRequest, "badRequest", errInvalidImageReference.Error())
-	case errors.Is(err, app.ErrVolumeSourceImageSize):
-		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrVolumeSourceState), errors.Is(err, app.ErrVolumeSmallerThanSource):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrInvalidVolumeSize), errors.Is(err, app.ErrVolumeSmallerThanSnapshot):
