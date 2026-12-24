@@ -109,3 +109,31 @@ func otherServerPort(t *testing.T, f portBindingsFixture, serverID, portID strin
 	}
 	return shown.Interfaces[1].PortID
 }
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7430-L7535
+func TestNovaFailedUnshelveClearsDiskConfigWire(t *testing.T) {
+	f := newPortBindingsFixture(t)
+	resources := createFloatingIPResources(t, authenticate(t, f.instance))
+	clients := newBootClients(t, f.instance)
+	created, err := servers.Create(t.Context(), clients.compute, servers.CreateOpts{
+		Name: "web", ImageRef: fixtureImageID, FlavorRef: "1", DiskConfig: servers.Auto,
+		Networks: []servers.Network{{Port: resources.portID}},
+	}, nil).Extract()
+	require.NoError(t, err)
+	waitForServer(t, clients.compute, created.ID, "ACTIVE")
+	shown := func() *servers.Server {
+		t.Helper()
+		server, err := servers.Get(t.Context(), clients.compute, created.ID).Extract()
+		require.NoError(t, err)
+		return server
+	}
+	status, data := f.send(t, http.MethodDelete, portsPath+"/"+resources.portID+"/bindings/sandstack", "", f.service)
+	require.Equal(t, http.StatusNoContent, status, data)
+	require.NoError(t, servers.Shelve(t.Context(), clients.compute, created.ID).ExtractErr())
+	require.Equal(t, servers.Auto, shown().DiskConfig)
+
+	require.NoError(t, servers.Unshelve(t.Context(), clients.compute, created.ID, servers.UnshelveOpts{}).ExtractErr())
+
+	assert.Equal(t, "SHELVED_OFFLOADED", shown().Status)
+	assert.Equal(t, servers.Manual, shown().DiskConfig)
+}

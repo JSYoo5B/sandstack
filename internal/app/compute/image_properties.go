@@ -17,7 +17,7 @@ type imageProperty struct {
 
 // typedImageProperties keeps the order in which Nova reads the properties.
 // Strings, booleans, and UUIDs take any value, so they are left out, as are
-// the NUMA node lists that imageNodes reads.
+// the NUMA node lists, which imageNodes reads before firstPropertyAfterNodes.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/image_meta.py#L342-L656
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/fields.py#L119-L892
@@ -73,6 +73,8 @@ var typedImageProperties = []imageProperty{
 	{"os_type", refuseOSType},
 }
 
+const firstPropertyAfterNodes = "hw_pci_numa_affinity_policy"
+
 // legacyImageProperties are the older names, which Nova reads first.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/image_meta.py#L660-L702
@@ -92,6 +94,11 @@ var legacyImageProperties = []imageProperty{
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L365-L374
 func (c guestConstraints) checkImageProperties() error {
 	for _, property := range slices.Concat(legacyImageProperties, typedImageProperties) {
+		if property.name == firstPropertyAfterNodes {
+			if _, _, err := c.imageNodes(); err != nil {
+				return err
+			}
+		}
 		value, ok := c.properties[property.name]
 		if !ok {
 			continue
@@ -100,8 +107,7 @@ func (c guestConstraints) checkImageProperties() error {
 			return createError(ErrImageMetadata, "Invalid image metadata. Error: %s", message)
 		}
 	}
-	_, _, err := c.imageNodes()
-	return err
+	return nil
 }
 
 // https://github.com/openstack/oslo.versionedobjects/blob/903ba23765c8024caa81766fe6965263c90bd09a/oslo_versionedobjects/fields.py#L409-L415

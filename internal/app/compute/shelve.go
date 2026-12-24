@@ -221,7 +221,8 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 
 // failUnshelve leaves the server offloaded after Neutron refused to bind one of
 // its ports. Nova has connected the volumes by then, so it reserves them again,
-// and it keeps the ports that it bound before.
+// and it keeps the ports that it bound before. It also saves the disk config that
+// it clears for the spawn and restores only after one.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7402-L7535
 func (s *Servers) failUnshelve(record *serverRecord) error {
@@ -231,6 +232,7 @@ func (s *Servers) failUnshelve(record *serverRecord) error {
 		return err
 	}
 	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
+	server.AutoDiskConfig = false
 	s.compute.recordFault(record, domain.Fault{Code: 500, Message: failure})
 	var names []string
 	if server.ShelvedImageID != "" {

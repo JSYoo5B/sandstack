@@ -58,8 +58,10 @@ Nova checks the request in this order:
 | `hw:numa_mem.N` that is not a number, or a PCI alias without a count | `500` naming `ValueError` |
 | A conflicting `hw:pmu` or `hw:vif_multiqueue_enabled` | `500` naming `NotImplementedError`, because the server keeps no image name for the message |
 
-The guest settings come from the image properties that the server kept when it
-was built or rebuilt. See [Nova's resize image
+An image-backed server's `img_config_drive` is checked before `min_ram`, and its
+packed ring before `min_disk`. A volume-backed server's guest settings are
+checked before `min_ram`. The guest settings come from the image properties that
+the server kept when it was built or rebuilt. See [Nova's resize image
 checks](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4532-L4558)
 and [resize errors](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L1175-L1211).
 

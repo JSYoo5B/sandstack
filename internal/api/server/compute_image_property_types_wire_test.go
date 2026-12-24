@@ -85,3 +85,23 @@ func TestNovaBootVolumeFlagConflictHasNoImageNameWire(t *testing.T) {
 		assert.Contains(t, novaFaultMessage(t, body, "computeFault"), "<class 'NotImplementedError'>")
 	}
 }
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/image_meta.py#L342-L747
+func TestNovaReadsImageNodesInPropertyOrderWire(t *testing.T) {
+	fixture := newFlavorConstraintFixture(t)
+	fixture.flavor(t, "plain", nil)
+	create := func(properties specs) (int, http.Header, []byte) {
+		return computeVersionCall(t, fixture.instance, fixture.token, "2.1", http.MethodPost, "/servers",
+			`{"server":{"name":"web","flavorRef":"plain","imageRef":"`+fixture.image(t, "broken", properties)+`"}}`)
+	}
+
+	status, _, body := create(specs{"hw_numa_cpus.0": "3-1", "hw_video_model": "bogus"})
+
+	require.Equal(t, http.StatusInternalServerError, status, "%s", body)
+	assert.Contains(t, novaFaultMessage(t, body, "computeFault"), "<class 'nova.exception.Invalid'>")
+
+	status, headers, body := create(specs{"hw_numa_cpus.0": "3-1", "hw_disk_bus": "bogus"})
+
+	requireNovaMessage(t, http.StatusBadRequest, "badRequest",
+		"Invalid image metadata. Error: Field value bogus is invalid", status, headers, body)
+}

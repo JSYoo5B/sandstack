@@ -114,7 +114,10 @@ Nova can still fail after it accepts the request:
 | Another member of the server's anti-affinity group holds the host | The server stays `SHELVED_OFFLOADED` |
 | A port of the server has no [active binding](network-port-binding.md#several-bindings-of-one-port) | The server stays `SHELVED_OFFLOADED` with its image, and the action fails with `PortNotFoundClient` |
 
-After the last one, ports that were bound before the failure stay bound. Create
+After the last one, ports that were bound before the failure stay bound, and
+`OS-DCF:diskConfig` becomes `MANUAL`, because [Nova clears
+it](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7430-L7535)
+before the spawn. Create
 an `ACTIVE` binding for the port and unshelve again. See [Nova's port
 update](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L3773-L3897).
 
