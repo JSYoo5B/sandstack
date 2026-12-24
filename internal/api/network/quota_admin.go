@@ -37,12 +37,16 @@ func badQuotaRequest(message string) quotaRequestError {
 }
 
 func (h handler) listQuotas(w http.ResponseWriter, r *http.Request, projectID string) {
-	if !h.policyCaller(r).allowed("get_quota", policy.Target{"project_id": projectID, "tenant_id": projectID}) {
+	caller := h.policyCaller(r)
+	if !caller.allowed("get_quota", policy.Target{"project_id": projectID, "tenant_id": projectID}) {
 		writeQuotaPolicyRefusal(w, "get_quota")
 		return
 	}
 	entries := []quotaListEntry{}
 	for _, quota := range h.service.ListProjectQuotas() {
+		if !caller.seesQuotaOf(projectID, quota.ProjectID) {
+			continue
+		}
 		entries = append(entries, quotaListEntry{
 			quotaBody: quotaBody(quota.Limits), ProjectID: quota.ProjectID, TenantID: quota.ProjectID,
 		})

@@ -88,7 +88,8 @@ An update without `profile` clears it. Lists filter by `host`, `vif_type`,
 `vnic_type`, and `status`, and accept `fields` and `limit`. No attribute sorts, and
 a `marker` with a `limit` returns `500`. Only ports whose `device_owner` starts with
 `compute:` or `manila:` have this API; others return `400 BadRequest`. Refused
-reads by other callers return an empty list or `404`. See the [binding
+reads by other callers return an empty list or `404`. A port outside the
+project and its networks returns `404 PortNotFound` without `admin` or `service`. See the [binding
 definition], the [binding rules], and the [binding operations].
 
 At most one binding is `ACTIVE`, the one the port's `binding:` attributes

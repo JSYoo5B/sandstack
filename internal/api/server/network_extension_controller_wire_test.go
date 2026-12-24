@@ -111,30 +111,53 @@ func TestNeutronExtensionControllersReadBodiesWire(t *testing.T) {
 	assert.JSONEq(t, `{"tags":[]}`, string(empty))
 }
 
-// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/quotasv2.py#L96-L101
-func TestNeutronQuotaListShowsEveryProjectToAManagerWire(t *testing.T) {
+// Neutron scopes the quota query to a manager's own project, so another
+// project's overrides are absent from the list and read as the defaults.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/quota/driver.py#L56-L164
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/db/utils.py#L172-L191
+func TestNeutronQuotasHideOverridesOfAnotherProjectFromAManagerWire(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
-	owner, second := authenticate(t, instance), authenticateSecond(t, instance)
+	own := tokenProjectID(t, authenticate(t, instance))
+	foreign := tokenProjectID(t, authenticateSecond(t, instance))
 	admin := issueAdminToken(t, instance, "").ID
-	manager := imagePolicyToken(t, instance, tokenProjectID(t, owner), "manager")
-	foreign := tokenProjectID(t, second)
-	status, body := networkPolicySend(t, instance, http.MethodPut, quotasPath+"/"+foreign,
-		`{"quota":{"network":7}}`, admin)
-	require.Equal(t, http.StatusOK, status, "%s", body)
-
-	status, body = networkPolicySend(t, instance, http.MethodGet, quotasPath, "", manager)
-
-	require.Equal(t, http.StatusOK, status, "%s", body)
-	var listed struct {
-		Quotas []struct {
-			ProjectID string `json:"project_id"`
-			Network   int    `json:"network"`
-		} `json:"quotas"`
+	manager := imagePolicyToken(t, instance, own, "manager")
+	for project, limit := range map[string]string{own: "9", foreign: "7"} {
+		status, body := networkPolicySend(t, instance, http.MethodPut, quotasPath+"/"+project,
+			`{"quota":{"network":`+limit+`}}`, admin)
+		require.Equal(t, http.StatusOK, status, "%s", body)
 	}
-	require.NoError(t, json.Unmarshal(body, &listed))
-	require.Len(t, listed.Quotas, 1)
-	assert.Equal(t, foreign, listed.Quotas[0].ProjectID)
-	assert.Equal(t, 7, listed.Quotas[0].Network)
+	listed := func(token string) map[string]int {
+		status, body := networkPolicySend(t, instance, http.MethodGet, quotasPath, "", token)
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		var response struct {
+			Quotas []struct {
+				ProjectID string `json:"project_id"`
+				Network   int    `json:"network"`
+			} `json:"quotas"`
+		}
+		require.NoError(t, json.Unmarshal(body, &response))
+		limits := map[string]int{}
+		for _, quota := range response.Quotas {
+			limits[quota.ProjectID] = quota.Network
+		}
+		return limits
+	}
+	shown := func(token string) int {
+		status, body := networkPolicySend(t, instance, http.MethodGet, quotasPath+"/"+foreign, "", token)
+		require.Equal(t, http.StatusOK, status, "%s", body)
+		var response struct {
+			Quota struct {
+				Network int `json:"network"`
+			} `json:"quota"`
+		}
+		require.NoError(t, json.Unmarshal(body, &response))
+		return response.Quota.Network
+	}
+
+	assert.Equal(t, map[string]int{own: 9}, listed(manager))
+	assert.Equal(t, map[string]int{own: 9, foreign: 7}, listed(admin))
+	assert.Equal(t, 100, shown(manager))
+	assert.Equal(t, 7, shown(admin))
 }
 
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/extensions.py#L110-L147

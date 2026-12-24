@@ -158,7 +158,8 @@ Subnet pool and address scope lists and reads follow the same rule; see
 the [Neutron model query] and [Neutron query scope].
 
 `admin` and `manager` tokens pass `get_quota` and read another project's
-quotas and default quotas; quota details of another project require
+quotas and default quotas, but a `manager` token sees the defaults in place
+of that project's overrides; quota details of another project require
 `admin`. `admin` also lists, updates, and deletes quotas; see
 [quota administration](network-quotas.md#administer-quotas). See the
 [Neutron quota controller].

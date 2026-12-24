@@ -98,15 +98,15 @@ func TestGophercloudEnforcesSecurityGroupRuleQuotaForSingleAndBulkWrites(t *test
 				`"ethertype":"IPv4","protocol":"tcp","port_range_min":10001,"port_range_max":10001}}`, groupID),
 			map[string]string{"X-Auth-Token": primary.Token()})
 	}
-	for _, groupID := range []string{group.ID, foreign.ID} {
-		// The own-group request is also an existing duplicate: quota wins first.
-		status, headers, body := createIn(groupID)
-		assertSecurityGroupRuleOverQuota(t, status, headers, body)
-	}
+	// The request is also an existing duplicate: quota wins first.
+	status, headers, body := createIn(group.ID)
+	assertSecurityGroupRuleOverQuota(t, status, headers, body)
 	// The policy check looks the group up before the quota check.
 	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L481-L512
 	missingStatus, _, _ := createIn("00000000-0000-4000-8000-000000000000")
 	assert.Equal(t, http.StatusNotFound, missingStatus)
+	foreignStatus, _, _ := createIn(foreign.ID)
+	assert.Equal(t, http.StatusForbidden, foreignStatus)
 	assert.Equal(t, atCapGroup, readGroup())
 	assert.ElementsMatch(t, atCapGroup.Rules, listRules())
 	atCap, err := quotas.GetDetail(t.Context(), client, projectID).Extract()

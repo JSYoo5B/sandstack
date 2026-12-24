@@ -114,10 +114,26 @@ func writeQuotaProject(w http.ResponseWriter, name, projectID string) {
 	writeJSON(w, http.StatusOK, map[string]map[string]string{name: {name + "_id": projectID}})
 }
 
+// seesQuotaOf reports whether the caller reads the limits a project overrides.
+// Neutron scopes the query to the token's project unless the caller holds the
+// admin or service role.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/quota/driver.py#L56-L77
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/quota/driver.py#L135-L164
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/db/utils.py#L172-L191
+func (c policyCaller) seesQuotaOf(projectID, quotaProjectID string) bool {
+	return c.global || quotaProjectID == projectID
+}
+
 func (h handler) showProjectQuota(w http.ResponseWriter, r *http.Request, projectID string) {
-	if h.quotaReadAllowed(w, r, projectID) {
-		writeQuota(w, h.service.Quota(pathParam(r, "quotaProjectID")))
+	if !h.quotaReadAllowed(w, r, projectID) {
+		return
 	}
+	quotaProjectID := pathParam(r, "quotaProjectID")
+	if !h.policyCaller(r).seesQuotaOf(projectID, quotaProjectID) {
+		writeQuota(w, app.DefaultQuota())
+		return
+	}
+	writeQuota(w, h.service.Quota(quotaProjectID))
 }
 
 func (h handler) showDefaultQuota(w http.ResponseWriter, r *http.Request, projectID string) {

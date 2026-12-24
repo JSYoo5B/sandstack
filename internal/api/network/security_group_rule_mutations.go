@@ -119,9 +119,6 @@ func (h handler) authorizeSecurityGroupRuleCreate(
 		projectID = target["security_group:project_id"].(string)
 		target = withTarget(target, policy.Target{"project_id": projectID, "tenant_id": projectID})
 	}
-	if _, err := h.service.GetSecurityGroup(projectID, groupID); err != nil {
-		return projectID, true
-	}
 	if !caller.authorizeCreate(w, "create_security_group_rule", nil, target) {
 		return "", false
 	}

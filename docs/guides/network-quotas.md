@@ -478,8 +478,11 @@ The primary fixture user holds `member` and `reader`. Neutron checks the
 `get_quota` policy when the requested project is not the token's project,
 and its default rule requires the admin role or the manager role. So for
 that user `GET /v2.0/quotas/{other_project_id}` and its `/default` path
-return `403`, while `admin` and `manager` tokens read them. See
-[Networking policy](network-policy.md).
+return `403`, while `admin` and `manager` tokens read them. Neutron's
+[quota query](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/quota/driver.py#L56-L77)
+covers only the token's project without the admin or service role, so a
+`manager` token reads the default limits of another project, not its
+overrides. See [Networking policy](network-policy.md).
 
 ```json
 {"NeutronError":{"type":"PolicyNotAuthorized","message":"rule:get_quota is disallowed by policy","detail":""}}
@@ -504,7 +507,8 @@ resource creation enforces them.
 | `DELETE /v2.0/quotas/{project_id}` | `quotas.Delete` | `204`. Every limit of the project returns to its default. |
 
 `GET /v2.0/quotas` checks `get_quota` against the token's own project,
-so `admin` and `manager` tokens pass and see every entry. Other tokens
+so `admin` and `manager` tokens pass. An `admin` token sees every entry,
+and a `manager` token only its own project's. Other tokens
 receive the `403` shown above. `PUT` and `DELETE` check `update_quota`
 and `delete_quota`, which require `admin`. Other tokens receive `403`
 with `rule:update_quota is disallowed by policy` or

@@ -107,7 +107,23 @@ func (h handler) readHostBinding(
 	return change, true
 }
 
-func (h handler) listPortBindings(w http.ResponseWriter, r *http.Request, _ string) {
+// seesBindingPort hides a port the caller cannot read. Neutron finds only the
+// project's own ports and those on its networks, unless the caller holds the
+// admin or service role.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L2875-L2901
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L118-L137
+func (h handler) seesBindingPort(w http.ResponseWriter, r *http.Request, projectID string) bool {
+	portID := pathParam(r, "portID")
+	target, found := h.service.PortTarget(portID)
+	if found && (h.policyCaller(r).global || app.TargetOwner(target) == projectID ||
+		target["network:project_id"] == projectID) {
+		return true
+	}
+	writePortBindingError(w, portID, "", app.ErrPortNotFound)
+	return false
+}
+
+func (h handler) listPortBindings(w http.ResponseWriter, r *http.Request, projectID string) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The port binding list query is malformed.")
@@ -118,6 +134,9 @@ func (h handler) listPortBindings(w http.ResponseWriter, r *http.Request, _ stri
 	}
 	options, ok := parseLegacyListOptions(w, query)
 	if !ok {
+		return
+	}
+	if !h.seesBindingPort(w, r, projectID) {
 		return
 	}
 	portID := pathParam(r, "portID")
@@ -144,7 +163,10 @@ func (h handler) listPortBindings(w http.ResponseWriter, r *http.Request, _ stri
 	writeJSON(w, http.StatusOK, response)
 }
 
-func (h handler) findPortBinding(w http.ResponseWriter, r *http.Request) (app.HostBinding, bool) {
+func (h handler) findPortBinding(w http.ResponseWriter, r *http.Request, projectID string) (app.HostBinding, bool) {
+	if !h.seesBindingPort(w, r, projectID) {
+		return app.HostBinding{}, false
+	}
 	portID, host := pathParam(r, "portID"), pathParam(r, "host")
 	binding, err := h.service.GetPortBinding(portID, host)
 	if err != nil {
@@ -154,8 +176,8 @@ func (h handler) findPortBinding(w http.ResponseWriter, r *http.Request) (app.Ho
 	return binding, true
 }
 
-func (h handler) showPortBinding(w http.ResponseWriter, r *http.Request, _ string) {
-	binding, ok := h.findPortBinding(w, r)
+func (h handler) showPortBinding(w http.ResponseWriter, r *http.Request, projectID string) {
+	binding, ok := h.findPortBinding(w, r, projectID)
 	if !ok || !h.policyCaller(r).authorizeShow(w, "get_port_binding", policy.Target{}) {
 		return
 	}
@@ -186,7 +208,7 @@ func (h handler) updatePortBinding(w http.ResponseWriter, r *http.Request, proje
 	if !ok {
 		return
 	}
-	if _, ok := h.findPortBinding(w, r); !ok {
+	if _, ok := h.findPortBinding(w, r, projectID); !ok {
 		return
 	}
 	if !h.policyCaller(r).admin() {
@@ -208,11 +230,11 @@ func (h handler) updatePortBinding(w http.ResponseWriter, r *http.Request, proje
 	writeJSON(w, http.StatusOK, hostBindingResponse{Binding: describeHostBinding(binding)})
 }
 
-func (h handler) deletePortBinding(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) deletePortBinding(w http.ResponseWriter, r *http.Request, projectID string) {
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
-	if _, ok := h.findPortBinding(w, r); !ok ||
+	if _, ok := h.findPortBinding(w, r, projectID); !ok ||
 		!h.policyCaller(r).authorizeChange(w, "delete_port_binding", "get_port_binding", nil, policy.Target{}) {
 		return
 	}
@@ -231,13 +253,13 @@ func (h handler) deletePortBinding(w http.ResponseWriter, r *http.Request, _ str
 // The action takes no body, so that Neutron fails on one, and answers with the
 // bare binding.
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L227-L269
-func (h handler) activatePortBinding(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) activatePortBinding(w http.ResponseWriter, r *http.Request, projectID string) {
 	var body any
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		writeInternalError(w)
 		return
 	}
-	if _, ok := h.findPortBinding(w, r); !ok ||
+	if _, ok := h.findPortBinding(w, r, projectID); !ok ||
 		!h.policyCaller(r).authorizeMemberAction(w, "activate", "get_port_binding", policy.Target{}) {
 		return
 	}
