@@ -111,7 +111,7 @@ func (s *Service) ListMigrations(filter MigrationFilter) ([]domain.Migration, er
 		return migrations, nil
 	}
 	slices.SortFunc(migrations, compareNewestMigration)
-	if filter.Marker != nil {
+	if filter.Marker != nil && *filter.Marker != "" {
 		index := slices.IndexFunc(s.migrations, func(migration domain.Migration) bool {
 			return migration.UUID == *filter.Marker
 		})

@@ -120,6 +120,7 @@ func (h handler) shelveServer(
 	case errors.As(err, &zoneErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case writeImageCreateFault(w, err):
+	case writeImageFieldFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to change the server's shelved state.")
 	default:

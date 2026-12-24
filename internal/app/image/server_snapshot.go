@@ -36,9 +36,14 @@ func (s *Service) createQueued(projectID string, template domain.Image) (domain.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	id, err := s.allocateID()
-	if err != nil {
-		return domain.Image{}, err
+	id := template.ID
+	if id == "" {
+		var err error
+		if id, err = s.allocateID(); err != nil {
+			return domain.Image{}, err
+		}
+	} else if s.idTaken(id) {
+		return domain.Image{}, &ImageExistsError{ID: id}
 	}
 	now := s.now().UTC()
 	image := domain.Image{

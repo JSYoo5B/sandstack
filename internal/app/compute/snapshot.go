@@ -143,15 +143,27 @@ func snapshotTemplate(
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/utils.py#L1286-L1336
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/image/glance.py#L532-L543
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/image_members.py#L75-L79
 func (s *Servers) queueSnapshot(request ActionRequest, template imagedomain.Image) (imagedomain.Image, error) {
-	if owner := request.actorProject(); owner != request.ProjectID {
-		return s.images.CreateSharedSnapshot(owner, request.ProjectID, template)
+	template.Properties = maps.Clone(template.Properties)
+	member, _ := take(template.Properties, instanceOwnerProperty)
+	if err := applyImageFields(request, &template); err != nil {
+		return imagedomain.Image{}, err
 	}
-	return s.images.CreateSnapshot(request.ProjectID, template)
+	if request.actorProject() != request.ProjectID {
+		return s.images.CreateSharedSnapshot(template.ProjectID, request.ProjectID, template)
+	}
+	image, err := s.images.CreateSnapshot(template.ProjectID, template)
+	if err == nil && member != "" {
+		return imagedomain.Image{}, &ImageRefusedError{
+			Message: "Not allowed to create members for image " + image.ID + ".",
+		}
+	}
+	return image, err
 }
 
 func (s *Servers) imageOwner(projectID, imageID string) string {
-	image, err := s.images.Get(projectID, imageID)
+	image, err := s.images.AdminGet(imageID)
 	if err != nil {
 		return projectID
 	}
@@ -253,6 +265,9 @@ func (s *Servers) snapshotVolumeBacked(
 	if len(mappings) > 0 {
 		properties["block_device_mapping"] = "[" + strings.Join(mappings, ", ") + "]"
 		properties["bdm_v2"] = "True"
+	}
+	if format, found := properties["disk_format"]; found && format != imagedomain.DiskFormatRaw {
+		return "", &ImageActivationError{DiskFormat: format}
 	}
 	image, err := s.queueSnapshot(request, imagedomain.Image{
 		Name:            name,

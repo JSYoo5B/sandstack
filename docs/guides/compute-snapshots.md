@@ -84,6 +84,33 @@ leaves the server with its task. SandStack omits the text that
 python-glanceclient adds around Glance's message. See the [Nova image request
 errors], [Nova createImage errors], and [Nova unexpected errors].
 
+### Metadata named like an image field
+
+Nova sends the properties and the image's own fields in one flat Glance
+request, so some `metadata` keys do not become properties. The same applies to
+`createBackup`. See the [Nova image conversion], [glanceclient image create]
+and [Glance create request].
+
+| Key | Result |
+| --- | --- |
+| `name`, `visibility`, `backend`, `os_hash_algo`, `os_hash_value` | Ignored |
+| `kernel_id`, `ramdisk_id` with an empty value or `none` | Left out |
+| `id` | Becomes the image ID; a taken ID returns `500` `glanceclient.exc.HTTPConflict` |
+| `disk_format`, `container_format` | Shown until the snapshot completes; a volume-backed image returns `400` for any `disk_format` but `raw` |
+| `owner` | `403` for another project, unless the caller is an administrator |
+| `instance_owner` | `403`, because Nova adds that project as a member and a private image has none; the image stays `queued`. Ignored for another project's server |
+| `status`, `checksum`, `created_at`, `updated_at`, `direct_url`, `file`, `schema`, `stores` | `403` as read-only |
+| `deleted`, `deleted_at`, and keys starting with `os_glance` | `403` as reserved |
+| `min_ram`, `min_disk`, `size`, `virtual_size`, `protected`, `os_hidden`, `tags`, `locations`, `self`, or an invalid `id`, `status` or format | `500` `TypeError`, because the text does not fit the image schema |
+
+The `403` message is Glance's own. A trailing newline in the image name is
+removed, as [Nova name normalization] does.
+
+[Nova image conversion]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/image/glance.py#L856-L891
+[glanceclient image create]: https://github.com/openstack/python-glanceclient/blob/616dbd4bba8b36100dae6e3307426376af814d2b/glanceclient/v2/images.py#L423-L436
+[Glance create request]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/v2/images.py#L1594-L1638
+[Nova name normalization]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/common.py#L480-L488
+
 ## Another project's server
 
 The snapshot or backup of another project's server, such as one taken by an
@@ -115,7 +142,8 @@ properties:
   them unchanged. Roles keep the token's order. See the [Nova owner
   names], [Nova boot roles], and [Nova image properties from system
   metadata].
-- The request `metadata`, which overrides the properties above.
+- The request `metadata`, which overrides the properties above, except for
+  [image field names](#metadata-named-like-an-image-field).
 
 [Backup](compute-actions.md) and shelve images carry the same properties.
 If the boot image itself has one of the three owner properties, the
@@ -228,6 +256,9 @@ Gophercloud reads into `Image.Properties`. See the [Glance image view].
 snapshots.
 
 ## Omissions
+
+A `location` metadata key is stored as a property, where Nova asks Glance to
+register that URL as the image's data.
 
 SandStack does not model the compute task states after
 `image_snapshot_pending` (`image_snapshot`, `image_pending_upload`, and

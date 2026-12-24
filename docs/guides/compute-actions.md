@@ -108,6 +108,9 @@ Some behavior depends on Nova internals that SandStack does not model:
 - `host` is the fixture compute host for every event. Nova reports the host of
   the service that ran the step, which can differ for `api_*` and conductor
   events.
+- Nova finishes an event by its name, so when one action has several events
+  with the same name, a later one can stay without a result. SandStack
+  finishes each. See the [Nova event finish].
 - Retries on another host, cross-cell resizes and successful live migrations
   do not happen, so their events do not appear.
 
@@ -134,6 +137,13 @@ compute service is down when the server is deleted, reset or evacuated, the
 action keeps no event. Nova's result then depends on when the service stopped
 and whether it returns.
 
+When one [external event](compute-external-events.md) request records several
+actions on a server, all its events belong to the newest one, because Nova
+starts every action first and then finds the [action by request
+ID][Nova event start].
+
+[Nova event start]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3950-L3985
+[Nova event finish]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3993-L4035
 [Nova event reporter]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/utils.py#L1418-L1486
 [Nova API events]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5169-L5215
 [Nova shelved volume events]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5301-L5435

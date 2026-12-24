@@ -13,6 +13,10 @@ import (
 
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L2870-L2899
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/db/main/api.py#L3896-L3937
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5169-L5215
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3490-L3585
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6986-L7179
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7865-L8023
 func TestSuccessfulActionsRecordHistoryNewestFirst(t *testing.T) {
 	start := time.Date(2026, time.November, 25, 1, 2, 3, 0, time.UTC)
 	now := start.In(time.FixedZone("fixture", 3600))
@@ -27,10 +31,11 @@ func TestSuccessfulActionsRecordHistoryNewestFirst(t *testing.T) {
 	request := func(id string) app.ActionRequest {
 		return app.ActionRequest{ProjectID: seed.ProjectID, UserID: "caller", RequestID: id}
 	}
-	record := func(name, id string, minutes int) domain.Action {
+	record := func(name, id, event string, minutes int) domain.Action {
 		return domain.Action{
 			Name: name, ServerID: seed.ID, RequestID: id, ProjectID: seed.ProjectID,
 			UserID: "caller", StartTime: start.Add(time.Duration(minutes) * time.Minute),
+			Events: []domain.ActionEvent{{Name: event}},
 		}
 	}
 	steps := []func() error{
@@ -59,24 +64,21 @@ func TestSuccessfulActionsRecordHistoryNewestFirst(t *testing.T) {
 
 	require.NoError(t, listErr)
 	require.NoError(t, getErr)
-	unlock, lock := record(domain.ActionUnlock, "req-unlock", 11), record(domain.ActionLock, "req-lock", 10)
-	unlock.Events = []domain.ActionEvent{{Name: "api_unlock"}}
-	lock.Events = []domain.ActionEvent{{Name: "api_lock"}}
 	assert.Equal(t, []domain.Action{
-		unlock,
-		lock,
-		record(domain.ActionDetachVolume, "req-detach", 9),
-		record(domain.ActionAttachVolume, "req-attach", 8),
-		record(domain.ActionResume, "req-resume", 7),
-		record(domain.ActionSuspend, "req-suspend", 6),
-		record(domain.ActionUnpause, "req-unpause", 5),
-		record(domain.ActionPause, "req-pause", 4),
-		record(domain.ActionReboot, "req-reboot", 3),
-		record(domain.ActionStart, "req-start", 2),
-		record(domain.ActionStop, "req-stop", 1),
+		record(domain.ActionUnlock, "req-unlock", "api_unlock", 11),
+		record(domain.ActionLock, "req-lock", "api_lock", 10),
+		record(domain.ActionDetachVolume, "req-detach", "compute_detach_volume", 9),
+		record(domain.ActionAttachVolume, "req-attach", "compute_attach_volume", 8),
+		record(domain.ActionResume, "req-resume", "compute_resume_instance", 7),
+		record(domain.ActionSuspend, "req-suspend", "compute_suspend_instance", 6),
+		record(domain.ActionUnpause, "req-unpause", "compute_unpause_instance", 5),
+		record(domain.ActionPause, "req-pause", "compute_pause_instance", 4),
+		record(domain.ActionReboot, "req-reboot", "compute_reboot_instance", 3),
+		record(domain.ActionStart, "req-start", "compute_start_instance", 2),
+		record(domain.ActionStop, "req-stop", "compute_stop_instance", 1),
 		created,
 	}, actions)
-	assert.Equal(t, record(domain.ActionReboot, "req-reboot", 3), reboot)
+	assert.Equal(t, record(domain.ActionReboot, "req-reboot", "compute_reboot_instance", 3), reboot)
 }
 
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/api.py#L5046-L5055

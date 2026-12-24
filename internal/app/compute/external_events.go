@@ -36,8 +36,11 @@ const (
 var tagRequiredEvents = []string{EventVolumeExtended, EventPowerUpdate, EventAcceleratorRequestBound}
 
 // DeliverExternalEvents classifies each event and records the instance
-// actions Nova starts for accepted events.
+// actions Nova starts for accepted events. The API starts every action before
+// the compute service handles the events, which it then all reports on the
+// newest action of the request.
 //
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3950-L3985
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_external_events.py#L98-L179
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L6207-L6231
 func (s *Service) DeliverExternalEvents(request ActionRequest, events []ExternalEvent) []ExternalEventOutcome {
@@ -60,14 +63,20 @@ func (s *Service) DeliverExternalEvents(request ActionRequest, events []External
 			accepted = append(accepted, i)
 		}
 	}
+	accepted = slices.DeleteFunc(accepted, func(i int) bool { return externalEventAction(events[i]) == "" })
 	for _, i := range accepted {
-		if action := externalEventAction(events[i]); action != "" {
-			record := s.servers[events[i].ServerID]
-			s.recordAction(record, request, action)
-			if events[i].Name == EventPowerUpdate {
-				setEvents(record, "", eventPowerUpdate)
-			}
+		record := s.servers[events[i].ServerID]
+		s.recordAction(record, request, externalEventAction(events[i]))
+		record.actions[len(record.actions)-1].Events = nil
+	}
+	for _, i := range accepted {
+		record := s.servers[events[i].ServerID]
+		step := eventPowerUpdate
+		if events[i].Name == EventVolumeExtended {
+			step = eventExtendVolume
 		}
+		newest := &record.actions[len(record.actions)-1]
+		newest.Events = append(newest.Events, domain.ActionEvent{Name: step})
 	}
 	return outcomes
 }

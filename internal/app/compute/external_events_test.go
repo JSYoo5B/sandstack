@@ -61,6 +61,7 @@ func TestDeliverExternalEventsRefusesUnplacedServers(t *testing.T) {
 	assert.Equal(t, []app.ExternalEventOutcome{app.ExternalEventServerUnplaced}, outcomes)
 }
 
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3950-L3985
 func TestDeliverExternalEventsRecordsStartedActions(t *testing.T) {
 	service, seed, start := externalEventService(t, true)
 	before, err := service.ListActions(seed.ProjectID, seed.ID)
@@ -84,16 +85,19 @@ func TestDeliverExternalEventsRecordsStartedActions(t *testing.T) {
 	}
 	actions, err := service.ListActions(seed.ProjectID, seed.ID)
 	require.NoError(t, err)
-	recorded := func(name, event string) domain.Action {
+	recorded := func(name string, events ...domain.ActionEvent) domain.Action {
 		return domain.Action{
 			Name: name, ServerID: seed.ID, RequestID: "req-events", ProjectID: "service-project", UserID: "nova",
-			StartTime: start.Add(time.Minute), Events: []domain.ActionEvent{{Name: event}},
+			StartTime: start.Add(time.Minute), Events: events,
 		}
 	}
 	assert.Equal(t, append([]domain.Action{
-		recorded(domain.ActionStart, "compute_power_update"),
-		recorded(domain.ActionStop, "compute_power_update"),
-		recorded(domain.ActionExtendVolume, "compute_extend_volume"),
+		recorded(domain.ActionStart,
+			domain.ActionEvent{Name: "compute_extend_volume"},
+			domain.ActionEvent{Name: "compute_power_update"},
+			domain.ActionEvent{Name: "compute_power_update"}),
+		recorded(domain.ActionStop),
+		recorded(domain.ActionExtendVolume),
 	}, before...), actions)
 	current, err := service.Get(seed.ProjectID, seed.ID)
 	require.NoError(t, err)

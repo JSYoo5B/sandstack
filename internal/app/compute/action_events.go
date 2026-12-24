@@ -13,6 +13,7 @@ const (
 	eventBuild           = "compute__do_build_and_run_instance"
 	eventScheduleBuild   = "conductor_schedule_and_build_instances"
 	eventPowerUpdate     = "compute_power_update"
+	eventExtendVolume    = "compute_extend_volume"
 	eventImageInfo       = "get_image_info"
 	eventScheduling      = "schedule_instances"
 	eventUnshelve        = "compute_unshelve_instance"
@@ -56,7 +57,7 @@ var actionEventNames = map[string][]string{
 	domain.ActionRescue:           {eventRescue},
 	domain.ActionUnrescue:         {"compute_unrescue_instance"},
 	domain.ActionTriggerCrashDump: {"compute_trigger_crash_dump"},
-	domain.ActionExtendVolume:     {"compute_extend_volume"},
+	domain.ActionExtendVolume:     {eventExtendVolume},
 	domain.ActionChangePassword:   {"compute_set_admin_password"},
 	domain.ActionCreateBackup:     {eventBackup},
 	domain.ActionResize: {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const imageIDMicroversion = 45
@@ -50,7 +51,7 @@ func (h handler) createServerBackup(w http.ResponseWriter, r *http.Request, scop
 	}
 	fields := body.fields["createBackup"].fields
 	spec := appcompute.BackupSpec{
-		Name: fields["name"].text, Type: fields["backup_type"].text,
+		Name: pythontext.TrimSpace(fields["name"].text), Type: fields["backup_type"].text,
 		Rotation: backupRotation(fields["rotation"]), Metadata: map[string]string{},
 		Quota: !scope.version.atLeast(39),
 	}
@@ -73,6 +74,7 @@ func (h handler) createServerBackup(w http.ResponseWriter, r *http.Request, scop
 	case errors.As(err, &stateErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
 	case writeImageCreateFault(w, err):
+	case writeImageFieldFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to back up the server.")
 	case scope.version.atLeast(imageIDMicroversion):

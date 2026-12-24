@@ -7,6 +7,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
 const imageCatalogPath = "/image"
@@ -17,7 +18,7 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		return
 	}
 	request := body.fields["createImage"]
-	name := request.fields["name"].text
+	name := pythontext.TrimSpace(request.fields["name"].text)
 	var metadata map[string]string
 	if value, ok := request.field("metadata"); ok {
 		metadata = stringFields(value)
@@ -56,6 +57,7 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid volume: "+reason+
 			" (HTTP 400) (Request-ID: "+w.Header().Get("X-Openstack-Request-Id")+")")
 	case writeImageCreateBadRequest(w, err), writeImageCreateFault(w, err):
+	case writeImageFieldFault(w, err):
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create the server image.")
 	case scope.version.atLeast(45):

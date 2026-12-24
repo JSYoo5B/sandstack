@@ -106,7 +106,7 @@ is newest first by `created_at` and `id`, and accepts `limit`, capped at `1000`,
 `project_id`. Both time filters compare `updated_at`, and
 `changes-since` later than `changes-before` returns `400` `The value of
 changes-since must be less than or equal to changes-before.`. `limit=0`
-returns an empty list, an unknown marker returns `400` `Marker {marker}
+returns an empty list, an empty `marker` is ignored, an unknown marker returns `400` `Marker {marker}
 could not be found.`, and a full page adds `migrations_links` with a
 `next` link. From 2.59 query parameters are validated against Nova's
 schema, so a non-digit `limit`, a time that is not a date-time, a
