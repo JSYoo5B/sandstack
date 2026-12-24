@@ -138,7 +138,11 @@ they are ordered by ID, as Keystone's SQL driver paginates by ID. A
 `limit` above 1000 is capped. When the page is cut short the response adds
 `"truncated": true` and a `next` link carrying the last ID as `marker`.
 Without other filters that happens only when more users exist; with a
-filter, whenever the page is full. An unknown `marker` returns `404` with
+filter, whenever the page is full. `limit=0` returns no users, marked truncated
+when any user follows the `marker`. With a filter it returns every match, marked
+truncated even without one, as Keystone's
+[SQL driver](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L209-L248)
+reads a zero limit as the largest page. An unknown `marker` returns `404` with
 `Marker {marker} could not be found.`.
 
 ## Read
@@ -174,8 +178,7 @@ by default.
 
 - MySQL's case-insensitive collation for exact `name` filters; SandStack
   compares exactly.
-- Inexact comparators on `enabled`, a `limit` of zero (treated as no limit),
-  and non-integer `limit` values (`500`, as Keystone fails to parse them). See
+- Inexact comparators on `enabled` and non-integer `limit` values (`500`, as Keystone fails to parse them). See
   [Negative limits](identity-catalog.md#negative-limits).
 - Non-default `[security_compliance]` settings such as lockout, password
   expiry, history, and change on first use.

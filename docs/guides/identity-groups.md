@@ -138,6 +138,8 @@ with `Could not find user: {user_id}.` to a caller the policy allows, and
 `GET /identity/v3/groups` sorts by ID and pages by `limit` and `marker` as
 [`GET /projects`](identity-projects.md) does: an unknown marker returns `404`,
 and a page holding `limit` groups is marked truncated even if nothing follows.
+`limit=0` returns no groups without a filter or domain restriction, marked
+truncated when any follows the marker, and every match with one.
 
 The two membership lists apply `limit` and ignore `marker`, like the lists in
 [List limits](identity-catalog.md#list-limits). The user's group list limits

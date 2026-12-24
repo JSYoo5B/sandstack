@@ -120,9 +120,8 @@ func (h handler) listUsers(w http.ResponseWriter, r *http.Request) {
 			h.writeError(w, r, http.StatusInternalServerError, unexpectedMessage)
 			return
 		}
-		if limit = min(limit, appidentity.MaxListLimit); limit != 0 {
-			request.Limit = &limit
-		}
+		limit = min(limit, appidentity.MaxListLimit)
+		request.Limit = &limit
 	}
 	page, err := h.service.ListUsers(token, request)
 	var marker appidentity.MarkerNotFoundError

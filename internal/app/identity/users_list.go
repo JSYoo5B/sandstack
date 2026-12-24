@@ -117,7 +117,7 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 		} else {
 			page.Truncated = len(users) >= limit
 		}
-		if len(users) > limit {
+		if len(users) > limit && (limit > 0 || len(filters) == 0) {
 			users = users[:limit]
 		}
 	}

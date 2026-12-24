@@ -149,7 +149,7 @@ func (s *Service) localFederatedUserList(
 		// The native +1 decorator runs only when hints initially contain no
 		// filters. Name-first requests instead flag an exactly full SQL page.
 		truncated = len(users) > *request.Limit || (len(filters) > 0 && len(users) == *request.Limit)
-		if len(users) > *request.Limit {
+		if len(users) > *request.Limit && (*request.Limit > 0 || len(filters) == 0) {
 			users = users[:*request.Limit]
 		}
 	}

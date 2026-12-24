@@ -78,6 +78,9 @@ func (s *Service) ListGroups(
 		return !filter.matches(group)
 	})
 	groups, page := driverPage(groups, groupID, paging.Marker, limit)
+	if limit != nil && *limit == 0 && filter.unfiltered() && current.domain == nil {
+		page.Truncated, groups = len(groups) > 0, groups[:0]
+	}
 	groups = slices.DeleteFunc(groups, func(group domain.GroupRecord) bool {
 		return !matchDeferredFilters(filter.Inexact, groupAttributes(group)) ||
 			(current.domain != nil && group.DomainID != current.domain.ID)
