@@ -77,7 +77,6 @@ func (s *Service) AddRouterInterfaceByPortAs(caller Caller, projectID, routerID,
 	}
 	port.DeviceID = routerID
 	port.DeviceOwner = domain.DeviceOwnerRouterInterface
-	port.Binding.Host = domain.BindingHost
 	port.RouterID = routerID
 	port.RouterPortType = domain.DeviceOwnerRouterInterface
 	s.revise(&port.StandardAttributes)

@@ -174,6 +174,7 @@ rule refuses the caller. SandStack does the same for these attributes:
 | Network | `provider:network_type`, `provider:physical_network`, `provider:segmentation_id`, `segments` | `admin` |
 | Subnet | `segment_id` | `admin` |
 | Port | `binding:host_id`, `binding:profile`, `binding:vif_type`, `binding:vif_details` | `admin`, `service` |
+| Port | `resource_request` | `admin` |
 | Router | `ha` | `admin` |
 
 See the [Neutron attribute exclusion].

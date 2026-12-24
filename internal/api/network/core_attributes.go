@@ -144,6 +144,7 @@ var portAttributeSpecs = slices.Concat(
 	readOnlyAttributes("revision_number", "created_at", "updated_at"),
 	[]attributeSpec{{name: "project_id", post: true}},
 	portDNSAttributeSpecs,
+	portSchedulingAttributeSpecs,
 )
 
 // https://github.com/openstack/neutron-lib/blob/d0a1dda6/neutron_lib/api/definitions/subnetpool.py#L33-L130

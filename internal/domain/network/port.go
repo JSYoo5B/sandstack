@@ -57,10 +57,15 @@ func (p Port) Status() string {
 	return "DOWN"
 }
 
-// Plugged reports whether a server or router holds the port on the compute host.
+// Plugged reports whether a server or router holds the port. OVN brings router
+// interface ports up without binding them to a host.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1555-L1570
 func (p Port) Plugged() bool {
 	switch p.DeviceOwner {
-	case DeviceOwnerCompute, DeviceOwnerRouterInterface, DeviceOwnerRouterGateway:
+	case DeviceOwnerRouterInterface:
+		return p.DeviceID != "" && p.RouterPortType == DeviceOwnerRouterInterface
+	case DeviceOwnerCompute, DeviceOwnerRouterGateway:
 		return p.DeviceID != "" && p.Binding.VIFType() == VIFTypeOVS
 	}
 	return false

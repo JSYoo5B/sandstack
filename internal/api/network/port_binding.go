@@ -128,8 +128,12 @@ func portBindingPolicyAttributes(fields map[string]json.RawMessage) []app.Policy
 }
 
 type vifDetails struct {
-	PortFilter   bool   `json:"port_filter,omitempty"`
-	Connectivity string `json:"connectivity,omitempty"`
+	PortFilter   bool              `json:"port_filter,omitempty"`
+	Connectivity string            `json:"connectivity,omitempty"`
+	OVSCreateTap bool              `json:"ovs_create_tap,omitempty"`
+	BridgeName   string            `json:"bridge_name,omitempty"`
+	DatapathType string            `json:"datapath_type,omitempty"`
+	BoundDrivers map[string]string `json:"bound_drivers,omitempty"`
 }
 
 type portBindingBody struct {
@@ -158,7 +162,7 @@ func (h handler) describePortBinding(caller policyCaller, port domain.Port) port
 		body.VIFType = &vifType
 	}
 	if allowed("vif_details") {
-		body.VIFDetails = describeVIFDetails(port.Binding)
+		body.VIFDetails = describePortVIFDetails(port.Binding)
 	}
 	if allowed("profile") {
 		profile := describeBindingProfile(port.Binding)
@@ -167,11 +171,27 @@ func (h handler) describePortBinding(caller policyCaller, port domain.Port) port
 	return body
 }
 
+// describeVIFDetails reports what the OVN driver stores when it binds a port.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L238-L260
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1474-L1492
 func describeVIFDetails(binding domain.PortBinding) *vifDetails {
-	if binding.VIFType() == domain.VIFTypeOVS && !binding.Trunked {
-		return &vifDetails{PortFilter: true, Connectivity: "l2"}
+	if binding.VIFType() != domain.VIFTypeOVS || binding.Trunked {
+		return &vifDetails{}
 	}
-	return &vifDetails{}
+	return &vifDetails{
+		PortFilter: true, Connectivity: "l2", OVSCreateTap: true, BridgeName: "br-int", DatapathType: "system",
+	}
+}
+
+// describePortVIFDetails adds the driver of each binding level, which Neutron
+// reports on the port and not on its bindings.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L964-L968
+func describePortVIFDetails(binding domain.PortBinding) *vifDetails {
+	details := describeVIFDetails(binding)
+	if details.BridgeName != "" {
+		details.BoundDrivers = map[string]string{"0": "ovn"}
+	}
+	return details
 }
 
 func describeBindingProfile(binding domain.PortBinding) json.RawMessage {

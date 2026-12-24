@@ -86,6 +86,7 @@ func (h handler) describePortFor(caller policyCaller, port domain.Port) portBody
 	body := describePort(port)
 	body.portBindingBody = h.describePortBinding(caller, port)
 	body.QoSNetworkPolicyID = optionalString(h.service.NetworkQoSPolicyID(port.NetworkID))
+	body.ResourceRequest = h.describeResourceRequest(caller, port)
 	details, found := h.service.PortTrunkDetails(port.ID)
 	if !found {
 		return body

@@ -15,7 +15,8 @@ const (
 	internalErrorMessage = "Request Failed: internal server error while processing your request."
 
 	boundBinding = `{"host":"sandstack","vif_type":"ovs","vnic_type":"normal","status":%q,"profile":{},` +
-		`"vif_details":{"port_filter":true,"connectivity":"l2"}}`
+		`"vif_details":{"port_filter":true,"connectivity":"l2","ovs_create_tap":true,"bridge_name":"br-int",` +
+		`"datapath_type":"system"}}`
 	unboundBinding = `{"host":%q,"vif_type":"unbound","vnic_type":"normal","status":%q,"profile":{},"vif_details":{}}`
 )
 

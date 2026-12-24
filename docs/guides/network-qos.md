@@ -125,6 +125,26 @@ ports are not checked.
 A change of `binding:vnic_type` alone is not checked. See the
 [driver checks] and the [port checks].
 
+## Resource request
+
+Administrators see `resource_request` on a port. It is `null` unless the port's
+policy, or else its network's policy, has minimum bandwidth rules. Then it names
+the Placement resources that the [QoS plugin] derives from them:
+
+```json
+{"request_groups": [{"id": "...",
+  "required": ["CUSTOM_PHYSNET_PUBLIC", "CUSTOM_VNIC_TYPE_NORMAL"],
+  "resources": {"NET_BW_EGR_KILOBIT_PER_SEC": 1000}}],
+ "same_subtree": ["..."]}
+```
+
+A network without a physical network requires
+`CUSTOM_NETWORK_TUNNEL_PROVIDER` instead. The attribute is read-only and cannot
+filter a list. Compute does not allocate these resources when it creates a
+server.
+
+[QoS plugin]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/qos/qos_plugin.py#L125-L278
+
 ## Floating IPs and router gateways
 
 A floating IP reports `qos_policy_id`, and create and update requests take a

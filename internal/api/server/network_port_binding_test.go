@@ -64,7 +64,10 @@ func TestGophercloudBindsPortsToTheComputeHost(t *testing.T) {
 	assert.Equal(t, "normal", unbound.VNICType)
 	assert.Equal(t, "sandstack", bound.HostID)
 	assert.Equal(t, "ovs", bound.VIFType)
-	assert.Equal(t, map[string]any{"port_filter": true, "connectivity": "l2"}, bound.VIFDetails)
+	assert.Equal(t, map[string]any{
+		"port_filter": true, "connectivity": "l2", "ovs_create_tap": true,
+		"bridge_name": "br-int", "datapath_type": "system", "bound_drivers": map[string]any{"0": "ovn"},
+	}, bound.VIFDetails)
 	assert.Equal(t, portsbinding.PortsBindingExt{VNICType: "normal"}, asMember.PortsBindingExt)
 	assert.Equal(t, "ACTIVE", active.Status)
 	assert.Equal(t, "unbound", released.VIFType)
@@ -285,7 +288,8 @@ func TestTrunkOnABoundParentFollowsTheOVNDriver(t *testing.T) {
 	assert.Equal(t, "unbound", cleared.VIFType)
 }
 
-// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/rpc/handlers/l3_rpc.py#L151-L185
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1555-L1570
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L320-L336
 func TestNeutronRouterAndFloatingIPPortBindings(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
@@ -313,11 +317,12 @@ func TestNeutronRouterAndFloatingIPPortBindings(t *testing.T) {
 	address := byOwner("network:floatingip")
 
 	assert.NotEmpty(t, floating.ID)
-	for _, port := range []boundPort{gateway, inside} {
-		assert.Equal(t, "sandstack", port.HostID)
-		assert.Equal(t, "ovs", port.VIFType)
-		assert.Equal(t, "ACTIVE", port.Status)
-	}
+	assert.Equal(t, "sandstack", gateway.HostID)
+	assert.Equal(t, "ovs", gateway.VIFType)
+	assert.Equal(t, "ACTIVE", gateway.Status)
+	assert.Empty(t, inside.HostID)
+	assert.Equal(t, "unbound", inside.VIFType)
+	assert.Equal(t, "ACTIVE", inside.Status)
 	assert.Empty(t, address.HostID)
 	assert.Equal(t, "unbound", address.VIFType)
 	assert.Equal(t, "N/A", address.Status)

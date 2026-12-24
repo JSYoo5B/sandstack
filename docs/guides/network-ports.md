@@ -262,16 +262,13 @@ both aliases and repeated values. See the [Neutron port collection filters],
 parsing], and [Neutron project visibility].
 
 Use `ports.ListOpts.Status` for an exact operational status filter.
-Router interface ports report `ACTIVE`, as ML2/OVN reports them once the
-logical router port is up. Every other port, including administratively
-disabled ports, reports `DOWN`. `status=DOWN` and `status=ACTIVE` select
-matching visible ports; unknown values match none. Repeated
+[Port binding](network-port-binding.md#status) describes when a port is
+`ACTIVE`, `DOWN`, or `N/A`; an administratively disabled port is `DOWN`. The
+filter selects matching visible ports; unknown values match none. Repeated
 raw status values are alternatives and combine with other selectors.
 Status query values are literal strings and do not use body validation;
 `status=` matches no ports under the supported empty-string filtering
-subset. Pagination retains repeated statuses. Native ML2 starts an
-ordinary unbound port at `DOWN`, but agents can later change its status;
-SandStack does not model those agent transitions. See the [Neutron port
+subset. Pagination retains repeated statuses. See the [Neutron port
 status filter], [Neutron initial port status], [Neutron agent port status],
 and [Neutron filter parsing].
 

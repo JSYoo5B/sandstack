@@ -76,7 +76,12 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 | `pagination` | Pagination support | `2016-06-12T00:00:00-00:00` | [definition][pagination] |
 | `binding` | Port Binding | `2014-02-03T10:00:00-00:00` | [definition][binding] |
 | `binding-extended` | Port Bindings Extended | `2017-07-17T10:00:00-00:00` | [several bindings](network-port-binding.md#several-bindings-of-one-port) |
+| `port-device-profile` | Port device profile | `2020-12-17T10:00:00-00:00` | [scheduling attributes](#send-numa-and-device-profile-attributes) |
 | `port-mac-address-regenerate` | Neutron Port MAC address regenerate | `2018-05-03T10:00:00-00:00` | [chosen MAC addresses](network-port-mac-address.md) |
+| `port-numa-affinity-policy` | Port NUMA affinity policy | `2020-07-08T10:00:00-00:00` | [scheduling attributes](#send-numa-and-device-profile-attributes) |
+| `port-numa-affinity-policy-socket` | Port NUMA affinity policy "socket" | `2024-02-09T10:00:00-00:00` | [scheduling attributes](#send-numa-and-device-profile-attributes) |
+| `port-resource-request` | Port Resource Request | `2018-05-08T10:00:00-00:00` | [resource request](network-qos.md#resource-request) |
+| `port-resource-request-groups` | Port Resource Request Groups | `2021-08-02T10:00:00-00:00` | [resource request](network-qos.md#resource-request) |
 | `port-security` | Port Security | `2012-07-23T10:00:00-00:00` | [definition][port-security] |
 | `project-id` | project_id field enabled | `2016-09-09T09:09:09-09:09` | [definition][project-id] |
 | `provider` | Provider Network | `2012-09-07T10:00:00-00:00` | [definition][provider] |
@@ -281,15 +286,35 @@ definitions] and [DNS validators].
 In Gophercloud, the option types in `openstack/networking/v2/extensions/dns` send
 these attributes, and its result types decode the absent ones as empty values.
 
+## Send NUMA and device profile attributes
+
+Neutron [always lists][ML2 aliases] `port-numa-affinity-policy`,
+`port-numa-affinity-policy-socket`, and `port-device-profile`, but stores their
+port attributes only with [extension drivers][ML2 extension drivers] that are not
+loaded by default. SandStack checks the values and then drops them, so port
+responses have neither attribute.
+
+| Attribute | Create | Update | Values |
+| --- | --- | --- | --- |
+| `numa_affinity_policy` | Yes | Yes | `required`, `preferred`, `legacy`, `socket`, or `null` |
+| `device_profile` | Yes | No | `null` or a string of at most 255 characters |
+
+Other values return `400 HTTPBadRequest`. `port-resource-request` and
+`port-resource-request-groups` cover the
+[resource request](network-qos.md#resource-request) of a port.
+
+[ML2 aliases]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L220-L268
+[ML2 extension drivers]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/plugins/ml2/config.py#L41-L47
+
 ## Omissions
+
+SandStack does not serve the
+[`security-groups-default-statefulness`](https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/security_groups_default_statefulness.py)
+resource, which Neutron lists by default.
 
 `uplink-status-propagation`, `uplink-status-propagation-updatable`,
 `port-hardware-offload-type`, and `port-trusted-vif` need an ML2 extension
-driver that the default configuration does not load. Neutron lists
-`port-numa-affinity-policy`, `port-numa-affinity-policy-socket`, and
-`port-device-profile` by default, but stores their attributes only with their
-[extension drivers](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/plugins/ml2/config.py#L41-L47),
-so SandStack leaves them out.
+driver that the default configuration does not load.
 
 SandStack leaves out extensions whose resources, attributes, or actions it
 implements only in part. List sort and page support is judged under the
@@ -297,9 +322,6 @@ implements only in part. List sort and page support is judged under the
 the resources. No Neutron plugin advertises
 [`sort-key-validation`](https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/sort_key_validation.py),
 so SandStack does not either.
-
-SandStack leaves out `l3-agent-scheduler-ha-chassis-priority` because it does
-not schedule routers by priority.
 
 ML2/OVN limits the core plugin's extensions to [its own list][OVN extensions].
 That list lacks `agent_sort_key`, `availability_zone_filter`, and

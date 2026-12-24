@@ -2,6 +2,7 @@ package network
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -35,6 +36,7 @@ type portBody struct {
 	TrunkDetails       *trunkDetailsBody     `json:"trunk_details,omitempty"`
 	QoSPolicyID        *string               `json:"qos_policy_id"`
 	QoSNetworkPolicyID *string               `json:"qos_network_policy_id"`
+	ResourceRequest    *json.RawMessage      `json:"resource_request,omitempty"`
 	standardAttributesBody
 }
 

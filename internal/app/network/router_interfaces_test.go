@@ -40,7 +40,6 @@ func TestRouterInterfaceOwnsOnlyItsManagedGatewayPort(t *testing.T) {
 		SubnetID:             subnet.ID,
 		FixedIP:              subnet.Gateway,
 		PortSecurityDisabled: true,
-		Binding:              domain.PortBinding{Host: domain.BindingHost},
 		RouterID:             router.ID,
 		RouterPortType:       domain.DeviceOwnerRouterInterface,
 	}, managed)

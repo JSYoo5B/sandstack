@@ -98,8 +98,8 @@ with the collection in request order. Items may be wrapped in
 list returns `400 HTTPBadRequest`, `Resources required`. The entries are then
 created one by one. If one fails, the earlier ones are deleted and its
 single-create error is returned, as in [Neutron's emulated bulk
-creation][emulated bulk]. Neutron also leaves internal object fields such as
-`floatingip_id` and `router_id` in these items; SandStack omits them.
+creation][emulated bulk]. The items of the response also carry `floatingip_id`,
+`floating_ip_address`, and `router_id`, which no other response has.
 
 [definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/floating_ip_port_forwarding.py
 [plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/portforwarding/pf_plugin.py

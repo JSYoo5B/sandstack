@@ -34,7 +34,6 @@ func TestExistingRouterInterfaceRetainsPortAndReleasesIPOnRemoval(t *testing.T) 
 	expected := port
 	expected.DeviceID = router.ID
 	expected.DeviceOwner = domain.DeviceOwnerRouterInterface
-	expected.Binding.Host = domain.BindingHost
 	expected.RouterID = router.ID
 	expected.RouterPortType = domain.DeviceOwnerRouterInterface
 	expected.RevisionNumber += 2

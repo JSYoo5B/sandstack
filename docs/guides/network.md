@@ -558,8 +558,11 @@ segmentation ID returns `400 InvalidInput`. See the [Neutron provider
 filter]. Gophercloud v2.15.0 reads the attributes through
 `provider.NetworkProviderExt`.
 
-OVN's runtime `max_tunid` limit on VNIs and the port binding check on VLAN
-updates are not modeled.
+Bound ports do not block a VLAN update: Neutron [checks their
+`binding:vif_type`][VLAN port check], and OVN allows every type that SandStack
+reports. OVN's runtime `max_tunid` limit on VNIs is not modeled.
+
+[VLAN port check]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L1065-L1097
 
 ### Create a network with several segments
 

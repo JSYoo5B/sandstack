@@ -97,7 +97,6 @@ func (s *Service) AddRouterInterfaceAs(caller Caller, projectID, routerID, subne
 		ProjectID:            projectID,
 		DeviceID:             routerID,
 		DeviceOwner:          domain.DeviceOwnerRouterInterface,
-		Binding:              domain.PortBinding{Host: domain.BindingHost},
 		RouterID:             routerID,
 		RouterPortType:       domain.DeviceOwnerRouterInterface,
 		SubnetID:             subnetID,

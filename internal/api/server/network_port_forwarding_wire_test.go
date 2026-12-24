@@ -271,6 +271,17 @@ func TestPortForwardingBulkCreateWire(t *testing.T) {
 	require.Len(t, response.Forwardings, 2)
 	assert.EqualValues(t, 80, response.Forwardings[0]["external_port"])
 	assert.EqualValues(t, 81, response.Forwardings[1]["external_port"])
+	routed, err := floatingips.Get(t.Context(), resources.service, floating.ID).Extract()
+	require.NoError(t, err)
+	for _, forwarding := range response.Forwardings {
+		assert.Equal(t, floating.ID, forwarding["floatingip_id"])
+		assert.Equal(t, floating.FloatingIP, forwarding["floating_ip_address"])
+		assert.NotEmpty(t, forwarding["router_id"])
+		assert.Equal(t, routed.RouterID, forwarding["router_id"])
+	}
+	_, shown := networkPolicySend(t, instance, http.MethodGet,
+		collection+"/"+response.Forwardings[0]["id"].(string), "", token)
+	assert.NotContains(t, string(shown), "floatingip_id")
 	listed := list()
 	assert.Contains(t, string(listed), `{"external_port":80}`)
 	assert.Contains(t, string(listed), `{"external_port":81}`)

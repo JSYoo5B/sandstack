@@ -13,7 +13,7 @@ v2.15.0 serves it through
 | `binding:vnic_type` | `normal` unless set to another Neutron VNIC type. |
 | `binding:profile` | The stored object, `{}` by default. |
 | `binding:vif_type` | `unbound`, `ovs`, or `binding_failed`. |
-| `binding:vif_details` | `{"port_filter": true, "connectivity": "l2"}` for `ovs`, otherwise `{}`. |
+| `binding:vif_details` | The [details](#vif-details) for `ovs`, otherwise `{}`. |
 
 `sandstack` is the only host that can bind a port. A `normal` port on it
 reports `ovs`; any other host or VNIC type reports `binding_failed`.
@@ -23,6 +23,24 @@ given. Detaching the port or deleting the server clears the host of a port
 that survives.
 
 Port lists filter by `binding:host_id`.
+
+## VIF details
+
+A port bound to `sandstack` reports what the [OVN driver] stores:
+
+```json
+{"port_filter": true, "connectivity": "l2", "ovs_create_tap": true,
+ "bridge_name": "br-int", "datapath_type": "system", "bound_drivers": {"0": "ovn"}}
+```
+
+`bridge_name` and `datapath_type` come from the host. SandStack reports the
+default bridge and the datapath type of a kernel Open vSwitch. `bound_drivers`,
+the mechanism driver of each [binding level], is absent from the `vif_details`
+of [the port's bindings](#several-bindings-of-one-port). A trunk's subport
+reports `{}`.
+
+[OVN driver]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1474-L1492
+[binding level]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L964-L968
 
 ## Server moves
 
@@ -40,11 +58,15 @@ changes at once: SandStack does not show the `BUILD` state of an [L2 agent].
 
 ## Router and floating IP ports
 
-Router interface and gateway ports are bound to `sandstack` when the router
-takes them, as the [L3 agent] binds them, and report `ACTIVE` unless
-`admin_state_up` is false. This also applies to a router that is
-administratively down, whose ports an agent would leave alone. A floating IP's
-own port is never bound and reports [`N/A`]. SandStack creates no DHCP ports.
+A router gateway port is bound to `sandstack`, where OVN [schedules the
+gateway]. A router interface port is [never bound]: it keeps the binding it had,
+so one that SandStack creates has an empty `binding:host_id` and the
+`binding:vif_type` `unbound`. Both report `ACTIVE` unless `admin_state_up` is
+false, also on a router that is administratively down. A floating IP's own port
+is never bound and reports [`N/A`]. SandStack creates no DHCP ports.
+
+[schedules the gateway]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L320-L336
+[never bound]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/mech_driver.py#L1555-L1570
 
 ## Failed binding
 
@@ -137,7 +159,6 @@ replaces an `INACTIVE` binding there.
 [L2 agent]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/plugins/ml2/rpc.py#L70-L80
 [Shelve offload]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/compute/manager.py#L7346-L7349
 [binds them again]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/compute/manager.py#L7500-L7505
-[L3 agent]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/rpc/handlers/l3_rpc.py#L151-L185
 [`N/A`]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1546-L1552
 [Nova checks]: https://github.com/openstack/nova/blob/441df85828cd14d4de5aa8ab8a1b0b4e8c3a3f0e/nova/network/neutron.py#L266-L270
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/port.py

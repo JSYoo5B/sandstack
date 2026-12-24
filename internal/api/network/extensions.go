@@ -315,10 +315,40 @@ var implementedExtensions = []extension{
 		updated:     "2017-07-17T10:00:00-00:00",
 	},
 	{
+		name:        "Port device profile",
+		alias:       "port-device-profile",
+		description: "Expose the port device profile (Cyborg)",
+		updated:     "2020-12-17T10:00:00-00:00",
+	},
+	{
 		name:        "Neutron Port MAC address regenerate",
 		alias:       "port-mac-address-regenerate",
 		description: "Network port MAC address regenerate",
 		updated:     "2018-05-03T10:00:00-00:00",
+	},
+	{
+		name:        "Port NUMA affinity policy",
+		alias:       "port-numa-affinity-policy",
+		description: "Expose the port NUMA affinity policy",
+		updated:     "2020-07-08T10:00:00-00:00",
+	},
+	{
+		name:        `Port NUMA affinity policy "socket"`,
+		alias:       "port-numa-affinity-policy-socket",
+		description: `Adds "socket" to the supported port NUMA affinity policies`,
+		updated:     "2024-02-09T10:00:00-00:00",
+	},
+	{
+		name:        "Port Resource Request",
+		alias:       "port-resource-request",
+		description: "Expose resource request to Port",
+		updated:     "2018-05-08T10:00:00-00:00",
+	},
+	{
+		name:        "Port Resource Request Groups",
+		alias:       "port-resource-request-groups",
+		description: "Support requesting multiple groups of resources and traits from the same RP subtree in resource_request",
+		updated:     "2021-08-02T10:00:00-00:00",
 	},
 	{
 		name:        "Port Security",
