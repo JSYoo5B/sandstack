@@ -77,9 +77,16 @@ func (s *Service) ListGroups(
 	groups := slices.DeleteFunc(s.resources.ListGroups(), func(group domain.GroupRecord) bool {
 		return !filter.matches(group)
 	})
-	groups, page := driverPage(groups, groupID, paging.Marker, limit)
-	if limit != nil && *limit == 0 && filter.unfiltered() && current.domain == nil {
-		page.Truncated, groups = len(groups) > 0, groups[:0]
+	var page ListPage
+	if limit != nil && *limit >= 0 && filter.unfiltered() {
+		// Without filters Keystone reads one group past the page, so only a
+		// page with a successor is truncated.
+		// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/driver_hints.py#L25-L66
+		size := *limit + 1
+		groups, _ = driverPage(groups, groupID, paging.Marker, &size)
+		groups, page = cutPage(groups, limit)
+	} else {
+		groups, page = driverPage(groups, groupID, paging.Marker, limit)
 	}
 	groups = slices.DeleteFunc(groups, func(group domain.GroupRecord) bool {
 		return !matchDeferredFilters(filter.Inexact, groupAttributes(group)) ||
@@ -287,11 +294,18 @@ func (s *Service) ListGroupUsers(
 	users := slices.DeleteFunc(s.resources.ListGroupMembers(groupID), func(user domain.UserRecord) bool {
 		return !filter.matches(user, expiries)
 	})
-	users, page := cutPage(users, limit)
+	page := ListPage{Limit: limit}
+	deferred := hasDeferredFilters(filter.Inexact)
+	if !deferred {
+		users, page = cutPage(users, limit)
+	}
 	users = slices.DeleteFunc(users, func(user domain.UserRecord) bool {
 		return !matchDeferredFilters(filter.Inexact, directoryAttributes(user.Name, user.DomainID)) ||
 			(current.domain != nil && user.DomainID != current.domain.ID)
 	})
+	if deferred {
+		users, page = cutPage(users, limit)
+	}
 	if users == nil {
 		users = []domain.UserRecord{}
 	}

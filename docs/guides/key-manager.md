@@ -153,6 +153,8 @@ against `consumers`.
 - An `mldsa` order ends in `ERROR` with code `500`, as in a Barbican whose
   cryptography library lacks the algorithm. SandStack uses only Go's standard
   library, which has no ML-DSA in the Go version that it supports.
+- The caller owns what an order creates. Barbican takes the owner from a
+  [`creator_id`][order creator] in the order's `meta` when the request has one.
 - The consumers of a deleted secret or container no longer count toward the
   `consumers` quota. Barbican keeps counting them.
 - Extensions other than `.json` are part of the path. [Pecan][extensions] also
@@ -169,5 +171,6 @@ against `consumers`.
 - Image and Block Storage do not read their encryption keys from this service.
 
 [barbican]: https://github.com/openstack/barbican/tree/a65b3799cde32cba7aadba1b3dc16861518636e6
+[order creator]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/tasks/resources.py#L262-L266
 [extensions]: https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L434-L448
 [media types]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/utils.py#L46-L64

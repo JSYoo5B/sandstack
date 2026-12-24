@@ -158,7 +158,8 @@ list, and a project token filters the limit list, so both return `500` there.
 
 Lists are cut after their filters, except `GET /credentials`: it cuts the
 stored rows matching `user_id` and `type` and then drops those the caller may
-not read, so a page can be short or empty while marked truncated. Endpoint
+not read, so a page can be short or empty while marked truncated. With a
+case-sensitive `user_id__` or `type__` filter it is cut last. Endpoint
 group and region lists reject `limit` with `400`.
 
 ## Not implemented

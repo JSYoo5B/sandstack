@@ -35,10 +35,18 @@ func (s *Service) ListCredentials(
 		return !filter.Matches(record) ||
 			!matchStoredFilters(inexact, credentialAttributes(record), credentialColumnLengths)
 	})
-	// The driver cuts the stored rows before the per-credential policy check.
-	stored, page, err := sqlLimitPage(stored, limit, len(filter.UserIDs)+len(filter.Types)+len(inexact) > 0)
+	// The driver cuts the stored rows before the per-credential policy check,
+	// unless a filter is left to the controller.
+	size, err := parseDriverListLimit(limit, len(filter.UserIDs)+len(filter.Types)+len(inexact) > 0)
 	if err != nil {
 		return nil, ListPage{}, err
+	}
+	deferred := hasDeferredFilters(inexact)
+	page := ListPage{Limit: size}
+	if !deferred {
+		if stored, page, err = sqlLimitPage(stored, limit, len(filter.UserIDs)+len(filter.Types)+len(inexact) > 0); err != nil {
+			return nil, ListPage{}, err
+		}
 	}
 	credentials := []domain.CredentialRecord{}
 	for _, record := range stored {
@@ -51,6 +59,9 @@ func (s *Service) ListCredentials(
 		}) == nil {
 			credentials = append(credentials, record)
 		}
+	}
+	if deferred {
+		credentials, page = cutPage(credentials, size)
 	}
 	return credentials, page, nil
 }

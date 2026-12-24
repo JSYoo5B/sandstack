@@ -2,6 +2,7 @@ package identity
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -78,6 +79,12 @@ func matchStoredFilters(filters []ListFilter, attributes map[string]any, lengths
 		}
 	}
 	return true
+}
+
+// A driver leaves limiting to the controller while a filter is unsatisfied.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/sql/core.py#L530-L564
+func hasDeferredFilters(filters []ListFilter) bool {
+	return slices.ContainsFunc(filters, func(filter ListFilter) bool { return !filter.storageSatisfies() })
 }
 
 func matchDeferredFilters(filters []ListFilter, attributes map[string]any) bool {

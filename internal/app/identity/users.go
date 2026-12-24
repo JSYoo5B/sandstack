@@ -64,11 +64,17 @@ func (s *Service) ListUserGroups(
 	if err != nil {
 		return nil, ListPage{}, err
 	}
-	// The driver limits the direct and the expiring rows separately, then
-	// cuts their concatenation without marking it truncated.
-	groups, direct := cutPage(groups, limit)
-	_, rows := cutPage(s.resources.ListExpiringMemberships(userID), limit)
-	active, _ = cutPage(active, limit)
+	// The driver limits the direct and the expiring rows separately unless a
+	// filter is left to the controller, then cuts their concatenation without
+	// marking it truncated.
+	page := ListPage{Limit: limit}
+	if !hasDeferredFilters(filter.Inexact) {
+		var direct, rows ListPage
+		groups, direct = cutPage(groups, limit)
+		_, rows = cutPage(s.resources.ListExpiringMemberships(userID), limit)
+		active, _ = cutPage(active, limit)
+		page.Truncated = direct.Truncated || rows.Truncated
+	}
 	for _, membership := range active {
 		if group, found := s.resources.GetGroup(membership.groupID); found {
 			group.MembershipExpiresAt = &membership.expiresAt
@@ -83,7 +89,7 @@ func (s *Service) ListUserGroups(
 	if groups == nil {
 		groups = []domain.GroupRecord{}
 	}
-	return groups, ListPage{Limit: limit, Truncated: direct.Truncated || rows.Truncated}, nil
+	return groups, page, nil
 }
 
 func (s *Service) userTarget(userID string) map[string]any {

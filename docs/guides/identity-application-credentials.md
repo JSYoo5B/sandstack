@@ -98,7 +98,9 @@ exact name, and `name__contains`, `name__startswith`, `name__endswith`, and
 their `__i` forms also filter. Keystone's [application credential driver]
 limits the matching rows of all users before it filters by user, which
 SQLAlchemy refuses, so a `limit` below that count returns `500` and a larger
-one returns the whole list. `limit` cuts the access rule list as Keystone's
+one returns the whole list. With one of the case-sensitive forms, whose names
+have no `__i`, Keystone limits the list after filtering, and the list is cut like
+the access rule list. `limit` cuts the access rule list as Keystone's
 [collection limit] does: a cut response has `truncated: true` and a `next`
 link with the last ID as `marker`, and a value that is not a non-negative
 integer returns `500`. The marker itself does not change the result. A user ID other than the token's user returns `403` unless the

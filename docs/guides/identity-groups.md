@@ -73,8 +73,9 @@ filter by exact value, and a repeated parameter must match every value. Both
 also take the `__contains`, `__startswith`, and `__endswith` [inexact filters]
 and their case-insensitive `__i` forms, as do `domain_id` and `name` on a
 group's users and `name` on a user's groups. Case-insensitive forms apply
-before the page is cut; case-sensitive forms narrow the page afterwards. A
-domain-scoped token sees only groups in its domain.
+before the page is cut; case-sensitive forms narrow the page afterwards, except
+on a [group's users](#paging). A domain-scoped token sees only groups in its
+domain.
 
 The list validates `domain_id`, `name`, and `sort_dir` (`asc` or `desc`)
 against the [Keystone group query schema] before the policy check, and
@@ -140,15 +141,20 @@ with `Could not find user: {user_id}.` to a caller the policy allows, and
 ## Paging
 
 `GET /identity/v3/groups` sorts by ID and pages by `limit` and `marker` as
-[`GET /projects`](identity-projects.md) does: an unknown marker returns `404`,
-and a page holding `limit` groups is marked truncated even if nothing follows.
-`limit=0` returns no groups without a filter or domain restriction, marked
-truncated when any follows the marker, and every match with one.
+[`GET /projects`](identity-projects.md) does, and an unknown marker returns
+`404`. Without a filter, a page is marked truncated only when another group
+follows it, because Keystone's [truncation decorator] reads one group more. With
+a filter, a page holding `limit` groups is marked truncated even if nothing
+follows. `limit=0` returns no groups without a filter and every match with one.
 
 The two membership lists apply `limit` and ignore `marker`, like the lists in
 [List limits](identity-catalog.md#list-limits). The user's group list limits
 direct and expiring memberships separately and then cuts the combined list. It
 is marked truncated only when one of the two exceeds `limit` on its own.
+
+Keystone's [SQL limit] waits until the driver has applied every filter. With a
+case-sensitive form, a group's users are therefore cut after filtering, and the
+user's group list is cut before it but never marked truncated.
 
 A domain token's restriction applies after each of these cuts, so a page can be
 short or empty while marked truncated. See the [Keystone group SQL driver].
@@ -165,6 +171,8 @@ Adding a member does not affect existing tokens.
 
 [Keystone group handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/groups.py
 [Keystone group manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py#L1434-L1688
+[SQL limit]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/sql/core.py#L530-L564
+[truncation decorator]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/driver_hints.py#L25-L66
 [Keystone group SQL driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L359-L580
 [Keystone group policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/group.py
 [Keystone conflict message]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/sql/core.py#L589-L614

@@ -183,7 +183,8 @@ func (s *Service) ListApplicationCredentialsPage(
 			matchStoredFilters(inexact, attributes, applicationCredentialColumnLength) &&
 			matchDeferredFilters(inexact, attributes)
 	}
-	if size != nil {
+	deferred := hasDeferredFilters(inexact)
+	if size != nil && !deferred {
 		rows := slices.DeleteFunc(s.credentials.ListAll(), func(credential domain.ApplicationCredential) bool {
 			return !matches(credential)
 		})
@@ -198,6 +199,10 @@ func (s *Service) ListApplicationCredentialsPage(
 		if credentials[i], err = s.withRoleRecords(credential); err != nil {
 			return nil, ListPage{}, err
 		}
+	}
+	if deferred {
+		credentials, page := cutPage(credentials, size)
+		return credentials, page, nil
 	}
 	return credentials, ListPage{Limit: size}, nil
 }
