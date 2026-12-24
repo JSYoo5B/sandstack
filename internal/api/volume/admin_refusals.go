@@ -98,7 +98,7 @@ func readSchemaBody(w http.ResponseWriter, r *http.Request) (json.RawMessage, bo
 	if err != nil {
 		var sizeError *http.MaxBytesError
 		if errors.As(err, &sizeError) {
-			writeFault(w, http.StatusRequestEntityTooLarge, "overLimit", "The request is too large.")
+			writeBodyTooLarge(w, r)
 			return nil, false
 		}
 		writeFault(w, http.StatusBadRequest, "badRequest", "Unable to read the request.")
@@ -113,6 +113,32 @@ func readSchemaBody(w http.ResponseWriter, r *http.Request) (json.RawMessage, bo
 		return nil, false
 	}
 	return data, true
+}
+
+// acceptMismatchedBody applies the body checks that Cinder makes before it
+// compares the project ID in the path with the token's.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L840-L901
+func acceptMismatchedBody(w http.ResponseWriter, r *http.Request) bool {
+	body, ok := readSchemaBody(w, r)
+	if !ok {
+		return false
+	}
+	if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/action") {
+		return true
+	}
+	if body == nil {
+		writeNoSuchAction(w, "None")
+		return false
+	}
+	switch _, status := peekAction(body); status {
+	case http.StatusOK:
+		return true
+	case http.StatusNotFound:
+		writeResourceNotFound(w, r, "")
+	default:
+		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
+	}
+	return false
 }
 
 func checkSchemaBody(w http.ResponseWriter, body []byte, schema jsonSchema) (*jsonValue, bool) {

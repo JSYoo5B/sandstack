@@ -335,6 +335,9 @@ func (h handler) withScope(
 
 		pathProject := pathParam(r, "projectID")
 		if pathProject != "" && pathProject != projectID {
+			if !acceptMismatchedBody(w, r) {
+				return
+			}
 			writeFault(w, http.StatusBadRequest, "badRequest",
 				"Malformed request URL: URL's project_id '"+pathProject+
 					"' doesn't match Context's project_id '"+cmp.Or(projectID, "None")+"'")

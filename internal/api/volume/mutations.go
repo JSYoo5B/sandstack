@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -17,12 +18,19 @@ const (
 		"awaiting a transfer, or be disassociated from snapshots after volume transfer."
 )
 
+// writeBodyTooLarge answers a body whose length the client did not declare. The
+// size limit filter raises its own exception, outside Cinder's faults.
+// https://github.com/openstack/oslo.middleware/blob/a5251b660b48d01dbcf7bcdf6c596296834dc666/oslo_middleware/sizelimit.py#L67-L78
+func writeBodyTooLarge(w http.ResponseWriter, r *http.Request) {
+	webob.Write(w, r, http.StatusRequestEntityTooLarge, "Request is too large. Larger than 114688.", "")
+}
+
 func readJSONBody(w http.ResponseWriter, r *http.Request, resource string) ([]byte, bool) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))
 	if err != nil {
 		var sizeError *http.MaxBytesError
 		if errors.As(err, &sizeError) {
-			writeFault(w, http.StatusRequestEntityTooLarge, "overLimit", "The "+resource+" request is too large.")
+			writeBodyTooLarge(w, r)
 			return nil, false
 		}
 		writeFault(w, http.StatusBadRequest, "badRequest", "Unable to read the "+resource+" request.")

@@ -62,7 +62,7 @@ func (h handler) refuseBaremetalChange(command string) http.HandlerFunc {
 }
 
 func (h handler) baremetalNodeAction(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	data, ok := readLimitedBody(w, r, "node action")
+	data, ok := readRequestBody(w, r, "node action")
 	if !ok {
 		return
 	}

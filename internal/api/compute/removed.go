@@ -1,9 +1,9 @@
 package compute
 
 import (
-	"mime"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -71,7 +71,7 @@ func (h handler) showRemovedResource(w http.ResponseWriter, r *http.Request, _ r
 // acceptRequestBody applies Nova's checks of the content type and of a POST or
 // PUT body, which precede the handler.
 func acceptRequestBody(w http.ResponseWriter, r *http.Request) bool {
-	data, ok := readRemovedRequest(w, r)
+	data, ok := readRequestBody(w, r, "removed resource")
 	if !ok {
 		return false
 	}
@@ -84,11 +84,27 @@ func acceptRequestBody(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// acceptMismatchedBody applies the body checks that Nova makes before it
+// compares the project ID in the path with the token's.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L513-L572
+func acceptMismatchedBody(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/action") {
+		return acceptRequestBody(w, r)
+	}
+	data, ok := readRequestBody(w, r, "action")
+	if !ok {
+		return false
+	}
+	_, _, ok = peekAction(w, data)
+	return ok
+}
+
 func (h handler) removedResourceAction(
 	actions ...string,
 ) func(http.ResponseWriter, *http.Request, requestScope) {
 	return func(w http.ResponseWriter, r *http.Request, _ requestScope) {
-		data, ok := readRemovedRequest(w, r)
+		data, ok := readRequestBody(w, r, "removed resource")
 		if !ok {
 			return
 		}
@@ -102,19 +118,4 @@ func (h handler) removedResourceAction(
 		}
 		writeFault(w, http.StatusGone, "computeFault", removedActionFault)
 	}
-}
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/wsgi.py#L105-L125
-func readRemovedRequest(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	if contentType := r.Header.Get("Content-Type"); contentType != "" {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		switch {
-		case err == nil && (mediaType == "text/plain" || mediaType == jsonMediaType ||
-			mediaType == "application/vnd.openstack.compute+json"):
-		default:
-			writeFault(w, http.StatusUnsupportedMediaType, "badMediaType", "Unsupported Content-Type")
-			return nil, false
-		}
-	}
-	return readLimitedBody(w, r, "removed resource")
 }

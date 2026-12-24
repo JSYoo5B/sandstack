@@ -225,6 +225,9 @@ func (h handler) withScope(next projectHandler, access projectlessAccess) http.H
 		}
 		urlProject, inPath := routeProject(r)
 		if inPath && urlProject != projectID {
+			if !acceptMismatchedBody(w, r) {
+				return
+			}
 			writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request url")
 			return
 		}

@@ -33,10 +33,38 @@ bytes, the default `max_request_body_size` of the [size limit filter] in the
 [Nova pipeline], [Cinder pipeline], and [Keystone middleware]. A request whose
 `Content-Length` is larger receives `413` before its token is checked. The body
 follows `Accept` as a WebOb error does and explains `Request is too large.
-Larger than max_request_body_size (%s).`; the filter leaves the placeholder
-unfilled. A longer chunked body is refused when the operation reads it.
+Larger than max_request_body_size (114688).`
 
-[size limit filter]: https://github.com/openstack/oslo.middleware/blob/464357252b64453aafec004b8c08983907ac7c86/oslo_middleware/sizelimit.py
+A chunked request declares no length, so Compute and Block Storage refuse a
+longer body when they read it, after the token and microversion checks. That
+`413` has the same form and explains `Request is too large. Larger than
+114688.`
+
+## Order of the body and project checks
+
+Compute and Block Storage read the request body before they compare the project
+ID in the path with the token's project. When both are wrong, the response is
+the body's refusal:
+
+| Request to another project's path | Status | Message |
+| --- | --- | --- |
+| Unsupported media type | `415` | `Unsupported Content-Type` |
+| Body that is not JSON, or an action body without exactly one key | `400` | `Malformed request body` |
+| Block Storage action without a body or a `Content-Type` | `400` | `There is no such action: None. ...` |
+| Anything else | `400` | The project mismatch |
+
+SandStack reports the mismatch for an unknown action name, where the services
+report the action. See the order in the [Nova resource] and [Cinder resource].
+
+## Forwarded headers
+
+Links in responses ignore `Forwarded` and `X-Forwarded-*` headers, because the
+[proxy header filter] leaves `enable_proxy_headers_parsing` off by default.
+
+[size limit filter]: https://github.com/openstack/oslo.middleware/blob/a5251b660b48d01dbcf7bcdf6c596296834dc666/oslo_middleware/sizelimit.py#L92-L113
+[Nova resource]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L505-L572
+[Cinder resource]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L832-L901
+[proxy header filter]: https://github.com/openstack/oslo.middleware/blob/a5251b660b48d01dbcf7bcdf6c596296834dc666/oslo_middleware/http_proxy_to_wsgi.py
 [Keystone middleware]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/core.py#L42-L62
 [Nova pipeline]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini
 [Cinder pipeline]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/etc/cinder/api-paste.ini

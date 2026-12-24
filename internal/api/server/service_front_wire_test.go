@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const bodyLimitExplanation = "Request is too large. Larger than max_request_body_size (%s)."
+const bodyLimitExplanation = "Request is too large. Larger than max_request_body_size (114688)."
 
-// https://github.com/openstack/oslo.middleware/blob/464357252b64453aafec004b8c08983907ac7c86/oslo_middleware/sizelimit.py
+// https://github.com/openstack/oslo.middleware/blob/a5251b660b48d01dbcf7bcdf6c596296834dc666/oslo_middleware/sizelimit.py#L92-L107
 func TestDeclaredBodyLimitPrecedesAuthentication(t *testing.T) {
 	instance := startServer(t, "")
 	oversized := strings.Repeat(" ", 114689)

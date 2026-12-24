@@ -49,7 +49,7 @@ func removedVolumesBoot(next scopedHandler) scopedHandler {
 			next(w, r, scope)
 			return
 		}
-		data, ok := readRemovedRequest(w, r)
+		data, ok := readRequestBody(w, r, "removed resource")
 		if !ok {
 			return
 		}
@@ -65,7 +65,7 @@ func removedVolumesBoot(next scopedHandler) scopedHandler {
 
 func onlyVolumesBootActions(next scopedHandler) scopedHandler {
 	return func(w http.ResponseWriter, r *http.Request, scope requestScope) {
-		data, ok := readLimitedBody(w, r, "server action")
+		data, ok := readRequestBody(w, r, "server action")
 		if !ok {
 			return
 		}

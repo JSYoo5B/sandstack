@@ -12,15 +12,14 @@ import (
 
 const (
 	// maxServiceBody is oslo.middleware's default max_request_body_size.
-	maxServiceBody = 114688
-	// oslo.middleware raises its message without filling in the placeholder.
-	tooLargeExplanation = "Request is too large. Larger than max_request_body_size (%s)."
+	maxServiceBody      = 114688
+	tooLargeExplanation = "Request is too large. Larger than max_request_body_size (114688)."
 )
 
 // limitDeclaredBodies refuses a Content-Length over the limit ahead of
 // authentication in the services whose pipeline loads the sizelimit filter.
 // Neutron and Glance load none.
-// https://github.com/openstack/oslo.middleware/blob/464357252b64453aafec004b8c08983907ac7c86/oslo_middleware/sizelimit.py
+// https://github.com/openstack/oslo.middleware/blob/a5251b660b48d01dbcf7bcdf6c596296834dc666/oslo_middleware/sizelimit.py#L92-L107
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/etc/nova/api-paste.ini#L31-L37
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/etc/cinder/api-paste.ini#L15
 // https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/core.py#L42-L62
