@@ -166,7 +166,7 @@ sequence number, `instance-00000001` for the fixture server):
 | `OS-EXT-SRV-ATTR:hostname` | The name sanitized as Nova does at creation: Latin-1 only, at most 63 characters, spaces, `_`, and `.` become `-`, other non-word characters removed, lowercase, and `.` and `-` trimmed. An empty result becomes `Server-{id}`. A server created through the API keeps it when renamed. |
 | `OS-EXT-SRV-ATTR:reservation_id` | `r-` and eight characters from `0-9` and `a-z`, stable per server |
 | `OS-EXT-SRV-ATTR:launch_index` | `0` |
-| `OS-EXT-SRV-ATTR:kernel_id`, `OS-EXT-SRV-ATTR:ramdisk_id` | `""` |
+| `OS-EXT-SRV-ATTR:kernel_id`, `OS-EXT-SRV-ATTR:ramdisk_id` | The `kernel_id` and `ramdisk_id` properties of the image the server was created or last rebuilt from, or `""` without them |
 | `OS-EXT-SRV-ATTR:root_device_name` | `/dev/vda` once the server has launched, otherwise `null` |
 | `OS-EXT-SRV-ATTR:user_data` | The `user_data` sent at creation, or `null` |
 

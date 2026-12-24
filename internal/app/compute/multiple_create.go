@@ -92,7 +92,7 @@ func checkMultipleVolumes(devices []BlockDevice, minCount, maxCount int) error {
 // portHeadroomCount lowers maxCount to what the port quota allows.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2674-L2711
-func (s *Servers) portHeadroomCount(projectID string, spec ServerCreate, minCount, maxCount int) (int, error) {
+func (s *Servers) portHeadroomCount(projectID string, spec ServerCreate, maxCount int) (int, error) {
 	needed := 0
 	if len(spec.Networks) == 0 && spec.Allocation != NetworkAllocationNone {
 		needed = 1
@@ -110,11 +110,8 @@ func (s *Servers) portHeadroomCount(projectID string, spec ServerCreate, minCoun
 		return maxCount, nil
 	}
 	if used > limit {
-		return 0, createError(ErrPortLimitExceeded, "Maximum number of ports exceeded")
+		return 0, createError(ErrPortLimitExceeded,
+			"The number of defined ports: %d is over the limit: %d", used, limit)
 	}
-	allowed := min((limit-used)/needed, maxCount)
-	if allowed < minCount {
-		return 0, createError(ErrPortLimitExceeded, "Maximum number of ports exceeded")
-	}
-	return allowed, nil
+	return min((limit-used)/needed, maxCount), nil
 }

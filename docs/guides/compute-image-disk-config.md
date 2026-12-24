@@ -1,4 +1,4 @@
-# Rebuild using an image's disk configuration annotation
+# Create and rebuild using an image's disk configuration annotation
 
 Set the owned active image's `auto_disk_config` string through the
 [image annotation operations](image-properties.md), then call Gophercloud
@@ -52,6 +52,23 @@ Property changes and Nova's internal image lookup preserve a pending
 [Glance metadata failure](image.md#fail-the-next-image-metadata-read).
 After failed and successful rebuilds, the next explicit `images.Get` still
 receives that one `503`; retrying reads the current image properties.
+
+## Create a server
+
+Server creation follows the same rules. When the request omits
+`OS-DCF:diskConfig`, the boot image's value selects AUTO or MANUAL from the
+table above, and an explicit AUTO with a `disabled` image returns the same
+`400` before the security groups, networks, and key pair are checked. When a
+server boots from a volume built from an image, that image's value applies. An
+existing volume or a snapshot uses the image metadata of the volume, and the
+message then names the image as `None`. See [Nova's create
+check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L1762-L1763)
+and [image inheritance](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L683-L705).
+
+Run `go test ./internal/api/server -run
+'ServerCreateFollowsImageDiskConfig|ServerCreateInheritsImageDiskConfig' -count=1`
+to check creation from an image and from volumes, through raw HTTP and
+Gophercloud v2.15.0.
 
 ## Sources and verification
 

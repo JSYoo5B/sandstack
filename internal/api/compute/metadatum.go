@@ -21,15 +21,20 @@ func (h handler) writeServerMetadatum(w http.ResponseWriter, r *http.Request, sc
 	if !ok || !validateNovaBody(w, body, imageMetadatumSchema) {
 		return
 	}
+	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:server-metadata:update")
+	if !allowed {
+		return
+	}
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/server_metadata.py#L84-L92
 	values := stringFields(body.fields["meta"])
 	key := metadataPathKey(r)
 	value, found := values[key]
 	if !found {
-		writeFault(w, http.StatusBadRequest, "badRequest", "The metadata key must match the URL.")
-		return
-	}
-	scope, allowed := h.authorizeServer(w, r, scope, "os_compute_api:server-metadata:update")
-	if !allowed {
+		if _, err := h.service.GetMetadata(scope.projectID, pathParam(r, "serverID")); err != nil {
+			writeMetadataResult(w, r, http.StatusOK, nil, err)
+			return
+		}
+		writeFault(w, http.StatusBadRequest, "badRequest", "Request body and URI mismatch")
 		return
 	}
 	err := h.service.PutMetadatum(scope.actionRequest(), pathParam(r, "serverID"), key, value)

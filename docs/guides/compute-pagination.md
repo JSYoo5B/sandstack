@@ -93,7 +93,7 @@ filter applied; other filters are ignored for other tokens. See the
 | `uuid`, `host`, `image_ref` | Exact value; every placed server's host is `sandstack` |
 | `display_name` | Same as `name`; the one appearing later in the query wins |
 | `node`, `display_description`, `locked_by`, `root_device_name` | Regular expression; a server without the value never matches |
-| `kernel_id`, `ramdisk_id` | Regular expression against an empty value |
+| `kernel_id`, `ramdisk_id` | Regular expression against the image ID, or an empty value without one |
 | `config_drive` | Regular expression against `True` or an empty value |
 | `access_ip_v4`, `access_ip_v6` | Regular expression; a server without the address never matches |
 | `auto_disk_config`, `launch_index` | Regular expression against `0` or `1`, and `0` |

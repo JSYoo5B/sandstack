@@ -11,7 +11,8 @@ discovery or field permission is required. Both project-prefixed and
 projectless Compute URLs return it. The basic server summary list remains
 limited to `id`, `name`, and `links`.
 
-The setting already changes through supported
+Creation stores the requested setting, or the one its image gives. The
+setting changes through supported
 [rebuild operations](compute-servers.md#rebuild-a-server), including the
 [current image annotation rules](compute-image-disk-config.md). Reading
 it does not perform guest partition resizing or change server state.

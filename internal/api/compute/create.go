@@ -273,7 +273,8 @@ func parseServerCreate(data []byte, version microversion) (serverCreateRequest, 
 		if json.Unmarshal(raw, &diskConfig) != nil || (diskConfig != "AUTO" && diskConfig != "MANUAL") {
 			return serverCreateRequest{}, badCreateRequest("Invalid input for field 'OS-DCF:diskConfig'.")
 		}
-		spec.AutoDiskConfig = diskConfig == "AUTO"
+		automatic := diskConfig == "AUTO"
+		spec.AutoDiskConfig = &automatic
 	}
 	if spec.UserData, err = checkUserData(fields["user_data"]); err != nil {
 		return serverCreateRequest{}, err

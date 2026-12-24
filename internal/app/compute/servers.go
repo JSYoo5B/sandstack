@@ -147,7 +147,7 @@ type ServerCreate struct {
 	FlavorID                 string
 	KeyName                  string
 	AdminPass                string
-	AutoDiskConfig           bool
+	AutoDiskConfig           *bool
 	Metadata                 map[string]string
 	Networks                 []NetworkRequest
 	Allocation               NetworkAllocation
@@ -288,6 +288,11 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
+	bootMeta := s.bootImageMeta(projectID, spec, source, flavor.DiskGiB)
+	autoDiskConfig, err := createDiskConfig(spec, source, bootMeta)
+	if err != nil {
+		return CreatedServer{}, err
+	}
 	groupIDs, err := s.resolveSecurityGroups(projectID, spec.SecurityGroups)
 	if err != nil {
 		return CreatedServer{}, err
@@ -296,8 +301,11 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	if err != nil {
 		return CreatedServer{}, err
 	}
-	maxCount, err = s.portHeadroomCount(projectID, spec, minCount, maxCount)
+	portLimitedCount, err := s.portHeadroomCount(projectID, spec, maxCount)
 	if err != nil {
+		return CreatedServer{}, err
+	}
+	if err := s.checkKernelAndRamdisk(projectID, bootMeta); err != nil {
 		return CreatedServer{}, err
 	}
 	if spec.KeyName != "" {
@@ -305,10 +313,14 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			return CreatedServer{}, createError(ErrKeyPairNotFound, "Invalid key_name provided.")
 		}
 	}
-	if err := s.checkRootDeviceName(projectID, spec); err != nil {
+	if err := checkImageArchitecture(bootMeta); err != nil {
 		return CreatedServer{}, err
 	}
-	if err := s.checkImageArchitecture(projectID, spec, source, flavor.DiskGiB); err != nil {
+	if portLimitedCount < minCount {
+		return CreatedServer{}, createError(ErrPortLimitExceeded, "Maximum number of ports exceeded")
+	}
+	maxCount = portLimitedCount
+	if err := s.checkRootDeviceName(projectID, spec); err != nil {
 		return CreatedServer{}, err
 	}
 	spec.BlockDevices, err = s.transformBlockDevices(projectID, flavor, spec, &source)
@@ -444,7 +456,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			FlavorID:         flavor.ID,
 			Flavor:           s.compute.instanceFlavor(flavor.ID),
 			KeyName:          spec.KeyName,
-			AutoDiskConfig:   spec.AutoDiskConfig,
+			AutoDiskConfig:   autoDiskConfig,
 			CreatedAt:        now,
 			UpdatedAt:        now,
 			State:            domain.StatusActive,
@@ -543,10 +555,7 @@ func (s *Servers) bootSource(admin bool, projectID string, spec ServerCreate) (b
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L365-L373
-func (s *Servers) checkImageArchitecture(
-	projectID string, spec ServerCreate, source bootSource, flavorDisk int,
-) error {
-	meta := s.bootImageMeta(projectID, spec, source, flavorDisk)
+func checkImageArchitecture(meta *domain.ImageMeta) error {
 	if meta == nil {
 		return nil
 	}

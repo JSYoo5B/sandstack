@@ -78,6 +78,7 @@ port when it rejects one.
 | --- | --- |
 | Unknown flavor | `400` |
 | Unknown image | `400` |
+| `OS-DCF:diskConfig` `AUTO` with an [image that disables it](compute-image-disk-config.md#create-a-server) | `400` |
 | Unknown security group | `400` |
 | Security group name that matches more than one group | `409` |
 | Unknown port, or a port without a fixed IP | `400` |
@@ -85,8 +86,11 @@ port when it rejects one.
 | Fixed IP in use on the requested network | `400` |
 | Unknown network, or a network without a subnet | `400` |
 | Omitted networks with more than one available network | `409` |
+| Project ports already over the port quota | `403` |
+| Unknown image in the boot image's `kernel_id` or `ramdisk_id` | `400` |
 | Unknown key pair | `400` |
 | Unknown `hw_architecture` on the image or boot volume | `400` |
+| Port quota below `min_count` servers | `403` |
 | More than 128 metadata items | `403` |
 | Image that is not `active`, including a [deactivated image](image.md) | `400` |
 | Unknown server group | `400` |
@@ -95,7 +99,13 @@ port when it rejects one.
 See the [Nova create errors], [Nova create checks], [Nova network
 checks], and [Nova image status check]. An unknown architecture answers
 `Invalid image metadata. Error: Architecture name '{name}' is not valid`, as in
-the [Nova image metadata check].
+the [Nova image metadata check]. An unknown kernel or ramdisk answers `Can not
+find requested image`, as an unknown image does; see [Nova's kernel and ramdisk
+check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L608-L651).
+Ports over the quota, which a lowered quota leaves, answer `The number of
+defined ports: {ports} is over the limit: {quota}`, as [Nova's network
+validation](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L2692-L2705)
+does.
 
 ## Config drive
 

@@ -55,7 +55,10 @@ Use `servers.CreateMetadatum`, `servers.Metadatum`, and
 `/servers/{server_id}/metadata/{key}`. A successful `GET` or `PUT`
 returns `200` with a single-pair `meta` object. The key in the `PUT`
 body must match the decoded URL key. It adds or replaces only that item
-and follows the same state and quota rules as a collection update.
+and follows the same state and quota rules as a collection update. A
+different key returns `400` `Request body and URI mismatch`, after the server
+lookup and the policy check as in [Nova's item
+update](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/server_metadata.py#L84-L92).
 
 A missing item returns `404` `Metadata item was not found` on `GET` or
 `DELETE`. An accepted `DELETE`

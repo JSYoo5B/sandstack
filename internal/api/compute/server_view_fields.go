@@ -116,11 +116,12 @@ func extendedFields(server appcompute.ServerDetail, view serverView) []viewField
 		device := server.RootDevice()
 		rootDevice = &device
 	}
+	kernelID, ramdiskID := appcompute.KernelImages(server.ImageMeta)
 	fields := []viewField{
 		{key: "OS-EXT-SRV-ATTR:hostname", value: appcompute.Hostname(server.Server)},
-		{key: "OS-EXT-SRV-ATTR:kernel_id", value: ""},
+		{key: "OS-EXT-SRV-ATTR:kernel_id", value: kernelID},
 		{key: "OS-EXT-SRV-ATTR:launch_index", value: server.LaunchIndex},
-		{key: "OS-EXT-SRV-ATTR:ramdisk_id", value: ""},
+		{key: "OS-EXT-SRV-ATTR:ramdisk_id", value: ramdiskID},
 		{key: "OS-EXT-SRV-ATTR:reservation_id", value: appcompute.ReservationID(server.Server)},
 		{key: "OS-EXT-SRV-ATTR:root_device_name", value: rootDevice},
 	}
