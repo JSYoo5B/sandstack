@@ -81,11 +81,20 @@ func parseZone(body *Object, zone *domain.Zone) (zoneChanges, error) {
 	return changes, err
 }
 
+// unstorablePool stands for an integer that Designate's zone takes as a pool ID
+// and its UUID column then fails to convert.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/types.py#L41-L52
+const unstorablePool = "unstorable"
+
 func setPool(zone *domain.Zone, value any, changes zoneChanges) error {
 	if zone.ID == "" {
-		return checkNewPool(value)
+		return checkPool(value)
 	}
 	pool, err := readID(value)
+	if err != nil && value != nil {
+		pool, err = unstorablePool, checkPool(value)
+	}
 	if err != nil {
 		return err
 	}
@@ -96,11 +105,11 @@ func setPool(zone *domain.Zone, value any, changes zoneChanges) error {
 	return nil
 }
 
-// checkNewPool only validates, because the scheduler chooses the pool of a new
+// checkPool only validates, because the scheduler chooses the pool of a new
 // zone. Designate reads an integer as a UUID before it reads hexadecimal text.
 //
 // https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/objects/fields.py
-func checkNewPool(value any) error {
+func checkPool(value any) error {
 	if value == nil {
 		return nil
 	}

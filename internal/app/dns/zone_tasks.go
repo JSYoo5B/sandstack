@@ -87,5 +87,8 @@ func (s *Service) MoveZone(caller Caller, zoneID string, body any) error {
 	if pool == nil {
 		return badRequest("No valid pool selected")
 	}
+	if zone.PoolID == unstorablePool {
+		return &Error{Kind: KindUnknown}
+	}
 	return badRequest("Target pool does not exist")
 }

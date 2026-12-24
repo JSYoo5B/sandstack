@@ -107,8 +107,9 @@ the address and names it, its record replaces the old one.
 
 `abandon` needs the `admin` role and removes a zone at once, even while
 changes are held. `xfr` accepts a secondary zone with `202` and changes
-nothing, because SandStack never contacts a master. `pool_move` always returns
-`400`, because there is no other pool to move to.
+nothing, because SandStack never contacts a master. `pool_move` moves
+nothing, because there is no other pool. It returns `400`, or `500` for an
+integer as `pool_id`, which Designate's database cannot convert.
 
 ## Projects
 

@@ -285,7 +285,7 @@ var storePayload = action{
 				return raise(http.StatusBadRequest,
 					"Text-based binary secret payloads must specify a content-encoding of 'base64'")
 			}
-			decoded, ok := decodeBase64(string(payload))
+			decoded, ok := decodeBase64Body(payload)
 			if !ok {
 				return unexpected()
 			}

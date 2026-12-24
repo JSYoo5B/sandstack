@@ -151,6 +151,8 @@ func Register(
 		router.Method(http.MethodPatch, zones+name, refused)
 		router.Method(http.MethodDelete, zones+name, refused)
 	}
+	router.Method(http.MethodPost, zones+"/recordsets", missing)
+	router.Method(http.MethodPost, zones+"/shares", missing)
 	router.Handle(zones+"/tasks", missing)
 	for _, name := range []string{"/tasks/transfer_requests", "/tasks/export", "/tasks/xfr", "/tasks/pool_move"} {
 		router.Method(http.MethodGet, zone+name, missing)

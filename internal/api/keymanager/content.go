@@ -43,6 +43,15 @@ func isSupportedContentType(value string) bool {
 	return slices.Contains(supportedTypes, normalizeContentType(value))
 }
 
+// decodeBase64Body decodes the bytes of a request body. Python skips bytes
+// outside ASCII as well there, while it refuses such characters in text.
+//
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/plugin/store_crypto.py#L92-L93
+func decodeBase64Body(body []byte) ([]byte, bool) {
+	ascii := slices.DeleteFunc(slices.Clone(body), func(b byte) bool { return b >= 0x80 })
+	return decodeBase64(string(ascii))
+}
+
 // decodeBase64 follows Python's b64decode, which skips characters outside the
 // alphabet and stops at the padding that completes a group.
 func decodeBase64(value string) ([]byte, bool) {

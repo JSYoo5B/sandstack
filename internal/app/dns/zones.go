@@ -309,6 +309,9 @@ func (s *Service) UpdateZone(caller Caller, zoneID string, body any) (domain.Zon
 	if !caller.sees(zone.ProjectID) {
 		return domain.Zone{}, ErrZoneNotFound
 	}
+	if zone.PoolID == unstorablePool {
+		return domain.Zone{}, &Error{Kind: KindUnknown}
+	}
 	if changes["attributes"] {
 		zone.TransferredAt = nil
 	}
