@@ -116,9 +116,11 @@ passphrase in its `meta`. The secrets have the name, content type and expiration
 of the order, and belong to the user who sent it. Key pairs differ on every run.
 
 An `asymmetric` order also finishes before the response is sent, except for
-4096-bit `rsa` and `dsa` keys. Their orders are `PENDING` at first and generate
-their keys one order at a time, which can take many seconds for `dsa`. Deleting
-or failing such an order, or a reset, discards its keys.
+4096-bit `rsa` keys and `dsa` keys from 2048 bits. Their orders are `PENDING` at
+first, and a 4096-bit `dsa` key can take many seconds. Deleting or failing such
+an order, or a reset, discards its keys. A project generates one key pair at a
+time in each of the two ways, so many orders of one project do not hold up
+other projects.
 
 Hold orders to test polling. The controls take the SandStack administrator
 token:
@@ -131,8 +133,8 @@ token:
 | `PUT /_sandstack/key-manager/orders/{id}/fail-create` | Ends a pending order in `ERROR` with code `500` |
 
 They return `204`. The order controls return `404` for an unknown order and
-`409` for one that is not pending. After `complete-create`, an order for a
-4096-bit key pair stays `PENDING` until its keys are generated.
+`409` for one that is not pending. After `complete-create`, an order for one
+of these key pairs stays `PENDING` until its keys are generated.
 
 ## Quotas
 

@@ -3,6 +3,7 @@ package server_test
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -54,4 +55,29 @@ func TestResetDiscardsOrdersBeingGeneratedWire(t *testing.T) {
 	for _, collection := range []string{"/orders", "/containers", "/secrets"} {
 		assert.Equal(t, 0.0, k.read(t, collection)["total"], collection)
 	}
+}
+
+func TestSlowOrdersDoNotDelayOtherProjectsWire(t *testing.T) {
+	k := newKeyManagerWire(t)
+	other := newQuotaAdmin(t, k)
+	waiting := createSlowOrders(t, k)
+	other.refuse(t, http.MethodGet, waiting, "", http.StatusNotFound, "Order not found.")
+
+	order := other.create(t, "/orders", `{"type":"asymmetric","meta":{"algorithm":"rsa","bit_length":4096}}`)
+
+	assert.Eventually(t, func() bool { return other.read(t, order)["status"] == "ACTIVE" },
+		time.Minute, 50*time.Millisecond)
+	assert.Equal(t, "PENDING", k.read(t, waiting)["status"])
+	control(t, k.instance, http.MethodPost, "/reset", http.StatusNoContent)
+}
+
+// Many of these at once would leave no processor for other requests.
+func TestOrdersForLargeDSAKeysAreProcessedInTheBackgroundWire(t *testing.T) {
+	k := newKeyManagerWire(t)
+	createSlowOrders(t, k)
+
+	order := k.create(t, "/orders", `{"type":"asymmetric","meta":{"algorithm":"dsa","bit_length":2048}}`)
+
+	assert.Equal(t, "PENDING", k.read(t, order)["status"])
+	control(t, k.instance, http.MethodPost, "/reset", http.StatusNoContent)
 }

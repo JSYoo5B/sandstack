@@ -35,9 +35,12 @@ adds one service to them.
   does not promise to use that source for every algorithm, so key pairs are not
   repeatable and tests check their properties instead of their bytes. ML-DSA
   stays out until the supported Go version has it.
-- Generate 4096-bit RSA and DSA key pairs after the response, one at a time. A
-  reset, a deletion or a failure of the order cancels the generation. Every
-  other order finishes before its response.
+- Generate 4096-bit RSA key pairs and DSA key pairs from 2048 bits after the
+  response. A reset, a deletion or a failure of the order cancels the
+  generation. Every other order finishes before its response.
+- Generate the key pairs of a project one at a time, apart for the two groups
+  above. One project can then neither occupy every processor nor delay the
+  orders of another.
 - Keep quotas per project and check them before a creation.
 - Serve transport keys and the errors of the secret store requests as Barbican
   does with its single default store. Do not model several secret stores.
@@ -52,5 +55,6 @@ adds one service to them.
 - Tests that depend on the protection of a secret need a real Barbican.
 - An order normally finishes before its creation response is sent. A
   `/_sandstack` control holds orders so that a client's polling can be tested.
-- A 4096-bit RSA or DSA key pair takes seconds to generate. Its order stays
-  `PENDING` in the meantime, longer when other such orders wait before it.
+- A 4096-bit RSA key pair or a DSA one from 2048 bits takes seconds to generate.
+  Its order stays `PENDING` in the meantime, longer when other such orders of its
+  project wait before it.

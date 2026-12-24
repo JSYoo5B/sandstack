@@ -161,14 +161,21 @@ var (
 func (s *Service) process(id string) error {
 	var order domain.Order
 	var slow bool
+	var slot chan struct{}
 	err := s.changePendingOrder(id, func(pending *domain.Order) {
 		order = pending.Clone()
 		if slow = generatesSlowly(order); slow {
 			s.startGeneration(order)
+		} else if order.Type == domain.OrderAsymmetric {
+			slot = s.generationSlot(generationLane{order.ProjectID, false})
 		}
 	})
 	if err != nil || slow {
 		return err
+	}
+	if slot != nil {
+		slot <- struct{}{}
+		defer func() { <-slot }()
 	}
 	keys, fault := generate(s.random, order)
 	return s.changePendingOrder(id, func(order *domain.Order) { s.finishOrder(order, keys, fault) })

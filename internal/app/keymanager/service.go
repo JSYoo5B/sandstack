@@ -57,8 +57,8 @@ type Service struct {
 
 	// generations cancels the background generation of an order's keys.
 	generations map[string]context.CancelFunc
-	// generationSlot is held by the one background generation that runs.
-	generationSlot chan struct{}
+	// generationSlots holds one slot for each lane that has been used.
+	generationSlots map[generationLane]chan struct{}
 }
 
 // New creates an empty service. Generated keys take their randomness from
@@ -66,7 +66,7 @@ type Service struct {
 func New(now func() time.Time, newID func() string, random io.Reader) *Service {
 	return &Service{
 		now: now, newID: newID, random: random,
-		generations: map[string]context.CancelFunc{}, generationSlot: make(chan struct{}, 1),
+		generations: map[string]context.CancelFunc{}, generationSlots: map[generationLane]chan struct{}{},
 	}
 }
 
@@ -81,6 +81,8 @@ func (s *Service) Reset() {
 	}
 	s.secrets, s.containers, s.orders, s.quotas, s.holdOrders = nil, nil, nil, nil, false
 	s.transportKeys = nil
+	// What still runs keeps its old slot until it notices the cancellation.
+	s.generationSlots = map[generationLane]chan struct{}{}
 }
 
 // Database timestamps keep microseconds.

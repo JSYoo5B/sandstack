@@ -9,29 +9,46 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
 )
 
-const slowKeyBits = 4096
-
 // generatesSlowly reports whether the keys can take longer than a client should
 // wait for a response. Barbican generates the keys of every order in a worker.
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/orders.py#L199-L208
 func generatesSlowly(order domain.Order) bool {
-	return order.Type == domain.OrderAsymmetric && order.Spec.BitLength == slowKeyBits &&
-		slices.Contains([]string{"rsa", "dsa"}, strings.ToLower(order.Spec.Algorithm))
+	slowBits := map[string][]int{"rsa": {4096}, "dsa": {2048, 4096}}[strings.ToLower(order.Spec.Algorithm)]
+	return order.Type == domain.OrderAsymmetric && slices.Contains(slowBits, order.Spec.BitLength)
+}
+
+// generationLane is a queue of orders whose key pairs are generated one at a
+// time. Many orders of one project then neither occupy every processor nor
+// delay those of another project. The slow ones do not delay the others.
+type generationLane struct {
+	projectID string
+	slow      bool
+}
+
+// generationSlot returns the slot that the running generation of the lane
+// holds. The caller holds the lock.
+func (s *Service) generationSlot(lane generationLane) chan struct{} {
+	slot, found := s.generationSlots[lane]
+	if !found {
+		slot = make(chan struct{}, 1)
+		s.generationSlots[lane] = slot
+	}
+	return slot
 }
 
 // startGeneration generates the keys of a pending order in the background,
-// unless that has already started. One generation runs at a time, so that many
-// orders do not occupy every processor. The caller holds the lock.
+// unless that has already started. The caller holds the lock.
 func (s *Service) startGeneration(order domain.Order) {
 	if _, started := s.generations[order.ID]; started {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.generations[order.ID] = cancel
+	slot := s.generationSlot(generationLane{order.ProjectID, true})
 	go func() {
 		select {
-		case s.generationSlot <- struct{}{}:
-			defer func() { <-s.generationSlot }()
+		case slot <- struct{}{}:
+			defer func() { <-slot }()
 		case <-ctx.Done():
 			return
 		}

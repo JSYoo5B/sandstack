@@ -117,3 +117,35 @@ func TestAKeyGenerationFromBeforeAResetLeavesANewOrderWithTheSameIDAlone(t *test
 		assert.Equal(t, domain.StatusPending, order.Status)
 	})
 }
+
+func TestKeyPairsAreGeneratedOneAtATimeInEachProject(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		service, random := newBlockedService()
+		create := func(project string, bits int) {
+			order := slowKeyPairOrder()
+			order.ProjectID, order.Spec.BitLength = project, bits
+			go service.CreateOrder(order)
+		}
+
+		for range 3 {
+			create("one", 1024)
+			create("one", 2048)
+		}
+		synctest.Wait()
+		assert.Equal(t, int32(2), random.reads.Load())
+
+		create("two", 1024)
+		create("two", 4096)
+		synctest.Wait()
+		assert.Equal(t, int32(4), random.reads.Load())
+
+		close(random.release)
+		synctest.Wait()
+
+		for _, project := range []string{"one", "two"} {
+			for _, order := range service.Orders(project) {
+				assert.Equal(t, domain.StatusError, order.Status)
+			}
+		}
+	})
+}
