@@ -139,7 +139,9 @@ they are ordered by ID, as Keystone's SQL driver paginates by ID. A
 `limit` above 1000 is capped. When the page is cut short the response adds
 `"truncated": true` and a `next` link carrying the last ID as `marker`.
 Without other filters that happens only when more users exist; with a
-filter, whenever the page is full. `limit=0` returns no users, marked truncated
+filter, whenever the page is full. The case-sensitive comparators and the
+domain of a domain-scoped token apply after the page is cut, so a page can be
+short or empty while marked truncated. `limit=0` returns no users, marked truncated
 when any user follows the `marker`. With a filter it returns every match, marked
 truncated even without one, as Keystone's
 [SQL driver](https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py#L209-L248)

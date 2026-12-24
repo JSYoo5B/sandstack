@@ -74,7 +74,7 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 		}
 		return s.listUsersWithFederated(request, filters, branch, domainID)
 	}
-	var matchers []func(domain.UserRecord) bool
+	var matchers, deferred []func(domain.UserRecord) bool
 	for _, filter := range filters {
 		switch filter.Name {
 		case "idp_id", "protocol_id", "unique_id":
@@ -86,7 +86,11 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 			}
 			matchers = append(matchers, matcher)
 		default:
-			matchers = append(matchers, userAttributeMatcher(filter))
+			if filter.storageSatisfies() {
+				matchers = append(matchers, userAttributeMatcher(filter))
+			} else {
+				deferred = append(deferred, userAttributeMatcher(filter))
+			}
 		}
 	}
 	page := UserPage{Limit: request.Limit}
@@ -103,9 +107,6 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 	users = slices.DeleteFunc(users, func(user domain.UserRecord) bool {
 		return slices.ContainsFunc(matchers, func(matches func(domain.UserRecord) bool) bool { return !matches(user) })
 	})
-	if current.domain != nil {
-		users = slices.DeleteFunc(users, func(user domain.UserRecord) bool { return user.DomainID != current.domain.ID })
-	}
 	if request.Limit != nil && *request.Limit < 0 {
 		users = users[:min(len(users), MaxListLimit)]
 		users = users[:max(len(users)-1, 0)]
@@ -121,6 +122,13 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 			users = users[:limit]
 		}
 	}
+	// The driver has cut the page before Keystone applies the caller's domain
+	// and the case-sensitive filters.
+	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/users.py#L321-L337
+	users = slices.DeleteFunc(users, func(user domain.UserRecord) bool {
+		return (current.domain != nil && user.DomainID != current.domain.ID) ||
+			slices.ContainsFunc(deferred, func(matches func(domain.UserRecord) bool) bool { return !matches(user) })
+	})
 	if users == nil {
 		users = []domain.UserRecord{}
 	}

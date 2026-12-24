@@ -140,7 +140,19 @@ func (s *Service) missingCredentialOwner(auth domain.ApplicationCredentialAuth) 
 func (s *Service) prepareApplicationCredentialAuthentication(
 	auth domain.ApplicationCredentialAuth,
 ) (authenticationProof, error) {
+	named := auth.ID == "" && auth.NamedUser != (domain.Selector{})
+	if named {
+		// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/core.py#L228-L262
+		if user, found := s.lookupUser(auth.NamedUser); !found || !user.Enabled {
+			return authenticationProof{}, ErrInvalidCredentials
+		}
+		auth.User = auth.NamedUser
+	}
 	credential, owner, err := s.lookupAuthenticationCredential(auth)
+	if named && errors.Is(err, ErrInvalidCredentials) {
+		// Keystone takes the first of the user's credentials without a check.
+		return authenticationProof{}, ErrUnexpected
+	}
 	if err != nil {
 		return authenticationProof{}, err
 	}

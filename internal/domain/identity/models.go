@@ -178,6 +178,10 @@ type ApplicationCredentialAuth struct {
 	User   Selector
 	Secret string
 
+	// NamedUser is the name given beside the user's ID. The secret is checked
+	// against the credential of this user.
+	NamedUser Selector
+
 	// UserNameMissing tells a user without an ID or name from an empty name.
 	// Keystone reads the name only after it has found the domain.
 	UserNameMissing bool

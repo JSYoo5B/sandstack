@@ -259,6 +259,10 @@ func parseApplicationCredentialProof(value any) (domainidentity.ApplicationCrede
 	}
 	if id := looseText(user, "id"); id != "" {
 		auth.User = domainidentity.Selector{ID: id}
+		// checkNamedCredentialUser refuses a name without a usable domain.
+		if domain := subObject(user, "domain"); domain != nil && looseText(user, "name") != "" {
+			auth.NamedUser = namedSelector(user, domain)
+		}
 		return auth, nil
 	}
 	if _, present := user.get("domain"); !present {
