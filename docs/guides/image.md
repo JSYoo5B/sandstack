@@ -482,20 +482,28 @@ segment, so it turns `/image/v2/images` into an unknown path that returns
 `404`. An unknown version, a second media type, or a quality other than `1`
 returns the version document with `300`.
 
-Every method that an operation does not serve, including `HEAD`, `OPTIONS`,
+`OPTIONS` on any path under `/image`, with or without a token, returns an empty
+`200` without `Content-Type`, `Allow`, or a request ID, as Glance's CORS filter
+replaces every answer outside `2xx`. `/image/versions` returns the version
+document. No CORS origin is configured, so no `Access-Control` header is sent.
+See the [Glance pipeline] and the [CORS middleware].
+
+Every other method that an operation does not serve, including `HEAD`,
 `TRACE` and unknown methods, returns `405` with Glance's `Allow` value. Routes
 that Glance declares without a body return `400` with
 `A body is not expected with this request.` when one is sent.
 
 The cache API answers as Glance does without an image cache directory. Each
 call checks its administrator rule, returning `403` with
-`Access was denied to this resource.`, and then returns `404` with
+`You are not authorized to complete <rule> action.`, and then returns `404` with
 `Caching via API is not supported at this site.` `PUT` of a missing image
 returns `404` with `Image <id> not found.`, and `DELETE` of one returns `500`.
 Glance's `/v2/cache/{image_id}` route is matched before `/v2/cache/clean` and
 `/v2/cache/prune`, so those paths are read as image IDs and `POST` to them
 returns `405`. See the [Glance cache controller] and the [Glance v2 router].
 
+[Glance pipeline]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/etc/glance-api-paste.ini#L37-L44
+[CORS middleware]: https://github.com/openstack/oslo.middleware/blob/a3f6844dc10d265bdd9643ffed59c0ef437ce887/oslo_middleware/cors.py
 [Glance version negotiation]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/middleware/version_negotiation.py#L41-L75
 [Glance cache controller]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/cached_images.py#L77-L251
 [Glance v2 router]: https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/router.py

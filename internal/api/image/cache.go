@@ -53,7 +53,7 @@ func (h handler) deleteCachedImage(w http.ResponseWriter, r *http.Request, calle
 func writeCacheRefusal(w http.ResponseWriter, r *http.Request, err error) {
 	var forbidden *app.ForbiddenError
 	if errors.As(err, &forbidden) {
-		writeError(w, r, accessDenied, http.StatusForbidden)
+		writeError(w, r, forbidden.Error(), http.StatusForbidden)
 		return
 	}
 	writeError(w, r, cacheUnsupported, http.StatusNotFound)

@@ -4,6 +4,9 @@ Under the Compute, Block Storage, Image and Networking version paths, a request
 that matches no operation is authenticated first. Without a valid token it
 receives that service's `401`.
 
+Image `OPTIONS` requests are the exception: they return an empty `200` without
+authentication, as described in [the image guide](image.md#version-prefixes-unserved-methods-and-the-image-cache).
+
 With a valid token:
 
 | Service | Unknown path | Unsupported method on a known path |

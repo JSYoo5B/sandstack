@@ -16,7 +16,7 @@ func TestImageCacheRoutesWithoutCache(t *testing.T) {
 	member := map[string]string{"X-Auth-Token": authenticate(t, instance).Token()}
 	cache := imagePath + "/v2/cache"
 	const unsupported = "Caching via API is not supported at this site."
-	const denied = "Access was denied to this resource."
+	denied := func(action string) string { return "You are not authorized to complete " + action + " action." }
 	const broken = "The server has either erred or is incapable of performing the requested operation."
 
 	for _, tc := range []struct {
@@ -26,11 +26,14 @@ func TestImageCacheRoutesWithoutCache(t *testing.T) {
 		message, allow     string
 	}{
 		{http.MethodGet, cache, "", admin, 404, unsupported, ""},
-		{http.MethodGet, cache, "", member, 403, denied, ""},
+		{http.MethodGet, cache, "", member, 403, denied("cache_list"), ""},
+		{http.MethodDelete, cache, "", member, 403, denied("cache_delete"), ""},
 		{http.MethodGet, cache, "{}", admin, 400, "A body is not expected with this request.", ""},
 		{http.MethodDelete, cache, "", admin, 404, unsupported, ""},
 		{http.MethodPut, cache + "/" + fixtureImageID, "", admin, 404, unsupported, ""},
-		{http.MethodPut, cache + "/" + fixtureImageID, "", member, 403, denied, ""},
+		{http.MethodPut, cache + "/" + fixtureImageID, "", member, 403, denied("cache_image"), ""},
+		{http.MethodDelete, cache + "/" + fixtureImageID, "", member, 403, denied("cache_delete"), ""},
+		{http.MethodGet, cache + "/nodes/x", "", member, 403, denied("list_cached_nodes"), ""},
 		{http.MethodDelete, cache + "/" + fixtureImageID, "", admin, 404, unsupported, ""},
 		{http.MethodPut, cache + "/clean", "", admin, 404, "Image clean not found.", ""},
 		{http.MethodDelete, cache + "/prune", "", admin, 500, broken, ""},
@@ -92,11 +95,8 @@ func TestImageUndispatchedMethodsAndVersionPrefixes(t *testing.T) {
 		{"PROPFIND", image, "GET, PATCH, DELETE", 405},
 		{"PROPFIND", image + "/locations", "POST", 405},
 		{"PROPFIND", image + "/tasks", "", 501},
-		{http.MethodOptions, imagePath + "/v2/info/usage", "", 501},
 		{http.MethodPost, image + "/tasks", "", 404},
 		{"PROPFIND", imagePath + "/v2/nope", "", 501},
-		{http.MethodOptions, imagePath + "/v2/nope", "", 501},
-		{http.MethodOptions, imagePath + "/v2", "", 501},
 		{http.MethodTrace, imagePath + "/v2/nope", "", 501},
 		{http.MethodPatch, imagePath + "/v2/nope", "", 404},
 	} {
@@ -136,4 +136,31 @@ func TestImageUndispatchedMethodsAndVersionPrefixes(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, status, "%s: %s", path, body)
 	}
+}
+
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/etc/glance-api-paste.ini#L37-L44
+func TestImagePreflightWire(t *testing.T) {
+	instance := startServer(t, "")
+	token := authenticate(t, instance).Token()
+
+	for _, path := range []string{
+		imagePath, imagePath + "/", imagesPath, imagesPath + "/" + fixtureImageID,
+		imagePath + "/v2/cache", imagePath + "/v2/info/usage", imagePath + "/v2/nope", imagePath + "/v3",
+	} {
+		for _, headers := range []map[string]string{nil, {"X-Auth-Token": token}} {
+			status, response, body := request(t, instance, http.MethodOptions, path, "", headers)
+
+			assert.Equal(t, http.StatusOK, status, path)
+			assert.Empty(t, body, path)
+			assert.Equal(t, "0", response.Get("Content-Length"), path)
+			assert.Empty(t, response.Get("Content-Type"), path)
+			assert.Empty(t, response.Get("X-Openstack-Request-Id"), path)
+			assert.Empty(t, response.Get("Allow"), path)
+		}
+	}
+
+	status, _, body := request(t, instance, http.MethodOptions, imagePath+"/versions", "", nil)
+
+	assert.Equal(t, http.StatusOK, status)
+	assert.Contains(t, string(body), `"versions":`)
 }
