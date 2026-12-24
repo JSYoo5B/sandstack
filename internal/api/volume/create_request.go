@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"regexp"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/JSYoo5B/sandstack/internal/platform/jsonobject"
@@ -18,8 +18,10 @@ var (
 	errInvalidImageReference    = errors.New("Invalid image identifier or unable to access requested image.")
 	errVolumeRequestNotComplied = errors.New("The server could not comply with the request since it is either " +
 		"malformed or otherwise incorrect.")
-	resourceUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 )
+
+// pythonFalsy lists the JSON values, as Python prints them, that Python treats as false.
+var pythonFalsy = []string{"False", "0", "0.0", "-0.0", "{}", "[]"}
 
 type createVolumeParams struct {
 	name           string
@@ -28,6 +30,7 @@ type createVolumeParams struct {
 	described      bool
 	snapshotID     string
 	imageID        string
+	emptyImageID   bool
 	sourceVolumeID string
 	backupID       string
 	volumeType     string
@@ -38,7 +41,7 @@ type createVolumeParams struct {
 	multiattach    bool
 }
 
-func parseCreateVolume(data []byte, version Version) (createVolumeParams, error) {
+func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	if !utf8.Valid(data) {
 		return createVolumeParams{}, errInvalidVolumeObject
 	}
@@ -77,7 +80,14 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 		case "source_volid":
 			target = &sourceVolumeID
 		case "backup_id":
-			if !version.AtLeast(3, 47) {
+			// Below 3.47 the schema has no backup_id, so Cinder uses any value that is not empty.
+			if value[0] != '"' {
+				if text := pythonText(value); !slices.Contains(pythonFalsy, text) {
+					if value[0] == '{' || value[0] == '[' {
+						return createVolumeParams{}, errInvalidVolumeObject
+					}
+					backupID = &text
+				}
 				continue
 			}
 			target = &backupID
@@ -127,41 +137,32 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 	}
 	params.named = givesText(fields, "name", "display_name")
 	params.described = givesText(fields, "description", "display_description")
-	complete := func(params createVolumeParams) (createVolumeParams, error) {
-		if fields["image_id"] != nil {
-			imageRef = imageID
-		}
-		if imageRef != nil {
-			if *imageRef == "" {
-				return createVolumeParams{}, errInvalidImageReference
-			}
-			params.imageID = *imageRef
-		}
-		params.multiattach, _ = parseCinderBoolean(multiattach)
-		if sourceVolumeID != nil {
-			params.sourceVolumeID = *sourceVolumeID
-		}
-		if backupID != nil {
-			params.backupID = *backupID
-		}
-		if requestedSize != nil {
-			params.size = *requestedSize
-		}
-		if requestedZone != nil {
-			params.zone = *requestedZone
-		}
-		params.name = pythontext.TrimSpace(params.name)
-		params.description = pythontext.TrimSpace(params.description)
-		return params, nil
+	if fields["image_id"] != nil {
+		imageRef = imageID
 	}
-	completed, err := complete(params)
-	if consistencyGroupID == nil && groupID == nil {
-		return completed, err
+	if imageRef != nil {
+		params.imageID, params.emptyImageID = *imageRef, *imageRef == ""
 	}
-	if err == nil {
-		params = completed
+	params.multiattach, _ = parseCinderBoolean(multiattach)
+	if sourceVolumeID != nil {
+		params.sourceVolumeID = *sourceVolumeID
 	}
-	return groupedVolumeParams(params, sourceVolumeID, consistencyGroupID, groupID)
+	if backupID != nil {
+		params.backupID = *backupID
+	}
+	if requestedSize != nil {
+		params.size = *requestedSize
+	}
+	if requestedZone != nil {
+		params.zone = *requestedZone
+	}
+	params.name = pythontext.TrimSpace(params.name)
+	params.description = pythontext.TrimSpace(params.description)
+	params.groupID = consistencyGroupID
+	if params.groupID == nil {
+		params.groupID = groupID
+	}
+	return params, nil
 }
 
 func readLastValueObject(data []byte) (map[string]json.RawMessage, error) {

@@ -80,8 +80,9 @@ lookup].
 `sort=<key>:<dir>` or `sort_key` and `sort_dir` order the list, newest
 first by default. The keys are `name`, `id`, `description`, `is_public`,
 `qos_specs_id`, `created_at`, `updated_at`, `deleted_at`, and `deleted`.
-Ties follow creation time in the first direction. SandStack keeps no type
-update or deletion time, so the last three keys leave only that order. A
+Ties follow creation time in the first direction. Changing a type or its
+QoS spec association sets `updated_at`; a type without one sorts first in
+ascending order. The deletion keys are equal for every listed type. A
 direction other than `asc` or `desc`, another key, or `sort` with
 `sort_key` or `sort_dir` returns `400`. A filter that matches no column
 returns an empty list before the key is checked. See the [Cinder type

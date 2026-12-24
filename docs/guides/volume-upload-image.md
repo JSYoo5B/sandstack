@@ -64,7 +64,9 @@ The response is `202` with an `os-volume_upload_image` object:
 Cinder adds `protected` and `visibility` from the image that Glance
 returns, so they appear below 3.1 as well. The `volume_type` object has `id`,
 `name`, `description`, `is_public`, `extra_specs`, `qos_specs_id`
-(the type's associated QoS spec, or `null`), `deleted` (`false`), and `deleted_at` (`null`).
+(the type's associated QoS spec, or `null`), `created_at`, `updated_at`
+(`null` until the type or its QoS spec association changes), `deleted`
+(`false`), and `deleted_at` (`null`).
 `extra_specs` holds every extra spec of the type, whichever role sends the
 request. Cinder loads the type without its project access list and QoS
 spec, so `projects` and `qos_specs` are absent. See the [Cinder upload
@@ -191,9 +193,7 @@ A [sandbox reset](reset.md) removes uploaded images.
 
 ## Omissions
 
-SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, or the Glance `saving` status. Cinder's `volume_type` object also has
-`created_at` and `updated_at`. SandStack does not store type timestamps, so it
-omits both keys. The rejection message for Glance formats is not Glance's
+SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, or the Glance `saving` status. The rejection message for Glance formats is not Glance's
 wording. These values have not been
 checked against a reference deployment.
 

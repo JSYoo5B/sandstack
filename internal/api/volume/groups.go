@@ -6,13 +6,11 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
-	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
@@ -417,32 +415,4 @@ func (h handler) copyGroup(w http.ResponseWriter, r *http.Request, request app.N
 
 func writeGroupNotFound(w http.ResponseWriter, id string) {
 	writeFault(w, http.StatusNotFound, "itemNotFound", "Group "+id+" could not be found.")
-}
-
-func groupedVolumeParams(
-	params createVolumeParams, sourceVolumeID, consistencyGroupID, groupID *string,
-) (createVolumeParams, error) {
-	if sourceVolumeID != nil {
-		if !resourceUUID.MatchString(*sourceVolumeID) {
-			return createVolumeParams{}, errors.New("volume source_volid must be a UUID")
-		}
-		params.sourceVolumeID = *sourceVolumeID
-	}
-	if consistencyGroupID != nil && !resourceUUID.MatchString(*consistencyGroupID) {
-		return createVolumeParams{}, errors.New("volume consistencygroup_id must be a UUID")
-	}
-	if utf8.RuneCountInString(params.volumeType) > maxVolumeTextLength {
-		return createVolumeParams{}, errors.New("volume type may contain up to 255 characters")
-	}
-	params.name = pythontext.TrimSpace(params.name)
-	params.description = pythontext.TrimSpace(params.description)
-	if utf8.RuneCountInString(params.name) > maxVolumeTextLength ||
-		utf8.RuneCountInString(params.description) > maxVolumeTextLength {
-		return createVolumeParams{}, errors.New("volume name and description may contain up to 255 characters")
-	}
-	params.groupID = consistencyGroupID
-	if params.groupID == nil {
-		params.groupID = groupID
-	}
-	return params, nil
 }

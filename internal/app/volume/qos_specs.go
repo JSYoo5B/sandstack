@@ -208,6 +208,7 @@ func (s *Service) AssociateQoSSpecs(id, typeID string) error {
 		return nil
 	case "":
 		volumeType.QoSSpecsID = id
+		volumeType.UpdatedAt = s.now().UTC()
 		s.volumeTypes[index] = volumeType
 		return nil
 	}
@@ -226,6 +227,7 @@ func (s *Service) DisassociateQoSSpecs(id, typeID string) error {
 	}
 	if s.volumeTypes[index].QoSSpecsID == id {
 		s.volumeTypes[index].QoSSpecsID = ""
+		s.volumeTypes[index].UpdatedAt = s.now().UTC()
 	}
 	return nil
 }
@@ -254,6 +256,7 @@ func (s *Service) disassociateAllLocked(id string) {
 	for i := range s.volumeTypes {
 		if s.volumeTypes[i].QoSSpecsID == id {
 			s.volumeTypes[i].QoSSpecsID = ""
+			s.volumeTypes[i].UpdatedAt = s.now().UTC()
 		}
 	}
 }

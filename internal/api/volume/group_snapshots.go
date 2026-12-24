@@ -64,7 +64,7 @@ func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
 	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, h.listGroupSnapshots(true))))
 	router.Post(groupSnapshotsPath, h.withOwningProject(h.createGroupSnapshot))
 	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, h.findGroupSnapshot)))
-	router.Put(groupSnapshotPath, h.withProject(updateGroupSnapshot))
+	router.Put(groupSnapshotPath, h.withMissingMethod(updateGroupSnapshot))
 	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, h.deleteGroupSnapshot)))
 	router.Post(groupSnapshotPath+"/action", h.withProject(h.groupSnapshotAction))
 }

@@ -207,9 +207,11 @@ metadata rules, including `src_backup_id`. `fail-restore` moves the
 volume to `error_restoring`. Both return the backup to `available`. See
 the [Cinder create from backup] and [Cinder backup restore].
 
-Below 3.47, `backup_id` is ignored as an unknown field, although Cinder
-reads it at every microversion. With Gophercloud v2.15.0, set
-`ServiceClient.Microversion` to `3.47` and use
+Below 3.47 the schema does not check `backup_id`, but Cinder still reads
+it, so the volume is created from the backup in the same way. A value that
+is not a UUID then returns the `404`, and an empty one such as `""`, `0`,
+or `false` names no backup. A nonempty array or object returns SandStack's
+volume request error, where Cinder's answer depends on the database driver. Set the backup in Gophercloud v2.15.0 with
 `volumes.CreateOpts.BackupID`.
 
 ## Volume service fields

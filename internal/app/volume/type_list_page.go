@@ -94,6 +94,8 @@ func sortedVolumeTypes(types []domain.VolumeType, keys, directions []string) []d
 				order = strings.Compare(a.QoSSpecsID, b.QoSSpecsID)
 			case "created_at":
 				order = age[a.ID] - age[b.ID]
+			case "updated_at":
+				order = a.UpdatedAt.Compare(b.UpdatedAt)
 			}
 			if directions[i] == "desc" {
 				order = -order

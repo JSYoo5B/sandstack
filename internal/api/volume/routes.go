@@ -225,6 +225,10 @@ func (h handler) withScope(next projectHandler, access projectlessAccess) http.H
 		}
 		urlProject, inPath := routeProject(r)
 		if inPath && urlProject != projectID {
+			if missing, ok := r.Context().Value(missingMethodKey{}).(projectHandler); ok {
+				missing(w, r, projectID)
+				return
+			}
 			if !acceptMismatchedBody(w, r) {
 				return
 			}

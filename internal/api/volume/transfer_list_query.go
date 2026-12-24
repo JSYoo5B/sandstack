@@ -16,6 +16,7 @@ var transferColumns = []string{
 
 var transferFilterColumns = []string{
 	"id", "volume_id", "display_name", "source_project_id", "destination_project_id",
+	"expires_at", "updated_at", "deleted_at",
 }
 
 type transferListQuery struct {

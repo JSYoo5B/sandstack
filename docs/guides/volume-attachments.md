@@ -317,8 +317,8 @@ errors at the top level have no field prefix, for example
 `'attachment' is a required property`. See the [Cinder attachment
 schemas] and [Cinder schema error format].
 
-Cinder fails internally on an empty create or update body; SandStack
-returns `400`. Cinder accepts attachment changes while the volume is backing
+A create or update without a body returns `500` `computeFault`, as in
+Cinder. Cinder accepts attachment changes while the volume is backing
 up or extending, and so does SandStack, whose pending backup or extension
 completion later sets the volume status. The [volume fault
 control](volume.md#inject-and-clear-a-volume-fault) returns `409` for

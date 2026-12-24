@@ -237,9 +237,8 @@ failing check in schema order. See the [Cinder schema error format].
 with an attachment the status follows the remaining attachments, and without
 one the volume becomes `available`. See [Cinder detach completion].
 
-Upstream Cinder would also attach a volume in other states, such as
-`error`, and detach while an operation is pending. SandStack rejects these,
-because its pending provisioning, extension, backup, restore, and revert
+Upstream Cinder would also attach and detach while an operation is
+pending. SandStack rejects both, because its pending provisioning, extension, backup, restore, and revert
 completions would otherwise overwrite the status. Attach returns `Invalid
 volume: Volume status must be available or attaching to attach, but the
 status is {status}.` Detach in `creating`, `downloading`, `extending`,

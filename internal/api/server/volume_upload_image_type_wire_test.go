@@ -46,10 +46,17 @@ func TestCinderUploadImageVolumeTypeWire(t *testing.T) {
 
 	var response struct {
 		UploadImage struct {
-			VolumeType json.RawMessage `json:"volume_type"`
+			VolumeType map[string]any `json:"volume_type"`
 		} `json:"os-volume_upload_image"`
 	}
 	require.NoError(t, json.Unmarshal(uploaded, &response))
+	volumeType := response.UploadImage.VolumeType
+	for _, column := range []string{"created_at", "updated_at"} {
+		assert.Regexp(t, `^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}$`, volumeType[column], column)
+		delete(volumeType, column)
+	}
+	described, err := json.Marshal(volumeType)
+	require.NoError(t, err)
 	assert.JSONEq(t, `{
 		"id": "`+typeID+`",
 		"name": "tuned",
@@ -59,5 +66,5 @@ func TestCinderUploadImageVolumeTypeWire(t *testing.T) {
 		"qos_specs_id": "`+specsID+`",
 		"deleted": false,
 		"deleted_at": null
-	}`, string(response.UploadImage.VolumeType))
+	}`, string(described))
 }

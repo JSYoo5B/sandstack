@@ -228,6 +228,11 @@ func TestCinderVolumeUploadImageWire(t *testing.T) {
 	assert.JSONEq(t, `"uploading"`, string(accepted.UploadImage["status"]))
 	assert.JSONEq(t, `null`, string(accepted.UploadImage["display_description"]))
 	assert.JSONEq(t, `1`, string(accepted.UploadImage["size"]))
+	var volumeType struct {
+		CreatedAt string `json:"created_at"`
+	}
+	require.NoError(t, json.Unmarshal(accepted.UploadImage["volume_type"], &volumeType))
+	assert.NotEmpty(t, volumeType.CreatedAt)
 	assert.JSONEq(t, `{
 		"id": "`+fixtureVolumeTypeID+`",
 		"name": "standard",
@@ -235,6 +240,8 @@ func TestCinderVolumeUploadImageWire(t *testing.T) {
 		"is_public": true,
 		"extra_specs": {},
 		"qos_specs_id": null,
+		"created_at": "`+volumeType.CreatedAt+`",
+		"updated_at": null,
 		"deleted": false,
 		"deleted_at": null
 	}`, string(accepted.UploadImage["volume_type"]))

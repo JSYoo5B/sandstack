@@ -81,7 +81,7 @@ func (h handler) registerAdminRefusalRoutes(router chi.Router) {
 //
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/router.py#L314-L317
 func (h handler) registerMissingWorkerActions(router chi.Router) {
-	missing := h.withProject(func(w http.ResponseWriter, _ *http.Request, _ string) {
+	missing := h.withMissingMethod(func(w http.ResponseWriter, _ *http.Request, _ string) {
 		writeFault(w, http.StatusNotFound, "itemNotFound", resourceNotFoundMessage)
 	})
 	router.Get(projectPath+"/workers", missing)
@@ -130,8 +130,12 @@ func acceptMismatchedBody(w http.ResponseWriter, r *http.Request) bool {
 		writeNoSuchAction(w, "None")
 		return false
 	}
-	switch _, status := peekAction(body); status {
+	switch action, status := peekAction(body); status {
 	case http.StatusOK:
+		if names := routeActions(r); names != nil && !slices.Contains(names, action) {
+			writeNoSuchAction(w, action)
+			return false
+		}
 		return true
 	case http.StatusNotFound:
 		writeResourceNotFound(w, r, "")

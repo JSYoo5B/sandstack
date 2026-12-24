@@ -134,8 +134,8 @@ func TestVolumeCreateFromBackupByMicroversionWire(t *testing.T) {
 	pending := wire.backup(project, fixtureVolumeID)
 
 	wire.assertFaults([]createSourceFault{
-		{"ignored before 3.47", "3.46", `{"volume":{"backup_id":"` + available + `"}}`, http.StatusBadRequest,
-			"The server could not comply with the request since it is either malformed or otherwise incorrect."},
+		{"unknown backup before 3.47", "3.46", `{"volume":{"backup_id":"` + missingSourceID + `"}}`,
+			http.StatusNotFound, "Backup " + missingSourceID + " could not be found."},
 		{"invalid identifier", "3.47", `{"volume":{"backup_id":"nope"}}`, http.StatusBadRequest,
 			"Invalid input for field/attribute backup_id. Value: nope. 'nope' is not valid under any of the given schemas"},
 		{"unknown backup", "3.47", `{"volume":{"backup_id":"` + missingSourceID + `"}}`, http.StatusNotFound,

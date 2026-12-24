@@ -85,7 +85,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	if !checkRequestSchema(w, data, schema) {
 		return
 	}
-	params, err := parseCreateVolume(data, volumeVersion(r))
+	params, err := parseCreateVolume(data)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -97,6 +97,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	volume, err := h.service.CreateVolume(projectID, userID, app.CreateRequest{
 		VolumeType:       params.volumeType,
 		ImageID:          params.imageID,
+		EmptyImageID:     params.emptyImageID,
 		SnapshotID:       params.snapshotID,
 		SourceVolumeID:   params.sourceVolumeID,
 		BackupID:         params.backupID,

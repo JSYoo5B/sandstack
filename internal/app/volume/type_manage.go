@@ -55,6 +55,7 @@ func (s *Service) CreateVolumeType(request VolumeTypeCreate) (domain.VolumeType,
 		Description: request.Description,
 		Public:      request.Public,
 		ExtraSpecs:  request.ExtraSpecs,
+		CreatedAt:   s.now().UTC(),
 	})
 	if volumeType.ExtraSpecs == nil {
 		volumeType.ExtraSpecs = map[string]domain.NullableText{}
@@ -90,6 +91,7 @@ func (s *Service) UpdateVolumeType(typeID string, changes VolumeTypeUpdate) (dom
 	if changes.Public != nil {
 		volumeType.Public = *changes.Public
 	}
+	volumeType.UpdatedAt = s.now().UTC()
 	s.volumeTypes[index] = volumeType
 	return cloneVolumeType(volumeType), nil
 }

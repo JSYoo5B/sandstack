@@ -49,6 +49,8 @@ type uploadVolumeTypeBody struct {
 	IsPublic    bool               `json:"is_public"`
 	ExtraSpecs  map[string]*string `json:"extra_specs"`
 	QOSSpecsID  *string            `json:"qos_specs_id"`
+	CreatedAt   *string            `json:"created_at"`
+	UpdatedAt   *string            `json:"updated_at"`
 	Deleted     bool               `json:"deleted"`
 	DeletedAt   *string            `json:"deleted_at"`
 }
@@ -188,6 +190,8 @@ func describeUploadedImage(uploaded app.UploadedImage) uploadImageBody {
 			IsPublic:    volumeType.Public,
 			ExtraSpecs:  extraSpecs,
 			QOSSpecsID:  optionalText(volumeType.QoSSpecsID),
+			CreatedAt:   optionalTimestamp(volumeType.CreatedAt),
+			UpdatedAt:   optionalTimestamp(volumeType.UpdatedAt),
 		},
 		ImageID:         image.ID,
 		ContainerFormat: optionalText(image.ContainerFormat),

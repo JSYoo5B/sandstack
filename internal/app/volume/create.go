@@ -204,7 +204,9 @@ func (s *Service) createVolume(
 type CreateRequest struct {
 	VolumeType string
 	// ImageID holds an image ID, a URL that ends in one, or an image name.
-	ImageID              string
+	ImageID string
+	// EmptyImageID marks an empty image reference, which matches no image.
+	EmptyImageID         bool
 	SnapshotID           string
 	SourceVolumeID       string
 	Name                 string
@@ -361,6 +363,9 @@ func (s *Service) resolveSources(projectID string, request CreateRequest) (Creat
 		return CreateRequest{}, ErrVolumeSourceNotFound
 	case request.GroupID != nil && !groupFound:
 		return CreateRequest{}, ErrGroupNotFound
+	}
+	if request.EmptyImageID {
+		return CreateRequest{}, ErrVolumeSourceImageUnavailable
 	}
 	if request.ImageID != "" {
 		imageID, err := s.resolveImageReference(projectID, request.Admin, request.ImageID)

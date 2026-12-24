@@ -112,7 +112,8 @@ the requested version in the same headers unless it contains `1.0` or
 `2.0`; the `400` and `500` negotiation faults carry neither header.
 Authentication and project scope are checked first, and the URL project
 comparison follows negotiation. A mismatch returns `400` `badRequest` with
-`Malformed request url`.
+`Malformed request url`. As in Cinder, a missing controller method, an
+unknown action name, and a malformed JSON body are reported before it.
 
 These rules follow Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`,
 verified as the latest upstream commit when added. See the [Cinder
@@ -413,7 +414,7 @@ image](volume-sources.md#create-a-volume-from-a-glance-image) returns `Invalid i
 identifier or unable to access requested image.`, `multiattach: true`
 returns Cinder's removal message, and another availability zone returns
 `Availability zone '<zone>' is invalid.`. A request that names more than
-one of `snapshot_id`, `source_volid`, `imageRef`, and, from 3.47,
+one of `snapshot_id`, `source_volid`, `imageRef`, and
 `backup_id` first looks up each named source, so an unknown one returns its `404` or image `400`, and
 then returns `400` `Invalid input received: May specify only one of
 backup, imageRef, snapshot, source volume`. See the [Cinder exclusive

@@ -53,12 +53,12 @@ func (h handler) registerConsistencyGroupRoutes(router chi.Router) {
 	router.Put(consistencyGroupPath+"/update", h.withProject(h.updateConsistencyGroup(true)))
 	router.Delete(consistencyGroupPath, h.withProject(h.deleteConsistencyGroup))
 	router.Post(consistencyGroupPath+"/delete", h.withProject(h.deleteConsistencyGroup))
-	router.Post(consistencyGroupPath+"/action", h.withProject(missingGroupMethod))
+	router.Post(consistencyGroupPath+"/action", h.withMissingMethod(missingGroupMethod))
 	router.Get(cgsnapshotsPath, h.withProject(h.listCgsnapshots(false)))
 	router.Get(cgsnapshotsPath+"/detail", h.withProject(h.listCgsnapshots(true)))
 	router.Post(cgsnapshotsPath, h.withOwningProject(h.createCgsnapshot))
 	router.Get(cgsnapshotPath, h.withProject(h.showCgsnapshot))
-	router.Put(cgsnapshotPath, h.withProject(missingGroupMethod))
+	router.Put(cgsnapshotPath, h.withMissingMethod(missingGroupMethod))
 	router.Delete(cgsnapshotPath, h.withProject(h.deleteCgsnapshot))
 }
 

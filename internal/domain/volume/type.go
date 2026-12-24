@@ -1,5 +1,7 @@
 package volume
 
+import "time"
+
 type VolumeType struct {
 	ID          string
 	Name        string
@@ -7,6 +9,8 @@ type VolumeType struct {
 	Public      bool
 	ExtraSpecs  map[string]NullableText
 	QoSSpecsID  string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type ProjectDefaultType struct {

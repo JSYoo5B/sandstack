@@ -66,8 +66,10 @@ func (s *Service) resetVolumeTypes() {
 	s.typesMu.Lock()
 	defer s.typesMu.Unlock()
 	s.volumeTypes = make([]domain.VolumeType, len(fixtureVolumeTypes))
+	createdAt := s.now().UTC()
 	for i, volumeType := range fixtureVolumeTypes {
 		s.volumeTypes[i] = cloneVolumeType(volumeType)
+		s.volumeTypes[i].CreatedAt = createdAt
 	}
 	s.typeAccess = make(map[string][]string)
 	s.qosSpecs = nil

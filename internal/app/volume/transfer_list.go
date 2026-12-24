@@ -99,8 +99,8 @@ func transferMatches(transfer domain.Transfer, filters map[string]string) bool {
 			field = transfer.Name.Value
 		case "source_project_id":
 			field = transfer.ProjectID
-		case "destination_project_id":
-			// The column is null until the transfer is accepted and leaves the list.
+		case "destination_project_id", "expires_at", "updated_at", "deleted_at":
+			// These columns are null until the transfer is accepted and leaves the list.
 			return false
 		}
 		if field != value {

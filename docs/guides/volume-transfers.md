@@ -89,9 +89,10 @@ when they hold at least 1000 transfers. Cinder passes every query
 parameter except `all_tenants` to the database as an exact filter, with
 `name` matching the transfer name, and without `all_tenants` replaces
 `project_id` with the token's project. `id`, `volume_id`, `name`, and
-`source_project_id` select matching transfers. `destination_project_id`
-returns an empty list, because a pending transfer has none. SandStack ignores
-filters on the other transfer columns, such as `accepted`. A key that is not a transfer column, including `limit`,
+`source_project_id` select matching transfers. `destination_project_id`, `expires_at`, `updated_at`, and `deleted_at`
+return an empty list, because they are unset on a pending transfer.
+SandStack ignores filters on the other transfer columns, such as
+`accepted`. A key that is not a transfer column, including `limit`,
 `offset`, `marker`, and `sort`, returns an empty list. `limit` and
 `offset` are still validated afterwards: a non-integer `limit` returns
 `400` `limit param must be an integer`, and an invalid `offset` returns
