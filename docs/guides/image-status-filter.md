@@ -56,8 +56,8 @@ status `eq`/`in` branch, and filters out deleted and killed images. The
 [list controller] forces the normal deleted exclusion. The [operand
 parser] defines exact values, quoted operands and errors, and the [page
 serializer] retains the final raw scalar value. This scenario supports
-ordinary status strings and explicit `eq:` or `in:` operands; native
-Glance's implicit ISO8601 operand exception remains outside the subset.
+ordinary status strings and explicit `eq:` or `in:` operands. A whole
+ISO 8601 date is read as in the [name filter](image-name-filter.md).
 
 Gophercloud tests check mixed-status pagination, name/owner conjunction,
 unknown operands, queued-to-active upload, full current metadata, and a

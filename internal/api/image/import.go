@@ -88,7 +88,7 @@ func (h handler) importImage(w http.ResponseWriter, r *http.Request, caller app.
 	}
 	task := app.ImportCaller{
 		UserID:    caller.UserID,
-		RequestID: w.Header().Get("X-Openstack-Request-Id"),
+		RequestID: contextRequestID(r, w.Header().Get("X-Openstack-Request-Id")),
 		Request:   request.body,
 	}
 	if err := h.service.Import(caller, imageID, task); err != nil {

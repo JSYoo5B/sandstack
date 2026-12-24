@@ -43,8 +43,7 @@ marker; `next` uses the last returned image's ID as its marker. Follow SDK
 pages normally, including when `Limit` is one.
 
 An explicit empty name, `eq:`, or `in:""` matches a stored empty name.
-The existing name update accepts `""`, although image creation requires a
-nonempty name. A bare `in:` contains no alternatives and matches nothing.
+Image creation and the name update both accept `""`. A bare `in:` contains no alternatives and matches nothing.
 Names remain exact strings; substrings and case folding are not applied.
 
 Unknown comparison operators and malformed quoted operands return `400`

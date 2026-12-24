@@ -28,8 +28,9 @@ a PATCH body to 16 MiB, though Glance sets no limit. Null and non-string values 
 `PATCH` accepts both `application/openstack-images-v2.1-json-patch`, which the
 SDK sends, and `application/openstack-images-v2.0-json-patch`, whose
 operations name the path under `add`, `remove` or `replace`. Every operation
-is validated before any applies, and either all apply or none. An empty array
-changes nothing.
+is validated before any applies, and either all apply or none, except
+for [refused tags](#characters-glance-does-not-store). An empty array changes
+nothing.
 
 Paths decode `~1` to `/` and `~0` to `~` and trim surrounding spaces. In the
 newer format `add` sets a value whether or not it exists. In the older format
@@ -85,7 +86,8 @@ The limit has been exceeded on the number of allowed image properties. Attempted
 ```
 
 Overwriting an existing key at the limit succeeds. Removing a key frees a
-slot. Rejected operations leave all image state unchanged. Property changes,
+slot. Other than [refused tags](#characters-glance-does-not-store),
+rejected operations leave all image state unchanged. Property changes,
 failed changes, lists, uploads, and downloads leave the
 [metadata failure](image.md#fail-the-next-image-metadata-read) pending.
 

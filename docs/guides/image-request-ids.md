@@ -22,7 +22,7 @@ another failure. SandStack does not add the Nova-specific
 
 ## Supported boundary
 
-SandStack adds the header after accepting a project-scoped token on its
+SandStack adds the header after accepting a scoped token on its
 registered authenticated Glance v2 routes. It survives handler errors as
 well as successful responses, including metadata and list reads, schemas,
 image creation and deletion, uploads, and full or partial downloads.

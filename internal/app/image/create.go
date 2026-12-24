@@ -46,7 +46,7 @@ func (s *Service) CreateImage(caller Caller, options CreateOptions) (domain.Imag
 	access := authorize(caller)
 	target := access.createTarget(options.Visibility, options.Owner)
 	if err := access.enforce("add_image", target); err != nil {
-		if options.Owner != nil && (options.Owner.Null || options.Owner.ProjectID != access.projectID) {
+		if options.Owner != nil && options.Owner.targetValue() != optionalValue(access.projectID) {
 			return domain.Image{}, &OwnerCreateForbiddenError{Owner: *options.Owner}
 		}
 		return domain.Image{}, err

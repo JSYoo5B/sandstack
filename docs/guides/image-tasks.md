@@ -67,7 +67,7 @@ After a successful `glance-direct` import, the array holds one task:
 | `status` | `success` |
 | `owner` | Project of the import token |
 | `user_id` | User of the import token |
-| `request_id` | `X-Openstack-Request-Id` of the import response |
+| `request_id` | `X-Openstack-Request-Id` of the import response, or the import request's own ID without an added `req-` |
 | `image_id` | Imported image ID |
 | `input` | `{"image_id": <id>, "import_req": <import body>, "backend": [null]}` |
 | `result` | `{"image_id": <id>}` |

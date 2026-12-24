@@ -38,7 +38,6 @@ integers. `-0.0` becomes zero. Strings, booleans, null, objects, arrays,
 and fractional values return `400`. A value above `2147483647` returns `400`
 with `'min_disk' value out of range, must not exceed 2147483647.`, on create
 as well. See the [database integer limit](https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/db/sqlalchemy/api.py#L108-L122).
-This addition does not change the image creation parser.
 
 A negative whole value returns `400` in the [error format](image.md#error-responses). For example, setting
 `min_disk` to `-1` returns

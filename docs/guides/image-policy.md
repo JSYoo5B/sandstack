@@ -84,7 +84,7 @@ image find the image first and then hide it, because `get_image` fails too:
 the response is `404`, with `The resource could not be found.` for an image
 the lookup finds. `context_is_admin` has no scope, so the lookup of an
 `admin` token still finds every image. Routes without a rule, such as
-schemas, `GET /v2/info/import`, and `GET /v2/info/stores`, return `200`. An
+schemas and `GET /v2/info/import`, keep their usual response. An
 [unscoped token](identity-unscoped.md#resource-api-scope) returns `403` with
 `A project-scoped token is required.` See the [Glance scope refusal].
 
@@ -180,7 +180,8 @@ creates the image for that project or without an owner. A token without
 returns `403` with the default explanation and the detail
 `You are not permitted to create images owned by '<owner>'`, where a
 `null` owner reads `None`. A token that fails `add_image` for its own
-project receives the usual `add_image` refusal. See the [Glance create
+project receives the usual `add_image` refusal, as does a `null` owner from a
+system or domain token, which has no project. See the [Glance create
 owner default] and the [Glance add image check].
 
 ## Omissions
