@@ -192,6 +192,8 @@ func (s *Service) createSubnetLocked(projectID, networkID string, options Subnet
 	s.scheduleDHCPLocked(networkID)
 	if isAutoAddressSubnet(subnet) {
 		s.addSubnetAutoAddressesLocked(subnet)
+	} else if network.External {
+		s.addSubnetToRouterGatewaysLocked(subnet)
 	}
 	return copySubnet(subnet), nil
 }

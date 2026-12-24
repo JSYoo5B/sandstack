@@ -188,6 +188,9 @@ func (h handler) updateNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if changes.QoS != nil {
 		changes.QoS = caller.qosAttachment(projectID, &changes.QoS.PolicyID)
 	}
+	if !caller.global {
+		changes.SubnetScope = projectID
+	}
 	network, err := h.service.Update(acting, networkID, changes, ifMatch)
 	if errors.Is(err, app.ErrNetworkNotFound) {
 		writeNetworkNotFound(w, networkID)

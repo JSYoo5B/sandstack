@@ -178,7 +178,6 @@ var (
 	addressScopeSortFields = sortFields[domain.AddressScope]{
 		"name":       byValue(func(s domain.AddressScope) string { return s.Name }),
 		"ip_version": byValue(func(s domain.AddressScope) int { return s.IPVersion }),
-		"shared":     byBool(func(s domain.AddressScope) bool { return s.Shared }),
 		"project_id": byValue(func(s domain.AddressScope) string { return s.ProjectID }),
 		"tenant_id":  byValue(func(s domain.AddressScope) string { return s.ProjectID }),
 	}
@@ -198,7 +197,6 @@ var (
 		"min_prefixlen":     byValue(func(p domain.SubnetPool) int { return p.MinPrefixLen }),
 		"max_prefixlen":     byValue(func(p domain.SubnetPool) int { return p.MaxPrefixLen }),
 		"is_default":        byBool(func(p domain.SubnetPool) bool { return p.IsDefault }),
-		"shared":            byBool(func(p domain.SubnetPool) bool { return p.Shared }),
 	}
 	portForwardingSortFields = sortFields[domain.PortForwarding]{
 		"protocol": byValue(func(f domain.PortForwarding) string { return f.Protocol }),

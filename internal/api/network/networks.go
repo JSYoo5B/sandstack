@@ -88,7 +88,7 @@ func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID 
 		writeError(w, http.StatusBadRequest, "BadRequest", "The network list query is malformed.")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, networkFilters...) {
+	if rejectFilters(w, r.URL.RawQuery, networkFilterConverters, networkFilters...) {
 		return
 	}
 	shared, err := parseSharedFilter(query["shared"])

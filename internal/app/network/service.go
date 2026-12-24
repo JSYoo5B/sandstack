@@ -368,6 +368,8 @@ type NetworkUpdate struct {
 	MTU                 *int
 	QoS                 *QoSAttachment
 	Shared              *bool
+	// SubnetScope limits the MTU check to the subnets this project sees; empty covers them all.
+	SubnetScope string
 }
 
 func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifMatch ...*RevisionMatch) (domain.Network, error) {
@@ -390,7 +392,7 @@ func (s *Service) Update(projectID, networkID string, changes NetworkUpdate, ifM
 	}
 	network.Segments = segments
 	if changes.MTU != nil {
-		if err := s.checkNetworkSubnetsMTULocked(network, *changes.MTU); err != nil {
+		if err := s.checkNetworkSubnetsMTULocked(network, changes.SubnetScope, *changes.MTU); err != nil {
 			return domain.Network{}, err
 		}
 		if err := checkMaximumMTU(network, *changes.MTU); err != nil {

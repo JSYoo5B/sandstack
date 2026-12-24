@@ -499,6 +499,16 @@ A gateway on an external network with IPv6 subnets takes an address from them
 as other ports do, including the automatic addresses of SLAAC subnets. See
 [Neutron automatic addresses].
 
+A subnet created later on an external network also [gives an
+address][Neutron gateway subnet update] to every router gateway there that holds
+no address of the subnet's IP version, and `external_fixed_ips` lists it. When
+a gateway cannot take an address, as from a subnet whose `service_types` name
+another service, SandStack creates the subnet and leaves the gateway
+unchanged, while Neutron returns the port update error after storing the
+subnet. Changing the `gateway_ip` of a subnet does not change router ports.
+
+[Neutron gateway subnet update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L2196-L2228
+
 ### Inspect and remove the interface
 
 Use `ports.Get` on the returned `port_id`. To discover a router's managed

@@ -54,7 +54,9 @@ set to `shared: false`:
 Deleting a scope that a visible pool references returns
 `409 AddressScopeInUse`. Lists accept `id`, `name`, `project_id`,
 `tenant_id`, `ip_version`, and `shared` filters with `limit`, `marker`,
-and `page_reverse`. `fields` on the list and detail keeps only the named
+and `page_reverse`. A list converts
+`ip_version` to an integer and refuses `sort_key=shared` as the [pool
+list](#list-subnet-pools) does. `fields` on the list and detail keeps only the named
 attributes, as in [Neutron field selection]; empty values and unknown
 names are ignored, and `fields` is preserved in page links. Detail
 [ignores other query parameters](network.md#extension-resource-requests).
@@ -176,7 +178,21 @@ Neutron does:
 
 Lists accept `id`, `name`, `description`, `project_id`, `tenant_id`,
 `ip_version`, `shared`, `is_default`, `address_scope_id`, and the tag
-filters, with `limit`, `marker`, and `page_reverse`. `fields` on the list
+filters, with `limit`, `marker`, and `page_reverse`. They also accept
+`default_quota`, `default_prefixlen`, `min_prefixlen`, and `max_prefixlen`,
+whose values must convert to integers. `ip_version` is [not
+converted][Neutron pool attributes], so a value that is not an integer
+matches nothing. Repeated `shared` values use only [the first][Neutron
+shared matching].
+
+Neutron's schema offers `shared` as a sort key, but its [database model does
+not hold it][Neutron sort key check], so `sort_key=shared` returns `400`:
+
+```json
+{"NeutronError":{"type":"BadRequest","message":"Bad subnetpools request: 'shared' is an invalid attribute for sort key.","detail":""}}
+```
+
+The message names `address_scopes` on an address scope list. `fields` on the list
 and detail selects attributes as for address scopes. Pools carry tags;
 see [tags](network-tags.md).
 
@@ -241,6 +257,9 @@ one. `use_default_subnetpool` does not choose delegation, as
 [Neutron prefix removal]: https://github.com/openstack/neutron/blob/93b49a8f/neutron/db/db_base_plugin_v2.py#L1821-L1855
 [Neutron subnet allocator]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/subnet_alloc.py#L34-L198
 [Neutron network address scope extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L131-L160
+[Neutron pool attributes]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/subnetpool.py#L68-L108
+[Neutron shared matching]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/db/model_query.py#L253-L288
+[Neutron sort key check]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/db/utils.py#L32-L59
 [Neutron field selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L290-L345
 [Neutron shared objects]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py#L150-L400
 [Neutron subnet pool sharing check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/subnetpool.py#L106-L148

@@ -353,7 +353,7 @@ func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID str
 		writeError(w, http.StatusBadRequest, "BadRequest", "The port list query is malformed.")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, portFilters...) {
+	if rejectFilters(w, r.URL.RawQuery, portFilterConverters, portFilters...) {
 		return
 	}
 	filter, err := parsePortListQuery(query)

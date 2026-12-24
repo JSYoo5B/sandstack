@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -240,18 +239,10 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 	}
 	filter := app.AddressScopeListFilter{
 		IDs: query["id"], Names: query["name"], ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"],
+		IPVersions: canonicalIntegers(query["ip_version"]),
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "name", "project_id", "tenant_id", "ip_version", "shared") {
+	if rejectFilters(w, r.URL.RawQuery, addressScopeFilterConverters, "id", "name", "project_id", "tenant_id", "ip_version", "shared") {
 		return
-	}
-	for _, value := range query["ip_version"] {
-		version, err := strconv.Atoi(value)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "InvalidInput",
-				fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
-			return
-		}
-		filter.IPVersions = append(filter.IPVersions, version)
 	}
 	filter.Shared, err = parseNativeBooleanFilters(query["shared"])
 	if err != nil {
@@ -259,7 +250,7 @@ func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	options, ok := parseLegacyListOptions(w, query, addressScopeSortKeys...)
-	if !ok {
+	if !ok || rejectSharedSort(w, options.Sort, "address_scopes") {
 		return
 	}
 	fields := requestedFields(query)

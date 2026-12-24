@@ -46,8 +46,10 @@ func checkSubnetMTU(network domain.Network, mtu, ipVersion int) error {
 	return nil
 }
 
-func (s *Service) checkNetworkSubnetsMTULocked(network domain.Network, mtu int) error {
-	for _, subnetID := range network.SubnetIDs {
+// checkNetworkSubnetsMTULocked reads only the subnets in the scope; an empty scope covers them all.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L564-L584
+func (s *Service) checkNetworkSubnetsMTULocked(network domain.Network, scope string, mtu int) error {
+	for _, subnetID := range s.scopedSubnetsLocked(network, scope).SubnetIDs {
 		if err := checkSubnetMTU(network, mtu, prefixIPVersion(s.subnets[subnetID].CIDR)); err != nil {
 			return err
 		}

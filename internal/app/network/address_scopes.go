@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"slices"
+	"strconv"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
@@ -42,7 +43,7 @@ type AddressScopeListFilter struct {
 	ProjectIDs  []string
 	TenantIDs   []string
 	Shared      []bool
-	IPVersions  []int
+	IPVersions  []string
 	AllProjects bool
 }
 
@@ -51,8 +52,8 @@ func (f AddressScopeListFilter) matches(scope domain.AddressScope) bool {
 		(len(f.Names) == 0 || slices.Contains(f.Names, scope.Name)) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, scope.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, scope.ProjectID)) &&
-		(len(f.Shared) == 0 || slices.Contains(f.Shared, scope.Shared)) &&
-		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, scope.IPVersion))
+		(len(f.Shared) == 0 || f.Shared[0] == scope.Shared) &&
+		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, strconv.Itoa(scope.IPVersion)))
 }
 
 func (s *Service) callerAddressScope(caller Caller, id string) (domain.AddressScope, error) {

@@ -3,10 +3,6 @@ package network
 import (
 	"net/http"
 	"net/url"
-	"slices"
-
-	app "github.com/JSYoo5B/sandstack/internal/app/network"
-	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 )
 
 // showQuery holds what Neutron validates on a show of a resource it serves
@@ -14,13 +10,13 @@ import (
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L76-L99
 type showQuery struct {
 	filters, sortKeys []string
-	convert           func(url.Values) error
+	converters        filterConverters
 }
 
 var (
-	networkShowQuery = showQuery{filters: networkFilters, sortKeys: networkSortKeys, convert: convertNetworkFilters}
-	subnetShowQuery  = showQuery{filters: subnetFilters, sortKeys: subnetSortKeys, convert: convertSubnetFilters}
-	portShowQuery    = showQuery{filters: portFilters, sortKeys: portSortKeys, convert: convertPortFilters}
+	networkShowQuery = showQuery{filters: networkFilters, sortKeys: networkSortKeys, converters: networkFilterConverters}
+	subnetShowQuery  = showQuery{filters: subnetFilters, sortKeys: subnetSortKeys, converters: subnetFilterConverters}
+	portShowQuery    = showQuery{filters: portFilters, sortKeys: portSortKeys, converters: portFilterConverters}
 )
 
 // withShowQuery refuses a query in the order of Neutron's hook: filters,
@@ -29,20 +25,7 @@ func withShowQuery(accepted showQuery, next projectHandler) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		// A pair Go cannot decode is still checked by its key.
 		query, _ := url.ParseQuery(r.URL.RawQuery)
-		if rejectInvalidFilters(w, r.URL.RawQuery, accepted.filters...) {
-			return
-		}
-		converted := nonEmptyValues(query)
-		if entries, found := query["fixed_ips"]; found && slices.Contains(accepted.filters, "fixed_ips") {
-			if err := parseFixedIPsFilter(entries, &app.PortListFilter{}); err != nil {
-				writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
-				return
-			}
-		}
-		if err := accepted.convert(converted); err != nil {
-			if !writeRequestError(w, err) {
-				writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
-			}
+		if rejectFilters(w, r.URL.RawQuery, accepted.converters, accepted.filters...) {
 			return
 		}
 		if _, err := parsePageOptions(query); err != nil {
@@ -55,49 +38,4 @@ func withShowQuery(accepted showQuery, next projectHandler) projectHandler {
 		}
 		next(w, r, projectID)
 	}
-}
-
-func nonEmptyValues(query url.Values) url.Values {
-	kept := url.Values{}
-	for key, values := range query {
-		for _, value := range values {
-			if value != "" {
-				kept.Add(key, value)
-			}
-		}
-	}
-	return kept
-}
-
-func convertBooleanFilters(query url.Values, keys ...string) error {
-	for _, key := range keys {
-		if _, err := parseNativeBooleanFilters(query[key]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func convertNetworkFilters(query url.Values) error {
-	if err := convertBooleanFilters(query, "shared", "admin_state_up", "router:external", "is_default"); err != nil {
-		return err
-	}
-	if _, err := parseProviderFilter(query); err != nil {
-		return err
-	}
-	_, err := parseIntegerFilter(query["mtu"])
-	return err
-}
-
-func convertSubnetFilters(query url.Values) error {
-	for _, value := range query["ip_version"] {
-		if _, ok := integers.Parse(value); !ok {
-			return subnetIPVersionFilterError{value: value}
-		}
-	}
-	return convertBooleanFilters(query, "enable_dhcp", "shared")
-}
-
-func convertPortFilters(query url.Values) error {
-	return convertBooleanFilters(query, "admin_state_up")
 }

@@ -57,7 +57,6 @@ func TestNeutronListsAcceptExtensionSortKeysWire(t *testing.T) {
 		"ports?sort_key=ip_allocation",
 		"routers?sort_key=status",
 		"routers?sort_key=flavor_id",
-		"address-scopes?sort_key=shared",
 		"security-group-rules?sort_key=remote_address_group_id",
 		"security-group-rules?sort_key=normalized_cidr",
 		"network-ip-availabilities?sort_key=network_id",

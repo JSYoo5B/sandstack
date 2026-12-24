@@ -442,40 +442,16 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 		IDs: query["id"], Names: query["name"], Descriptions: query["description"],
 		Revisions:  parseRevisionFilter(query),
 		ProjectIDs: query["project_id"], TenantIDs: query["tenant_id"], AddressScopeIDs: query["address_scope_id"],
+		IPVersions:     canonicalIntegers(query["ip_version"]),
+		DefaultQuotas:  canonicalIntegers(query["default_quota"]),
+		DefaultLengths: canonicalIntegers(query["default_prefixlen"]),
+		MinLengths:     canonicalIntegers(query["min_prefixlen"]),
+		MaxLengths:     canonicalIntegers(query["max_prefixlen"]),
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "revision_number", "name", "description", "project_id", "tenant_id",
+	if rejectFilters(w, r.URL.RawQuery, subnetPoolFilterConverters, "id", "revision_number", "name", "description", "project_id", "tenant_id",
 		"address_scope_id", "ip_version", "shared", "is_default",
 		"default_quota", "default_prefixlen", "min_prefixlen", "max_prefixlen", "tags", "tags-any", "not-tags", "not-tags-any") {
 		return
-	}
-	for _, value := range query["ip_version"] {
-		version, err := strconv.Atoi(value)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "InvalidInput",
-				fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
-			return
-		}
-		filter.IPVersions = append(filter.IPVersions, version)
-	}
-	for _, numeric := range []struct {
-		field  string
-		target *[]int
-	}{
-		{"default_quota", &filter.DefaultQuotas},
-		{"default_prefixlen", &filter.DefaultLengths},
-		{"min_prefixlen", &filter.MinLengths},
-		{"max_prefixlen", &filter.MaxLengths},
-	} {
-		for _, value := range query[numeric.field] {
-			encoded, _ := json.Marshal(value)
-			number, valid := pythonInteger(encoded)
-			if !valid {
-				writeError(w, http.StatusBadRequest, "InvalidInput",
-					fmt.Sprintf("Invalid input for operation: '%s' is not an integer.", value))
-				return
-			}
-			*numeric.target = append(*numeric.target, number)
-		}
 	}
 	filter.Shared, err = parseNativeBooleanFilters(query["shared"])
 	if err != nil {
@@ -489,7 +465,7 @@ func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, project
 	}
 	filter.Tags = parseTagFilter(query)
 	options, ok := parseLegacyListOptions(w, query, subnetPoolSortKeys...)
-	if !ok {
+	if !ok || rejectSharedSort(w, options.Sort, "subnetpools") {
 		return
 	}
 	fields := requestedFields(query)

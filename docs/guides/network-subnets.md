@@ -178,11 +178,14 @@ subnet of the external network. `admin` and `service` tokens list every
 project's subnets; see [Networking policy](network-policy.md#administrator-access). Filter by `id`, `name`, `description`,
 `project_id`, `tenant_id`, `ip_version`, `network_id`, `cidr`, `gateway_ip`, or
 `enable_dhcp`. A repeated key matches any of its values. Different keys must all match,
-and an omitted key leaves that field unrestricted. Supply CIDRs as an
-address and prefix length. For a subnet with CIDR `192.0.2.0/24`,
-`192.0.2.0/24` matches and
-`192.0.2.10/24` returns no match. SandStack returns `400` for unsupported
-query keys and invalid CIDR or DHCP filter values. The
+and an omitted key leaves that field unrestricted. A CIDR filter
+drops its host bits, so both `192.0.2.0/24` and `192.0.2.10/24` match a
+subnet with CIDR `192.0.2.0/24`. The part after the slash can also be a
+netmask or a host mask, and an address without it stands for that single
+address. A value that is not a CIDR returns `400 InvalidInput` with
+`Invalid input for operation: {value} is not in a CIDR format.` See the
+[Neutron CIDR filter]. SandStack returns `400` for unsupported
+query keys and invalid DHCP filter values. The
 [tag filters](network-tags.md#filter-lists-by-tag) also apply. See the
 [subnet list reference], [Neutron subnet schema], [Neutron filter parser],
 and [Neutron query filters].
@@ -195,7 +198,8 @@ stay hidden even when named. `fields` is preserved in page links. Subnet
 detail validates other query parameters [as a show
 does](network.md#query-parameters-on-a-show).
 
-The `id` and `gateway_ip` filters match exact values. Gateway updates
+The `id` and `gateway_ip` filters match exact values, except that an IPv6
+`gateway_ip` is [compressed][Neutron address conversion] first. Gateway updates
 take effect in the next list request. Malformed IDs and addresses that
 decode successfully return no matches, as do empty values and the
 literal `null`. To include subnets with no gateway, omit `gateway_ip`.
@@ -638,4 +642,6 @@ reference OpenStack deployment.
 [port address errors]: https://github.com/openstack/neutron-lib/blob/5da6489a724035ee44107a2ef114e157c08bff62/neutron_lib/exceptions/__init__.py#L309-L332
 
 [Neutron's user filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51
+[Neutron CIDR filter]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_common.py#L317-L327
+[Neutron address conversion]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/converters.py#L205-L244
 [Neutron CIDR conversion]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/converters.py#L229-L244

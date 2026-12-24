@@ -232,17 +232,12 @@ func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusBadRequest, "BadRequest", "the subnet list query is malformed")
 		return
 	}
-	if rejectInvalidFilters(w, r.URL.RawQuery, subnetFilters...) {
+	if rejectFilters(w, r.URL.RawQuery, subnetFilterConverters, subnetFilters...) {
 		return
 	}
 	filter, err := parseSubnetListQuery(query)
 	if err != nil {
-		kind := "BadRequest"
-		var versionErr subnetIPVersionFilterError
-		if errors.Is(err, errSubnetListCIDR) || errors.As(err, new(booleanFilterError)) || errors.As(err, &versionErr) {
-			kind = "InvalidInput"
-		}
-		writeError(w, http.StatusBadRequest, kind, err.Error())
+		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
 		return
 	}
 	options, err := parsePageOptions(query)

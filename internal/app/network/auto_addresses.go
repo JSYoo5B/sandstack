@@ -110,6 +110,9 @@ func (s *Service) addSubnetAutoAddressesLocked(subnet domain.Subnet) {
 		port.SetFixedIPs(append(port.FixedIPs(), domain.FixedIP{SubnetID: subnet.ID, Address: address}))
 		s.revise(&port.StandardAttributes)
 		s.ports[id] = port
+		if port.DeviceOwner == domain.DeviceOwnerRouterGateway {
+			s.followRouterGatewayPort(port)
+		}
 	}
 }
 
@@ -124,5 +127,8 @@ func (s *Service) removeSubnetAddressesLocked(subnetID string) {
 		}))
 		s.revise(&port.StandardAttributes)
 		s.ports[id] = port
+		if port.DeviceOwner == domain.DeviceOwnerRouterGateway {
+			s.followRouterGatewayPort(port)
+		}
 	}
 }

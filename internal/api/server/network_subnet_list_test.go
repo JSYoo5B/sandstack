@@ -93,8 +93,8 @@ func TestSubnetListFiltersWire(t *testing.T) {
 			want:  []string{first.ID, unnamed.ID},
 		},
 		{
-			name:  "valid CIDR containing host bits is not masked for matching",
-			query: url.Values{"cidr": {"10.77.0.9/24"}},
+			name:  "CIDR without a prefix length is one address",
+			query: url.Values{"cidr": {"10.77.0.0"}},
 		},
 		{
 			name:  "CIDR is exact rather than containment",
@@ -131,7 +131,6 @@ func TestSubnetListFiltersWire(t *testing.T) {
 		kind  string
 	}{
 		{"cidr=invalid", "InvalidInput"},
-		{"cidr=10.77.0.0", "InvalidInput"},
 		{"cidr=", "InvalidInput"},
 		{"enable_dhcp=false&enable_dhcp=maybe", "InvalidInput"},
 		{"enable_dhcp=", "InvalidInput"},

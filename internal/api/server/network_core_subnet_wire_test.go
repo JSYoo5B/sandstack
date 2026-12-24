@@ -50,7 +50,7 @@ func TestIPv6SubnetPoolGatewayWire(t *testing.T) {
 			assert.Equal(t, test.gateway, string(created.Subnet.Gateway))
 			require.Len(t, created.Subnet.AllocationPools, 1)
 			assert.Equal(t, test.start, created.Subnet.AllocationPools[0].Start)
-			assert.Equal(t, "2001:db8:43::ffff:ffff:ffff:ffff", created.Subnet.AllocationPools[0].End)
+			assert.Equal(t, "2001:db8:43:0:ffff:ffff:ffff:ffff", created.Subnet.AllocationPools[0].End)
 		})
 	}
 }

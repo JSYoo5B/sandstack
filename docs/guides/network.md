@@ -95,10 +95,15 @@ does, although only `fields` changes the response:
   `ip_version=four`, returns `400 InvalidInput`.
 - An invalid `limit` or sort pair returns the list's `400` error.
 
+Lists and shows convert the values in query order [before they name
+unknown filters][Neutron filter conversion], so `?unknown=1&mtu=big` returns
+the `InvalidInput` for `mtu`.
+
 These checks run before the resource is looked up, so an invalid query returns
 `400` for a missing resource too. See [Neutron's query parameter hook]. Other
 Networking resources follow the [extension rules](#extension-resource-requests).
 
+[Neutron filter conversion]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/api_common.py#L102-L123
 [Neutron's query parameter hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/query_parameters.py#L44-L99
 
 ## Network, subnet, and port request bodies
@@ -672,7 +677,8 @@ requested MTU until an update replaces it. See [Neutron MTU calculation].
 
 On update, a value below `68` on a network with subnets returns `409
 NetworkMTUSubnetConflict` with `MTU of {network_id} is not valid, subnet
-requires a minimum of 68`. This check runs before the maximum check and
+requires a minimum of 68`. For tokens other than `admin` and `service` it
+covers only the subnets the project can see. This check runs before the maximum check and
 also rejects `0`. A network with an IPv6 subnet needs at least `1280`, and a
 lower value returns the same error with that minimum. Networks without
 subnets accept any non-negative value. Creating a subnet applies the same

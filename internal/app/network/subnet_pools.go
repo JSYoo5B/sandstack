@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -80,14 +81,14 @@ type SubnetPoolListFilter struct {
 	Revisions       RevisionFilter
 	ProjectIDs      []string
 	TenantIDs       []string
-	IPVersions      []int
+	IPVersions      []string
 	Shared          []bool
 	IsDefault       []bool
 	AddressScopeIDs []string
-	DefaultQuotas   []int
-	DefaultLengths  []int
-	MinLengths      []int
-	MaxLengths      []int
+	DefaultQuotas   []string
+	DefaultLengths  []string
+	MinLengths      []string
+	MaxLengths      []string
 	Tags            TagFilter
 	AllProjects     bool
 }
@@ -99,15 +100,15 @@ func (f SubnetPoolListFilter) matches(pool domain.SubnetPool) bool {
 		f.Revisions.matches(pool.StandardAttributes) &&
 		(len(f.ProjectIDs) == 0 || slices.Contains(f.ProjectIDs, pool.ProjectID)) &&
 		(len(f.TenantIDs) == 0 || slices.Contains(f.TenantIDs, pool.ProjectID)) &&
-		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, pool.IPVersion)) &&
-		(len(f.Shared) == 0 || slices.Contains(f.Shared, pool.Shared)) &&
+		(len(f.IPVersions) == 0 || slices.Contains(f.IPVersions, strconv.Itoa(pool.IPVersion))) &&
+		(len(f.Shared) == 0 || f.Shared[0] == pool.Shared) &&
 		(len(f.IsDefault) == 0 || slices.Contains(f.IsDefault, pool.IsDefault)) &&
 		(len(f.AddressScopeIDs) == 0 ||
 			pool.AddressScopeID != "" && slices.Contains(f.AddressScopeIDs, pool.AddressScopeID)) &&
-		(len(f.DefaultQuotas) == 0 || pool.DefaultQuota != nil && slices.Contains(f.DefaultQuotas, *pool.DefaultQuota)) &&
-		(len(f.DefaultLengths) == 0 || slices.Contains(f.DefaultLengths, pool.DefaultPrefixLen)) &&
-		(len(f.MinLengths) == 0 || slices.Contains(f.MinLengths, pool.MinPrefixLen)) &&
-		(len(f.MaxLengths) == 0 || slices.Contains(f.MaxLengths, pool.MaxPrefixLen)) &&
+		(len(f.DefaultQuotas) == 0 || pool.DefaultQuota != nil && slices.Contains(f.DefaultQuotas, strconv.Itoa(*pool.DefaultQuota))) &&
+		(len(f.DefaultLengths) == 0 || slices.Contains(f.DefaultLengths, strconv.Itoa(pool.DefaultPrefixLen))) &&
+		(len(f.MinLengths) == 0 || slices.Contains(f.MinLengths, strconv.Itoa(pool.MinPrefixLen))) &&
+		(len(f.MaxLengths) == 0 || slices.Contains(f.MaxLengths, strconv.Itoa(pool.MaxPrefixLen))) &&
 		f.Tags.matches(pool.Tags)
 }
 
