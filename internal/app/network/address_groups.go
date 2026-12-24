@@ -93,13 +93,9 @@ func (s *Service) createAddressGroupLocked(projectID string, request AddressGrou
 		return domain.AddressGroup{}, err
 	}
 	addresses := sortedAddresses(request.Addresses)
-	revision := 0
-	if len(addresses) > 0 {
-		revision = 1
-	}
 	group := domain.AddressGroup{
 		ID: id, ProjectID: projectID, Name: request.Name, Description: request.Description,
-		Addresses: addresses, StandardAttributes: s.newStandardAttributes(revision),
+		Addresses: addresses, StandardAttributes: s.newStandardAttributes(len(addresses)),
 	}
 	s.addressGroups[id] = group
 	return cloneAddressGroup(group), nil
@@ -197,8 +193,9 @@ func (s *Service) AddGroupAddresses(projectID, id string, addresses []string, if
 		if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
 			return domain.AddressGroup{}, err
 		}
+		count := len(group.Addresses)
 		group.Addresses = sortedAddresses(append(group.Addresses, addresses...))
-		s.revise(&group.StandardAttributes)
+		s.revisePerAddress(&group, len(group.Addresses)-count)
 		s.addressGroups[id] = group
 	}
 	return cloneAddressGroup(group), nil
@@ -225,13 +222,23 @@ func (s *Service) RemoveGroupAddresses(projectID, id string, addresses []string,
 		if err := checkRevision(ifMatch, group.StandardAttributes); err != nil {
 			return domain.AddressGroup{}, err
 		}
+		count := len(group.Addresses)
 		group.Addresses = slices.DeleteFunc(group.Addresses, func(address string) bool {
 			return slices.Contains(addresses, address)
 		})
-		s.revise(&group.StandardAttributes)
+		s.revisePerAddress(&group, count-len(group.Addresses))
 		s.addressGroups[id] = group
 	}
 	return cloneAddressGroup(group), nil
+}
+
+// Neutron stores or deletes each address in a transaction of its own, and each
+// transaction raises the group's revision.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/address_group_db.py#L84-L127
+func (s *Service) revisePerAddress(group *domain.AddressGroup, changed int) {
+	for range changed {
+		s.revise(&group.StandardAttributes)
+	}
 }
 
 func (s *Service) DeleteAddressGroup(projectID, id string, ifMatch ...*RevisionMatch) error {

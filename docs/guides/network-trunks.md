@@ -23,7 +23,8 @@ A trunk reports `id`, `name`, `description`, `port_id`, `status`,
 `admin_state_up`, `project_id`, `tenant_id`, `sub_ports`, `tags`,
 `created_at`, `updated_at`, and `revision_number`. See
 [trunk status](#trunk-status) for `status` and
-[resource tags](network-tags.md) for `tags`.
+[resource tags](network-tags.md) for `tags`. A create or update that names
+`tags`, `created_at`, `updated_at`, or `revision_number` returns `400`.
 
 ## Subports
 

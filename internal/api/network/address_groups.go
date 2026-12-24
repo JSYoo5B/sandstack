@@ -19,7 +19,10 @@ import (
 
 const maxAddressGroupDescriptionLength = 1024
 
-var addressGroupFields = []string{"id", "name", "description", "project_id", "tenant_id", "addresses", "shared"}
+var addressGroupFields = []string{
+	"id", "name", "description", "project_id", "tenant_id", "addresses", "shared",
+	"created_at", "updated_at", "revision_number",
+}
 
 type addressGroupBody struct {
 	ID          string   `json:"id"`
@@ -45,6 +48,16 @@ func describeAddressGroup(group domain.AddressGroup) addressGroupBody {
 		ProjectID: group.ProjectID, TenantID: group.ProjectID, Addresses: addresses,
 		standardAttributesBody: describeStandardAttributes(group.StandardAttributes),
 	}
+}
+
+// addressGroupActionBody carries two fields that every other response hides,
+// because Neutron returns the result of a member action unfiltered.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L224-L269
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/address_group_db.py#L35-L41
+type addressGroupActionBody struct {
+	addressGroupBody
+	Shared         bool  `json:"shared"`
+	StandardAttrID int64 `json:"standard_attr_id"`
 }
 
 func (h handler) registerAddressGroups(router chi.Router) {
@@ -83,7 +96,7 @@ func parseCreateAddressGroup(data []byte) (app.AddressGroupCreate, requestOwners
 	if err != nil {
 		return app.AddressGroupCreate{}, requestOwnership{}, err
 	}
-	for _, field := range []string{"id", "shared"} {
+	for _, field := range []string{"id", "shared", "created_at", "updated_at", "revision_number"} {
 		if attributes.has(field) {
 			return app.AddressGroupCreate{}, requestOwnership{},
 				badResourceRequest("Attribute '%s' not allowed in POST", field)
@@ -116,7 +129,9 @@ func parseUpdateAddressGroup(data []byte) (app.AddressGroupUpdate, *resourceRequ
 	if attributes.has("tenant_id") {
 		attributes.fields["project_id"] = attributes.fields["tenant_id"]
 	}
-	if err := attributes.rejectReadOnly("id", "project_id", "addresses", "shared"); err != nil {
+	if err := attributes.rejectReadOnly(
+		"id", "project_id", "addresses", "shared", "created_at", "updated_at", "revision_number",
+	); err != nil {
 		return app.AddressGroupUpdate{}, err
 	}
 	var changes app.AddressGroupUpdate
@@ -308,7 +323,13 @@ func (h handler) changeGroupAddresses(
 			writeAddressGroupError(w, groupID, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, addressGroupResponse{AddressGroup: describeAddressGroup(group)})
+		shared, _ := target["shared"].(bool)
+		writeJSON(w, http.StatusOK, struct {
+			AddressGroup addressGroupActionBody `json:"address_group"`
+		}{addressGroupActionBody{
+			addressGroupBody: describeAddressGroup(group), Shared: shared,
+			StandardAttrID: group.StandardAttrID,
+		}})
 	}
 }
 

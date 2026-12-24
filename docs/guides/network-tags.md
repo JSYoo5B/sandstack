@@ -250,8 +250,8 @@ parsing].
 
 ## Omissions
 
-- Inline tags are supported on single and bulk port creation. The
-  `tag-ports-during-bulk-creation` alias is not advertised.
+- Inline tags are supported only on single and bulk port creation, as in
+  Neutron.
 - Neutron also tags network segment ranges, which SandStack does not model.
 - Neutron's handling of a malformed JSON body on the replacement request
   could not be determined from source. SandStack returns

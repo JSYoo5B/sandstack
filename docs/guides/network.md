@@ -448,7 +448,7 @@ Neutron's revision plugin records, and stays the same for a no-op update:
 | Security group rule | `0` | None |
 | Floating IP | `0` | Each attribute change and status change |
 | Subnet pool | `0` | Each attribute change and tag set change |
-| Address group | `0`, or `1` with addresses | Each attribute change and address addition or removal |
+| Address group | `0`, plus one per address | Each attribute change, and one for each address added or removed |
 | Trunk | `0`, or `1` with subports | Each attribute change and subport addition or removal |
 | QoS policy | `0` | Each attribute change and rule creation, change, or deletion |
 
