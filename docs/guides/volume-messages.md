@@ -10,6 +10,7 @@ SandStack records these:
 | [A new volume's type cannot be scheduled](volume.md#volume-types-the-backend-cannot-host), including a [restore's volume](volume-backups.md#restore-a-backup) | `VOLUME` | `VOLUME_VOLUME_001_003` or `_001_001` | `schedule allocate volume:` and the scheduling reason |
 | [An extension cannot be scheduled](volume.md#extend-an-available-volume) | `VOLUME` | `VOLUME_VOLUME_007_003` | `extend volume:Could not find any available weighted backend.` |
 | [Unmanaging an encrypted volume](volume-administration.md#unmanage) | `VOLUME` | `VOLUME_VOLUME_006_008` | `unmanage volume:Unmanaging encrypted volumes is not supported.` |
+| [An attachment create or update cannot build connection info](volume-attach-actions.md) | `VOLUME` | `VOLUME_VOLUME_004_001` | `update attachment:An unknown error occurred.` |
 | `fail-extend` | `VOLUME` | `VOLUME_VOLUME_007_010` | `extend volume:Volume Driver failed to extend volume.` |
 | Snapshot `fail-create`, except a group snapshot's member | `VOLUME_SNAPSHOT` | `VOLUME_VOLUME_SNAPSHOT_009_013` | `create snapshot:Snapshot failed to create.` |
 | Backup `fail-create` | `VOLUME_BACKUP` | `VOLUME_VOLUME_BACKUP_013_020` | `create backup:Backup driver failed to create backup.` |
@@ -18,8 +19,8 @@ SandStack records these:
 
 `resource_uuid` is the volume, snapshot, or backup. A message belongs to the
 project that sent the failed request. Other failures record no message. See
-the Cinder [snapshot], [extension], [backup], and [backup scheduling] failure
-paths and the [message fields].
+the Cinder [snapshot], [extension], [attachment], [backup], and [backup
+scheduling] failure paths and the [message fields].
 
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md) with `OpenStack-API-Version: volume 3.3` or later.
@@ -118,6 +119,7 @@ was run.
 
 [snapshot]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L1261-L1275
 [extension]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L3018-L3024
+[attachment]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4983-L4997
 [backup]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/backup/manager.py#L366-L376
 [backup scheduling]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/scheduler/manager.py#L648-L665
 [message fields]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/message/message_field.py

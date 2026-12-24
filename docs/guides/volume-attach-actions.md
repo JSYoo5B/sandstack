@@ -179,9 +179,10 @@ are parsed as Python `int()` strings, so a sign, surrounding whitespace, and
 underscores between digits are accepted. Any other value, such as `5.0`, fails
 `os-initialize_connection` with Cinder's generic 500 body, attachment create
 with `500` `Unable to create attachment for volume.`, and attachment update
-with `500` `Unable to update the attachment.` A failed attachment create keeps the reservation without
-connection info, and a failed update sets the attachment status to
-`error_attaching`. Neither moves the volume to `attaching`.
+with `500` `Unable to update the attachment.` Both leave the attachment in
+`error_attaching` without new connection info, record a [user
+message](volume-messages.md), and do not move the volume to `attaching`.
+See the [Cinder attachment failure].
 
 Both `enforce_multipath` keys copy the connector value and default to
 `false`. A volume in `maintenance` returns `400` with `Invalid volume: The
@@ -294,3 +295,4 @@ reference OpenStack deployment.
 [Cinder invalid request handling]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L603-L605
 [Cinder fault wrapper]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/middleware/fault.py#L45-L79
 [OpenStack dependency constraints]: https://github.com/openstack/requirements/blob/5f6b132b62b19dd600725c288d5f59986e0170ee/upper-constraints.txt#L537
+[Cinder attachment failure]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4983-L4997

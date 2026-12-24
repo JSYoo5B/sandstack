@@ -73,7 +73,11 @@ returns this fake driver connection info instead of a driver's:
 `qos_specs` follows the volume type's front-end QoS spec as for
 [`os-initialize_connection`](volume-attach-actions.md).
 `cacheable` is `true` when the volume type's `cacheable` extra spec is
-exactly `<is> True`, as in the [Cinder cacheable flag].
+exactly `<is> True`, as in the [Cinder cacheable flag]. SandStack's backend
+reports no `cacheable` capability, because Cinder adds it only for iSCSI,
+Fibre Channel, and NVMe-oF backends. A new volume of such a type therefore
+[cannot be scheduled](volume.md#volume-types-the-backend-cannot-host). See
+the [Cinder cacheable capability].
 The other keys are the ones Cinder adds around driver data. No client
 can connect to the volume with this info. See the [Cinder connection
 info].
@@ -345,6 +349,7 @@ retypes it.
 [Cinder attachment status update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L1946-L1996
 [Cinder volume attachment view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L106-L132
 [Cinder connection info]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1849-L1897
+[Cinder cacheable capability]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2857-L2868
 [Cinder cacheable flag]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L1917-L1927
 [Cinder attachment lock]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2528-L2533
 [Cinder attachment creation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2479-L2526

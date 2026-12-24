@@ -20,6 +20,7 @@ const (
 	messageLevel            = "ERROR"
 	messageScheduleAction   = "001"
 	messageUploadAction     = "003"
+	messageAttachAction     = "004"
 	messageUnmanageAction   = "006"
 	messageExtendAction     = "007"
 	messageSnapshotAction   = "009"
@@ -40,6 +41,7 @@ const (
 var messageActions = map[string]string{
 	messageScheduleAction: "schedule allocate volume",
 	messageUploadAction:   "copy volume to image",
+	messageAttachAction:   "update attachment",
 	messageUnmanageAction: "unmanage volume",
 	messageExtendAction:   "extend volume",
 	messageSnapshotAction: "create snapshot",

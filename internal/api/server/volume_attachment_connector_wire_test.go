@@ -54,19 +54,20 @@ func TestGophercloudAttachmentUpdateNeedsAConnectorHost(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusInternalServerError))
 }
 
-// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L1917-L1927
-func TestConnectionInfoFollowsTheCacheableExtraSpecWire(t *testing.T) {
+// The storage protocol is not one that Cinder reports as cacheable, so the
+// scheduler finds no backend for the extra spec.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2857-L2868
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/scheduler/filters/capabilities_filter.py#L53-L91
+func TestCacheableVolumeTypeCannotBeScheduledWire(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
 	base := volumePath + "/" + f.project
 	headers := map[string]string{"X-Auth-Token": f.owner["X-Auth-Token"], "OpenStack-API-Version": "volume 3.27"}
 
-	for name, test := range map[string]struct{ spec, want string }{
-		"cached":     {"<is> True", `"cacheable":true`},
-		"other-text": {"true", `"cacheable":false`},
-	} {
+	for name, spec := range map[string]string{"cached": "<is> True", "other-text": "true"} {
 		t.Run(name, func(t *testing.T) {
 			f.send(t, http.MethodPost, volumePath+"/"+f.adminProject+"/types",
-				`{"volume_type":{"name":"`+name+`","extra_specs":{"cacheable":"`+test.spec+`"}}}`, f.admin, http.StatusOK)
+				`{"volume_type":{"name":"`+name+`","extra_specs":{"cacheable":"`+spec+`"}}}`, f.admin, http.StatusOK)
 			var created struct {
 				Volume struct {
 					ID string `json:"id"`
@@ -75,18 +76,12 @@ func TestConnectionInfoFollowsTheCacheableExtraSpecWire(t *testing.T) {
 			require.NoError(t, json.Unmarshal(f.send(t, http.MethodPost, base+"/volumes",
 				`{"volume":{"size":1,"volume_type":"`+name+`"}}`, f.owner, http.StatusAccepted), &created))
 			volumeID := created.Volume.ID
-			status, _, data := request(t, f.instance, http.MethodPut,
-				"/_sandstack/volume/volumes/"+volumeID+"/complete-create", "",
-				map[string]string{"X-SandStack-Admin-Token": adminToken})
-			require.Equal(t, http.StatusNoContent, status, "%s", data)
 
-			initialized := f.send(t, http.MethodPost, base+"/volumes/"+volumeID+"/action",
-				`{"os-initialize_connection":{"connector":{"host":"compute-1"}}}`, f.owner, http.StatusOK)
-			attached := f.send(t, http.MethodPost, base+"/attachments",
-				`{"attachment":{"volume_uuid":"`+volumeID+`","connector":{"host":"compute-1"}}}`, headers, http.StatusOK)
+			shown := f.send(t, http.MethodGet, base+"/volumes/"+volumeID, "", headers, http.StatusOK)
+			messages := f.send(t, http.MethodGet, base+"/messages?resource_uuid="+volumeID, "", headers, http.StatusOK)
 
-			assert.Contains(t, string(initialized), test.want)
-			assert.Contains(t, string(attached), test.want)
+			assert.Contains(t, string(shown), `"status":"error"`)
+			assert.Contains(t, string(messages), `"event_id":"VOLUME_VOLUME_001_003"`)
 		})
 	}
 }

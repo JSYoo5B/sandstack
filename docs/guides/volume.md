@@ -153,6 +153,12 @@ copy. `utils.GetServiceVersions` reads the unversioned `/volume/`
 document. See the [Cinder version routes], [Cinder versions controller],
 [Cinder version view], and [Gophercloud version discovery].
 
+`apiversions.List` reads the same document. Cinder removed version 2, so
+`openstack.NewBlockStorageV2` returns `gophercloud.ErrEndpointNotFound`, and
+the Gophercloud `blockstorage/v2` packages have no endpoint of their own.
+SandStack always checks Keystone tokens, so a client from the
+`blockstorage/noauth` package gets `401`. See the [Cinder API pipelines].
+
 ### Changes by microversion
 
 Each microversion from 3.1 to 3.71 is served as described in its guide.
@@ -1058,6 +1064,7 @@ above; they have not yet been run against the reference deployment.
 [Cinder versions controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/versions.py#L35-L92
 [Cinder version view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/views/versions.py#L50-L81
 [Cinder microversion history]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/rest_api_version_history.rst
+[Cinder API pipelines]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/etc/cinder/api-paste.ini
 [Gophercloud version discovery]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/utils/discovery.go
 [Cinder fault wrapper]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/middleware/fault.py#L45-L79
 [WebOb 1.8.11 exceptions]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/exc.py#L658-L675

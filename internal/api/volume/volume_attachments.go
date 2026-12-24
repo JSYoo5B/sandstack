@@ -93,6 +93,10 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projec
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
+	if request.Connector != nil {
+		request.Connector.ProjectID = credentialsOf(r).ProjectID
+		request.Connector.RequestID = w.Header().Get("X-Openstack-Request-Id")
+	}
 	projectID = h.adminOwnerProject(r, projectID, request.VolumeID, h.service.VolumeProject)
 	if !h.guardVolume(w, r, projectID, request.VolumeID, attachmentCreatePolicy) {
 		return
@@ -146,6 +150,8 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 	if !h.guardAttachment(w, r, projectID, attachmentUpdatePolicy) {
 		return
 	}
+	connector.ProjectID = credentialsOf(r).ProjectID
+	connector.RequestID = w.Header().Get("X-Openstack-Request-Id")
 	attachment, err := h.service.UpdateAttachment(projectID, pathParam(r, "attachmentID"), connector)
 	var stateErr app.AttachmentErrorStateError
 	var duplicate app.DuplicateConnectorsError

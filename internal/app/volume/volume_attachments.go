@@ -74,6 +74,10 @@ type AttachmentConnector struct {
 	MountPoint       *string
 	Mode             *string
 	EnforceMultipath any
+	// ProjectID and RequestID identify the request in the user message that a
+	// failed connection leaves.
+	ProjectID string
+	RequestID string
 }
 
 type AttachmentCreateRequest struct {
@@ -140,10 +144,12 @@ func (s *Service) CreateAttachment(projectID string, request AttachmentCreateReq
 	if request.Connector != nil {
 		connected, err := s.connectAttachment(volume, attachment, *request.Connector, attachment.Mode, now)
 		if err != nil {
+			attachment.Status = domain.AttachStatusErrorAttaching
 			volume.PutAttachment(attachment)
 			volume.UpdatedAt = now
 			s.volumes[volume.ID] = volume
 			s.attachmentVolumes[id] = volume.ID
+			s.recordConnectionFailureLocked(*request.Connector, volume.ID)
 			return domain.Attachment{}, err
 		}
 		attachment = connected
@@ -196,6 +202,7 @@ func (s *Service) UpdateAttachment(
 		attachment.UpdatedAt = now
 		volume.PutAttachment(attachment)
 		s.volumes[volume.ID] = volume
+		s.recordConnectionFailureLocked(connector, volume.ID)
 		return domain.Attachment{}, err
 	}
 	attachment = connected
@@ -205,6 +212,12 @@ func (s *Service) UpdateAttachment(
 	volume.UpdatedAt = now
 	s.volumes[volume.ID] = volume
 	return response, nil
+}
+
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4983-L4997
+func (s *Service) recordConnectionFailureLocked(connector AttachmentConnector, volumeID string) {
+	s.recordMessageLocked(messageOrigin{connector.ProjectID, connector.RequestID}, messageVolumeResource, volumeID,
+		messageAttachAction, messageUnknownError)
 }
 
 func (s *Service) CompleteAttachment(projectID, attachmentID string) error {
