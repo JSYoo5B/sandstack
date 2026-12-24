@@ -25,7 +25,7 @@ func registerMetadefProperties(router chi.Router, h handler) {
 	router.Get(resource, h.withProject(h.showMetadefProperty))
 	router.Put(resource, h.withProject(h.updateMetadefProperty))
 	router.Delete(resource, h.withProject(h.deleteMetadefProperty))
-	router.Get(Path+"/schemas/metadefs/property", h.withProject(rejectBody(showSchema(metadefPropertySchema))))
+	router.Get(Path+"/schemas/metadefs/property", h.withProject(rejectBody(showSchema(metadefPropertySchema.served()))))
 	router.Get(Path+"/schemas/metadefs/properties",
 		h.withProject(rejectBody(showSchema(metadefPropertyListSchema))))
 }
@@ -190,11 +190,11 @@ func namedProperty(property domain.MetadefProperty) map[string]any {
 
 func readMetadefProperty(w http.ResponseWriter, r *http.Request) (app.MetadefPropertyFields, bool) {
 	var none app.MetadefPropertyFields
-	_, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
+	data, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
 	if !ok {
 		return none, false
 	}
-	if err := validateMetadef(metadefPropertySchema, object); err != nil {
+	if err := validateMetadefBody(metadefPropertySchema, data); err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return none, false
 	}

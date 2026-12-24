@@ -23,6 +23,44 @@ func (o orderedObject) lookup(name string) (any, bool) {
 	return nil, false
 }
 
+func (o orderedObject) object(name string) orderedObject {
+	value, _ := o.lookup(name)
+	object, _ := value.(orderedObject)
+	return object
+}
+
+func (o orderedObject) with(name string, value any) orderedObject {
+	changed := slices.Clone(o)
+	for i := range changed {
+		if changed[i].name == name {
+			changed[i].value = value
+		}
+	}
+	return changed
+}
+
+func (o orderedObject) served() map[string]any {
+	return unordered(o).(map[string]any)
+}
+
+func unordered(value any) any {
+	switch value := value.(type) {
+	case orderedObject:
+		members := make(map[string]any, len(value))
+		for _, member := range value {
+			members[member.name] = unordered(member.value)
+		}
+		return members
+	case []any:
+		items := make([]any, len(value))
+		for i, item := range value {
+			items[i] = unordered(item)
+		}
+		return items
+	}
+	return value
+}
+
 // decodeImageValue decodes one valid JSON value, keeping numbers verbatim.
 func decodeImageValue(raw json.RawMessage) (any, error) {
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))

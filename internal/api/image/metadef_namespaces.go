@@ -32,7 +32,7 @@ func registerMetadefNamespaces(router chi.Router, h handler) {
 	router.Get(resource, h.withProject(rejectBody(h.showMetadefNamespace)))
 	router.Put(resource, h.withProject(h.updateMetadefNamespace))
 	router.Delete(resource, h.withProject(rejectBody(h.deleteMetadefNamespace)))
-	router.Get(Path+"/schemas/metadefs/namespace", h.withProject(rejectBody(showSchema(metadefNamespaceSchema))))
+	router.Get(Path+"/schemas/metadefs/namespace", h.withProject(rejectBody(showSchema(metadefNamespaceSchema.served()))))
 	router.Get(Path+"/schemas/metadefs/namespaces",
 		h.withProject(rejectBody(showSchema(metadefNamespaceListSchema))))
 	registerMetadefResourceTypes(router, h)
@@ -385,7 +385,7 @@ func readMetadefNamespace(w http.ResponseWriter, r *http.Request) (metadefNamesp
 	if !ok {
 		return input, false
 	}
-	if err := validateMetadef(metadefNamespaceSchema, object); err != nil {
+	if err := validateMetadefBody(metadefNamespaceSchema, data); err != nil {
 		return refuse(err.Error(), http.StatusBadRequest)
 	}
 	input.fields = app.MetadefNamespaceFields{

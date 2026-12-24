@@ -21,7 +21,7 @@ func registerMetadefTags(router chi.Router, h handler) {
 	router.Post(resource, h.withProject(rejectBody(h.createMetadefTag)))
 	router.Put(resource, h.withProject(h.updateMetadefTag))
 	router.Delete(resource, h.withProject(rejectBody(h.deleteMetadefTag)))
-	router.Get(Path+"/schemas/metadefs/tag", h.withProject(rejectBody(showSchema(metadefTagSchema))))
+	router.Get(Path+"/schemas/metadefs/tag", h.withProject(rejectBody(showSchema(metadefTagSchema.served()))))
 	router.Get(Path+"/schemas/metadefs/tags", h.withProject(rejectBody(showSchema(metadefTagListSchema))))
 }
 
@@ -135,7 +135,7 @@ func (h handler) createMetadefTag(w http.ResponseWriter, r *http.Request, caller
 		return
 	}
 	var refusal string
-	if err := validateMetadef(metadefTagSchema, map[string]any{"name": name}); err != nil {
+	if err := validateMetadef(metadefTagSchema, orderedObject{{name: "name", value: name}}); err != nil {
 		refusal = err.Error()
 	}
 	tag, err := h.service.CreateMetadefTag(caller, namespace, name, refusal)
@@ -147,11 +147,11 @@ func (h handler) createMetadefTag(w http.ResponseWriter, r *http.Request, caller
 }
 
 func (h handler) createMetadefTags(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	_, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
+	data, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
 	if !ok {
 		return
 	}
-	if err := validateMetadef(metadefTagBatchSchema, object); err != nil {
+	if err := validateMetadefBody(metadefTagBatchSchema, data); err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -178,11 +178,11 @@ func (h handler) createMetadefTags(w http.ResponseWriter, r *http.Request, calle
 }
 
 func (h handler) updateMetadefTag(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	_, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
+	data, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
 	if !ok {
 		return
 	}
-	if err := validateMetadef(metadefTagSchema, object); err != nil {
+	if err := validateMetadefBody(metadefTagSchema, data); err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}

@@ -24,7 +24,7 @@ func registerMetadefObjects(router chi.Router, h handler) {
 	router.Get(resource, h.withProject(rejectBody(h.showMetadefObject)))
 	router.Put(resource, h.withProject(h.updateMetadefObject))
 	router.Delete(resource, h.withProject(rejectBody(h.deleteMetadefObject)))
-	router.Get(Path+"/schemas/metadefs/object", h.withProject(rejectBody(showSchema(metadefObjectSchema))))
+	router.Get(Path+"/schemas/metadefs/object", h.withProject(rejectBody(showSchema(metadefObjectSchema.served()))))
 	router.Get(Path+"/schemas/metadefs/objects",
 		h.withProject(rejectBody(showSchema(metadefObjectListSchema))))
 }
@@ -112,16 +112,17 @@ func readMetadefObject(
 	if !ok {
 		return none, nil, false
 	}
-	if err := validateMetadef(metadefObjectSchema, object); err != nil {
+	if err := validateMetadefBody(metadefObjectSchema, data); err != nil {
 		return refuse(err.Error(), http.StatusBadRequest)
 	}
-	if properties, present := object["properties"].(map[string]any); present && create {
-		var members map[string]json.RawMessage
-		if json.Unmarshal(data, &members) != nil {
+	if _, present := object["properties"].(map[string]any); present && create {
+		instance, err := decodeImageValue(data)
+		if err != nil {
 			return refuse("Malformed JSON in request body.", http.StatusBadRequest)
 		}
-		for _, name := range orderedMembers(members["properties"]) {
-			if err := validateMetadef(metadefObjectPropertySchema, properties[name]); err != nil {
+		body, _ := instance.(orderedObject)
+		for _, property := range body.object("properties") {
+			if err := validateMetadef(metadefObjectPropertySchema, property.value); err != nil {
 				return refuse(err.Error(), http.StatusBadRequest)
 			}
 		}

@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -205,9 +206,71 @@ func TestGlanceMetadefNamespaceSchemasWire(t *testing.T) {
 	assert.Equal(t, "Provided object does not match schema 'namespace': "+
 		"'shared' is not one of ['public', 'private']\n\n"+
 		"Failed validating 'enum' in schema['properties']['visibility']:\n"+
-		"    {'description': 'Scope of namespace accessibility.',\n"+
-		"     'enum': ['public', 'private'],\n"+
-		"     'type': 'string'}\n\n"+
+		"    {'type': 'string',\n"+
+		"     'description': 'Scope of namespace accessibility.',\n"+
+		"     'enum': ['public', 'private']}\n\n"+
 		"On instance['visibility']:\n"+
 		"    'shared'<br /><br />\n\n\n", refusal.Message)
+}
+
+// https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/schema.py#L84-L95
+func TestGlanceMetadefSchemaErrorsKeepDefinitionOrderWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	refused := func(t *testing.T, path, body string) string {
+		t.Helper()
+		status, _, data := request(t, instance, http.MethodPost, path, body,
+			map[string]string{"X-Auth-Token": admin, "Accept": "application/json"})
+		require.Equal(t, http.StatusBadRequest, status, "%s", data)
+		var refusal struct {
+			Message string `json:"message"`
+		}
+		require.NoError(t, json.Unmarshal(data, &refusal))
+		return refusal.Message
+	}
+	items := "    {'type': 'object',\n" +
+		"     'properties': {'name': {'type': 'string'}},\n" +
+		"     'required': ['name'],\n" +
+		"     'additionalProperties': False}\n\n"
+
+	t.Run("whole schema and instance", func(t *testing.T) {
+		message := refused(t, metadefNamespacesPath, `{"visibility":"public","owner":"o"}`)
+
+		assert.Contains(t, message, "Failed validating 'required' in schema:\n"+
+			"    {'name': 'namespace',\n"+
+			"     'properties': {'namespace': {'type': 'string',\n"+
+			"                                  'description': 'The unique namespace '\n")
+		assert.Contains(t, message, "On instance:\n    {'visibility': 'public', 'owner': 'o'}")
+	})
+
+	t.Run("definitions precede required", func(t *testing.T) {
+		message := refused(t, metadefNamespacesPath+"/ns/objects", `{}`)
+
+		properties := strings.Index(message, "{'name': 'object',\n     'properties': {'name': ")
+		additional := strings.Index(message, "\n     'additionalProperties': False,\n")
+		definitions := strings.Index(message, "\n     'definitions': {'positiveInteger': ")
+		required := strings.Index(message, "\n     'required': ['name']}")
+		assert.Positive(t, properties, message)
+		assert.Greater(t, additional, properties, message)
+		assert.Greater(t, definitions, additional, message)
+		assert.Greater(t, required, definitions, message)
+	})
+
+	t.Run("tag list", func(t *testing.T) {
+		message := refused(t, metadefNamespacesPath+"/ns/tags", `{"tags":"x"}`)
+
+		assert.Contains(t, message, "    {'type': 'array',\n"+
+			"     'items': {'type': 'object',\n"+
+			"               'properties': {'name': {'type': 'string'}},\n"+
+			"               'required': ['name'],\n"+
+			"               'additionalProperties': False}}\n\n")
+	})
+
+	t.Run("first keyword wins", func(t *testing.T) {
+		message := refused(t, metadefNamespacesPath+"/ns/tags", `{"tags":[{"z":1,"a":2}]}`)
+
+		assert.Contains(t, message, "'name' is a required property\n\n"+
+			"Failed validating 'required' in schema['properties']['tags']['items']:\n"+items+
+			"On instance['tags'][0]:\n    {'z': 1, 'a': 2}")
+	})
 }

@@ -17,7 +17,7 @@ func registerMetadefResourceTypes(router chi.Router, h handler) {
 	router.Post(collection, h.withProject(h.createMetadefAssociation))
 	router.Delete(collection+"/{resourceType}", h.withProject(rejectBody(h.deleteMetadefAssociation)))
 	router.Get(Path+"/schemas/metadefs/resource_type",
-		h.withProject(rejectBody(showSchema(metadefAssociationSchema))))
+		h.withProject(rejectBody(showSchema(metadefAssociationSchema.served()))))
 	router.Get(Path+"/schemas/metadefs/resource_types",
 		h.withProject(rejectBody(showSchema(metadefAssociationListSchema))))
 }
@@ -65,7 +65,7 @@ func associationFields(object map[string]any) app.MetadefAssociationFields {
 
 func modelledAssociation(object map[string]any) bool {
 	for key, value := range object {
-		if _, known := metadefAssociationSchema["properties"].(map[string]any)[key]; !known {
+		if _, known := metadefAssociationSchema.object("properties").lookup(key); !known {
 			return false
 		}
 		if _, text := value.(string); !text && value != nil {
@@ -111,11 +111,11 @@ func (h handler) listMetadefAssociations(w http.ResponseWriter, r *http.Request,
 }
 
 func (h handler) createMetadefAssociation(w http.ResponseWriter, r *http.Request, caller app.Caller) {
-	_, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
+	data, object, ok := readMetadefBody(w, r, []string{"created_at", "updated_at"})
 	if !ok {
 		return
 	}
-	if err := validateMetadef(metadefAssociationSchema, object); err != nil {
+	if err := validateMetadefBody(metadefAssociationSchema, data); err != nil {
 		writeError(w, r, err.Error(), http.StatusBadRequest)
 		return
 	}

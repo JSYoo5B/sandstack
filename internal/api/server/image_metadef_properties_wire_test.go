@@ -109,7 +109,7 @@ func TestGlanceMetadefNestedPropertyFailuresWire(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, status, message)
 	assert.Contains(t, message, "-1 is less than the minimum of 0\n\nFailed validating 'minimum' in schema"+
 		"['properties']['properties']['additionalProperties']['properties']['minLength']['allOf'][0]:\n"+
-		"    {'minimum': 0, 'type': 'integer'}\n\nOn instance['properties']['p']['minLength']:\n    -1")
+		"    {'type': 'integer', 'minimum': 0}\n\nOn instance['properties']['p']['minLength']:\n    -1")
 
 	status, message = send(http.MethodPost, "/image/v2/metadefs/namespaces/n/properties",
 		`{"name":"p","type":"string"}`)
