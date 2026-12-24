@@ -8,8 +8,9 @@ import (
 
 const (
 	maxGenerateWidth = 127
-	// maxGenerated bounds the work of one directive. Designate has no limit
-	// before the quotas.
+	// maxGenerated bounds the steps of all directives of a file, because the
+	// service is locked while it reads one. Designate has no limit before the
+	// quotas.
 	maxGenerated = 10000
 )
 
@@ -32,7 +33,11 @@ func (f *zoneFile) generate(tokens []fileToken) error {
 		}
 	}
 	start, stop, step, ok := readRange(tokens[0].text)
-	if !ok || (stop-start)/step >= maxGenerated {
+	if !ok {
+		return errMalformed
+	}
+	f.generated += (stop-start)/step + 1
+	if f.generated > maxGenerated {
 		return errMalformed
 	}
 	owner, tokens := tokens[1].text, tokens[2:]

@@ -62,6 +62,9 @@ type zoneFile struct {
 	defaultTTL     *int64
 	defaultFromSOA bool
 
+	// generated counts the steps of the $GENERATE directives.
+	generated int64
+
 	entries []*fileEntry
 	soa     *fileSOA
 }

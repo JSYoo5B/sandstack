@@ -156,8 +156,8 @@ again.
   unspecified.
 - Zone files may hold every record type that the API accepts and the
   directives `$ORIGIN`, `$TTL`, and `$GENERATE`. Other types and directives,
-  names outside ASCII, and a `$GENERATE` with more than 10,000 steps end the
-  import with `Malformed zonefile.`
+  names outside ASCII, and `$GENERATE` directives with more than 10,000 steps
+  in one file end the import with `Malformed zonefile.`
 - Records of the same second are exported by name, with the SOA record first.
   Their order in Designate is unspecified.
 - Blacklist patterns are Go regular expressions. Lookaround and
