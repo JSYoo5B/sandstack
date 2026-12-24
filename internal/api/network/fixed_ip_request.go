@@ -45,6 +45,9 @@ func parseFixedIPRequests(value json.RawMessage, invalid func(reason string) err
 			}
 			fixedIP.SubnetID = strings.ToLower(fixedIP.SubnetID)
 		}
+		if raw, ok := fields["delete_subnet"]; ok {
+			fixedIP.DeleteSubnet = !pythonFalsy(raw)
+		}
 		fixedIPs = append(fixedIPs, fixedIP)
 	}
 	return fixedIPs, nil

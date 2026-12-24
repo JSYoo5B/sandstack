@@ -19,7 +19,7 @@ func (s *Service) allocatePortFixedIPs(
 	kept, added := splitPortFixedIPRequests(original, requests)
 	pending := make([]pendingFixedIP, 0, len(added))
 	for _, request := range added {
-		subnet, requested, err := s.fixedIPSubnet(network, request, s.ports[portID].DeviceOwner)
+		subnet, requested, err := s.fixedIPSubnet(network, request, owner)
 		if err != nil {
 			if stored, ok := s.subnets[request.SubnetID]; ok && scope != "" && !s.subnetInScope(stored, scope) &&
 				errors.As(err, new(*FixedIPSubnetError)) {

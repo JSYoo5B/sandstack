@@ -59,8 +59,8 @@ func isUsableAddress(subnet domain.Subnet, address netip.Addr, deviceOwner strin
 		return false
 	}
 	if !address.Is4() {
-		return deviceOwner == "" || deviceOwner == domain.DeviceOwnerRouterInterface ||
-			deviceOwner == domain.DeviceOwnerRouterGateway || address != subnet.CIDR.Addr()
+		return deviceOwner == "" || deviceOwner == domain.DeviceOwnerRouterGateway ||
+			takesNoAutomaticAddress(deviceOwner) || address != subnet.CIDR.Addr()
 	}
 	return address != subnet.CIDR.Addr() && (subnet.CIDR.Bits() >= 31 || address != lastAddress(subnet.CIDR))
 }

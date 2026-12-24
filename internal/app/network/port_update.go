@@ -78,10 +78,9 @@ func (s *Service) updatePort(
 	}
 	original := clonePort(port)
 	if changes.FixedIPs != nil {
-		if slices.ContainsFunc(*changes.FixedIPs, func(request FixedIPRequest) bool {
-			return request.SubnetID == "" && !request.Address.IsValid()
-		}) {
-			return domain.Port{}, ErrPortFixedIPUpdateWithoutKeys
+		requests, deletedSubnets, err := splitDeletedSubnets(*changes.FixedIPs)
+		if err != nil {
+			return domain.Port{}, err
 		}
 		host := port.Binding.Host
 		if changes.BindingHost != nil {
@@ -89,21 +88,26 @@ func (s *Service) updatePort(
 		}
 		network, _, err := s.candidateSubnetsLocked(
 			s.scopedSubnetsLocked(s.networks[port.NetworkID], changes.SubnetScope),
-			port.DeviceOwner, host, *changes.FixedIPs, true)
+			port.DeviceOwner, host, requests, true)
 		if err != nil {
 			return domain.Port{}, err
 		}
 		fixedIPs, err := s.allocatePortFixedIPs(
-			network, changes.SubnetScope, port.ID, s.ports[port.ID].DeviceOwner, port.FixedIPs(), *changes.FixedIPs)
+			network, changes.SubnetScope, port.ID, s.ports[port.ID].DeviceOwner, port.FixedIPs(), requests)
 		if err != nil {
 			return domain.Port{}, err
 		}
 		port.SetFixedIPs(fixedIPs)
-		automatic, err := s.automaticAddresses(changes.SubnetScope, port, *changes.FixedIPs...)
+		automatic, err := s.automaticAddresses(changes.SubnetScope, port, requests...)
 		if err != nil {
 			return domain.Port{}, err
 		}
-		s.releaseDelegatedAddresses(automatic, original.FixedIPs(), *changes.FixedIPs)
+		s.releaseDelegatedAddresses(automatic, original.FixedIPs(), requests)
+		for _, subnetID := range deletedSubnets {
+			if original.UsesSubnet(subnetID) {
+				delete(automatic, subnetID)
+			}
+		}
 		if err := checkAutomaticAddresses(fixedIPs, automatic); err != nil {
 			return domain.Port{}, err
 		}

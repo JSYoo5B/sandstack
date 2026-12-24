@@ -255,6 +255,12 @@ func (h handler) deleteNetwork(w http.ResponseWriter, r *http.Request, projectID
 	if writeTrunkRefusal(w, err) {
 		return
 	}
+	var floatingIP *app.NetworkFloatingIPNotFoundError
+	if errors.As(err, &floatingIP) {
+		writeError(w, http.StatusNotFound, "FloatingIPNotFound",
+			fmt.Sprintf("Floating IP %s could not be found", floatingIP.FloatingIPID))
+		return
+	}
 	if errors.Is(err, app.ErrNetworkForeignSubnets) {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 			"Request Failed: internal server error while processing your request.")

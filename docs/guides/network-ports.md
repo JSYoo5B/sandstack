@@ -377,9 +377,13 @@ Send a `fixed_ips` entry with `ip_address` to request that address. You
 can also include `subnet_id` to select a subnet on the project's network.
 If you omit it, SandStack selects the subnet on that network that contains
 the address. A network address, broadcast address, or address outside the
-selected subnet receives `400`. An already allocated address receives
+selected subnet receives `400`. The network address of an IPv6 subnet is
+available to router ports and to ports without a `device_owner`, as in the
+[Neutron subnet address check]. An already allocated address receives
 `409` `IpAddressAlreadyAllocated` with the message
 `IP address 192.0.2.10 already allocated in subnet {subnet_id}`. See the [port create reference] and [Neutron IP allocation validation].
+
+[Neutron subnet address check]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/ipam/utils.py#L20-L35
 
 For a subnet containing `192.0.2.10`, use `ports.Create` with
 `ports.CreateOpts.FixedIPs` in Gophercloud.
@@ -464,6 +468,14 @@ metadata. See the [Neutron IP allocation update] and
 and `Request Failed: internal server error while processing your request.`,
 because Neutron reads the missing `subnet_id` key while matching entries,
 and leaves the port unchanged.
+
+A list keeps the port's address on a SLAAC or DHCPv6-stateless subnet it does
+not name. Add `"delete_subnet": true` to an entry with that `subnet_id` to
+release the address; Gophercloud's `ports.IP` has no such field. The next
+`fixed_ips` update without the flag adds it again. See the [Neutron fixed IP
+change].
+
+[Neutron fixed IP change]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/ipam_backend_mixin.py#L484-L553
 
 Addresses of router interface and gateway ports can change as on any other
 port, and the router's interfaces and `external_fixed_ips` follow them. Two

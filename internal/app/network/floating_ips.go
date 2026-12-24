@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 
@@ -306,12 +307,46 @@ func (s *Service) DeleteFloatingIP(projectID, floatingIPID string, ifMatch ...*R
 	if err := checkRevision(ifMatch, floatingIP.StandardAttributes); err != nil {
 		return err
 	}
+	return s.removeFloatingIPLocked(floatingIP)
+}
+
+func (s *Service) removeFloatingIPLocked(floatingIP domain.FloatingIP) error {
 	if err := s.trunkPortDeletion(floatingIP.FloatingPortID); err != nil {
 		return err
 	}
 	s.deletePort(floatingIP.FloatingPortID)
-	delete(s.floatingIPs, floatingIPID)
-	delete(s.fipDetailUnavailable, floatingIPID)
+	delete(s.floatingIPs, floatingIP.ID)
+	delete(s.fipDetailUnavailable, floatingIP.ID)
+	return nil
+}
+
+// NetworkFloatingIPNotFoundError reports the floating IP of another project
+// that stops a network owner from deleting the network.
+type NetworkFloatingIPNotFoundError struct{ FloatingIPID string }
+
+func (e *NetworkFloatingIPNotFoundError) Error() string {
+	return ErrFloatingIPNotFound.Error() + ": " + e.FloatingIPID
+}
+
+func (e *NetworkFloatingIPNotFoundError) Unwrap() error { return ErrFloatingIPNotFound }
+
+// deleteIdleFloatingIPsLocked deletes the network's floating IPs that have
+// neither a port nor a router.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L1802-L1808
+func (s *Service) deleteIdleFloatingIPsLocked(caller Caller, projectID, networkID string) error {
+	for _, id := range slices.Sorted(maps.Keys(s.floatingIPs)) {
+		floatingIP := s.floatingIPs[id]
+		if floatingIP.FloatingNetworkID != networkID || floatingIP.PortID != "" || floatingIP.RouterID != "" {
+			continue
+		}
+		if !caller.Admin && floatingIP.ProjectID != projectID {
+			return &NetworkFloatingIPNotFoundError{FloatingIPID: id}
+		}
+		if err := s.removeFloatingIPLocked(floatingIP); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

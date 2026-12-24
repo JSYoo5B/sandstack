@@ -339,6 +339,14 @@ caller owns the port or its network. This refusal comes before the `If-Match`
 revision check. See [Neutron port
 disassociation]. [Reset the sandbox](reset.md) to remove all floating IPs.
 
+Deleting the external network first deletes its floating IPs that have neither
+a port nor a router, even when the network then stays because of `409
+NetworkInUse`. A network owner who is not an administrator receives `404
+FloatingIPNotFound`, and the network stays, when one of them belongs to another
+project. See the [Neutron network deletion callback].
+
+[Neutron network deletion callback]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/external_net_db.py#L156-L159
+
 ### Omissions
 
 Floating IP responses

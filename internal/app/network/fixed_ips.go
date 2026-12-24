@@ -31,9 +31,31 @@ func (e *FixedIPSubnetNotFoundError) Error() string {
 
 func (e *FixedIPSubnetNotFoundError) Unwrap() error { return ErrSubnetNotFound }
 
+// FixedIPRequest asks for an address. DeleteSubnet applies to port updates and
+// takes the port off an automatic subnet.
 type FixedIPRequest struct {
-	SubnetID string
-	Address  netip.Addr
+	SubnetID     string
+	Address      netip.Addr
+	DeleteSubnet bool
+}
+
+// splitDeletedSubnets returns the entries of a port update that ask for an
+// address and the subnets the update takes the port off.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/ipam_backend_mixin.py#L484-L553
+func splitDeletedSubnets(requests []FixedIPRequest) ([]FixedIPRequest, []string, error) {
+	var deleted []string
+	for _, request := range requests {
+		if request.SubnetID == "" && (request.DeleteSubnet || !request.Address.IsValid()) {
+			return nil, nil, ErrPortFixedIPUpdateWithoutKeys
+		}
+		if request.DeleteSubnet {
+			deleted = append(deleted, request.SubnetID)
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(requests), func(request FixedIPRequest) bool {
+		return slices.Contains(deleted, request.SubnetID)
+	}), deleted, nil
 }
 
 func (s *Service) fixedIPSubnet(

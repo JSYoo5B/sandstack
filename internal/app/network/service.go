@@ -509,6 +509,9 @@ func (s *Service) DeleteAs(caller Caller, projectID, networkID string, ifMatch .
 	if err != nil {
 		return err
 	}
+	if err := s.deleteIdleFloatingIPsLocked(caller, projectID, networkID); err != nil {
+		return err
+	}
 	var inUse, autoDeleted []string
 	for _, port := range s.ports {
 		switch {
