@@ -79,6 +79,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		GroupID:          params.groupID,
 		Admin:            h.isAdmin(r),
 		ImageSnapshots:   volumeVersion(r).AtLeast(3, 46),
+		AvailabilityZone: params.zone,
+		Multiattach:      params.multiattach,
 		Authorize:        h.volumeCreateAuthorizer(r, projectID, params),
 		AuthorizeMultiattach: func() error {
 			return h.authorizeAll(r, projectID, volumeMultiattachPolicy)
@@ -88,11 +90,18 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	var imageSource app.VolumeSourceImageError
 	var imageSnapshot app.ImageSnapshotNotFoundError
 	var backupSize app.VolumeSmallerThanBackupError
-	var mismatch app.EncryptionTypeMismatchError
+	var mismatch app.SourceTypeMismatchError
 	var hiddenType app.HiddenVolumeTypeError
 	var imageType app.ImageVolumeTypeNotFoundError
 	var groupRefusal app.GroupRefusalError
+	var ambiguousImage app.AmbiguousImageNameError
+	var virtualSize app.ReimageImageError
+	var unknownZone app.UnknownVolumeZoneError
 	switch {
+	case errors.As(err, &ambiguousImage):
+		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())
+	case errors.As(err, &virtualSize), errors.As(err, &unknownZone), errors.Is(err, app.ErrMultiattachRemoved):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.As(err, &refusal):
 		writePolicyRefusal(w, refusal.Action)
 	case errors.Is(err, app.ErrGroupNotProceedable), errors.Is(err, app.ErrGroupVolumeUnsupported),

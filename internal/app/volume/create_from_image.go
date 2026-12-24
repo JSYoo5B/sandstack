@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 
 	imagedomain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -19,6 +20,7 @@ var (
 type imageLookup interface {
 	Get(projectID, imageID string) (imagedomain.Image, error)
 	AdminGet(imageID string) (imagedomain.Image, error)
+	IDsByName(projectID string, admin bool, name string) []string
 }
 
 func (s *Service) sourceImage(projectID string, admin bool, imageID string) (imagedomain.Image, error) {
@@ -28,7 +30,37 @@ func (s *Service) sourceImage(projectID string, admin bool, imageID string) (ima
 	return s.images.Get(projectID, imageID)
 }
 
-// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/volume_utils.py#L1101-L1126
+// AmbiguousImageNameError reports an image reference that names several images.
+type AmbiguousImageNameError struct {
+	Name string
+}
+
+func (e AmbiguousImageNameError) Error() string {
+	return "Multiple matches found for '" + e.Name + "', use an ID to be more specific."
+}
+
+// resolveImageReference takes an image ID, a URL that ends in one, or an image name.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L282-L323
+func (s *Service) resolveImageReference(projectID string, admin bool, reference string) (string, error) {
+	if s.images == nil {
+		return "", ErrVolumeSourceImageUnavailable
+	}
+	imageID := reference[strings.LastIndex(reference, "/")+1:]
+	if image, err := s.sourceImage(projectID, admin, imageID); err == nil && image.ID == imageID {
+		return imageID, nil
+	}
+	ids := s.images.IDsByName(projectID, admin, reference)
+	switch len(ids) {
+	case 0:
+		return "", ErrVolumeSourceImageUnavailable
+	case 1:
+		return ids[0], nil
+	default:
+		return "", AmbiguousImageNameError{Name: reference}
+	}
+}
+
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/volume_utils.py#L1101-L1135
 type VolumeSourceImageError struct {
 	Reason string
 	kind   error
@@ -101,6 +133,9 @@ func (s *Service) createFromImage(
 			"Volume size %dGB cannot be smaller than the image minDisk size %dGB.", size, image.MinDiskGiB),
 			kind: ErrVolumeSourceImageSize,
 		}
+	}
+	if err := checkImageVirtualSize(image, size); err != nil {
+		return domain.Volume{}, err
 	}
 	source := domain.ImageSource{
 		ID:              image.ID,

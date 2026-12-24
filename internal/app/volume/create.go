@@ -79,7 +79,7 @@ func (s *Service) createFromSnapshot(
 	if !ok {
 		return domain.Volume{}, ErrSnapshotNotFound
 	}
-	if err := s.checkSourceEncryption(typeID, s.volumes[snapshot.VolumeID].TypeID, false); err != nil {
+	if err := s.checkSourceTypeLocked(typeID, s.volumes[snapshot.VolumeID].TypeID, false); err != nil {
 		return domain.Volume{}, err
 	}
 	if snapshot.State != domain.StateAvailable {
@@ -97,7 +97,9 @@ func (s *Service) createFromSnapshot(
 	if typeID == "" {
 		typeID = s.volumes[snapshot.VolumeID].TypeID
 	}
-	source := volumeSource{snapshotID: snapshotID, typeID: typeID}
+	source := volumeSource{
+		snapshotID: snapshotID, typeID: typeID, bootable: s.volumes[snapshot.VolumeID].Bootable,
+	}
 	return s.acceptCreationLocked(s.createVolume(creator, name, description, size, metadata, source))
 }
 
@@ -107,6 +109,7 @@ type owner struct {
 	requestID         string
 	groupID           string
 	sizeTypeID        string
+	zone              string
 	fromGroupSnapshot bool
 	admin             bool
 
@@ -132,6 +135,9 @@ func (s *Service) createVolume(
 ) (domain.Volume, error) {
 	if err := s.checkTypeSizeLocked(creator.sizeTypeID, size); err != nil {
 		return domain.Volume{}, err
+	}
+	if creator.zone != "" && creator.groupID == "" && creator.zone != StandardAvailabilityZone {
+		return domain.Volume{}, UnknownVolumeZoneError{Zone: creator.zone}
 	}
 	keyID, err := s.newVolumeEncryptionKeyID(source.typeID)
 	if err != nil {
@@ -166,7 +172,7 @@ func (s *Service) createVolume(
 		Metadata:             maps.Clone(metadata),
 		PendingImageMetadata: source.imageMetadata,
 		Bootable:             source.bootable,
-		BootableOnProvision:  source.bootable || len(source.imageMetadata) > 0,
+		BootableOnProvision:  source.volumeID != "" && source.bootable || len(source.imageMetadata) > 0,
 	}
 	detail := s.scheduleFailureLocked(source.typeID, size)
 	s.volumes[id] = volume
@@ -187,7 +193,8 @@ func (s *Service) createVolume(
 }
 
 type CreateRequest struct {
-	VolumeType           string
+	VolumeType string
+	// ImageID holds an image ID, a URL that ends in one, or an image name.
 	ImageID              string
 	SnapshotID           string
 	SourceVolumeID       string
@@ -202,11 +209,26 @@ type CreateRequest struct {
 	GroupID              *string
 	Admin                bool
 	ImageSnapshots       bool
+	AvailabilityZone     string
+	Multiattach          bool
 	Authorize            func(fromImage bool) error
 	AuthorizeMultiattach func() error
 }
 
-var ErrVolumeSizeRequired = errors.New("volume size is required")
+var (
+	ErrVolumeSizeRequired = errors.New("volume size is required")
+	ErrMultiattachRemoved = errors.New("multiattach parameter has been removed. The default behavior is to use " +
+		"multiattach enabled volume types. Contact your administrator to create a multiattach enabled volume " +
+		"type and use it to create multiattach volumes.")
+)
+
+type UnknownVolumeZoneError struct {
+	Zone string
+}
+
+func (e UnknownVolumeZoneError) Error() string {
+	return "Availability zone '" + e.Zone + "' is invalid."
+}
 
 // CreateVolume resolves the requested type before selecting the volume source.
 // An omitted type inherits the source volume or snapshot type, or defaults to the
@@ -218,7 +240,7 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	}
 	creator := owner{
 		projectID: projectID, userID: userID, requestID: request.RequestID, sizeTypeID: typeID, admin: request.Admin,
-		emptyName: request.EmptyName, emptyDescription: request.EmptyDescription,
+		emptyName: request.EmptyName, emptyDescription: request.EmptyDescription, zone: request.AvailabilityZone,
 	}
 	if request.GroupID != nil {
 		if err := s.checkGroupedVolume(projectID, typeID, request); err != nil {
@@ -226,25 +248,25 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 		}
 		creator.groupID = *request.GroupID
 	}
-	if request.ImageSnapshots && request.ImageID != "" {
-		resolved, err := s.resolveImageSnapshot(projectID, request)
-		if err != nil {
-			return domain.Volume{}, err
-		}
-		request = resolved
+	request, err = s.resolveSources(projectID, request)
+	if err != nil {
+		return domain.Volume{}, err
+	}
+	if request.Multiattach {
+		return domain.Volume{}, ErrMultiattachRemoved
 	}
 	if request.Authorize != nil {
-		if err := s.checkNamedSources(projectID, request); err != nil {
-			return domain.Volume{}, err
-		}
 		if err := request.Authorize(request.ImageID != ""); err != nil {
 			return domain.Volume{}, err
 		}
 	}
+	if request.Size == 0 && request.SnapshotID == "" && request.SourceVolumeID == "" && request.BackupID == "" {
+		return domain.Volume{}, ErrVolumeSizeRequired
+	}
 	if err := s.checkRequestedTypeSize(typeID, projectID, request); err != nil {
 		return domain.Volume{}, err
 	}
-	if err := s.checkExclusiveSources(projectID, request); err != nil {
+	if err := checkExclusiveSources(request); err != nil {
 		return domain.Volume{}, err
 	}
 	defaultTypeID := typeID
@@ -272,9 +294,6 @@ func (s *Service) CreateVolume(projectID, userID string, request CreateRequest) 
 	}
 	switch {
 	case request.ImageID != "":
-		if request.Size == 0 {
-			return domain.Volume{}, ErrVolumeSizeRequired
-		}
 		return s.createFromImage(creator, defaultTypeID, request.ImageID,
 			request.Name, request.Description, request.Size, request.Metadata)
 	case request.BackupID != "":
@@ -316,7 +335,10 @@ func (s *Service) checkRequestedTypeSize(typeID, projectID string, request Creat
 // after each named source has been found.
 var ErrMultipleVolumeSources = errors.New("volume creation accepts only one source")
 
-func (s *Service) checkNamedSources(projectID string, request CreateRequest) error {
+// resolveSources looks up each named source in Cinder's order and replaces an
+// image reference with the image's ID, or with its boot snapshot.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L403-L446
+func (s *Service) resolveSources(projectID string, request CreateRequest) (CreateRequest, error) {
 	s.mu.RLock()
 	_, snapshotFound := s.readableSnapshot(projectID, request.Admin, request.SnapshotID)
 	_, volumeFound := s.readableVolume(projectID, request.Admin, request.SourceVolumeID)
@@ -324,54 +346,41 @@ func (s *Service) checkNamedSources(projectID string, request CreateRequest) err
 	s.mu.RUnlock()
 	switch {
 	case request.SnapshotID != "" && !snapshotFound:
-		return ErrSnapshotNotFound
+		return CreateRequest{}, ErrSnapshotNotFound
 	case request.SourceVolumeID != "" && !volumeFound:
-		return ErrVolumeSourceNotFound
+		return CreateRequest{}, ErrVolumeSourceNotFound
 	}
 	if request.ImageID != "" {
-		if s.images == nil {
-			return ErrVolumeSourceImageUnavailable
+		imageID, err := s.resolveImageReference(projectID, request.Admin, request.ImageID)
+		if err != nil {
+			return CreateRequest{}, err
 		}
-		if image, err := s.sourceImage(projectID, request.Admin, request.ImageID); err != nil || image.ID != request.ImageID {
-			return ErrVolumeSourceImageUnavailable
+		request.ImageID = imageID
+		snapshotID, found, err := s.imageBootSnapshot(projectID, request.Admin, imageID)
+		if err != nil {
+			return CreateRequest{}, err
+		}
+		if found && request.ImageSnapshots {
+			request.SnapshotID, request.ImageID = snapshotID, ""
 		}
 	}
 	if request.BackupID != "" && !backupFound {
-		return ErrBackupNotFound
-	}
-	return nil
-}
-
-func (s *Service) resolveImageSnapshot(projectID string, request CreateRequest) (CreateRequest, error) {
-	if err := s.checkNamedSources(projectID, CreateRequest{
-		SnapshotID: request.SnapshotID, SourceVolumeID: request.SourceVolumeID, Admin: request.Admin,
-	}); err != nil {
-		return CreateRequest{}, err
-	}
-	snapshotID, found, err := s.imageBootSnapshot(projectID, request.Admin, request.ImageID)
-	if err != nil {
-		return CreateRequest{}, err
-	}
-	if found {
-		request.SnapshotID, request.ImageID = snapshotID, ""
+		return CreateRequest{}, ErrBackupNotFound
 	}
 	return request, nil
 }
 
-func (s *Service) checkExclusiveSources(projectID string, request CreateRequest) error {
+func checkExclusiveSources(request CreateRequest) error {
 	named := 0
 	for _, id := range []string{request.SnapshotID, request.SourceVolumeID, request.ImageID, request.BackupID} {
 		if id != "" {
 			named++
 		}
 	}
-	if named < 2 {
-		return nil
+	if named > 1 {
+		return ErrMultipleVolumeSources
 	}
-	if err := s.checkNamedSources(projectID, request); err != nil {
-		return err
-	}
-	return ErrMultipleVolumeSources
+	return nil
 }
 
 func (s *Service) checkGroupedVolume(projectID, typeID string, request CreateRequest) error {

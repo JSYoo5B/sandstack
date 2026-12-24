@@ -50,7 +50,7 @@ func (s *Service) createFromVolume(
 	if !ok || sourceVolumeID == "" {
 		return domain.Volume{}, ErrVolumeSourceNotFound
 	}
-	if err := s.checkSourceEncryption(typeID, source.TypeID, true); err != nil {
+	if err := s.checkSourceTypeLocked(typeID, source.TypeID, true); err != nil {
 		return domain.Volume{}, err
 	}
 	if source.State != domain.StateAvailable && source.State != domain.StateInUse {

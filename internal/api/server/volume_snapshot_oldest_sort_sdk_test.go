@@ -98,7 +98,7 @@ func TestGophercloudSelectsOldestSnapshotThenRestoresItsImageProvenance(t *testi
 	assert.Equal(t, selected.ID, createdVolume.SnapshotID)
 	assert.Equal(t, selected.Size, createdVolume.Size)
 	assert.Equal(t, restoreMetadata, createdVolume.Metadata)
-	assert.Equal(t, "false", createdVolume.Bootable)
+	assert.Equal(t, "true", createdVolume.Bootable)
 	assert.Nil(t, createdVolume.VolumeImageMetadata)
 	complete(volumeCompleteCreatePath(createdVolume.ID))
 	available, err := volumes.Get(t.Context(), client, createdVolume.ID).Extract()

@@ -68,10 +68,18 @@ configures none, so SandStack adds nothing for 3.34.
 evaluated as Python literals when they parse: `'available'` matches
 `available`, `2` and `2.0` match a size of 2, and `None` matches an unset
 field. Text that does not parse is used as is. Each SandStack volume is in
-zone `nova`, has no migration status or group, and consumes quota, so
-`migration_status=None` and `group_id=None` select every volume, and any
-other value selects none. List, tuple, and set literals are not supported
+zone `nova` and consumes quota. `group_id=None` selects the volumes
+outside a group. `migration_status=None` selects the volumes without a
+migration status, which includes one reset to `none`. Another value
+selects the volumes that hold it: `starting`, `success`, or `error` after a
+[migration](volume-administration.md#migration), or any value that `os-reset_status`
+set. A project member can use the filter although only an administrator's
+view shows the field. See the [Cinder status reset] and the [Cinder volume
+filters]. List, tuple, and set literals are not supported
 and select no volumes.
+
+[Cinder status reset]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/contrib/admin_actions.py#L70-L85
+[Cinder volume filters]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3038-L3158
 
 From API 3.2, `bootable` accepts `1`, `t`, `true`, `on`, `y`, `yes`, `0`,
 `f`, `false`, `off`, `n`, or `no`, in any case and with surrounding

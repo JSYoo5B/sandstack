@@ -35,7 +35,8 @@ func (h handler) revertVolume(
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
-	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy) {
+	ownerID, ok := h.volumeOwner(w, projectID, volumeID)
+	if !ok || !h.authorize(w, r, ownerID, volumeGetPolicy) {
 		return
 	}
 	authorize := func() error { return h.authorizeAll(r, projectID, volumeRevertPolicy) }

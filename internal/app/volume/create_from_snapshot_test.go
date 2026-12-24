@@ -133,7 +133,7 @@ func TestRestoreUsesCapturedImageSourceAndLiveOriginalBootability(t *testing.T) 
 
 	fromBootable, err := service.CreateFromSnapshot(seed.ProjectID, seed.UserID, snapshot.ID, "bootable", "", 0)
 	require.NoError(t, err)
-	assert.False(t, fromBootable.Bootable)
+	assert.True(t, fromBootable.Bootable)
 	assert.Empty(t, fromBootable.ImageMetadata)
 	require.NoError(t, service.CompleteCreation(fromBootable.ID))
 	available, err := service.Get(seed.ProjectID, fromBootable.ID)

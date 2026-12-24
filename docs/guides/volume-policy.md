@@ -45,6 +45,12 @@ A refused rule returns `403` with the rule name:
 
 See [Cinder `PolicyNotAuthorized`].
 
+A refused `volume:get` returns `404` `Volume <id> could not be found.`
+instead, except for `revert` and a create that names `source_volid`,
+which return the `403`. See the [Cinder volume lookup].
+
+[Cinder volume lookup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L598-L609
+
 ## Order of checks
 
 Request validation runs first. Authentication, version negotiation, the

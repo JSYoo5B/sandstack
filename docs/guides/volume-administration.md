@@ -369,7 +369,10 @@ and `backups.ForceDelete`. It has no force detach client; post
 `os-unmanage` looks up the volume with `volume:get`, then checks
 `volume_extension:volume_unmanage`, which allows administrators only, and
 `volume:delete`. The volume must meet the deletion conditions without
-cascade; otherwise the action returns the `400` deletion fault. On success
+cascade; otherwise the action returns the `400` deletion fault. An
+encrypted volume returns `400` `Unacceptable parameters.` and records a
+[user message](volume-messages.md); see the [Cinder encrypted unmanage
+refusal]. On success
 it returns `202` with an empty `text/html` body and the volume is gone,
 as after a deletion; SandStack has no backend object to keep. With
 Gophercloud v2.15.0, use `volumes.Unmanage` with an admin token. See the
@@ -594,6 +597,7 @@ without a reference OpenStack deployment.
 [Cinder tenant attribute]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_tenant_attribute.py#L20-L39
 [Cinder attribute policies]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/volumes.py#L170-L213
 [Cinder unmanage action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_unmanage.py#L29-L60
+[Cinder encrypted unmanage refusal]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L465-L474
 [Cinder unmanage policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/manageable_volumes.py#L52-L61
 
 [Cinder action peek]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L565-L579

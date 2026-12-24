@@ -248,7 +248,7 @@ project returns `404`. See the [read snapshot metadata reference],
 GET, PUT, and POST decode the snapshot ID in the URL once. Equivalent
 encoded UUIDs address the same map; double-encoded IDs retain their
 literal percent sequence and return `404`. JSON keys and values stay
-literal. The sandbox accepts only `metadata` in the request envelope.
+literal. The request may carry top-level keys other than `metadata`.
 See the URI rules below.
 
 Keys accept 1 to 255 characters from ASCII letters, digits, spaces,

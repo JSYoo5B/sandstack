@@ -16,19 +16,21 @@ var (
 	ErrInvalidEncryptionSpec = errors.New("Invalid encryption spec")
 	ErrTransferEncrypted     = errors.New("transferring encrypted volume is not supported")
 
+	ErrUnmanageEncrypted = errors.New("Unacceptable parameters.")
+
 	ErrTransferEncryptedSnapshots = errors.New(
 		"transferring an encrypted volume without its snapshots is not supported")
 	ErrUploadEncryptedFormat = errors.New("An encrypted volume uploaded as an image must use " +
 		"'raw' disk_format and 'bare' container_format, which are the defaults for these options.")
 )
 
-// EncryptionTypeMismatchError names a requested type whose encryption differs from the source's.
-type EncryptionTypeMismatchError struct {
+// SourceTypeMismatchError names a requested type that cannot hold the source's data.
+type SourceTypeMismatchError struct {
 	TypeID     string
 	FromVolume bool
 }
 
-func (e EncryptionTypeMismatchError) Error() string {
+func (e SourceTypeMismatchError) Error() string {
 	advice := "recommend omitting the type argument"
 	if e.FromVolume {
 		advice = "either match source volume, or omit type argument"
@@ -79,16 +81,30 @@ func (s *Service) newVolumeEncryptionKeyID(typeID string) (string, error) {
 	return FixedEncryptionKeyID, nil
 }
 
-func (s *Service) checkSourceEncryption(requestedTypeID, sourceTypeID string, fromVolume bool) error {
-	if requestedTypeID == "" {
+// checkSourceTypeLocked needs the service lock. Cinder accepts another backend's
+// type while exactly one volume service is disabled.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L166-L196
+func (s *Service) checkSourceTypeLocked(requestedTypeID, sourceTypeID string, fromVolume bool) error {
+	if requestedTypeID == "" || requestedTypeID == EffectiveVolumeTypeID(sourceTypeID) {
 		return nil
 	}
 	s.typesMu.RLock()
 	defer s.typesMu.RUnlock()
-	if s.encryptionDiffersLocked(requestedTypeID, sourceTypeID) {
-		return EncryptionTypeMismatchError{TypeID: requestedTypeID, FromVolume: fromVolume}
+	sameBackend := s.serviceStates[VolumeServiceTopic].disabled ||
+		s.sameBackendNameLocked(requestedTypeID, sourceTypeID)
+	if s.encryptionDiffersLocked(requestedTypeID, sourceTypeID) || !sameBackend {
+		return SourceTypeMismatchError{TypeID: requestedTypeID, FromVolume: fromVolume}
 	}
 	return nil
+}
+
+func (s *Service) sameBackendNameLocked(typeID, otherTypeID string) bool {
+	backendName := func(typeID string) string {
+		volumeType, _ := s.volumeTypeByIDLocked(EffectiveVolumeTypeID(typeID))
+		return volumeType.ExtraSpecs["volume_backend_name"].Value
+	}
+	name := backendName(typeID)
+	return name != "" && name == backendName(otherTypeID)
 }
 
 func (s *Service) encryptionDiffersLocked(typeID, otherTypeID string) bool {

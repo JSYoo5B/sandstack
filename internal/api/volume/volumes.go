@@ -258,7 +258,7 @@ func (h handler) showVolume(w http.ResponseWriter, r *http.Request, projectID st
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the volume.")
 		return
 	}
-	if !h.authorize(w, r, volume.ProjectID, volumeGetPolicy) {
+	if !h.authorizeVolume(w, r, volume.ProjectID, volume.ID, volumeGetPolicy) {
 		return
 	}
 	writeJSON(w, http.StatusOK, volumeResponse{Volume: h.describeDetailedVolume(r, volume)})

@@ -131,3 +131,18 @@ func (s *Service) AdminGet(imageID string) (domain.Image, error) {
 	}
 	return snapshot(image), nil
 }
+
+// IDsByName returns the IDs of the listed images with the exact name.
+func (s *Service) IDsByName(projectID string, admin bool, name string) []string {
+	page, err := s.listPage(viewer{projectID: projectID, admin: admin}, PageOptions{
+		Filter: ListFilter{Names: map[string]struct{}{name: {}}}, Limit: -1,
+	})
+	if err != nil {
+		return nil
+	}
+	ids := make([]string, len(page.Images))
+	for i, image := range page.Images {
+		ids[i] = image.ID
+	}
+	return ids
+}

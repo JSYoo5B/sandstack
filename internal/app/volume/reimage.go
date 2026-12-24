@@ -221,6 +221,10 @@ func checkReimageImage(image imagedomain.Image, volumeSize int) error {
 			"Invalid input received: Volume size %dGB cannot be smaller than the image minDisk size %dGB.",
 			volumeSize, image.MinDiskGiB)}
 	}
+	return checkImageVirtualSize(image, volumeSize)
+}
+
+func checkImageVirtualSize(image imagedomain.Image, volumeSize int) error {
 	if virtualGiB := ceilGiB(image.VirtualSize); image.VirtualSize > 0 && virtualGiB > int64(volumeSize) {
 		return ReimageImageError{Message: fmt.Sprintf(
 			"Image %s is unacceptable: Image virtual size is %dGB and doesn't fit in a volume of size %dGB.",

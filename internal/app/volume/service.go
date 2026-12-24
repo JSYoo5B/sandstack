@@ -176,8 +176,24 @@ func (s *Service) Delete(projectID, volumeID string) error {
 
 // Unmanage removes a volume without touching its backend, so a frozen backend
 // does not refuse it.
-func (s *Service) Unmanage(projectID, volumeID string) error {
+func (s *Service) Unmanage(projectID, volumeID, requestID string) error {
+	if err := s.refuseEncryptedUnmanage(projectID, volumeID, requestID); err != nil {
+		return err
+	}
 	return s.deleteVolume(projectID, volumeID, false, true, false)
+}
+
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L465-L474
+func (s *Service) refuseEncryptedUnmanage(projectID, volumeID, requestID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	volume, ok := s.ownedVolume(projectID, volumeID)
+	if !ok || volume.Unscheduled || volume.EncryptionKeyID == "" {
+		return nil
+	}
+	s.recordMessageLocked(messageOrigin{projectID, requestID}, messageVolumeResource, volumeID,
+		messageUnmanageAction, messageUnmanageFailed)
+	return ErrUnmanageEncrypted
 }
 
 // DeleteCascade also deletes the volume's snapshots when each is

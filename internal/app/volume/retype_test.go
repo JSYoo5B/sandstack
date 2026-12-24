@@ -102,17 +102,16 @@ func TestCreateVolumeSelectsOrInheritsVolumeType(t *testing.T) {
 	require.NoError(t, service.CompleteCreation(byName.ID))
 	inherited, err := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{SourceVolumeID: byName.ID})
 	require.NoError(t, err)
-	explicit, err := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{
+	_, otherBackendErr := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{
 		SourceVolumeID: byName.ID, VolumeType: standardTypeID,
 	})
-	require.NoError(t, err)
 	defaulted, err := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{Size: 1})
 	require.NoError(t, err)
 	_, unknownErr := service.CreateVolume(seed.ProjectID, seed.UserID, app.CreateRequest{VolumeType: "missing", Size: 1})
 
 	assert.Equal(t, cinderDefaultTypeID, byName.TypeID)
 	assert.Equal(t, cinderDefaultTypeID, inherited.TypeID)
-	assert.Equal(t, standardTypeID, explicit.TypeID)
+	assert.ErrorIs(t, otherBackendErr, app.SourceTypeMismatchError{TypeID: standardTypeID, FromVolume: true})
 	assert.Equal(t, "standard", service.VolumeTypeName(defaulted.TypeID))
 	assert.ErrorIs(t, unknownErr, app.ErrVolumeTypeNotFound)
 }

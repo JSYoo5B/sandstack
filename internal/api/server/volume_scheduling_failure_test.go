@@ -143,8 +143,13 @@ func TestVolumeSourcesOfUnmetTypeEndInErrorWire(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
 	client := adminVolumeClient(t, f)
 	ctx := t.Context()
-	createUnmetVolumeType(t, client)
-	source, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: 1}, nil).Extract()
+	for name, vendor := range map[string]string{"here": "SandStack", "elsewhere": "another"} {
+		_, err := volumetypes.Create(ctx, client, volumetypes.CreateOpts{
+			Name: name, ExtraSpecs: map[string]string{"volume_backend_name": "sandstack", "vendor_name": vendor},
+		}).Extract()
+		require.NoError(t, err)
+	}
+	source, err := volumes.Create(ctx, client, volumes.CreateOpts{Size: 1, VolumeType: "here"}, nil).Extract()
 	require.NoError(t, err)
 	completeVolumeControl(t, f, "/_sandstack/volume/volumes/"+source.ID+"/complete-create")
 	snapshot, err := snapshots.Create(ctx, client, snapshots.CreateOpts{VolumeID: source.ID}).Extract()

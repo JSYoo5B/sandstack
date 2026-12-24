@@ -9,6 +9,7 @@ SandStack records these:
 | --- | --- | --- | --- |
 | [A new volume's type cannot be scheduled](volume.md#volume-types-the-backend-cannot-host), including a [restore's volume](volume-backups.md#restore-a-backup) | `VOLUME` | `VOLUME_VOLUME_001_003` or `_001_001` | `schedule allocate volume:` and the scheduling reason |
 | [An extension cannot be scheduled](volume.md#extend-an-available-volume) | `VOLUME` | `VOLUME_VOLUME_007_003` | `extend volume:Could not find any available weighted backend.` |
+| [Unmanaging an encrypted volume](volume-administration.md#unmanage) | `VOLUME` | `VOLUME_VOLUME_006_008` | `unmanage volume:Unmanaging encrypted volumes is not supported.` |
 | `fail-extend` | `VOLUME` | `VOLUME_VOLUME_007_010` | `extend volume:Volume Driver failed to extend volume.` |
 | Snapshot `fail-create`, except a group snapshot's member | `VOLUME_SNAPSHOT` | `VOLUME_VOLUME_SNAPSHOT_009_013` | `create snapshot:Snapshot failed to create.` |
 | Backup `fail-create` | `VOLUME_BACKUP` | `VOLUME_VOLUME_BACKUP_013_020` | `create backup:Backup driver failed to create backup.` |

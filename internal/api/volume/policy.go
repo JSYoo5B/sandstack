@@ -150,17 +150,39 @@ func (h handler) typeViewer(r *http.Request, projectID string) app.TypeViewer {
 	return app.TypeViewer{ProjectID: projectID, Admin: h.isAdmin(r)}
 }
 
+// guardVolume answers a refused volume:get as an unknown volume, as Cinder does.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L598-L609
 func (h handler) guardVolume(w http.ResponseWriter, r *http.Request, projectID, volumeID string, actions ...string) bool {
+	ownerID, ok := h.volumeOwner(w, projectID, volumeID)
+	return ok && h.authorizeVolume(w, r, ownerID, volumeID, actions...)
+}
+
+func (h handler) volumeOwner(w http.ResponseWriter, projectID, volumeID string) (string, bool) {
 	volume, err := h.service.Lookup(projectID, volumeID)
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
-		return false
+		return "", false
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
-		return false
+		return "", false
 	}
-	return h.authorize(w, r, volume.ProjectID, actions...)
+	return volume.ProjectID, true
+}
+
+func (h handler) authorizeVolume(
+	w http.ResponseWriter, r *http.Request, ownerID, volumeID string, actions ...string,
+) bool {
+	var refusal app.PolicyError
+	switch err := h.authorizeAll(r, ownerID, actions...); {
+	case !errors.As(err, &refusal):
+		return true
+	case refusal.Action == volumeGetPolicy:
+		writeVolumeNotFound(w, volumeID)
+	default:
+		writePolicyRefusal(w, refusal.Action)
+	}
+	return false
 }
 
 func (h handler) guardSnapshot(

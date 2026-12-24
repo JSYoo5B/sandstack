@@ -60,7 +60,7 @@ func TestGophercloudRestoresCinderSnapshotWithImageProvenance(t *testing.T) {
 	// https://docs.openstack.org/api-ref/block-storage/v3/#create-a-volume
 	// https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/flows/manager/create_volume.py#L416-L442
 	restoreMetadata := map[string]string{"restore/owner": "restore team"}
-	restore := func(name string) *volumes.Volume {
+	restore := func(name, bootable string) *volumes.Volume {
 		t.Helper()
 		restoring, err := volumes.Create(ctx, storage, volumes.CreateOpts{
 			Name: name, SnapshotID: sourceSnapshot.ID, Metadata: restoreMetadata,
@@ -68,7 +68,7 @@ func TestGophercloudRestoresCinderSnapshotWithImageProvenance(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, restoring.ID)
 		assert.Equal(t, "creating", restoring.Status)
-		assert.Equal(t, "false", restoring.Bootable)
+		assert.Equal(t, bootable, restoring.Bootable)
 		assert.Nil(t, restoring.VolumeImageMetadata)
 		assert.Equal(t, sourceSnapshot.ID, restoring.SnapshotID)
 		assert.Equal(t, populated.Size, restoring.Size)
@@ -78,7 +78,7 @@ func TestGophercloudRestoresCinderSnapshotWithImageProvenance(t *testing.T) {
 	}
 
 	const restoredName = "restore with image provenance"
-	restoring := restore(restoredName)
+	restoring := restore(restoredName, "true")
 	control(volumeCompleteCreatePath(restoring.ID))
 	completed := read(restoring.ID)
 	assert.Equal(t, "available", completed.Status)
@@ -92,14 +92,14 @@ func TestGophercloudRestoresCinderSnapshotWithImageProvenance(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []volumes.Volume{*completed}, items)
 
-	second := restore("restore after source bootable is cleared")
+	second := restore("restore after source bootable is cleared", "true")
 	require.NoError(t, volumes.SetBootable(ctx, storage, populated.ID, volumes.BootableOpts{Bootable: false}).ExtractErr())
 	control(volumeCompleteCreatePath(second.ID))
-	unbootable := read(second.ID)
-	assert.Equal(t, "available", unbootable.Status)
-	assert.Equal(t, "false", unbootable.Bootable)
-	assert.Nil(t, unbootable.VolumeImageMetadata)
-	assert.Equal(t, restoreMetadata, unbootable.Metadata)
+	withoutMetadata := read(second.ID)
+	assert.Equal(t, "available", withoutMetadata.Status)
+	assert.Equal(t, "true", withoutMetadata.Bootable)
+	assert.Nil(t, withoutMetadata.VolumeImageMetadata)
+	assert.Equal(t, restoreMetadata, withoutMetadata.Metadata)
 	assert.Equal(t, completed, read(completed.ID))
 
 	_, err = volumes.Get(ctx, storage, populated.ID).Extract()
@@ -110,7 +110,7 @@ func TestGophercloudRestoresCinderSnapshotWithImageProvenance(t *testing.T) {
 	assert.Equal(t, sourceSnapshot, snapshotAfter)
 	assert.Equal(t, snapshotMetadata, snapshotAfter.Metadata)
 
-	lostSnapshot := restore("restore whose snapshot is removed")
+	lostSnapshot := restore("restore whose snapshot is removed", "false")
 	require.NoError(t, snapshots.Delete(ctx, storage, sourceSnapshot.ID).ExtractErr())
 	status, _, body := request(t, instance, http.MethodPut, volumeCompleteCreatePath(lostSnapshot.ID), "", admin)
 	require.Equal(t, http.StatusConflict, status, "%s", body)

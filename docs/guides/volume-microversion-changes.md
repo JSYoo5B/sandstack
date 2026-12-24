@@ -169,14 +169,13 @@ snapshot id:<snapshot_id> not found.`. An entry without `snapshot_id`
 gives the same response with `None` as the ID. A `block_device_mapping`
 that is not valid JSON returns `400` `Invalid image identifier or unable
 to access requested image.`, because Cinder decodes the property while
-it looks up the image. Other images remain ordinary image sources. From
-3.46, an `imageRef` without `size` looks up the image before the
-missing size returns `400`. See the [Cinder image property decoding] and
+it looks up the image. Other images remain ordinary image sources. An
+`imageRef` without `size` looks up the image before the missing size
+returns `400`. See the [Cinder image property decoding] and
 [Cinder image reference lookup].
 
-Below 3.46, the image is an ordinary image source. Cinder reads the
-mapping below 3.46 too, and returns the `404` above for a missing
-snapshot; SandStack does not read it there. With Gophercloud v2.15.0,
+Below 3.46, the image is an ordinary image source, but the mapping is
+still read, so a missing snapshot returns the `404` above. With Gophercloud v2.15.0,
 set `ServiceClient.Microversion` to `3.46` and pass the image ID in
 `volumes.CreateOpts.ImageID`. See the [Gophercloud volume create
 options].

@@ -23,6 +23,8 @@ func (lookup imageLookupFunc) AdminGet(imageID string) (imagedomain.Image, error
 	return lookup("", imageID)
 }
 
+func (lookup imageLookupFunc) IDsByName(string, bool, string) []string { return nil }
+
 func TestImageVolumeProvisioningCapturesSourceAndBecomesBootableOnSuccess(t *testing.T) {
 	seed := domain.Volume{ID: fixtureID, ProjectID: "project", UserID: "user"}
 	image := imagedomain.Image{

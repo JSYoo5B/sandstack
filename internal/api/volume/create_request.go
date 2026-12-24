@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"unicode/utf8"
 
-	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/jsonobject"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
@@ -19,9 +18,6 @@ var (
 	errInvalidImageReference    = errors.New("Invalid image identifier or unable to access requested image.")
 	errVolumeRequestNotComplied = errors.New("The server could not comply with the request since it is either " +
 		"malformed or otherwise incorrect.")
-	errMultiattachRemoved = errors.New("multiattach parameter has been removed. The default behavior is to use " +
-		"multiattach enabled volume types. Contact your administrator to create a multiattach enabled volume " +
-		"type and use it to create multiattach volumes.")
 	resourceUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 )
 
@@ -38,6 +34,8 @@ type createVolumeParams struct {
 	size           int
 	metadata       map[string]string
 	groupID        *string
+	zone           string
+	multiattach    bool
 }
 
 func parseCreateVolume(data []byte, version Version) (createVolumeParams, error) {
@@ -128,30 +126,23 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 			imageRef = imageID
 		}
 		if imageRef != nil {
-			if !resourceUUID.MatchString(*imageRef) {
+			if *imageRef == "" {
 				return createVolumeParams{}, errInvalidImageReference
 			}
 			params.imageID = *imageRef
 		}
-		if enabled, _ := parseCinderBoolean(multiattach); enabled {
-			return createVolumeParams{}, errMultiattachRemoved
-		}
+		params.multiattach, _ = parseCinderBoolean(multiattach)
 		if sourceVolumeID != nil {
 			params.sourceVolumeID = *sourceVolumeID
 		}
 		if backupID != nil {
 			params.backupID = *backupID
 		}
-		inheritsSize := params.snapshotID != "" || params.sourceVolumeID != "" || params.backupID != ""
-		switch {
-		case requestedSize != nil:
+		if requestedSize != nil {
 			params.size = *requestedSize
-		case inheritsSize, params.imageID != "" && version.AtLeast(3, 46):
-		default:
-			return createVolumeParams{}, errVolumeRequestNotComplied
 		}
-		if requestedZone != nil && *requestedZone != app.StandardAvailabilityZone {
-			return createVolumeParams{}, errors.New("Availability zone '" + *requestedZone + "' is invalid.")
+		if requestedZone != nil {
+			params.zone = *requestedZone
 		}
 		params.name = pythontext.TrimSpace(params.name)
 		params.description = pythontext.TrimSpace(params.description)

@@ -198,10 +198,12 @@ func (h handler) unmanageVolume(w http.ResponseWriter, r *http.Request, projectI
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeUnmanagePolicy, volumeDeletePolicy) {
 		return
 	}
-	err := h.service.Unmanage(projectID, volumeID)
+	err := h.service.Unmanage(projectID, volumeID, w.Header().Get("X-Openstack-Request-Id"))
 	switch {
 	case errors.Is(err, app.ErrVolumeNotFound):
 		writeVolumeNotFound(w, volumeID)
+	case errors.Is(err, app.ErrUnmanageEncrypted):
+		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrVolumeHasSnapshots), errors.Is(err, app.ErrVolumeStateConflict):
 		writeFault(w, http.StatusBadRequest, "badRequest", volumeDeleteConflictMessage)
 	case err != nil:

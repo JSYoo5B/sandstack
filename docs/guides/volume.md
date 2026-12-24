@@ -380,7 +380,8 @@ Cinder's controller: a name or description longer than 255 characters after
 trimming returns `Invalid input received: name has <n> characters, more
 than 255.`, a blank volume without `size` returns `The server could not
 comply with the request since it is either malformed or otherwise
-incorrect.`, a malformed or unknown `imageRef` returns `Invalid image
+incorrect.`, an `imageRef` that names no [visible
+image](volume-sources.md#create-a-volume-from-a-glance-image) returns `Invalid image
 identifier or unable to access requested image.`, `multiattach: true`
 returns Cinder's removal message, and another availability zone returns
 `Availability zone '<zone>' is invalid.`. A request that names more than

@@ -13,8 +13,14 @@ described in [Image visibility across
 projects](image.md#image-visibility-across-projects). Pass its UUID as
 `ImageID` in Gophercloud's `volumes.CreateOpts`, and specify the size
 in GiB. Gophercloud sends `imageRef`. A raw request can also use
-`image_id`. The size must cover both the image's stored bytes, rounded
-up to GiB, and its minimum disk size. A missing or inactive image, an
+`image_id`. A URL that ends in the image's UUID also works, and so does
+the exact name of an image in the project's image list. A name that
+several images share returns `409` `Multiple matches found for '<name>',
+use an ID to be more specific.` See the [Cinder image reference]. The size
+must cover the image's stored bytes and its virtual size, each rounded up
+to GiB, and its minimum disk size. A virtual size that does not fit
+returns `Image <id> is unacceptable: Image virtual size is <n>GB and
+doesn't fit in a volume of size <m>GB.` A missing or inactive image, an
 undersized volume, or a request that also names a snapshot returns
 `400`. See the [Cinder image source validation] and [Gophercloud volume
 create options]. From microversion 3.46, an image that Compute's
@@ -93,7 +99,8 @@ Pass an `available` snapshot from the same project as `SnapshotID` in
 Gophercloud's `volumes.CreateOpts`. Leave `Size` unset to inherit the
 snapshot's size. A raw request can omit `size` or set it to JSON `null`.
 An explicit size must be an integer in GiB at least as large as the
-snapshot. A snapshot absent from the project returns `404`. A snapshot in
+snapshot. An explicit volume type must be [compatible with the
+source's](#volume-type-of-a-copy). A snapshot absent from the project returns `404`. A snapshot in
 `creating` or `error` status, or an undersized request, returns `400`.
 
 The `202` response contains a new volume in `creating` status. The create
@@ -105,11 +112,13 @@ its `snapshot_id` in either outcome. This scenario models provisioning and
 source metadata.
 
 For a bootable source volume, the snapshot captures its published Glance
-metadata when snapshot provisioning succeeds. The historical Cinder
-v3.0 restore starts with `bootable: "false"`. Successful volume
-provisioning checks the original volume's current bootable flag. If it
-is set, the restored volume becomes bootable and exposes the image
-metadata captured on the snapshot. Snapshot and volume user metadata
+metadata when snapshot provisioning succeeds. The new volume takes the
+original volume's bootable flag on acceptance, so the `202` response
+already shows `bootable: "true"`. Successful volume provisioning checks
+the original volume's current flag. If it is set, the restored volume
+exposes the image metadata captured on the snapshot. If it was cleared
+meanwhile, the restored volume stays bootable without image metadata. See
+the [Cinder volume entry]. Snapshot and volume user metadata
 remain independent. See the [Cinder snapshot image metadata copy] and
 [Cinder snapshot restore worker].
 
@@ -138,15 +147,37 @@ failures stay with the source volume. The clone retains its source ID
 after source deletion. See the [Cinder clone record] and [Cinder clone
 metadata copy].
 
+## Volume type of a copy
+
+A `volume_type` named with a snapshot or source volume must be the
+source's type, or share its encryption and its non-empty
+`volume_backend_name` extra spec. Otherwise the request returns `400`
+`Invalid input received: Invalid volume_type provided: <type ID>
+(requested type is not compatible; either match source volume, or omit
+type argument).`, or `recommend omitting the type argument` for a
+snapshot. The fixture types `standard` and `__DEFAULT__` have no backend
+name, so neither can replace the other. While the volume service is
+disabled, only the encryption is compared, because Cinder skips the
+backend check when it finds exactly one disabled volume service. See the
+[Cinder type compatibility].
+
 ## Check order
 
-The volume type's `provisioning:min_vol_size` and
-`provisioning:max_vol_size` are checked first, against the requested size or
-the size taken from the source, as the [Cinder create API] does. The source's
-status follows, then its size, the image, and the type's encryption. An image
+The volume type is looked up first, then the snapshot, the source volume,
+the image, and the backup, so an unknown one is reported before any other
+fault. `multiattach: true` and a missing size follow. The volume type's
+`provisioning:min_vol_size` and `provisioning:max_vol_size` are checked
+next, against the requested size or the size taken from the source, as the
+[Cinder create API] does. Naming several sources, the source's status, its
+size, the image, the availability zone, and the type's encryption follow.
+See the [Cinder create controller]. An image
 that is not `active` returns `400` `Invalid input received: Image <id> is not
 active.` The [Cinder create flow] lists the status and size messages.
 
+[Cinder image reference]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L282-L323
+[Cinder volume entry]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L571-L597
+[Cinder type compatibility]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L166-L196
+[Cinder create controller]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L395-L467
 [Cinder create API]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L255-L272
 [Cinder create flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L85-L232
 
