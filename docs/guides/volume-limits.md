@@ -5,7 +5,7 @@
 Use the project token and endpoint from the [Block Storage
 sandbox](volume.md). Gophercloud v2.15.0's `limits.Get` sends
 `GET /limits` on the `block-storage` endpoint and returns the `rate` and
-`absolute` limits. SandStack serves the Cinder v3.0 behavior. See the
+`absolute` limits. See the
 [Cinder limits controller] and [Gophercloud limits].
 
 ## Absolute limits
@@ -36,7 +36,7 @@ policy].
 
 ## Usage
 
-Usage covers only the token's project. A project sees its own volumes,
+Usage covers the same project as the limits. A project sees its own volumes,
 snapshots, and backups, whatever their status, until they are deleted.
 `totalGigabytesUsed` adds each snapshot's source volume size to the volume
 sizes, as Cinder does when `no_snapshot_gb_quota` keeps its default of
@@ -46,10 +46,13 @@ snapshots into the accepting project's usage. Backups stay with the
 project that created them. See the [Cinder usage counts], the [Cinder
 snapshot gigabytes], and [Block Storage projects](volume.md#projects).
 
-Cinder ignores the `project_id` and `tenant_id` query parameters before
-microversion 3.39 and for any non-admin token. SandStack serves only
-v3.0 and project tokens, so it ignores every query parameter and reports
-the token's project. See the [Cinder microversion history].
+From microversion 3.39 an admin token reads another project's limits and
+usage with the `project_id` query parameter, or with `tenant_id` when
+`project_id` is absent. Before 3.39, and for any other token, Cinder ignores
+both and reports the token's project. The project is not looked up, so an
+unknown ID returns the default limits without usage. Gophercloud v2.15.0's
+`limits.Get` takes no options and cannot send the parameter. See the [Cinder
+limits project filter] and the [Cinder microversion history].
 
 ## Quota sets
 
@@ -225,9 +228,11 @@ after a refusal. A Gophercloud test
 updates a quota set with an admin token, reads it back, receives `413` on
 a project create, and deletes it. HTTP tests compare the quota update and
 over-limit bodies for create, extension, retype, restore, and transfer
-acceptance, member refusals for update and delete, and reset.
+acceptance, member refusals for update and delete, and reset. HTTP and
+Gophercloud tests read another project's limits with an admin token.
 
 [Cinder limits controller]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/v3/limits.py#L27-L49
+[Cinder limits project filter]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/limits.py#L26-L50
 [Cinder limits view]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/views/limits.py#L35-L54
 [Cinder used limits]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/api/contrib/used_limits.py#L27-L58
 [Cinder limits policy]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/policies/limits.py#L28-L41

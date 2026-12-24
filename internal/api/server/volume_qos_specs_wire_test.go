@@ -250,10 +250,15 @@ func TestVolumeConnectionParsesPerGBQoSSpecsAsPythonIntegersWire(t *testing.T) {
 	rejectedUpdate := f.send(t, http.MethodPut, attachments+"/"+reservation.Attachment.ID,
 		`{"attachment":{"connector":{"host":"compute"}}}`, attachmentHeaders, http.StatusInternalServerError)
 	detail := f.send(t, http.MethodGet, attachments+"/"+reservation.Attachment.ID, "", attachmentHeaders, http.StatusOK)
+	f.send(t, http.MethodDelete, attachments+"/"+reservation.Attachment.ID, "", attachmentHeaders, http.StatusOK)
+	rejectedCreate := f.send(t, http.MethodPost, attachments,
+		`{"attachment":{"volume_uuid":"`+fixtureVolumeID+`","connector":{"host":"compute"}}}`,
+		attachmentHeaders, http.StatusInternalServerError)
 
 	assert.Contains(t, string(valid), `"total_iops_sec":`+strconv.Itoa(min(max(1, 5*shown.Volume.Size), 1000)))
 	assert.JSONEq(t, internalError, string(invalid))
-	assert.JSONEq(t, internalError, string(rejectedUpdate))
+	assert.JSONEq(t, faultBody("computeFault", 500, "Unable to create attachment for volume."), string(rejectedCreate))
+	assert.JSONEq(t, faultBody("computeFault", 500, "Unable to update the attachment."), string(rejectedUpdate))
 	assert.Contains(t, string(detail), `"status":"error_attaching"`)
 }
 

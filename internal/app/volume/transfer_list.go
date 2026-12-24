@@ -97,6 +97,11 @@ func transferMatches(transfer domain.Transfer, filters map[string]string) bool {
 				return false
 			}
 			field = transfer.Name.Value
+		case "source_project_id":
+			field = transfer.ProjectID
+		case "destination_project_id":
+			// The column is null until the transfer is accepted and leaves the list.
+			return false
 		}
 		if field != value {
 			return false

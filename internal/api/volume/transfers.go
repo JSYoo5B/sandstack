@@ -275,6 +275,7 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 	}
 	transfer, err := h.service.AcceptTransfer(projectID, userID, transferID, authKey, h.isAdmin(r))
 	var snapshotErr app.TransferAcceptSnapshotStateError
+	var stateErr app.TransferAcceptVolumeStateError
 	var hiddenType app.HiddenVolumeTypeError
 	switch {
 	case errors.As(err, &hiddenType):
@@ -284,9 +285,8 @@ func (h handler) acceptTransfer(w http.ResponseWriter, r *http.Request, projectI
 	case errors.Is(err, app.ErrTransferAuthKey):
 		writeFault(w, http.StatusBadRequest, "badRequest",
 			"Invalid auth key: Attempt to transfer "+transferID+" with invalid auth key.")
-	case errors.Is(err, app.ErrVolumeStateConflict):
-		writeFault(w, http.StatusBadRequest, "badRequest",
-			"Invalid volume: Transfer "+transferID+": Volume expected in awaiting-transfer state.")
+	case errors.As(err, &stateErr):
+		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+stateErr.Error())
 	case errors.As(err, &snapshotErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid snapshot: "+snapshotErr.Error())
 	case writeQuotaFault(w, err, app.VolumeSizeQuotaKind):

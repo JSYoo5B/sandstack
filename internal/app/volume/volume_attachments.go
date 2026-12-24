@@ -67,7 +67,10 @@ func (e AttachmentReserveError) Error() string {
 }
 
 type AttachmentConnector struct {
-	Host             *string
+	Host *string
+	// HasHost reports whether the request named a host, even a null one. Cinder
+	// cannot lock an update without it.
+	HasHost          bool
 	MountPoint       *string
 	Mode             *string
 	EnforceMultipath any
@@ -409,10 +412,17 @@ func (s *Service) fakeConnectionInfo(
 		"qos_specs":          qosSpecs,
 		"access_mode":        accessMode,
 		"encrypted":          volume.EncryptionKeyID != "",
-		"cacheable":          false,
+		"cacheable":          s.cacheableVolume(volume),
 		"attachment_id":      attachmentID,
 		"enforce_multipath":  enforceMultipath,
 	}, err
+}
+
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L1917-L1927
+func (s *Service) cacheableVolume(volume domain.Volume) bool {
+	volumeType, _ := s.findVolumeType(EffectiveVolumeTypeID(volume.TypeID))
+	spec := volumeType.ExtraSpecs["cacheable"]
+	return spec.Valid && spec.Value == "<is> True"
 }
 
 func (s *Service) attachmentRecord(volume domain.Volume, record domain.Attachment) domain.Attachment {

@@ -33,6 +33,28 @@ func (e TransferAcceptSnapshotStateError) Error() string {
 	return "Transfer " + e.TransferID + ": Snapshot " + e.SnapshotID + " is not in the expected available state."
 }
 
+// TransferAcceptVolumeStateError reports a volume that left awaiting-transfer
+// while its transfer was pending.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L936-L954
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L7002-L7019
+type TransferAcceptVolumeStateError struct {
+	TransferID string
+	VolumeID   string
+	State      domain.State
+}
+
+func (e TransferAcceptVolumeStateError) Error() string {
+	if e.State == domain.StateMaintenance {
+		return "The volume cannot accept transfer in maintenance mode."
+	}
+	return "Transfer " + e.TransferID + ": Volume id " + e.VolumeID + " expected in awaiting-transfer state."
+}
+
+func (TransferAcceptVolumeStateError) Is(target error) bool {
+	return target == ErrVolumeStateConflict
+}
+
 type CreatedTransfer struct {
 	Transfer domain.Transfer
 	AuthKey  string
@@ -172,7 +194,9 @@ func (s *Service) AcceptTransfer(
 		}
 	}
 	if !found || volume.State != domain.StateAwaitingTransfer {
-		return domain.Transfer{}, ErrVolumeStateConflict
+		return domain.Transfer{}, TransferAcceptVolumeStateError{
+			TransferID: transferID, VolumeID: transfer.VolumeID, State: volume.State,
+		}
 	}
 	if snapshotID := s.unavailableSnapshot(volume.ID); snapshotID != "" && !transfer.NoSnapshots {
 		s.updateState(volume, domain.StateAwaitingTransfer)

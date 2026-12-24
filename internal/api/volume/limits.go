@@ -20,8 +20,28 @@ type absoluteLimitsBody struct {
 	TotalBackupGigabytesUsed int `json:"totalBackupGigabytesUsed"`
 }
 
-func (h handler) showLimits(w http.ResponseWriter, _ *http.Request, projectID string) {
-	limits := h.service.Limits(projectID)
+// limitsProject returns the project an administrator names from microversion
+// 3.39. The last value of a repeated parameter counts.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/limits.py#L26-L50
+func (h handler) limitsProject(r *http.Request, projectID string) string {
+	if !volumeVersion(r).AtLeast(3, 39) || !h.isAdmin(r) {
+		return projectID
+	}
+	query := map[string]string{}
+	for _, param := range orderedQuery(r.URL.RawQuery) {
+		query[param.key] = param.value
+	}
+	for _, key := range []string{"project_id", "tenant_id"} {
+		if value, present := query[key]; present {
+			return value
+		}
+	}
+	return projectID
+}
+
+func (h handler) showLimits(w http.ResponseWriter, r *http.Request, projectID string) {
+	limits := h.service.Limits(h.limitsProject(r, projectID))
 	writeJSON(w, http.StatusOK, struct {
 		Limits limitsBody `json:"limits"`
 	}{Limits: limitsBody{

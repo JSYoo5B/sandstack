@@ -69,8 +69,8 @@ Filters follow the microversion, as in [Cinder pool filtering]:
 | Microversion | Accepted filters |
 | --- | --- |
 | Below 3.28 | All filters are ignored |
-| 3.28 to 3.32 | `name` and any capability, compared as text |
-| 3.33 and later | `name`; other keys return `400` |
+| 3.28 to 3.30 | `name` and any capability, compared as text |
+| 3.31 and later | `name`; `all_tenants` is dropped and other keys return `400` |
 | 3.35 and later | Also `volume_type`, by name or ID |
 
 An unknown `volume_type` returns `404`. For a known type, Cinder runs its

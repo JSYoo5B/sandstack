@@ -14,6 +14,10 @@ var transferColumns = []string{
 	"created_at", "updated_at", "deleted_at", "deleted",
 }
 
+var transferFilterColumns = []string{
+	"id", "volume_id", "display_name", "source_project_id", "destination_project_id",
+}
+
 type transferListQuery struct {
 	options    app.TransferListOptions
 	pageLimit  int
@@ -79,7 +83,7 @@ func parseTransferListQuery(rawQuery string, paged bool) (transferListQuery, err
 		if !slices.Contains(transferColumns, strings.TrimRight(key, "~")) {
 			options.MatchNothing = true
 		}
-		if slices.Contains([]string{"id", "volume_id", "display_name"}, key) {
+		if slices.Contains(transferFilterColumns, key) {
 			options.Filters[key] = value
 		}
 	}

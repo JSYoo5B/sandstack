@@ -72,6 +72,8 @@ returns this fake driver connection info instead of a driver's:
 `enforce_multipath` copies the connector value and defaults to `false`.
 `qos_specs` follows the volume type's front-end QoS spec as for
 [`os-initialize_connection`](volume-attach-actions.md).
+`cacheable` is `true` when the volume type's `cacheable` extra spec is
+exactly `<is> True`, as in the [Cinder cacheable flag].
 The other keys are the ones Cinder adds around driver data. No client
 can connect to the volume with this info. See the [Cinder connection
 info].
@@ -114,6 +116,11 @@ the volume service updated the record. Later reads show the recorded
 {"attachment": {"connector": {"host": "compute-1", "mountpoint": "/dev/vdb"}}}
 ```
 
+The connector needs a `host` key, which may be `null`. Cinder names its lock
+after it, so an update without one returns `500` `computeFault` `Unable to
+update the attachment.` and changes nothing; see the [Cinder attachment
+lock]. A connector sent at creation does not need it.
+
 The update records the connector `host`, its `mountpoint` (`"na"` if
 absent), and the mode, sets `attached_at`, and moves the attachment and
 the volume to `attaching`. The mode is the attachment's `attach_mode`
@@ -124,7 +131,8 @@ reads an empty `mountpoint` or `mode` back as `null`. The response keeps
 the attachment's earlier `status`, `attached_at`, and `attach_mode` and
 shows the new `connection_info`, for the same reason as creation. An
 update can repeat, for example after completion, and moves the volume
-back to `attaching`. Only an error status refuses an update, with `409`. A
+back to `attaching`. The only status that refuses an update is an error
+status, with `409`. A
 volume that is not multiattach and already has several attachments, one of
 them with a connector, also returns `409` `duplicate connectors detected on
 volume <id>`. See the [Cinder attachment update] and [Cinder
@@ -337,6 +345,8 @@ retypes it.
 [Cinder attachment status update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L1946-L1996
 [Cinder volume attachment view]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/views/volumes.py#L106-L132
 [Cinder connection info]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L1849-L1897
+[Cinder cacheable flag]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L1917-L1927
+[Cinder attachment lock]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2528-L2533
 [Cinder attachment creation]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2479-L2526
 [Cinder attachment update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L2528-L2589
 [Cinder volume service update]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L4867-L4986

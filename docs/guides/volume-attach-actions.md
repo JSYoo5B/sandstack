@@ -177,8 +177,9 @@ Then it holds that spec's keys, with each `<option>_per_gb` replaced by
 for the six read, write, and total IOPS and bytes options. The three values
 are parsed as Python `int()` strings, so a sign, surrounding whitespace, and
 underscores between digits are accepted. Any other value, such as `5.0`, fails
-`os-initialize_connection` and attachment create or update with Cinder's
-generic 500 body. A failed attachment create keeps the reservation without
+`os-initialize_connection` with Cinder's generic 500 body, attachment create
+with `500` `Unable to create attachment for volume.`, and attachment update
+with `500` `Unable to update the attachment.` A failed attachment create keeps the reservation without
 connection info, and a failed update sets the attachment status to
 `error_attaching`. Neither moves the volume to `attaching`.
 

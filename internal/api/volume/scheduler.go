@@ -94,16 +94,16 @@ func poolFilter(
 				filter.VolumeType = query[key]
 			}
 		case "all_tenants":
-			if !version.AtLeast(3, 33) {
+			if !version.AtLeast(3, 31) {
 				filter.Capabilities[key] = query[key]
 			}
 		default:
 			if strings.ContainsFunc(key, func(c rune) bool { return c > unicode.MaxASCII }) &&
-				version.AtLeast(3, 33) {
+				version.AtLeast(3, 31) {
 				writeFault(w, http.StatusBadRequest, "badRequest", "Filter keys can only contain ASCII characters.")
 				return app.PoolFilter{}, false
 			}
-			if version.AtLeast(3, 33) {
+			if version.AtLeast(3, 31) {
 				invalid = append(invalid, key)
 				continue
 			}

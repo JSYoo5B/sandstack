@@ -246,7 +246,7 @@ func TestCinderAttachmentsWire(t *testing.T) {
 		item := collection + "/" + attachmentID
 
 		code, shown := send(http.MethodGet, item, "")
-		updateCode, updated := send(http.MethodPut, item, `{"attachment":{"connector":{"mountpoint":null}}}`)
+		updateCode, updated := send(http.MethodPut, item, `{"attachment":{"connector":{"host":"compute-1","mountpoint":null}}}`)
 		_, afterUpdate := send(http.MethodGet, item, "")
 		volume := readVolume()
 		_, _ = send(http.MethodDelete, item, "")

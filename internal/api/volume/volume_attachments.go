@@ -23,6 +23,8 @@ const (
 	attachmentKey            = "attachment"
 	completeAttachmentAction = "os-complete"
 	malformedRequestBody     = "Malformed request body"
+
+	updateAttachmentFailedMessage = "Unable to update the attachment."
 )
 
 var legacyAttachmentFilters = []string{"volume_id", "status", "instance_id", "attach_status"}
@@ -113,8 +115,6 @@ func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projec
 		writeJSON(w, http.StatusOK, map[string]attachmentDetailBody{attachmentKey: describeAttachmentDetail(attachment)})
 	case errors.As(err, &stateErr), errors.As(err, &reserveErr):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid volume: "+err.Error())
-	case errors.Is(err, app.ErrConnectionOptions):
-		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to create attachment for volume.")
 	}
@@ -139,6 +139,10 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return
 	}
+	if _, err := h.service.ShowAttachment(projectID, pathParam(r, "attachmentID")); err == nil && !connector.HasHost {
+		writeFault(w, http.StatusInternalServerError, "computeFault", updateAttachmentFailedMessage)
+		return
+	}
 	if !h.guardAttachment(w, r, projectID, attachmentUpdatePolicy) {
 		return
 	}
@@ -151,7 +155,7 @@ func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projec
 	case errors.As(err, &stateErr), errors.As(err, &duplicate):
 		writeFault(w, http.StatusConflict, "conflictingRequest", "Resource conflict: "+err.Error())
 	case errors.Is(err, app.ErrConnectionOptions):
-		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
+		writeFault(w, http.StatusInternalServerError, "computeFault", updateAttachmentFailedMessage)
 	default:
 		writeAttachmentError(w, err)
 	}
@@ -463,8 +467,9 @@ func attachmentUUID(field string, raw json.RawMessage) (string, string) {
 
 func parseAttachmentConnector(fields map[string]json.RawMessage) app.AttachmentConnector {
 	host, mountPoint, mode := "", "na", app.AttachModeReadWrite
+	_, hasHost := fields["host"]
 	connector := app.AttachmentConnector{
-		Host: &host, MountPoint: &mountPoint, Mode: &mode, EnforceMultipath: false,
+		Host: &host, HasHost: hasHost, MountPoint: &mountPoint, Mode: &mode, EnforceMultipath: false,
 	}
 	for key, target := range map[string]**string{
 		"host": &connector.Host, "mountpoint": &connector.MountPoint, "mode": &connector.Mode,

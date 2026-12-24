@@ -88,8 +88,10 @@ The `/os-volume-transfer` lists at every version, and the
 when they hold at least 1000 transfers. Cinder passes every query
 parameter except `all_tenants` to the database as an exact filter, with
 `name` matching the transfer name, and without `all_tenants` replaces
-`project_id` with the token's project. `id`, `volume_id`, and `name` select matching
-transfers. A key that is not a transfer column, including `limit`,
+`project_id` with the token's project. `id`, `volume_id`, `name`, and
+`source_project_id` select matching transfers. `destination_project_id`
+returns an empty list, because a pending transfer has none. SandStack ignores
+filters on the other transfer columns, such as `accepted`. A key that is not a transfer column, including `limit`,
 `offset`, `marker`, and `sort`, returns an empty list. `limit` and
 `offset` are still validated afterwards: a non-integer `limit` returns
 `400` `limit param must be an integer`, and an invalid `offset` returns
@@ -118,6 +120,8 @@ transfer schema].
 | The volume's type is private and hidden from the accepting member | `404` with `Volume type <type_id> could not be found.` |
 | Wrong `auth_key` | `400` with `Invalid auth key: Attempt to transfer <transfer_id> with invalid auth key.` |
 | A snapshot of the volume is not `available` | `400` with `Invalid snapshot: Transfer <transfer_id>: Snapshot <snapshot_id> is not in the expected available state.` |
+| An admin [reset](volume-administration.md) the volume to `maintenance` | `400` with `Invalid volume: The volume cannot accept transfer in maintenance mode.` |
+| An admin reset the volume to another status | `400` with `Invalid volume: Transfer <transfer_id>: Volume id <volume_id> expected in awaiting-transfer state.` |
 | Unknown, cancelled, or accepted transfer | `404` with `Transfer <transfer_id> could not be found.` |
 
 Any project that has the transfer ID and `auth_key` can accept. The `202`
@@ -139,6 +143,9 @@ anything, reports the snapshot with the lowest ID, and keeps the volume in
 `awaiting-transfer` with a new `updated_at`. A rejected accept leaves the
 volume in `awaiting-transfer` and the transfer in place. See the [Cinder
 transfer rollback].
+
+The volume status is checked after the acceptance key and quota. See the
+[Cinder maintenance check] and [Cinder acceptance condition].
 
 Acceptance reserves quota for the volume's type as the accepting project,
 so a member without access to a private type cannot accept
@@ -210,5 +217,7 @@ OpenStack deployment.
 [Cinder transfer record deletion]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/db/api.py#L6929-L6957
 [Cinder volume delete conditions]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L476-L518
 [Gophercloud transfer URLs]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/transfers/urls.go#L1-L23
+[Cinder maintenance check]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L936-L954
+[Cinder acceptance condition]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L7002-L7019
 [Cinder transfer resource]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/volume_transfer.py#L81-L113
 [Cinder encrypted transfer]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/transfer/api.py#L128-L150
