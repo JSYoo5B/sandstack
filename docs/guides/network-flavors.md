@@ -22,6 +22,9 @@ readers may list providers.
 
 ## Flavors and service profiles
 
+A query key that the list cannot filter on, on flavors, service profiles or
+service providers, returns `400 HTTPBadRequest`.
+
 | Operation | Request |
 | --- | --- |
 | Manage flavors | `/flavors`, `/flavors/{id}` |

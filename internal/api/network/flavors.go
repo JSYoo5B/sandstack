@@ -367,6 +367,9 @@ func parseFlavorListQuery(
 		writeError(w, http.StatusBadRequest, "BadRequest", "The list query is malformed.")
 		return nil, app.PageOptions{}, false
 	}
+	if rejectInvalidFilters(w, r.URL.RawQuery, sortKeys...) {
+		return nil, app.PageOptions{}, false
+	}
 	options, ok := parseLegacyListOptions(w, query, sortKeys...)
 	return query, options, ok
 }
@@ -588,6 +591,9 @@ func (h handler) unbindServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 }
 
 func (h handler) listServiceProviders(w http.ResponseWriter, r *http.Request, _ string) {
+	if rejectInvalidFilters(w, r.URL.RawQuery, "service_type", "name", "default") {
+		return
+	}
 	query := r.URL.Query()
 	providers := []any{}
 	if h.policyCaller(r).allowed("get_service_provider", policy.Target{}) {
