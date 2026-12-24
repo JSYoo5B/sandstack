@@ -292,7 +292,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	extensions, preflightMounts := []unroutedService{}, []string{}
 	if config.LoadBalancer {
 		extensions = append(extensions, unrouted(
-			apiloadbalancer.CatalogPath, apiloadbalancer.Unrouted(openstackRequestID), true))
+			apiloadbalancer.CatalogPath, apiloadbalancer.Unrouted(loadBalancers, openstackRequestID), true))
 		preflightMounts = append(preflightMounts, apiloadbalancer.CatalogPath)
 	}
 	if config.DNS {

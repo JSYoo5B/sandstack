@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
-	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
 // object holds the decoded attributes a request gave. A null attribute is
@@ -19,7 +18,8 @@ import (
 type object map[string]any
 
 // kind converts one JSON value. A complaint is the text WSME appends to its
-// invalid input message; err reports a problem deeper in the value.
+// invalid input message; err reports a value of another basic type or a problem
+// deeper in the value.
 type kind func(value any, path string) (converted any, complaint string, err error)
 
 type attribute struct {
@@ -38,8 +38,7 @@ func inputError(name string, value any, complaint string) error {
 func decode(value any, path string, attributes []attribute) (object, error) {
 	given, ok := value.(map[string]any)
 	if !ok {
-		name := path[strings.LastIndexByte(path, '.')+1:]
-		return nil, inputError(name, value, "Value not a valid dict: "+pythonString(value))
+		return nil, &crash{message: "'" + pythonType(value) + "' object has no attribute 'keys'"}
 	}
 	unknown := []string{}
 	for name := range given {
@@ -117,8 +116,17 @@ func checked(accepts func(string) bool, complaint string) kind {
 	}
 }
 
-func identifier(value any, path string) (any, string, error) {
-	return checked(uuids.IsLike, "Value should be UUID format")(value, path)
+// identifier keeps a UUID in the hyphenated lower case form that WSME returns.
+func identifier(value any, _ string) (any, string, error) {
+	given, _ := value.(string)
+	digits := strings.NewReplacer("urn:", "", "uuid:", "").Replace(given)
+	digits = strings.ReplaceAll(strings.Trim(digits, "{}"), "-", "")
+	if len(digits) != 32 || strings.Trim(digits, "0123456789abcdefABCDEF") != "" {
+		return nil, "Value should be UUID format", nil
+	}
+	digits = strings.ToLower(digits)
+	return strings.Join(
+		[]string{digits[:8], digits[8:12], digits[12:16], digits[16:20], digits[20:]}, "-"), "", nil
 }
 
 func address(value any, path string) (any, string, error) {
@@ -128,11 +136,18 @@ func address(value any, path string) (any, string, error) {
 	}, "Value should be IPv4 or IPv6 format")(value, path)
 }
 
-func cidr(value any, path string) (any, string, error) {
-	return checked(func(given string) bool {
-		_, err := netip.ParsePrefix(given)
-		return err == nil
-	}, "Value should be IPv4 or IPv6 CIDR format")(value, path)
+// cidr clears the host bits and takes a bare address for a single host.
+func cidr(value any, _ string) (any, string, error) {
+	given, _ := value.(string)
+	prefix, err := netip.ParsePrefix(given)
+	if err != nil {
+		address, addressErr := netip.ParseAddr(given)
+		if addressErr != nil || address.Zone() != "" {
+			return nil, "Value should be IPv4 or IPv6 CIDR format", nil
+		}
+		prefix = netip.PrefixFrom(address, address.BitLen())
+	}
+	return prefix.Masked().String(), "", nil
 }
 
 func urlPath(value any, path string) (any, string, error) {
@@ -151,10 +166,10 @@ const noMaximum = math.MaxInt
 
 func integer(minimum, maximum int) kind {
 	return func(value any, _ string) (any, string, error) {
-		number, complaint := pythonInt(value)
+		number, err := pythonInt(value)
 		switch {
-		case complaint != "":
-			return nil, complaint, nil
+		case err != nil:
+			return nil, "", err
 		case number < minimum:
 			return nil, fmt.Sprintf("Value should be greater or equal to %d", minimum), nil
 		case number > maximum:
@@ -164,32 +179,33 @@ func integer(minimum, maximum int) kind {
 	}
 }
 
-func pythonInt(value any) (int, string) {
+func pythonInt(value any) (int, error) {
 	switch given := value.(type) {
 	case bool:
 		if given {
-			return 1, ""
+			return 1, nil
 		}
-		return 0, ""
+		return 0, nil
 	case json.Number:
 		if number, err := strconv.Atoi(given.String()); err == nil {
-			return number, ""
+			return number, nil
 		}
 		number, err := given.Float64()
 		if err == nil && math.Abs(number) < 1<<53 {
-			return int(number), ""
+			return int(number), nil
 		}
 		if strings.HasPrefix(given.String(), "-") {
-			return math.MinInt, ""
+			return math.MinInt, nil
 		}
-		return math.MaxInt, ""
+		return math.MaxInt, nil
 	case string:
 		if number, err := strconv.Atoi(pythontext.TrimSpace(given)); err == nil {
-			return number, ""
+			return number, nil
 		}
-		return 0, "invalid literal for int() with base 10: " + pythontext.Repr(given)
+		return 0, &conversionError{message: "invalid literal for int() with base 10: " + pythontext.Repr(given)}
 	default:
-		return 0, "Value should be an integer"
+		return 0, &crash{message: "int() argument must be a string, a bytes-like object or a real number, not '" +
+			pythonType(value) + "'"}
 	}
 }
 
@@ -198,8 +214,9 @@ func boolean(value any, _ string) (any, string, error) {
 	case bool:
 		return given, "", nil
 	case json.Number:
-		number, err := given.Float64()
-		return err != nil || number != 0, "", nil
+		if pythonType(given) == "int" {
+			return strings.Trim(given.String(), "-0") != "", "", nil
+		}
 	case string:
 		switch given {
 		case "true", "t", "yes", "y", "on", "1":
@@ -208,7 +225,7 @@ func boolean(value any, _ string) (any, string, error) {
 			return false, "", nil
 		}
 	}
-	return nil, "Value not an unambiguous boolean: " + pythonString(value), nil
+	return nil, "", &conversionError{message: "Value not an unambiguous boolean: " + pythonString(value)}
 }
 
 func httpVersion(value any, _ string) (any, string, error) {
@@ -218,7 +235,16 @@ func httpVersion(value any, _ string) (any, string, error) {
 	case json.Number:
 		number, err = given.Float64()
 	case string:
-		number, err = strconv.ParseFloat(given, 64)
+		if number, err = strconv.ParseFloat(pythontext.TrimSpace(given), 64); err != nil {
+			return nil, "", &conversionError{message: "could not convert string to float: " + pythontext.Repr(given)}
+		}
+	case bool:
+		if given {
+			number = 1
+		}
+	default:
+		return nil, "", &crash{message: "float() argument must be a string or a real number, not '" +
+			pythonType(value) + "'"}
 	}
 	if err != nil || number != 1.0 && number != 1.1 {
 		return nil, "Value should be one of: 1.0, 1.1", nil
@@ -230,7 +256,7 @@ func listOf(item kind) kind {
 	return func(value any, path string) (any, string, error) {
 		given, ok := value.([]any)
 		if !ok {
-			return nil, "Value not a valid list: " + pythonString(value), nil
+			return nil, "", &conversionError{message: "Value not a valid list: " + pythonString(value)}
 		}
 		converted := []any{}
 		for _, entry := range given {
@@ -248,7 +274,7 @@ func textMap(maximum int) kind {
 	return func(value any, path string) (any, string, error) {
 		given, ok := value.(map[string]any)
 		if !ok {
-			return nil, "Value not a valid dict: " + pythonString(value), nil
+			return nil, "", &conversionError{message: "Value not a valid dict: " + pythonString(value)}
 		}
 		converted := make(map[string]string)
 		for name, entry := range given {

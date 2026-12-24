@@ -1,6 +1,8 @@
 package loadbalancer
 
 import (
+	"errors"
+
 	app "github.com/JSYoo5B/sandstack/internal/app/loadbalancer"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/loadbalancer"
 )
@@ -224,23 +226,29 @@ func (h handler) createMember(c call) (any, error) {
 }
 
 func (h handler) replaceMembers(c call) (any, error) {
-	value, err := readValue(c.Request, "members_", "members")
+	entries, err := readBody(c.Request, "members_", "members", readMembers)
 	if err != nil {
+		var client *clientError
+		if errors.As(err, &client) && client.message == missingArgument("members_").Error() {
+			// The argument is optional to WSME, and the controller reads it anyway.
+			return nil, &crash{message: "'NoneType' object has no attribute 'members'"}
+		}
 		return nil, err
-	}
-	entries, complaint, err := listOf(nested(memberCreate))(value, "members_.members")
-	if err != nil {
-		return nil, err
-	}
-	if complaint != "" {
-		return nil, inputError("members", value, complaint)
 	}
 	requests := []app.MemberCreate{}
-	for _, entry := range entries.([]any) {
-		requests = append(requests, memberCreateRequest(entry.(object)))
+	for _, entry := range entries {
+		requests = append(requests, memberCreateRequest(entry))
 	}
 	additive := boolFromString(c.URL.Query().Get("additive_only"))
 	return nil, h.service.ReplaceMembers(c.caller, c.id("poolID"), requests, additive)
+}
+
+func readMembers(value any, path string) ([]object, error) {
+	given, _, err := listOf(nested(memberCreate))(value, path)
+	if err != nil {
+		return nil, err
+	}
+	return object{"members": given}.objects("members"), nil
 }
 
 func (h handler) getMember(c call) (any, error) {

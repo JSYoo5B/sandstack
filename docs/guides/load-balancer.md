@@ -91,7 +91,16 @@ an administrator sets them, and a create over a limit returns `403`.
   certificate is not reported.
 - Octavia's security group and the amphorae with their ports are not created.
 - `port_id` in `additional_vips` is ignored in requests.
-- A body without its resource wrapper returns `400`. Octavia returns `500`.
+- A body without its resource wrapper, such as `{}`, returns `400`. Octavia
+  fails with `500` after it has looked up the resource.
+- XML bodies return `415`. Octavia reads them.
+- A path below a resource that is not listed above, such as
+  `/loadbalancers/{id}/other`, returns `404`. Octavia routes some of these to the
+  resource itself, where `DELETE` can delete it. `/loadbalancers/{id}/failover`
+  returns `404` for methods other than `PUT`, although Octavia lists or creates
+  load balancers there for `GET` and `POST`.
+- An unknown query argument on a create, update, or delete is ignored. Octavia
+  returns `400`.
 
 ## Not supported
 

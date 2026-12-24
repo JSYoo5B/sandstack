@@ -2,10 +2,7 @@
 package loadbalancer
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 
@@ -158,8 +155,7 @@ func (h handler) serve(status int, run func(call) (any, error)) http.HandlerFunc
 		current := call{Request: r}
 		token, err := h.tokenContext(r.Header.Get("X-Auth-Token"))
 		if err != nil {
-			writeRoutingError(w, r, http.StatusUnauthorized, "Unauthorized",
-				"This server could not verify that you are authorized to access the document you requested.", "")
+			writeRoutingError(w, http.StatusUnauthorized, "Unauthorized", "")
 			return
 		}
 		current.caller = credentials(token)
@@ -190,9 +186,7 @@ func (h handler) requirePool(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "poolID")
 		if !h.service.HasPool(id) {
-			writeRoutingError(w, r, http.StatusNotFound, "Bad Request",
-				"The server could not comply with the request since it is either malformed or otherwise incorrect.",
-				"Pool "+id+" not found.")
+			writePoolNotFound(w, id)
 			return
 		}
 		next(w, r)
@@ -211,44 +205,6 @@ func credentials(token appidentity.TokenContext) app.Credentials {
 	return caller
 }
 
-// readValue reads the wrapped value of a request body. The argument is the
-// name of the controller parameter, which WSME puts in its messages.
-func readValue(r *http.Request, argument, name string) (any, error) {
-	data, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxBody))
-	if err != nil {
-		return nil, err
-	}
-	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, &clientError{message: `Missing argument: "` + argument + `"`}
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	var document any
-	if err := decoder.Decode(&document); err != nil {
-		return nil, &clientError{message: "Request is not in valid JSON format"}
-	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return nil, &clientError{message: "Request is not in valid JSON format"}
-	}
-	keep := func(value any, _ string) (any, string, error) { return value, "", nil }
-	wrapper, err := decode(document, argument, []attribute{required(name, keep)})
-	if err != nil {
-		return nil, err
-	}
-	if wrapper[name] == nil {
-		return nil, inputError(name, nil, "Mandatory field missing.")
-	}
-	return wrapper[name], nil
-}
-
-func readObject(r *http.Request, argument, name string, attributes []attribute) (object, error) {
-	value, err := readValue(r, argument, name)
-	if err != nil {
-		return nil, err
-	}
-	return decode(value, argument+"."+name, attributes)
-}
-
 func (h handler) list(
 	c call, resources collection, name string, items []body,
 ) (any, error) {
@@ -261,12 +217,4 @@ func (h handler) list(
 
 func show(c call, name string, item body) any {
 	return body{name: selectFields([]body{item}, c.page.fields)[0]}
-}
-
-// Unrouted answers requests that match no route or method.
-func Unrouted(newRequestID func() string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set(requestHeader, newRequestID())
-		writeRoutingError(w, r, http.StatusNotFound, "Not Found", "The resource could not be found.", "")
-	})
 }

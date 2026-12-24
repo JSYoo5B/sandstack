@@ -222,6 +222,27 @@ func TestLoadBalancerRequestValidation(t *testing.T) {
 			"/listeners", `{"listener":{"protocol":"HTTP","protocol_port":70000}}`,
 			invalid + "protocol_port. Value: '70000'. Value should be lower or equal to 65535",
 		},
+		"port text": {
+			"/listeners", `{"listener":{"protocol_port":"abc","protocol":"HTTP"}}`,
+			invalid + "listener_. Value: '{'listener': {'protocol_port': 'abc', 'protocol': 'HTTP'}}'. " +
+				"invalid literal for int() with base 10: 'abc'",
+		},
+		"boolean text": {
+			"/loadbalancers", `{"loadbalancer":{"admin_state_up":"maybe"}}`,
+			invalid + "load_balancer. Value: '{'loadbalancer': {'admin_state_up': 'maybe'}}'. " +
+				"Value not an unambiguous boolean: maybe",
+		},
+		"no body": {"/loadbalancers", ``, `Missing argument: "load_balancer"`},
+		"no wrapper": {
+			"/pools", `{"protocol":"HTTP"}`, "Unknown attribute for argument pool_: protocol",
+		},
+		"empty wrapper": {
+			"/pools", `{}`, invalid + "pool. Value: 'None'. Mandatory field missing.",
+		},
+		"ID after POST": {
+			"/pools/some-id", `{}`, invalid + "pool_. Value: 'some-id'. unable to convert to PoolRootPOST. " +
+				"Error: Base.__init__() takes 1 positional argument but 2 were given",
+		},
 		"nested member": {
 			"/pools", `{"pool":{"protocol":"HTTP","lb_algorithm":"ROUND_ROBIN","members":[{"address":"x"}]}}`,
 			invalid + "address. Value: 'x'. Value should be IPv4 or IPv6 format",
@@ -312,4 +333,68 @@ func TestLoadBalancerResetAndUnservedPaths(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, missingPool)
 	assert.Equal(t, http.StatusNoContent, reset)
 	assert.Empty(t, listed["loadbalancers"])
+}
+
+func TestLoadBalancerRefusesMethodsAsPecanDoes(t *testing.T) {
+	instance := startLoadBalancerServer(t)
+	caller := newLoadBalancerCaller(t, instance)
+	id := caller.balancer(t, caller.subnet(t), "web")["id"].(string)
+	for name, test := range map[string]struct {
+		method string
+		path   string
+		status int
+		allow  string
+	}{
+		"patch":              {http.MethodPatch, "/loadbalancers/" + id, 405, "DELETE, GET, POST, PUT"},
+		"status":             {http.MethodPut, "/loadbalancers/" + id + "/status", 405, "GET"},
+		"quota creation":     {http.MethodPost, "/quotas", 405, "DELETE, GET, PUT"},
+		"provider":           {http.MethodGet, "/providers/amphora", 405, "GET"},
+		"unknown change":     {http.MethodPost, "/unknown", 405, "GET"},
+		"unknown read":       {http.MethodGet, "/unknown", 404, ""},
+		"members of no pool": {http.MethodPatch, "/pools/none/members", 404, ""},
+		"change without ID":  {http.MethodPut, "/loadbalancers", 400, ""},
+		"delete without ID":  {http.MethodDelete, "/listeners", 400, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, headers, data := request(t, instance, test.method, loadBalancerPath+test.path, "",
+				map[string]string{"X-Auth-Token": caller.token})
+
+			assert.Equal(t, test.status, status, "%s", data)
+			assert.Equal(t, test.allow, headers.Get("Allow"))
+			requireJSON(t, headers)
+		})
+	}
+}
+
+func TestLoadBalancerReadsOnlyJSONBodies(t *testing.T) {
+	instance := startLoadBalancerServer(t)
+	token := newLoadBalancerCaller(t, instance).token
+	for media, want := range map[string]struct {
+		status int
+		fault  string
+	}{
+		"text/plain":                        {http.StatusUnsupportedMediaType, "Unknown mimetype: text/plain"},
+		"application/x-www-form-urlencoded": {http.StatusBadRequest, `Unknown argument: "{}"`},
+	} {
+		status, _, data := request(t, instance, http.MethodPost, loadBalancerPath+"/pools", "{}",
+			map[string]string{"X-Auth-Token": token, "Content-Type": media})
+
+		assert.Equal(t, want.status, status)
+		var fault struct{ Faultstring string }
+		require.NoError(t, json.Unmarshal(data, &fault))
+		assert.Equal(t, want.fault, fault.Faultstring)
+	}
+}
+
+func TestLoadBalancerNormalizesIdentifiersAndCIDRs(t *testing.T) {
+	instance := startLoadBalancerServer(t)
+	caller := newLoadBalancerCaller(t, instance)
+	id := caller.balancer(t, caller.subnet(t), "web")["id"].(string)
+
+	listener := caller.create(t, loadBalancerPath+"/listeners", "listener", fmt.Sprintf(
+		`{"listener":{"loadbalancer_id":%q,"protocol":"HTTP","protocol_port":80,
+		  "allowed_cidrs":["192.0.2.7/24","198.51.100.1"]}}`, strings.ToUpper(strings.ReplaceAll(id, "-", ""))))
+
+	assert.Equal(t, []any{map[string]any{"id": id}}, listener["loadbalancers"])
+	assert.Equal(t, []any{"192.0.2.0/24", "198.51.100.1/32"}, listener["allowed_cidrs"])
 }
