@@ -19,6 +19,15 @@ func (s backupServer) snapshot(t *testing.T, metadata string) (int, []byte) {
 	return status, body
 }
 
+func novaFaultMessage(t *testing.T, body []byte, kind string) string {
+	t.Helper()
+	var faults map[string]struct {
+		Message string `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal(body, &faults), "%s", body)
+	return faults[kind].Message
+}
+
 func acceptedImageID(t *testing.T, status int, body []byte) string {
 	t.Helper()
 	require.Equal(t, http.StatusAccepted, status, "%s", body)
@@ -92,7 +101,7 @@ func TestNovaSnapshotMetadataNamedLikeImageFieldsWire(t *testing.T) {
 	assert.Equal(t, "bare", active["container_format"])
 	status, body := server.snapshot(t, `{"id":"`+unusedImageID+`"}`)
 	assert.Equal(t, http.StatusInternalServerError, status)
-	assert.Contains(t, string(body), "<class 'glanceclient.exc.HTTPConflict'>")
+	assert.Contains(t, novaFaultMessage(t, body, "computeFault"), "<class 'glanceclient.exc.HTTPConflict'>")
 }
 
 // https://github.com/openstack/python-glanceclient/blob/616dbd4bba8b36100dae6e3307426376af814d2b/glanceclient/v2/images.py#L423-L436
@@ -118,15 +127,19 @@ func TestNovaSnapshotRefusesReservedImageFieldsWire(t *testing.T) {
 	} {
 		status, body := server.snapshot(t, test.metadata)
 
+		kind := "forbidden"
+		if test.status == http.StatusInternalServerError {
+			kind = "computeFault"
+		}
 		assert.Equal(t, test.status, status, "%s: %s", test.metadata, body)
-		assert.Contains(t, string(body), test.message, test.metadata)
+		assert.Contains(t, novaFaultMessage(t, body, kind), test.message, test.metadata)
 	}
 
 	server.act(t, `{"createBackup":{"name":"b","backup_type":"daily","rotation":1}}`)
 	status, _, body := computeCall(t, server.instance, server.member, http.MethodPost, "/servers/"+server.id+"/action",
 		`{"createBackup":{"name":"b","backup_type":"daily","rotation":1,"metadata":{"min_disk":"1"}}}`)
 	assert.Equal(t, http.StatusInternalServerError, status)
-	assert.Contains(t, string(body), "<class 'TypeError'>")
+	assert.Contains(t, novaFaultMessage(t, body, "computeFault"), "<class 'TypeError'>")
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/image/glance.py#L532-L543
@@ -140,7 +153,7 @@ func TestNovaSnapshotInstanceOwnerAddsAMemberWire(t *testing.T) {
 
 	status, body = server.snapshot(t, `{"id":"`+unusedImageID+`","instance_owner":"project"}`)
 	assert.Equal(t, http.StatusForbidden, status)
-	assert.Contains(t, string(body), "Not allowed to create members for image "+unusedImageID+".")
+	assert.Contains(t, novaFaultMessage(t, body, "forbidden"), "Not allowed to create members for image "+unusedImageID+".")
 	status, image = server.image(t, unusedImageID)
 	require.Equal(t, http.StatusOK, status)
 	assert.Equal(t, "queued", image["status"])
