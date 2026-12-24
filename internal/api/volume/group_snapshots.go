@@ -62,10 +62,17 @@ type groupSnapshotsResponse struct {
 func (h handler) registerGroupSnapshotRoutes(router chi.Router) {
 	router.Get(groupSnapshotsPath, h.withProject(fromVersion(3, 14, h.listGroupSnapshots(false))))
 	router.Get(groupSnapshotsPath+"/detail", h.withProject(fromVersion(3, 14, h.listGroupSnapshots(true))))
-	router.Post(groupSnapshotsPath, h.withProject(h.createGroupSnapshot))
+	router.Post(groupSnapshotsPath, h.withOwningProject(h.createGroupSnapshot))
 	router.Get(groupSnapshotPath, h.withProject(fromVersion(3, 14, h.findGroupSnapshot)))
+	router.Put(groupSnapshotPath, h.withProject(updateGroupSnapshot))
 	router.Delete(groupSnapshotPath, h.withProject(fromVersion(3, 14, h.deleteGroupSnapshot)))
 	router.Post(groupSnapshotPath+"/action", h.withProject(h.groupSnapshotAction))
+}
+
+func updateGroupSnapshot(w http.ResponseWriter, r *http.Request, _ string) {
+	if _, ok := readJSONBody(w, r, "group snapshot"); ok {
+		writeNoSuchAction(w, "update")
+	}
 }
 
 func (h handler) listGroupSnapshots(detail bool) projectHandler {
@@ -93,13 +100,9 @@ func (h handler) listGroupSnapshots(detail bool) projectHandler {
 		if !h.authorize(w, r, projectID, groupSnapshotGetAllPolicy) {
 			return
 		}
-		owner := projectID
-		if allProjects {
-			owner = ""
-		}
 		var snapshots []domain.GroupSnapshot
 		if matches {
-			snapshots = h.service.GroupSnapshots(owner)
+			snapshots = h.service.GroupSnapshots(projectID, allProjects)
 		}
 		page, _ := pageByColumns(params, filters, snapshots, groupSnapshotColumn,
 			func(snapshot domain.GroupSnapshot) time.Time { return snapshot.CreatedAt })

@@ -88,9 +88,9 @@ schema and then fails in the controller, so SandStack returns `500`
 
 A description with a control character, a non-space separator, or a
 character outside the Basic Multilingual Plane also returns `400` with
-the description prefix. Cinder's message ends with its full printable
-character pattern; SandStack ends it with `does not match the printable
-character pattern` instead. See the [Cinder description pattern].
+the description prefix, and the message ends with Cinder's
+[full pattern](volume-groups.md#request-bodies). See the [Cinder
+description pattern].
 
 ## Create a backup with metadata
 
@@ -127,8 +127,7 @@ and 3.43 create a backup with metadata, show that `backups.Update`
 without the envelope fails with `400`, update through a wrapping builder,
 read metadata from show and the detail list, and check the `404` below
 3.9 and the `400` for metadata before 3.43. Raw HTTP tests check the
-version headers and every update message above except the description
-pattern, the `500` for a `null` backup, the summary response fields,
+version headers and every update message above, the `500` for a `null` backup, the summary response fields,
 metadata on show and the detail list but not the summary list, and create
 metadata validation and `null` handling. These checks are derived from
 the Cinder source above and run against SandStack without a reference
@@ -146,7 +145,7 @@ OpenStack deployment.
 [Cinder schema error format]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/validators.py#L439-L453
 [Cinder malformed body response]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/openstack/wsgi.py#L882-L892
 [Cinder backup not found error]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/exception.py#L779-L780
-[Cinder description pattern]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/parameter_types.py#L27-L134
+[Cinder description pattern]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/parameter_types.py#L28-L117
 [Cinder backup create controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/backups.py#L145-L202
 [Cinder backup create schema]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/backups.py#L25-L51
 [Cinder metadata parameter types]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/validation/parameter_types.py#L150-L202

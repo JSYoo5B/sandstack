@@ -2,17 +2,24 @@ package volume
 
 import "net/http"
 
+const usedLimitsPolicy = "limits_extension:used_limits"
+
 type limitsBody struct {
 	Rate     []struct{}         `json:"rate"`
 	Absolute absoluteLimitsBody `json:"absolute"`
 }
 
 type absoluteLimitsBody struct {
-	MaxTotalVolumes          int `json:"maxTotalVolumes"`
-	MaxTotalSnapshots        int `json:"maxTotalSnapshots"`
-	MaxTotalVolumeGigabytes  int `json:"maxTotalVolumeGigabytes"`
-	MaxTotalBackups          int `json:"maxTotalBackups"`
-	MaxTotalBackupGigabytes  int `json:"maxTotalBackupGigabytes"`
+	MaxTotalVolumes         int `json:"maxTotalVolumes"`
+	MaxTotalSnapshots       int `json:"maxTotalSnapshots"`
+	MaxTotalVolumeGigabytes int `json:"maxTotalVolumeGigabytes"`
+	MaxTotalBackups         int `json:"maxTotalBackups"`
+	MaxTotalBackupGigabytes int `json:"maxTotalBackupGigabytes"`
+
+	*usedLimitsBody
+}
+
+type usedLimitsBody struct {
 	TotalVolumesUsed         int `json:"totalVolumesUsed"`
 	TotalGigabytesUsed       int `json:"totalGigabytesUsed"`
 	TotalSnapshotsUsed       int `json:"totalSnapshotsUsed"`
@@ -42,21 +49,23 @@ func (h handler) limitsProject(r *http.Request, projectID string) string {
 
 func (h handler) showLimits(w http.ResponseWriter, r *http.Request, projectID string) {
 	limits := h.service.Limits(h.limitsProject(r, projectID))
-	writeJSON(w, http.StatusOK, struct {
-		Limits limitsBody `json:"limits"`
-	}{Limits: limitsBody{
-		Rate: []struct{}{},
-		Absolute: absoluteLimitsBody{
-			MaxTotalVolumes:          limits.MaxVolumes,
-			MaxTotalSnapshots:        limits.MaxSnapshots,
-			MaxTotalVolumeGigabytes:  limits.MaxGigabytes,
-			MaxTotalBackups:          limits.MaxBackups,
-			MaxTotalBackupGigabytes:  limits.MaxBackupGigabytes,
+	absolute := absoluteLimitsBody{
+		MaxTotalVolumes:         limits.MaxVolumes,
+		MaxTotalSnapshots:       limits.MaxSnapshots,
+		MaxTotalVolumeGigabytes: limits.MaxGigabytes,
+		MaxTotalBackups:         limits.MaxBackups,
+		MaxTotalBackupGigabytes: limits.MaxBackupGigabytes,
+	}
+	if h.allowed(r, projectID, usedLimitsPolicy) {
+		absolute.usedLimitsBody = &usedLimitsBody{
 			TotalVolumesUsed:         limits.Usage.Volumes,
 			TotalGigabytesUsed:       limits.Usage.Gigabytes,
 			TotalSnapshotsUsed:       limits.Usage.Snapshots,
 			TotalBackupsUsed:         limits.Usage.Backups,
 			TotalBackupGigabytesUsed: limits.Usage.BackupGigabytes,
-		},
-	}})
+		}
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Limits limitsBody `json:"limits"`
+	}{Limits: limitsBody{Rate: []struct{}{}, Absolute: absolute}})
 }

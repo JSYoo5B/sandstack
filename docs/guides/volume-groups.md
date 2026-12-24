@@ -31,6 +31,12 @@ keyword order is reported. See the [Cinder schema validator] and the
 [Cinder group schemas], [Cinder group type schemas], [Cinder group spec
 schemas], and [Cinder group snapshot schemas].
 
+A description with a control character or a character outside the Basic
+Multilingual Plane returns `400`, and the message ends with Cinder's full
+[description pattern]. Cinder builds the pattern from Python's Unicode
+data; SandStack uses Unicode 16.0, as CPython 3.14 does, so the ranges
+differ slightly from a Cinder on an older Python.
+
 For an action, `POST .../action` peeks at the body first, as [attachment
 actions](volume-attachments.md#complete-an-attachment) do: an empty body or
 one without `Content-Type` names the action `None`, a number, boolean,
@@ -87,6 +93,7 @@ See the [Cinder group type list] and [Cinder group type marker lookup].
 | `POST /groups` | `202` `{"group": {"id", "name"}}` |
 | `PUT /groups/{id}` | `202` |
 | `POST /groups/{id}/action` `delete` | `202` |
+| `DELETE /groups/{id}` | `202` with the `delete` action body, see [Routes without a method](#routes-without-a-method) |
 | `POST /groups/{id}/action` `reset_status` (3.20) | `202` for administrators |
 | `POST /groups/{id}/action` replication actions (3.38) | `400`, see [Replication actions](#replication-actions) |
 | `POST /groups/action` `create-from-src` (3.14) | `202` `{"group": {"id", "name"}}` |
@@ -226,6 +233,21 @@ Cinder returns `400` `Invalid GroupSnapshot Status: ...`. See the [Cinder
 group snapshots controller at this commit], [Cinder group service], and
 [Cinder snapshot service].
 
+## Routes without a method
+
+Cinder's router also maps these requests to controllers that have no
+method of that name. A body with an unsupported `Content-Type` returns
+`415` first. See the [Cinder API router] and [Cinder method lookup].
+
+| Request | Response |
+| --- | --- |
+| `DELETE /groups/{id}` | Runs the `delete` action: `202` with `{"delete": {...}}`, `404` below 3.13, `500` `computeFault` without a body |
+| `PUT /group_snapshots/{id}` | `400` `There is no such action: update. Verify the request body and Content-Type header and try again.` |
+| `POST /consistencygroups/{id}/action`, `PUT /cgsnapshots/{id}` | `404` `The resource could not be found.` |
+
+The `400` and the last `404` do not depend on the microversion or on
+whether the resource exists.
+
 ## Consistency groups
 
 `/consistencygroups` and `/cgsnapshots` are Cinder's deprecated APIs over
@@ -245,7 +267,7 @@ controller], [Cinder group service], and [Cinder volume manager].
 | `POST /consistencygroups` | `202` `{"consistencygroup": {"id", "name"}}` |
 | `POST /consistencygroups/create_from_src` | see below |
 | `PUT /consistencygroups/{id}`, `/{id}/update` | `202` or `400` |
-| `POST /consistencygroups/{id}/delete` | `202` |
+| `DELETE /consistencygroups/{id}`, `POST /{id}/delete` | `202` |
 | `GET /cgsnapshots`, `/detail` | `200` |
 | `GET`, `DELETE /cgsnapshots/{id}` | `200`, `202`, or `404` `GroupSnapshot <id> could not be found.` |
 | `POST /cgsnapshots` | `202` `{"cgsnapshot": {"id", "name"}}` |
@@ -256,8 +278,11 @@ group <name>.` when empty, `404` for an unknown type, `400` for a zone
 other than `nova`, and `413` `overLimit` `Maximum number of groups allowed
 (<n>) exceeded` over quota.
 
-Delete removes a group that was never placed. A placed group stays, with
-`status` `error`, because the driver cannot delete it.
+Delete requires a JSON body: `null`, `{}`, or
+`{"consistencygroup": {"force": <boolean>}}`. Without one it returns `500`
+`computeFault`, as Cinder does. Delete removes a group that was never
+placed. A placed group stays, with `status` `error`, because the driver
+cannot delete it.
 
 An update that changes only `name` or `description` also sets `status`
 `available`. `add_volumes` then accepts an eligible volume, fails in the
@@ -313,6 +338,12 @@ migrated on its own; each request returns `400`. From 3.13 volume details report
 `group_id` list filter matches it. See the [Cinder volume create] and
 [Cinder volume create schema].
 
+From 3.13 the schema requires `group_id` to be `null` or a string of at
+most 255 characters. Below 3.13 the schema ignores it, so a longer string,
+a number, or a boolean is looked up as it is and returns `404`, for
+example `Group 5 could not be found.` or `Group True could not be found.`
+See the [Cinder group lookup].
+
 ## Differences
 
 - A group copy reaches its final status at once, and its volumes skip
@@ -322,7 +353,8 @@ migrated on its own; each request returns `400`. From 3.13 volume details report
 - A group snapshot reaches its final status at once, and its snapshots
   skip `creating`.
 - The volume type refusal of `POST /volumes` names the type ID, where
-  Cinder prints the whole type object.
+  Cinder prints the whole type object. That text includes the type's
+  creation and update times, which SandStack does not record.
 - A generic group reaches its final status at once.
 - No group replicates data; see the
   [replication actions](#replication-actions).
@@ -335,19 +367,12 @@ migrated on its own; each request returns `400`. From 3.13 volume details report
   empty source or a member; SandStack counts only the groups that exist.
 - Group and consistency group list filters compare modeled columns; a
   filter on another column returns nothing.
-- `PUT` and `DELETE` on `/consistencygroups/{id}` other than the routes
-  above, and `POST /consistencygroups/{id}/action`, are not served.
 - SandStack reports a group type ID that stays the same across runs.
-- A description with a control character or a character outside the Basic
-  Multilingual Plane returns `400`. SandStack ends the message with `does
-  not match the printable character pattern` instead of Cinder's full
-  pattern.
-- A `group_id` longer than 255 characters at 3.13 or later, or a
-  non-string `group_id` below 3.13, returns SandStack's volume request
-  error instead of Cinder's.
+- An array or object `group_id` below 3.13 returns SandStack's volume
+  request error. Cinder passes it to the database, and the answer depends on
+  the database driver. A number or boolean is never matched against the
+  start of a group ID, as MySQL's type conversion can do.
 - List filters and sort keys are checked against model columns only.
-- Route-level operations that Cinder dispatches to a missing method, such
-  as `DELETE /groups/{id}` and `PUT /group_snapshots/{id}`, are not served.
 
 ## Sources and verification
 
@@ -381,6 +406,15 @@ snapshot and cgsnapshot creation and deletion, a group that
 is never placed, adding a volume, the generic group routes, the
 administrator reset, and the `groups` quota.
 
+The description pattern, the `group_id` checks of volume create, and the
+[routes without a method](#routes-without-a-method) follow Cinder commit
+`b6b0b13f4b7d62ca15f0464160c85976522270b8`. Raw HTTP tests cover them. The
+pattern is compared with a digest computed by CPython 3.14.10.
+
+[description pattern]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/parameter_types.py#L28-L117
+[Cinder API router]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/router.py#L211-L289
+[Cinder method lookup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L852-L1010
+[Cinder group lookup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L7423-L7433
 [Cinder group snapshots controller at this commit]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/group_snapshots.py
 [Cinder snapshot service]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py
 [Cinder generic group manager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py

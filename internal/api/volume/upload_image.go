@@ -43,14 +43,14 @@ type uploadImageBody struct {
 }
 
 type uploadVolumeTypeBody struct {
-	ID          string            `json:"id"`
-	Name        string            `json:"name"`
-	Description *string           `json:"description"`
-	IsPublic    bool              `json:"is_public"`
-	ExtraSpecs  map[string]string `json:"extra_specs"`
-	QOSSpecsID  *string           `json:"qos_specs_id"`
-	Deleted     bool              `json:"deleted"`
-	DeletedAt   *string           `json:"deleted_at"`
+	ID          string             `json:"id"`
+	Name        string             `json:"name"`
+	Description *string            `json:"description"`
+	IsPublic    bool               `json:"is_public"`
+	ExtraSpecs  map[string]*string `json:"extra_specs"`
+	QOSSpecsID  *string            `json:"qos_specs_id"`
+	Deleted     bool               `json:"deleted"`
+	DeletedAt   *string            `json:"deleted_at"`
 }
 
 type uploadImageParams struct {
@@ -172,6 +172,10 @@ func (h handler) uploadVolumeImage(
 
 func describeUploadedImage(uploaded app.UploadedImage) uploadImageBody {
 	volume, volumeType, image := uploaded.Volume, uploaded.VolumeType, uploaded.Image
+	extraSpecs := make(map[string]*string, len(volumeType.ExtraSpecs))
+	for key, value := range volumeType.ExtraSpecs {
+		extraSpecs[key] = describeNullableText(value)
+	}
 	return uploadImageBody{
 		ID:                 volume.ID,
 		UpdatedAt:          optionalTimestamp(volume.UpdatedAt),
@@ -183,7 +187,7 @@ func describeUploadedImage(uploaded app.UploadedImage) uploadImageBody {
 			Name:        volumeType.Name,
 			Description: volumeType.Description,
 			IsPublic:    volumeType.Public,
-			ExtraSpecs:  map[string]string{},
+			ExtraSpecs:  extraSpecs,
 			QOSSpecsID:  optionalText(volumeType.QoSSpecsID),
 		},
 		ImageID:         image.ID,

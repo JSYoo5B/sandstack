@@ -5,6 +5,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
@@ -27,14 +28,36 @@ func readJSONBody(w http.ResponseWriter, r *http.Request, resource string) ([]by
 		writeFault(w, http.StatusBadRequest, "badRequest", "Unable to read the "+resource+" request.")
 		return nil, false
 	}
-	if contentType := r.Header.Get("Content-Type"); contentType != "" && len(data) > 0 {
-		mediaType, _, err := mime.ParseMediaType(contentType)
-		if err != nil || (mediaType != "application/json" && mediaType != "application/vnd.openstack.volume+json") {
-			writeFault(w, http.StatusUnsupportedMediaType, "badMediaType", "Unsupported Content-Type")
-			return nil, false
-		}
+	return typedBody(w, r, data)
+}
+
+// typedBody returns nil for an empty body or one without a Content-Type, which
+// Cinder passes on as no body at all.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L722-L734
+func typedBody(w http.ResponseWriter, r *http.Request, data []byte) ([]byte, bool) {
+	contentTypes, typed := r.Header["Content-Type"]
+	if len(data) == 0 || !typed {
+		return nil, true
+	}
+	mediaType, _, err := mime.ParseMediaType(strings.Join(contentTypes, ","))
+	if err != nil || (mediaType != "application/json" && mediaType != "application/vnd.openstack.volume+json") {
+		writeFault(w, http.StatusUnsupportedMediaType, "badMediaType", "Unsupported Content-Type")
+		return nil, false
 	}
 	return data, true
+}
+
+// requireBody answers a missing body as Cinder does. Its schema decorator reads
+// the body argument before any controller code runs, and fails without one.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/__init__.py#L42-L60
+func requireBody(w http.ResponseWriter, body []byte) bool {
+	if body == nil {
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
+		return false
+	}
+	return true
 }
 
 func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID string) {

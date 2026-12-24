@@ -28,7 +28,7 @@ func (h handler) manageVolume(w http.ResponseWriter, r *http.Request, projectID 
 	if version.AtLeast(3, 16) {
 		schema = manageClusterVolumeSchema
 	}
-	if !validateBody(w, body, schema) || !versionAllows(w, r, 3, minimum) ||
+	if !checkRequestSchema(w, body, schema) || !versionAllows(w, r, 3, minimum) ||
 		!h.authorize(w, r, projectID, "volume_extension:volume_manage") {
 		return
 	}
@@ -173,7 +173,7 @@ func snapshotSourceName(ref json.RawMessage) string {
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_manage.py#L44-L107
 func (h handler) manageSnapshot(w http.ResponseWriter, r *http.Request, projectID string, minimum int) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, manageSnapshotSchema) || !versionAllows(w, r, 3, minimum) {
+	if !ok || !checkRequestSchema(w, body, manageSnapshotSchema) || !versionAllows(w, r, 3, minimum) {
 		return
 	}
 	var request struct {

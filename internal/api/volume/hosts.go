@@ -109,7 +109,7 @@ func (h handler) updateHost(w http.ResponseWriter, r *http.Request, projectID st
 		writeFault(w, http.StatusNotFound, "itemNotFound", "Host "+host+" could not be found.")
 		return
 	}
-	if !validateBody(w, body, updateHostSchema) || !h.authorize(w, r, projectID, hostsPolicy) {
+	if !checkRequestSchema(w, body, updateHostSchema) || !h.authorize(w, r, projectID, hostsPolicy) {
 		return
 	}
 	value, _ := decodeValidJSON([]byte(strings.TrimSpace(string(body))))

@@ -97,7 +97,7 @@ func (h handler) readBlockServiceRequest(
 ) (blockServiceRequest, bool) {
 	var request blockServiceRequest
 	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, schema) || !h.authorize(w, r, projectID, servicesUpdatePolicy) {
+	if !ok || !checkRequestSchema(w, body, schema) || !h.authorize(w, r, projectID, servicesUpdatePolicy) {
 		return request, false
 	}
 	if err := json.Unmarshal(body, &request); err != nil {

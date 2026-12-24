@@ -11,7 +11,7 @@ sandbox](volume.md). Gophercloud v2.15.0's `limits.Get` sends
 ## Absolute limits
 
 The response is `200` with a `limits` object. `rate` is always an empty
-array. `absolute` has exactly these keys.
+array. For a token with `reader`, `absolute` has exactly these keys.
 
 | Key | Value |
 |---|---|
@@ -36,7 +36,9 @@ policy].
 
 ## Usage
 
-Usage covers the same project as the limits. A project sees its own volumes,
+Usage covers the same project as the limits. A token that fails
+`limits_extension:used_limits`, such as one without `reader`, receives only
+the `maxTotal*` keys. A project sees its own volumes,
 snapshots, and backups, whatever their status, until they are deleted.
 `totalGigabytesUsed` adds each snapshot's source volume size to the volume
 sizes, as Cinder does when `no_snapshot_gb_quota` keeps its default of

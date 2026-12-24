@@ -12,7 +12,7 @@ const apiBinary = "cinder-api"
 // The sandbox has no loggers, so an accepted level changes nothing.
 func (h handler) setLogLevels(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !versionAllows(w, r, 3, 32) || !validateBody(w, body, setLogSchema) ||
+	if !ok || !versionAllows(w, r, 3, 32) || !checkRequestSchema(w, body, setLogSchema) ||
 		!h.authorize(w, r, projectID, servicesUpdatePolicy) {
 		return
 	}
@@ -43,7 +43,7 @@ type logLevelReport struct {
 // https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/services.py#L170-L240
 func (h handler) getLogLevels(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !versionAllows(w, r, 3, 32) || !validateBody(w, body, getLogSchema) ||
+	if !ok || !versionAllows(w, r, 3, 32) || !checkRequestSchema(w, body, getLogSchema) ||
 		!h.authorize(w, r, projectID, servicesUpdatePolicy) {
 		return
 	}

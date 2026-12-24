@@ -181,8 +181,8 @@ var extensions = []extensionBody{
 }
 
 func (h handler) registerExtensionRoutes(router chi.Router) {
-	router.Get(extensionsPath, h.withProject(listExtensions))
-	router.Get(extensionsPath+"/{alias}", h.withProject(showExtension))
+	router.Get(extensionsPath, h.withAnyScope(listExtensions))
+	router.Get(extensionsPath+"/{alias}", h.withAnyScope(showExtension))
 }
 
 func listExtensions(w http.ResponseWriter, _ *http.Request, _ string) {

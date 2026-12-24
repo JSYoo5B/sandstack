@@ -7,6 +7,19 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
+// attachedServers receives volume events after the volume lock is released,
+// because Compute calls Block Storage while it holds its own lock.
+type attachedServers interface {
+	VolumeExtended(volumeID string, serverIDs []string)
+}
+
+func (s *Service) WithAttachedServers(servers attachedServers) *Service {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.servers = servers
+	return s
+}
+
 var ErrInvalidExtensionSize = errors.New("new volume size must be larger than the current size")
 
 type ExtensionSizeError struct {
@@ -56,22 +69,30 @@ func (s *Service) startExtension(
 	requester TypeViewer, projectID, volumeID string, newSize int, allowInUse bool, requestID []string,
 ) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	serverIDs, err := s.startExtensionLocked(requester, projectID, volumeID, newSize, allowInUse, requestID)
+	s.mu.Unlock()
+	s.reportExtension(volumeID, serverIDs)
+	return err
+}
+
+func (s *Service) startExtensionLocked(
+	requester TypeViewer, projectID, volumeID string, newSize int, allowInUse bool, requestID []string,
+) ([]string, error) {
 	volume, ok := s.ownedVolume(projectID, volumeID)
 	if !ok {
-		return ErrVolumeNotFound
+		return nil, ErrVolumeNotFound
 	}
 	if newSize <= 0 || newSize <= volume.Size {
-		return ExtensionSizeError{Current: volume.Size, Requested: newSize}
+		return nil, ExtensionSizeError{Current: volume.Size, Requested: newSize}
 	}
 	if err := s.checkTypeSizeLocked(volume.TypeID, newSize); err != nil {
-		return err
+		return nil, err
 	}
 	if volume.State != domain.StateAvailable && !(allowInUse && volume.State == domain.StateInUse) {
-		return ExtensionStateError{State: volume.State}
+		return nil, ExtensionStateError{State: volume.State}
 	}
 	if err := s.checkExtendQuotaLocked(requester, volume, newSize); err != nil {
-		return err
+		return nil, err
 	}
 	switch s.scheduleFailureLocked(volume.TypeID, newSize-volume.Size) {
 	case messageNoBackend:
@@ -88,24 +109,33 @@ func (s *Service) startExtension(
 			return s.finishExtensionLocked(volumeID, false)
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // FinishExtension applies one outcome to a pending extension.
 func (s *Service) FinishExtension(volumeID string, failed bool) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.finishExtensionLocked(volumeID, failed)
+	serverIDs, err := s.finishExtensionLocked(volumeID, failed)
+	s.mu.Unlock()
+	s.reportExtension(volumeID, serverIDs)
+	return err
 }
 
-func (s *Service) finishExtensionLocked(volumeID string, failed bool) error {
+func (s *Service) reportExtension(volumeID string, serverIDs []string) {
+	if s.servers != nil && len(serverIDs) > 0 {
+		s.servers.VolumeExtended(volumeID, serverIDs)
+	}
+}
+
+// finishExtensionLocked returns the servers to notify of a larger volume.
+func (s *Service) finishExtensionLocked(volumeID string, failed bool) ([]string, error) {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
-		return ErrVolumeNotFound
+		return nil, ErrVolumeNotFound
 	}
 	newSize, pending := s.extensions[volumeID]
 	if !pending || volume.State != domain.StateExtending {
-		return ErrVolumeStateConflict
+		return nil, ErrVolumeStateConflict
 	}
 	state := domain.StateErrorExtending
 	if !failed {
@@ -119,7 +149,16 @@ func (s *Service) finishExtensionLocked(volumeID string, failed bool) error {
 	}
 	delete(s.origins, volumeID)
 	delete(s.extensions, volumeID)
-	return nil
+	if failed {
+		return nil, nil
+	}
+	var serverIDs []string
+	for _, attachment := range volume.Attachments {
+		if attachment.ServerID != "" {
+			serverIDs = append(serverIDs, attachment.ServerID)
+		}
+	}
+	return serverIDs, nil
 }
 
 func settledState(volume domain.Volume) domain.State {

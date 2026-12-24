@@ -32,7 +32,7 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		if volumeVersion(r).AtLeast(3, 1) {
 			schema = uploadImageV31Schema
 		}
-		if checkRequestSchema(w, data, schema) {
+		if checkRequestSchema(w, data, schema) && !refusesProjectless(w, requesterProjectID) {
 			h.uploadVolumeImage(
 				w, r, volumeVersion(r), requesterProjectID, projectID, volumeID, actions["os-volume_upload_image"])
 		}
@@ -68,7 +68,8 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 		}
 		h.revertVolume(w, r, projectID, volumeID, actions[revertAction])
 	case actions[reimageAction] != nil:
-		if versionAllows(w, r, 3, 68) && checkRequestSchema(w, data, reimageSchema) {
+		if versionAllows(w, r, 3, 68) && checkRequestSchema(w, data, reimageSchema) &&
+			!refusesProjectless(w, requesterProjectID) {
 			h.reimageVolume(w, r, projectID, volumeID, actions[reimageAction])
 		}
 	case actions[resetStatusAction] != nil:
@@ -88,4 +89,14 @@ func (h handler) volumeAction(w http.ResponseWriter, r *http.Request, projectID 
 	default:
 		writeNoSuchAction(w, action)
 	}
+}
+
+// refusesProjectless stops the actions that call the Image API with the token,
+// whose rules accept only a project scope.
+func refusesProjectless(w http.ResponseWriter, projectID string) bool {
+	if projectID != "" {
+		return false
+	}
+	writeProjectRequired(w)
+	return true
 }

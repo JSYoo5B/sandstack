@@ -94,7 +94,7 @@ func Register(
 }
 
 func (h handler) registerCatalogRoutes(router chi.Router) {
-	router.Get(projectPath+"/os-availability-zone", h.withProject(h.listAvailabilityZones))
+	router.Get(projectPath+"/os-availability-zone", h.withAnyScope(h.listAvailabilityZones))
 	router.Get(projectPath+"/limits", h.withProject(h.showLimits))
 	router.Get(projectPath+"/types", h.withProject(h.listVolumeTypes))
 	router.Get(projectPath+"/types/{typeID}", h.withProject(h.showVolumeType))
@@ -106,7 +106,7 @@ func (h handler) registerCatalogRoutes(router chi.Router) {
 func (h handler) registerVolumeRoutes(router chi.Router) {
 	router.Get(volumesPath, h.withProject(h.listVolumes(false)))
 	router.Get(volumesPath+"/detail", h.withProject(h.listVolumes(true)))
-	router.Post(volumesPath, h.withProject(h.createVolume))
+	router.Post(volumesPath, h.withOwningProject(h.createVolume))
 	router.Get(volumePath, h.withProject(h.asVolumeOwner(h.showVolume)))
 	router.Put(volumePath, h.withProject(h.asVolumeOwner(h.updateVolume)))
 	router.Delete(volumePath, h.withProject(h.asVolumeOwner(h.deleteVolumeByVersion)))
@@ -124,7 +124,7 @@ func (h handler) registerVolumeRoutes(router chi.Router) {
 func (h handler) registerSnapshotRoutes(router chi.Router) {
 	router.Get(snapshotsPath, h.withProject(h.listSnapshots(false)))
 	router.Get(snapshotsPath+"/detail", h.withProject(h.listSnapshots(true)))
-	router.Post(snapshotsPath, h.withProject(h.createSnapshot))
+	router.Post(snapshotsPath, h.withOwningProject(h.createSnapshot))
 	router.Get(snapshotPath, h.withProject(h.asSnapshotOwner(h.showSnapshot)))
 	router.Put(snapshotPath, h.withProject(h.asSnapshotOwner(h.updateSnapshot)))
 	router.Delete(snapshotPath, h.withProject(h.asSnapshotOwner(h.deleteSnapshot)))
@@ -139,11 +139,11 @@ func (h handler) registerSnapshotRoutes(router chi.Router) {
 func (h handler) registerBackupRoutes(router chi.Router) {
 	router.Get(backupsPath, h.withProject(h.listBackups(false)))
 	router.Get(backupsPath+"/detail", h.withProject(h.listBackups(true)))
-	router.Post(backupsPath, h.withProject(h.createBackup))
+	router.Post(backupsPath, h.withOwningProject(h.createBackup))
 	router.Get(backupPath, h.withProject(h.asBackupOwner(h.showBackup)))
 	router.Put(backupPath, h.withProject(fromVersion(3, 9, h.asBackupOwner(h.updateBackup))))
 	router.Delete(backupPath, h.withProject(h.asBackupOwner(h.deleteBackup)))
-	router.Post(backupPath+"/restore", h.withProject(h.restoreBackup))
+	router.Post(backupPath+"/restore", h.withOwningProject(h.restoreBackup))
 	router.Post(backupPath+"/action", h.withProject(h.backupAction))
 }
 
@@ -157,7 +157,7 @@ func (h handler) registerTransferRoutes(router chi.Router) {
 		router.Post(transfersPath, h.withProject(h.createTransfer(current)))
 		router.Get(transferPath, h.withProject(h.asTransferOwner(h.showTransfer)))
 		router.Delete(transferPath, h.withProject(h.asTransferOwner(h.deleteTransfer)))
-		router.Post(transferPath+"/accept", h.withProject(h.acceptTransfer))
+		router.Post(transferPath+"/accept", h.withOwningProject(h.acceptTransfer))
 	}
 }
 
@@ -170,7 +170,32 @@ func (h handler) registerMetadataItems(
 	router.Delete(item, withRoutableMetadataKey(h.withProject(owner(items.delete))))
 }
 
+// projectlessAccess tells which domain- and system-scoped tokens a route serves.
+type projectlessAccess int
+
+const (
+	projectlessRefused projectlessAccess = iota
+	projectlessAdmin
+	projectlessAny
+)
+
+// withProject passes an administrator's domain- or system-scoped token on with
+// an empty project, as Cinder's context has none.
 func (h handler) withProject(next projectHandler) http.HandlerFunc {
+	return h.withScope(next, projectlessAdmin)
+}
+
+// withOwningProject serves routes that store a record owned by the token's project.
+func (h handler) withOwningProject(next projectHandler) http.HandlerFunc {
+	return h.withScope(next, projectlessRefused)
+}
+
+// withAnyScope serves routes that Cinder answers without a rule or a project.
+func (h handler) withAnyScope(next projectHandler) http.HandlerFunc {
+	return h.withScope(next, projectlessAny)
+}
+
+func (h handler) withScope(next projectHandler, access projectlessAccess) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h.identifyResponse(w)
 		tokens := r.Header.Values("X-Auth-Token")
@@ -179,17 +204,18 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 			return
 		}
 		projectID, err := h.projectForToken(tokens[0])
-		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
-			writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
-			return
-		}
-		if err != nil || projectID == "" {
+		projectless := errors.Is(err, appidentity.ErrProjectScopeRequired)
+		if !projectless && (err != nil || projectID == "") {
 			writeUnauthorized(w)
 			return
 		}
 		token, err := h.tokenContext(tokens[0])
 		if err != nil {
 			writeUnauthorized(w)
+			return
+		}
+		if projectless && token.DomainID == "" && !token.System {
+			writeProjectRequired(w)
 			return
 		}
 		r = withCredentials(r, requestCredentials(token))
@@ -200,6 +226,10 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 		urlProject, inPath := routeProject(r)
 		if inPath && urlProject != projectID {
 			writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request url")
+			return
+		}
+		if projectless && access != projectlessAny && (access == projectlessRefused || !h.isAdmin(r)) {
+			writeProjectRequired(w)
 			return
 		}
 		if inPath {
@@ -216,6 +246,10 @@ func (h handler) identifyResponse(w http.ResponseWriter) {
 	requestID := h.newRequestID()
 	w.Header().Set("X-Openstack-Request-Id", requestID)
 	w.Header().Set("X-Compute-Request-Id", requestID)
+}
+
+func writeProjectRequired(w http.ResponseWriter) {
+	writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
 }
 
 func (h handler) requestUser(w http.ResponseWriter, r *http.Request) (string, bool) {

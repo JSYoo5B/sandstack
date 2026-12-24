@@ -464,9 +464,10 @@ Every Block Storage route under `/volume/v3/{project_id}` is also served
 at the same path without the project ID segment, for example
 `GET /volume/v3/volumes/detail`. Cinder registers both forms at every
 microversion, and 3.67 announces the shorter form. SandStack does the
-same, so the shorter form works at any negotiated microversion. A
-project-scoped token is still required; the token's project is the
-policy target and the owner of created resources in both forms. See the
+same, so the shorter form works at any negotiated microversion. The
+token's project is the policy target and the owner of created resources in
+both forms. Only the shorter form accepts [domain- and system-scoped
+tokens](volume-policy.md#domain--and-system-scoped-tokens). See the
 [Cinder project-optional routes].
 
 Resource `self` and `bookmark` links and `next` links include the project

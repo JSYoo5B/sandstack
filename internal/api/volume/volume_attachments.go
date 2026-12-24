@@ -85,7 +85,7 @@ func (h handler) listAttachments(detail bool) projectHandler {
 
 func (h handler) createAttachment(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readJSONBody(w, r, attachmentKey)
-	if !ok {
+	if !ok || !requireBody(w, data) {
 		return
 	}
 	request, message := parseAttachmentCreate(data, volumeVersion(r))
@@ -131,7 +131,7 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, projectI
 
 func (h handler) updateAttachment(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readJSONBody(w, r, attachmentKey)
-	if !ok {
+	if !ok || !requireBody(w, data) {
 		return
 	}
 	connector, message := parseAttachmentUpdate(data)
@@ -178,7 +178,7 @@ func (h handler) attachmentAction(w http.ResponseWriter, r *http.Request, projec
 	if !ok {
 		return
 	}
-	if len(data) == 0 || r.Header.Get("Content-Type") == "" {
+	if data == nil {
 		writeNoSuchAction(w, "None")
 		return
 	}
@@ -219,7 +219,7 @@ func writeNoSuchAction(w http.ResponseWriter, action string) {
 }
 
 func checkActionPeek(w http.ResponseWriter, r *http.Request, projectID string, data []byte) bool {
-	if len(data) == 0 || r.Header.Get("Content-Type") == "" {
+	if data == nil {
 		writeNoSuchAction(w, "None")
 		return false
 	}

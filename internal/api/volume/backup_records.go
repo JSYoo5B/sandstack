@@ -23,7 +23,7 @@ const (
 
 func (h handler) registerBackupRecordRoutes(router chi.Router) {
 	router.Get(backupPath+"/export_record", h.withProject(h.asBackupOwner(h.exportBackupRecord)))
-	router.Post(backupsPath+"/import_record", h.withProject(h.importBackupRecord))
+	router.Post(backupsPath+"/import_record", h.withOwningProject(h.importBackupRecord))
 }
 
 type backupRecordBody struct {
@@ -84,7 +84,7 @@ func (h handler) importBackupRecord(w http.ResponseWriter, r *http.Request, proj
 		}
 		record = decoded
 	}
-	if !validateBody(w, body, importRecordSchema) || !h.authorize(w, r, projectID, backupImportPolicy) {
+	if !checkRequestSchema(w, body, importRecordSchema) || !h.authorize(w, r, projectID, backupImportPolicy) {
 		return
 	}
 	userID, ok := h.requestUser(w, r)

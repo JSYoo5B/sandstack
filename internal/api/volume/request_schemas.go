@@ -211,14 +211,6 @@ func qosSpecsName(node schemaNode) (bool, *schemaFault) {
 }
 
 func checkRequestSchema(w http.ResponseWriter, data []byte, schema jsonSchema) bool {
-	value, ok := decodeJSONValue(data)
-	if !ok {
-		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
-		return false
-	}
-	if fault := schema.validate(value); fault != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", fault.String())
-		return false
-	}
-	return true
+	_, ok := checkSchemaBody(w, data, schema)
+	return ok
 }

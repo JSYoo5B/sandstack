@@ -50,7 +50,7 @@ func (h handler) listCgsnapshots(detail bool) projectHandler {
 			}
 			window = append(window, queryParam{key: "offset", value: value})
 		}
-		page, _ := pageByColumns(window, nil, h.service.GroupSnapshots(projectID), groupSnapshotColumn,
+		page, _ := pageByColumns(window, nil, h.service.GroupSnapshots(projectID, false), groupSnapshotColumn,
 			func(snapshot domain.GroupSnapshot) time.Time { return snapshot.CreatedAt })
 		if !detail {
 			summaries := make([]cgsnapshotSummary, len(page))
@@ -69,7 +69,7 @@ func (h handler) listCgsnapshots(detail bool) projectHandler {
 }
 
 func (h handler) createCgsnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
-	body, ok := checkConsistencyGroupBody(w, r, cgsnapshotCreateSchema)
+	body, ok := readValidBody(w, r, cgsnapshotCreateSchema)
 	if !ok {
 		return
 	}

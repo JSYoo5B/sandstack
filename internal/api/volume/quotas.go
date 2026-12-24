@@ -131,7 +131,7 @@ func hasNonObjectQuotaSet(body json.RawMessage) bool {
 
 func (h handler) validateQuotaBody(w http.ResponseWriter, body json.RawMessage) bool {
 	resources := h.service.QuotaResourceNames()
-	return validateBody(w, body, schemaOf(
+	return checkRequestSchema(w, body, schemaOf(
 		typeIs("object"),
 		properties(property("quota_set", schemaOf(
 			typeIs("object"), minProperties(1), formatIs("quota_set", quotaSetFormat(resources)),

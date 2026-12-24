@@ -75,6 +75,21 @@ update and removal rules after it, before the status is validated. See the
 [Glance visibility rule order], the [Glance list rule], the [Glance
 download check], and the [Glance member controller].
 
+## Domain- and system-scoped tokens
+
+Every rule in the table above accepts only a project scope, so a token
+scoped to a domain or to the system fails each of them, even with `admin`.
+Image list and create return the `403` refusal of their rule. Routes for one
+image find the image first and then hide it, because `get_image` fails too:
+the response is `404`, with `The resource could not be found.` for an image
+the lookup finds. `context_is_admin` has no scope, so the lookup of an
+`admin` token still finds every image. Routes without a rule, such as
+schemas, `GET /v2/info/import`, and `GET /v2/info/stores`, return `200`. An
+[unscoped token](identity-unscoped.md#resource-api-scope) returns `403` with
+`A project-scoped token is required.` See the [Glance scope refusal].
+
+[Glance scope refusal]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/policy.py#L57-L79
+
 ## Refusals
 
 A refused rule returns `403` with

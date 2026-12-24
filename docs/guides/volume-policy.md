@@ -25,8 +25,9 @@ Read rules such as `volume:get`, `volume:get_all`, `volume:get_snapshot`,
 update, delete, and action rules use the member rule. Role names match
 case-insensitively. `is_admin` is the result of `context_is_admin`.
 SandStack tokens carry no `is_admin_project`, and Cinder then treats every
-project as the admin project. The rules declare no scope types, and Block
-Storage URLs need a project-scoped token. See the [Cinder base rules], the
+project as the admin project. The rules declare no scope types, so an
+administrator's [domain- or system-scoped token](#domain--and-system-scoped-tokens)
+passes them too. See the [Cinder base rules], the
 [Cinder admin context check], and the [Cinder policy files].
 
 The defaults are enforced as Cinder registers them with
@@ -162,6 +163,9 @@ attributes, and `volume_extension:extended_snapshot_attributes` adds
 `os-extended-snapshot-attributes:project_id` and `:progress` to a snapshot show
 or detailed list, as in the [snapshot attribute extension]. `all_tenants` is honored when `context_is_admin` passes.
 
+`limits_extension:used_limits`, a reader rule, adds the `total*Used` keys to
+[limits](volume-limits.md#absolute-limits).
+
 Availability zones, limits, resource filters, group types, version
 discovery, and attachment reads have no hard policy check in Cinder.
 Group, group snapshot, and message reads by ID return `404` before any rule
@@ -197,6 +201,33 @@ token, as described in [lists across
 projects](volume-administration.md#lists-across-projects).
 See the [Cinder admin project filter].
 
+## Domain- and system-scoped tokens
+
+Cinder accepts tokens scoped to a domain or to the system and gives them no
+project. SandStack serves them as follows:
+
+- A URL with a project ID returns `400`, because the URL project does not
+  match the token. Use the [paths without a project
+  ID](volume-microversion-changes.md#paths-without-a-project-id).
+- A token with `admin` reads, changes, and deletes the resources of every
+  project by ID. Its lists are empty unless it sets `all_tenants`.
+- Availability zones, extensions, and resource filters have neither a rule
+  nor a project lookup, so every such token reads them.
+- Every other request without `admin` returns `403` with
+  `A project-scoped token is required.` Cinder also returns `403`, with
+  either the rule refusal or `Not authorized.` from its database layer.
+- Routes that store a record for the token's project return the same `403`
+  even with `admin`: volume, snapshot, backup, group, and group snapshot
+  creation, managing, backup import and restore, and transfer acceptance.
+  Cinder would store a record without a project. Image upload and re-imaging
+  are also refused, because Glance accepts only project-scoped tokens.
+
+An [unscoped token](identity-unscoped.md#resource-api-scope) is refused
+before version negotiation. See the [Cinder URL project check] and the
+[Cinder database context check].
+
+[Cinder URL project check]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L897-L901
+[Cinder database context check]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L213-L230
 [Cinder base rules]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/base.py#L150-L174
 [Cinder admin context check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policy.py#L196-L204
 [Cinder policy files]: https://github.com/openstack/cinder/tree/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies

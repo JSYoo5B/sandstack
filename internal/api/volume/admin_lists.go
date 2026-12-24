@@ -74,7 +74,7 @@ func writeClusterNotFound(w http.ResponseWriter, binary, name string) {
 func (h handler) updateCluster(schema jsonSchema) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		body, ok := readSchemaBody(w, r)
-		if !ok || !versionAllows(w, r, 3, 7) || !validateBody(w, body, schema) ||
+		if !ok || !versionAllows(w, r, 3, 7) || !checkRequestSchema(w, body, schema) ||
 			!h.authorize(w, r, projectID, "clusters:update") {
 			return
 		}

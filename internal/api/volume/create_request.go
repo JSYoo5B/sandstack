@@ -88,6 +88,12 @@ func parseCreateVolume(data []byte, version Version) (createVolumeParams, error)
 		case "volume_type":
 			target = &params.volumeType
 		case "group_id":
+			// Below 3.13 the schema has no group_id, so Cinder looks up a number or boolean as it is.
+			if value[0] != '"' && value[0] != '{' && value[0] != '[' {
+				text := pythonText(value)
+				groupID = &text
+				continue
+			}
 			target = &groupID
 		case "consistencygroup_id":
 			target = &consistencyGroupID

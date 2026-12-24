@@ -126,14 +126,14 @@ func (s *Service) GroupSnapshot(id string) (domain.GroupSnapshot, bool) {
 	return s.groupSnapshots[index], true
 }
 
-// GroupSnapshots returns the project's group snapshots, or all of them for an
-// empty project.
-func (s *Service) GroupSnapshots(projectID string) []domain.GroupSnapshot {
+// GroupSnapshots returns the project's group snapshots, or all of them with
+// allProjects.
+func (s *Service) GroupSnapshots(projectID string, allProjects bool) []domain.GroupSnapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var snapshots []domain.GroupSnapshot
 	for _, snapshot := range s.groupSnapshots {
-		if projectID == "" || snapshot.ProjectID == projectID {
+		if allProjects || snapshot.ProjectID == projectID {
 			snapshots = append(snapshots, snapshot)
 		}
 	}

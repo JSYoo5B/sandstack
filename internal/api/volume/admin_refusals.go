@@ -1,11 +1,9 @@
 package volume
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
-	"mime"
 	"net/http"
 	"regexp"
 	"slices"
@@ -45,12 +43,12 @@ func (h handler) registerAdminRefusalRoutes(router chi.Router) {
 	listVolumes := fromVersion(3, 8, h.listManageable("volume_extension:list_manageable", "manageable-volumes"))
 	router.Get(manageableVolumesPath, h.withProject(listVolumes))
 	router.Get(manageableVolumesPath+"/detail", h.withProject(listVolumes))
-	router.Post(manageableVolumesPath, h.withProject(h.manageVolumeAt(8)))
+	router.Post(manageableVolumesPath, h.withOwningProject(h.manageVolumeAt(8)))
 	listSnapshots := fromVersion(3, 8,
 		h.listManageable("snapshot_extension:list_manageable", manageableSnapshotsMember))
 	router.Get(manageableSnapshotsPath, h.withProject(listSnapshots))
 	router.Get(manageableSnapshotsPath+"/detail", h.withProject(listSnapshots))
-	router.Post(manageableSnapshotsPath, h.withProject(h.manageSnapshotAt(8)))
+	router.Post(manageableSnapshotsPath, h.withOwningProject(h.manageSnapshotAt(8)))
 
 	for _, alias := range []struct {
 		path         string
@@ -69,7 +67,7 @@ func (h handler) registerAdminRefusalRoutes(router chi.Router) {
 	} {
 		router.Get(alias.path, h.withProject(alias.list))
 		router.Get(alias.path+"/detail", h.withProject(alias.list))
-		router.Post(alias.path, h.withProject(alias.create))
+		router.Post(alias.path, h.withOwningProject(alias.create))
 	}
 
 	router.Post(projectPath+"/workers/cleanup", h.withProject(h.cleanupWorkers))
@@ -106,14 +104,9 @@ func readSchemaBody(w http.ResponseWriter, r *http.Request) (json.RawMessage, bo
 		writeFault(w, http.StatusBadRequest, "badRequest", "Unable to read the request.")
 		return nil, false
 	}
-	contentTypes, typed := r.Header["Content-Type"]
-	if len(data) == 0 || !typed {
-		return nil, true
-	}
-	mediaType, _, err := mime.ParseMediaType(strings.Join(contentTypes, ","))
-	if err != nil || (mediaType != "application/json" && mediaType != "application/vnd.openstack.volume+json") {
-		writeFault(w, http.StatusUnsupportedMediaType, "badMediaType", "Unsupported Content-Type")
-		return nil, false
+	data, ok := typedBody(w, r, data)
+	if !ok || data == nil {
+		return nil, ok
 	}
 	if !json.Valid(data) {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request body")
@@ -122,21 +115,20 @@ func readSchemaBody(w http.ResponseWriter, r *http.Request) (json.RawMessage, bo
 	return data, true
 }
 
-func validateBody(w http.ResponseWriter, body json.RawMessage, schema jsonSchema) bool {
-	if body == nil {
-		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
-		return false
+func checkSchemaBody(w http.ResponseWriter, body []byte, schema jsonSchema) (*jsonValue, bool) {
+	if !requireBody(w, body) {
+		return nil, false
 	}
-	value, ok := decodeValidJSON(bytes.TrimSpace(body))
+	value, ok := decodeJSONValue(body)
 	if !ok {
-		writeFault(w, http.StatusBadRequest, "badRequest", "Malformed request body")
-		return false
+		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
+		return nil, false
 	}
 	if fault := schema.validate(value); fault != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault.String())
-		return false
+		return nil, false
 	}
-	return true
+	return value, true
 }
 
 var (

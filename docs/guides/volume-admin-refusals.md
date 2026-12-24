@@ -233,10 +233,10 @@ message alone. These exceptions follow Cinder's format checkers:
 
 A manage `description` with a control character, such as a tab, or a
 character outside the Basic Multilingual Plane fails Cinder's
-[description pattern]. SandStack ends the message with `does not match the
-printable character pattern` instead of the full pattern.
+[description pattern], and the message ends with the
+[full pattern](volume-groups.md#request-bodies).
 
-[description pattern]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/parameter_types.py
+[description pattern]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/parameter_types.py#L28-L117
 
 ## Gophercloud
 

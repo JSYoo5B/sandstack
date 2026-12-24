@@ -87,3 +87,32 @@ func TestInUseExtensionOfAvailableVolumeReturnsToAvailable(t *testing.T) {
 	assert.Equal(t, domain.StateAvailable, extended.State)
 	assert.Equal(t, 8, extended.Size)
 }
+
+type extendedServers struct {
+	volumes *app.Service
+	sizes   []int
+	servers []string
+}
+
+func (e *extendedServers) VolumeExtended(volumeID string, serverIDs []string) {
+	volume, _ := e.volumes.Lookup("project", volumeID)
+	e.sizes = append(e.sizes, volume.Size)
+	e.servers = append(e.servers, serverIDs...)
+}
+
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3010-L3024
+func TestFinishedExtensionNotifiesServersWithoutTheVolumeLock(t *testing.T) {
+	service, seed := newAttachedExtensionFixture(t)
+	notified := &extendedServers{volumes: service}
+	service.WithAttachedServers(notified)
+
+	require.NoError(t, service.StartInUseExtension(seed.ProjectID, seed.ID, 8))
+	require.Empty(t, notified.servers)
+	require.NoError(t, service.FinishExtension(seed.ID, false))
+
+	service.WithCompletedOperations()
+	require.NoError(t, service.StartInUseExtension(seed.ProjectID, seed.ID, 9))
+
+	assert.Equal(t, []int{8, 9}, notified.sizes)
+	assert.Equal(t, []string{"server", "server"}, notified.servers)
+}

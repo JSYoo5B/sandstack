@@ -103,13 +103,13 @@ func (s *Service) Group(id string) (domain.Group, bool) {
 	return cloneGroup(s.groups[index]), true
 }
 
-// Groups returns the project's groups, or every group for an empty project.
-func (s *Service) Groups(projectID string) []domain.Group {
+// Groups returns the project's groups, or every group with allProjects.
+func (s *Service) Groups(projectID string, allProjects bool) []domain.Group {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var groups []domain.Group
 	for _, group := range s.groups {
-		if projectID == "" || group.ProjectID == projectID {
+		if allProjects || group.ProjectID == projectID {
 			groups = append(groups, cloneGroup(group))
 		}
 	}

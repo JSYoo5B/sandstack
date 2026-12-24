@@ -46,7 +46,7 @@ func (h handler) showQuotaClass(w http.ResponseWriter, r *http.Request, projectI
 
 func (h handler) updateQuotaClass(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, quotaClassSchema(h.service.QuotaResourceNames())) ||
+	if !ok || !checkRequestSchema(w, body, quotaClassSchema(h.service.QuotaResourceNames())) ||
 		!h.authorize(w, r, projectID, quotaClassUpdatePolicy) {
 		return
 	}

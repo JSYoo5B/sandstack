@@ -1,10 +1,8 @@
 package volume
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -48,17 +46,30 @@ type consistencyGroupList struct {
 func (h handler) registerConsistencyGroupRoutes(router chi.Router) {
 	router.Get(consistencyGroupsPath, h.withProject(h.listConsistencyGroups(false)))
 	router.Get(consistencyGroupsPath+"/detail", h.withProject(h.listConsistencyGroups(true)))
-	router.Post(consistencyGroupsPath, h.withProject(h.createConsistencyGroup))
-	router.Post(consistencyGroupsPath+"/create_from_src", h.withProject(h.createConsistencyGroupFromSource))
+	router.Post(consistencyGroupsPath, h.withOwningProject(h.createConsistencyGroup))
+	router.Post(consistencyGroupsPath+"/create_from_src", h.withOwningProject(h.createConsistencyGroupFromSource))
 	router.Get(consistencyGroupPath, h.withProject(h.showConsistencyGroup))
 	router.Put(consistencyGroupPath, h.withProject(h.updateConsistencyGroup(false)))
 	router.Put(consistencyGroupPath+"/update", h.withProject(h.updateConsistencyGroup(true)))
+	router.Delete(consistencyGroupPath, h.withProject(h.deleteConsistencyGroup))
 	router.Post(consistencyGroupPath+"/delete", h.withProject(h.deleteConsistencyGroup))
+	router.Post(consistencyGroupPath+"/action", h.withProject(missingGroupMethod))
 	router.Get(cgsnapshotsPath, h.withProject(h.listCgsnapshots(false)))
 	router.Get(cgsnapshotsPath+"/detail", h.withProject(h.listCgsnapshots(true)))
-	router.Post(cgsnapshotsPath, h.withProject(h.createCgsnapshot))
+	router.Post(cgsnapshotsPath, h.withOwningProject(h.createCgsnapshot))
 	router.Get(cgsnapshotPath, h.withProject(h.showCgsnapshot))
+	router.Put(cgsnapshotPath, h.withProject(missingGroupMethod))
 	router.Delete(cgsnapshotPath, h.withProject(h.deleteCgsnapshot))
+}
+
+// missingGroupMethod answers the routes that Cinder maps to a controller with
+// neither the method nor any body action.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L977-L994
+func missingGroupMethod(w http.ResponseWriter, r *http.Request, projectID string) {
+	if _, ok := readJSONBody(w, r, "consistency group"); ok {
+		writeResourceNotFound(w, r, projectID)
+	}
 }
 
 func (h handler) visibleGroup(
@@ -89,7 +100,7 @@ func (h handler) showConsistencyGroup(w http.ResponseWriter, r *http.Request, pr
 }
 
 func (h handler) createConsistencyGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	body, ok := checkConsistencyGroupBody(w, r, consistencyGroupCreateSchema)
+	body, ok := readValidBody(w, r, consistencyGroupCreateSchema)
 	if !ok || !h.authorize(w, r, projectID, groupCreatePolicy) {
 		return
 	}
@@ -122,7 +133,7 @@ func (h handler) createConsistencyGroup(w http.ResponseWriter, r *http.Request, 
 }
 
 func (h handler) createConsistencyGroupFromSource(w http.ResponseWriter, r *http.Request, projectID string) {
-	body, ok := checkConsistencyGroupBody(w, r, consistencyGroupFromSourceSchema)
+	body, ok := readValidBody(w, r, consistencyGroupFromSourceSchema)
 	if !ok || !h.authorize(w, r, projectID, groupCreatePolicy) {
 		return
 	}
@@ -159,7 +170,7 @@ func (h handler) createConsistencyGroupFromSource(w http.ResponseWriter, r *http
 
 func (h handler) updateConsistencyGroup(extensionRoute bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		body, ok := checkConsistencyGroupBody(w, r, consistencyGroupUpdateSchema)
+		body, ok := readValidBody(w, r, consistencyGroupUpdateSchema)
 		if !ok {
 			return
 		}
@@ -201,22 +212,14 @@ func (h handler) updateConsistencyGroup(extensionRoute bool) projectHandler {
 }
 
 func (h handler) deleteConsistencyGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
+	body, ok := readValidBody(w, r, consistencyGroupDeleteSchema)
+	if !ok {
 		return
 	}
 	force := false
-	if len(data) > 0 {
-		r.Body = io.NopCloser(bytes.NewReader(data))
-		body, ok := checkConsistencyGroupBody(w, r, consistencyGroupDeleteSchema)
-		if !ok {
-			return
-		}
-		if group, present := body.fields["consistencygroup"]; present {
-			if value, set := group.fields["force"]; set {
-				force, _ = parseCinderBoolean(value.raw)
-			}
+	if group, present := body.fields["consistencygroup"]; present {
+		if value, set := group.fields["force"]; set {
+			force, _ = parseCinderBoolean(value.raw)
 		}
 	}
 	id := pathParam(r, "groupID")
@@ -256,12 +259,9 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 		for _, key := range spec.dropped {
 			filters = withoutFirstParam(filters, key)
 		}
-		if allProjects {
-			projectID = ""
-		}
 		var groups []domain.Group
 		if groupFiltersMatch(filters, spec) {
-			groups = h.service.Groups(projectID)
+			groups = h.service.Groups(projectID, allProjects)
 		}
 		page, limited := groupPage(params, filters, groups)
 		response := consistencyGroupList{}
@@ -379,18 +379,6 @@ func groupColumn(group domain.Group, column string) (string, bool) {
 		return replicationDisabled, true
 	}
 	return "", false
-}
-
-func checkConsistencyGroupBody(w http.ResponseWriter, r *http.Request, schema jsonSchema) (*jsonValue, bool) {
-	body, ok := readGroupBody(w, r)
-	if !ok {
-		return nil, false
-	}
-	if fault := schema.validate(body); fault != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", fault.String())
-		return nil, false
-	}
-	return body, true
 }
 
 func writeConsistencyGroupError(w http.ResponseWriter, err error, groupID string) {

@@ -63,11 +63,10 @@ func (h handler) registerTypeManageRoutes(router chi.Router) {
 
 func readValidBody(w http.ResponseWriter, r *http.Request, schema jsonSchema) (*jsonValue, bool) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, schema) {
+	if !ok {
 		return nil, false
 	}
-	value, _ := decodeValidJSON(bytes.TrimSpace(body))
-	return value, true
+	return checkSchemaBody(w, body, schema)
 }
 
 func (h handler) createVolumeType(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -185,7 +184,7 @@ func (h handler) volumeTypeAction(w http.ResponseWriter, r *http.Request, projec
 			". Verify the request body and Content-Type header and try again.")
 		return
 	}
-	if !validateBody(w, body, typeAccessSchema(action)) || !h.authorize(w, r, projectID, rule) {
+	if !checkRequestSchema(w, body, typeAccessSchema(action)) || !h.authorize(w, r, projectID, rule) {
 		return
 	}
 	typeID, project := pathParam(r, "typeID"), value.fields[action].fields["project"].text
@@ -239,7 +238,7 @@ func (h handler) listVolumeTypeAccess(w http.ResponseWriter, r *http.Request, pr
 
 func (h handler) createVolumeTypeExtraSpecs(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, extraSpecsCreateSchema) ||
+	if !ok || !checkRequestSchema(w, body, extraSpecsCreateSchema) ||
 		!h.authorize(w, r, projectID, volumeTypeExtraSpecCreatePolicy) {
 		return
 	}
@@ -254,7 +253,7 @@ func (h handler) createVolumeTypeExtraSpecs(w http.ResponseWriter, r *http.Reque
 
 func (h handler) updateVolumeTypeExtraSpec(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !validateBody(w, body, groupSpecUpdateSchema) ||
+	if !ok || !checkRequestSchema(w, body, groupSpecUpdateSchema) ||
 		!h.authorize(w, r, projectID, volumeTypeExtraSpecUpdatePolicy) {
 		return
 	}

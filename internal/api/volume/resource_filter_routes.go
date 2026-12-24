@@ -12,7 +12,7 @@ type resourceFilterBody struct {
 }
 
 func (h handler) registerResourceFilterRoutes(router chi.Router) {
-	router.Get(projectPath+"/resource_filters", h.withProject(fromVersion(3, 33, h.listResourceFilters)))
+	router.Get(projectPath+"/resource_filters", h.withAnyScope(fromVersion(3, 33, h.listResourceFilters)))
 }
 
 func (h handler) listResourceFilters(w http.ResponseWriter, r *http.Request, _ string) {

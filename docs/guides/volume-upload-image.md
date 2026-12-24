@@ -64,7 +64,11 @@ The response is `202` with an `os-volume_upload_image` object:
 Cinder adds `protected` and `visibility` from the image that Glance
 returns, so they appear below 3.1 as well. The `volume_type` object has `id`,
 `name`, `description`, `is_public`, `extra_specs`, `qos_specs_id`
-(the type's associated QoS spec, or `null`), `deleted` (`false`), and `deleted_at` (`null`). Gophercloud
+(the type's associated QoS spec, or `null`), `deleted` (`false`), and `deleted_at` (`null`).
+`extra_specs` holds every extra spec of the type, whichever role sends the
+request. Cinder loads the type without its project access list and QoS
+spec, so `projects` and `qos_specs` are absent. See the [Cinder upload
+response] and [Cinder volume type loading]. Gophercloud
 v2.15.0 reads the type description from `display_description`, so
 `VolumeImage.VolumeType.Description` stays empty. See [Cinder copy volume
 to image], [Cinder Glance translation], and the [Cinder volume type
@@ -99,7 +103,10 @@ properties and reserved namespaces. The added properties are therefore
 the source image's custom properties and keys added with
 [`os-set_image_metadata`](volume-sources.md#set-and-remove-volume-image-metadata).
 See [Cinder image metadata merge], [Cinder core properties], and [Cinder
-reserved namespaces].
+reserved namespaces]. For an encrypted volume the properties also carry
+`cinder_encryption_key_id` and `cinder_encryption_key_deletion_policy`
+`on_image_deletion`. See [volume
+encryption](volume-administration.md#encrypted-volumes).
 
 The image is `active` when the response arrives. Its bytes follow the
 [server snapshot](compute-snapshots.md#image-backed-servers) model: a
@@ -171,9 +178,9 @@ A [sandbox reset](reset.md) removes uploaded images.
 
 ## Omissions
 
-SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, per-volume encryption keys, the Glance `saving` status, or the volume type's `created_at` and
-`updated_at`, which the fixture types do not have. The rejection messages
-for Glance formats and the request schema are not Glance's or Cinder's
+SandStack does not model `enable_force_upload`, `allow_compression_on_image_upload`, or the Glance `saving` status. Cinder's `volume_type` object also has
+`created_at` and `updated_at`. SandStack does not store type timestamps, so it
+omits both keys. The rejection message for Glance formats is not Glance's
 wording. These values have not been
 checked against a reference deployment.
 
@@ -215,6 +222,8 @@ These are source-backed checks against Cinder
 [Gophercloud upload options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L538-L585
 [Cinder copy volume to image]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L1483-L1552
 [Cinder Glance translation]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/image/glance.py#L525-L638
+[Cinder upload response]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L1534-L1543
+[Cinder volume type loading]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/objects/volume.py#L305-L313
 [Cinder volume type object]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/objects/volume_type.py#L43-L53
 [Cinder force upload option]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/api.py#L74-L80
 [Cinder upload manager]: https://github.com/openstack/cinder/blob/134790e4206f4effa503c47965b7d0cc888695a1/cinder/volume/manager.py#L1752-L1803

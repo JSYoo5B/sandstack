@@ -7,8 +7,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
@@ -31,7 +29,7 @@ type orderedField struct {
 
 func (h handler) updateBackup(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readJSONBody(w, r, "backup")
-	if !ok {
+	if !ok || !requireBody(w, data) {
 		return
 	}
 	changes, err := parseUpdateBackup(data, volumeVersion(r))
@@ -131,17 +129,9 @@ func parseBackupText(field string, raw json.RawMessage) (*domain.NullableText, s
 	case utf8.RuneCountInString(value) > maxVolumeTextLength:
 		return nil, invalidActionInput(field, raw, pythonRepr(raw)+" is too long")
 	case field == "description" && hasUnprintableText(value):
-		return nil, invalidActionInput(field, raw, pythonRepr(raw)+" does not match the printable character pattern")
+		return nil, invalidActionInput(field, raw, pythonRepr(raw)+unprintableTextReason())
 	}
 	return &domain.NullableText{Value: pythontext.TrimSpace(value), Valid: true}, ""
-}
-
-func hasUnprintableText(text string) bool {
-	return strings.ContainsFunc(strings.TrimSuffix(text, "\n"), isOutsideCinderPrintable)
-}
-
-func isOutsideCinderPrintable(r rune) bool {
-	return r >= 0xFFFF || !unicode.In(r, unicode.L, unicode.M, unicode.N, unicode.P, unicode.S, unicode.Zs)
 }
 
 func parseBackupMetadata(raw json.RawMessage, allowNull bool) (map[string]string, string) {

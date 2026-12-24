@@ -28,29 +28,12 @@ type groupListSpec struct {
 	knownMarker   func(string) bool
 }
 
-func readGroupBody(w http.ResponseWriter, r *http.Request) (*jsonValue, bool) {
-	data, ok := readJSONBody(w, r, "group")
-	if !ok {
-		return nil, false
-	}
-	body, ok := decodeJSONValue(data)
-	if !ok {
-		writeFault(w, http.StatusBadRequest, "badRequest", malformedBodyMessage)
-		return nil, false
-	}
-	return body, true
-}
-
 func checkGroupBody(w http.ResponseWriter, r *http.Request, major, minor int, schema jsonSchema) (*jsonValue, bool) {
-	body, ok := readGroupBody(w, r)
+	data, ok := readSchemaBody(w, r)
 	if !ok || !versionAllows(w, r, major, minor) {
 		return nil, false
 	}
-	if fault := schema.validate(body); fault != nil {
-		writeFault(w, http.StatusBadRequest, "badRequest", fault.String())
-		return nil, false
-	}
-	return body, true
+	return checkSchemaBody(w, data, schema)
 }
 
 func checkGroupAction(

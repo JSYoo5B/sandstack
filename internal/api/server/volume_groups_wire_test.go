@@ -3,6 +3,7 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -334,6 +335,8 @@ func TestVolumeGroupCreateFromSourceWire(t *testing.T) {
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/v3/volumes.py#L350-L431
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/schemas/volumes.py#L24-L77
 // https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/group/api.py#L810-L813
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L350-L431
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L7423-L7433
 func TestVolumeCreateLooksUpTheRequestedGroupWire(t *testing.T) {
 	wire := newGroupWire(t)
 	missingGroup := func(id string) string {
@@ -350,6 +353,7 @@ func TestVolumeCreateLooksUpTheRequestedGroupWire(t *testing.T) {
 		return len(listed.Volumes)
 	}
 	before := count()
+	longGroup := strings.Repeat("g", 256)
 
 	for _, test := range []struct {
 		name    string
@@ -360,6 +364,20 @@ func TestVolumeCreateLooksUpTheRequestedGroupWire(t *testing.T) {
 	}{
 		{"group at 3.13", "3.13", `{"volume":{"size":1,"group_id":"g1"}}`, http.StatusNotFound, missingGroup("g1")},
 		{"group at 3.0", "", `{"volume":{"size":1,"group_id":"g1"}}`, http.StatusNotFound, missingGroup("g1")},
+		{"long group at 3.12", "3.12", `{"volume":{"size":1,"group_id":"` + longGroup + `"}}`, http.StatusNotFound,
+			missingGroup(longGroup)},
+		{"long group at 3.13", "3.13", `{"volume":{"size":1,"group_id":"` + longGroup + `"}}`, http.StatusBadRequest,
+			groupFault(t, http.StatusBadRequest, "badRequest", "Invalid input for field/attribute group_id. Value: "+
+				longGroup+". '"+longGroup+"' is too long")},
+		{"number at 3.12", "3.12", `{"volume":{"size":1,"group_id":5}}`, http.StatusNotFound, missingGroup("5")},
+		{"float at 3.12", "3.12", `{"volume":{"size":1,"group_id":1.50}}`, http.StatusNotFound, missingGroup("1.5")},
+		{"boolean at 3.12", "3.12", `{"volume":{"size":1,"group_id":false}}`, http.StatusNotFound,
+			missingGroup("False")},
+		{"volume type before a number", "3.12", `{"volume":{"size":1,"volume_type":"missing","group_id":5}}`,
+			http.StatusNotFound, groupFault(t, http.StatusNotFound, "itemNotFound", "Volume type with name missing could not be found.")},
+		{"boolean at 3.13", "3.13", `{"volume":{"size":1,"group_id":true}}`, http.StatusBadRequest,
+			groupFault(t, http.StatusBadRequest, "badRequest", "Invalid input for field/attribute group_id. "+
+				"Value: True. True is not of type 'string', 'null'")},
 		{"group before size", "3.13", `{"volume":{"group_id":"g1"}}`, http.StatusNotFound, missingGroup("g1")},
 		{"group before image", "3.13", `{"volume":{"size":1,"imageRef":"x","group_id":"g1"}}`,
 			http.StatusNotFound, missingGroup("g1")},

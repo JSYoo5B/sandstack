@@ -20,7 +20,7 @@ type cleanupServiceBody struct {
 
 func (h handler) cleanupWorkers(w http.ResponseWriter, r *http.Request, projectID string) {
 	body, ok := readSchemaBody(w, r)
-	if !ok || !versionAllows(w, r, 3, 24) || !validateBody(w, body, workerCleanupSchema) ||
+	if !ok || !versionAllows(w, r, 3, 24) || !checkRequestSchema(w, body, workerCleanupSchema) ||
 		!h.authorize(w, r, projectID, workerCleanupPolicy) {
 		return
 	}

@@ -318,10 +318,31 @@ one `503` and verify a fresh client retry with unchanged list results.
 
 A request body must be `application/json` or
 `application/vnd.openstack.volume+json`. Another media type returns `415`
-`badMediaType` with `Unsupported Content-Type`. A request without a body is
-not checked. See [Cinder's content type check].
+`badMediaType` with `Unsupported Content-Type`, and so does an empty
+`Content-Type` header. A request without a body is not checked. See
+[Cinder's content type check].
 
-[Cinder's content type check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/openstack/wsgi.py#L256-L270
+An empty body, or a body sent without a `Content-Type` header, counts as no
+body. The answer depends on the route:
+
+| Route | Response without a body |
+| --- | --- |
+| `POST .../action` | `400` `There is no such action: None. Verify the request body and Content-Type header and try again.` |
+| Every other route that takes a body | `500` `computeFault` with the generic server error |
+
+The `500` follows Cinder, whose schema check reads the body before the
+controller runs. It comes before any resource lookup or policy check, except
+that `PUT /os-hosts/{host}` first requires an administrator and a known
+host. A route called below its first version returns its `404` instead;
+`POST /manageable_volumes` and `POST /manageable_snapshots` check the body
+first. See the [Cinder body reader], [Cinder method lookup], and [Cinder
+schema decorator]. Raw HTTP tests send every such route no body, an empty
+JSON body, and a body without `Content-Type`.
+
+[Cinder's content type check]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L256-L270
+[Cinder body reader]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L722-L734
+[Cinder method lookup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L852-L1010
+[Cinder schema decorator]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/__init__.py#L42-L60
 
 ## Create and provision a volume
 
@@ -776,9 +797,17 @@ finishes. Deleting the server releases the volume and drops the extension. `comp
 `fail-extend` enters `error_extending` and keeps the original size. An
 attached `error_extending` volume cannot be deleted, and clearing it
 through the [volume fault control](#inject-and-clear-a-volume-fault)
-restores `in-use`. SandStack does not send the Nova
-`volume-extended` event that Cinder sends to attached servers, and the
-server is unchanged.
+restores `in-use`.
+
+When the extension succeeds, Cinder sends Nova a
+[`volume-extended` event](compute-external-events.md#effects) for each
+attachment that names a server, and Nova records an `extend_volume` action.
+SandStack records the same [server action](compute-actions.md) under a
+request ID of its own. A failed extension, an unattached volume, and a server
+without a compute host record nothing. Cinder calls Nova with the account in
+its `[nova]` configuration. SandStack has no service account, so the action
+carries the administrator fixture's project and user. See the [Cinder extended
+volume notification] and [Cinder extended event].
 
 Select 3.42 or later as described in [Microversions](#microversions). This
 behavior follows Cinder `e44a02bac805e89eacaf0cf0c0837396c1d94f75`. See
@@ -873,7 +902,9 @@ and recovery after a failed extension. `go test ./internal/app/volume -run
 Gophercloud at 3.41 and 3.42 and over raw HTTP: the `400` below 3.42, the
 unchanged size check, `extending` with the attachment kept, the return to
 `in-use`, the failed outcome, the refused deletion, and clearing to
-`in-use`. The HTTP tests use the
+`in-use`. `go test ./internal/api/server -run
+FinishedExtensionRecordsServerActionWire -count=1` checks the `extend_volume`
+action. The HTTP tests use the
 [create volume reference] and [delete volume reference].
 The volume update tests check field omission, explicit clearing, validation,
 metadata replacement, and preservation of an existing attachment. HTTP
@@ -1073,6 +1104,8 @@ above; they have not yet been run against the reference deployment.
 [Cinder volume ownership]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/api.py#L598-L612
 [sandbox reset]: reset.md
 [extend volume reference]: https://docs.openstack.org/api-ref/block-storage/v3/#extend-a-volume-size
+[Cinder extended volume notification]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3003-L3024
+[Cinder extended event]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/compute/nova.py#L216-L227
 [Cinder extension completion]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/manager.py#L3008-L3043
 [Cinder 3.42 extend action]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/volume_actions.py#L271-L289
 [Cinder attached extension]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/volume/api.py#L1554-L1683

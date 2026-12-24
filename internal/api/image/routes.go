@@ -91,7 +91,7 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, app.C
 			writeUnauthorized(w, r)
 			return
 		}
-		if context.ProjectID == "" {
+		if context.ProjectID == "" && context.DomainID == "" && !context.System {
 			http.Error(w, "A project-scoped token is required.", http.StatusForbidden)
 			return
 		}
@@ -106,6 +106,8 @@ func callerFor(context appidentity.TokenContext) app.Caller {
 		UserDomainID:    context.UserDomainID,
 		ProjectID:       context.ProjectID,
 		ProjectDomainID: context.ProjectDomainID,
+		DomainID:        context.DomainID,
+		System:          context.System,
 		Roles:           make([]string, 0, len(context.Roles)),
 	}
 	for _, role := range context.Roles {

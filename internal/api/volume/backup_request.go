@@ -43,13 +43,6 @@ func backupCreateBodySchema(withMetadata, withZone bool) jsonSchema {
 	return envelopeSchema("backup", closedObject(fields, required("volume_id")))
 }
 
-func printableText(node schemaNode) *schemaFault {
-	if node.value.kind != kindString || !hasUnprintableText(node.value.text) {
-		return nil
-	}
-	return node.fault(node.repr() + " does not match the printable character pattern")
-}
-
 type createBackupParams struct {
 	volumeID string
 	options  app.BackupCreateOptions

@@ -263,6 +263,11 @@ var policyRules = []policy.RuleDefault{
 		Source: cinderPolicySource + "messages.py",
 	},
 	{
+		Name:   "limits_extension:used_limits",
+		Check:  "rule:xena_system_admin_or_project_reader",
+		Source: cinderPolicySource + "limits.py",
+	},
+	{
 		Name:   "volume_extension:quotas:show",
 		Check:  "rule:xena_system_admin_or_project_reader",
 		Source: cinderPolicySource + "quotas.py",

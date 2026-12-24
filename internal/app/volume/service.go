@@ -32,6 +32,7 @@ type Service struct {
 	newID             func() string
 	images            imageLookup
 	uploads           imageUploads
+	servers           attachedServers
 	volumes           map[string]domain.Volume
 	snapshots         map[string]domain.Snapshot
 	backups           map[string]domain.Backup

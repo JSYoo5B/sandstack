@@ -54,10 +54,11 @@ func (h handler) registerGroupRoutes(router chi.Router) {
 	h.registerGroupTypeRoutes(router)
 	router.Get(groupsPath, h.withProject(fromVersion(3, 13, h.listGroups(false))))
 	router.Get(groupsPath+"/detail", h.withProject(fromVersion(3, 13, h.listGroups(true))))
-	router.Post(groupsPath, h.withProject(h.createGroup))
-	router.Post(groupsPath+"/action", h.withProject(h.groupCollectionAction))
+	router.Post(groupsPath, h.withOwningProject(h.createGroup))
+	router.Post(groupsPath+"/action", h.withOwningProject(h.groupCollectionAction))
 	router.Get(groupPath, h.withProject(fromVersion(3, 13, h.findGroup)))
 	router.Put(groupPath, h.withProject(h.updateGroup))
+	router.Delete(groupPath, h.withProject(h.deleteGroupByMethod))
 	router.Post(groupPath+"/action", h.withProject(h.groupMemberAction))
 	h.registerGroupSnapshotRoutes(router)
 	h.registerConsistencyGroupRoutes(router)
@@ -114,13 +115,14 @@ func (h handler) listGroups(detail bool) projectHandler {
 		for _, key := range spec.dropped {
 			filters = withoutFirstParam(filters, key)
 		}
-		if _, all := messageQueryParam(params, "all_tenants"); all && h.isAdmin(r) {
+		_, allProjects := messageQueryParam(params, "all_tenants")
+		allProjects = allProjects && h.isAdmin(r)
+		if allProjects {
 			filters = withoutFirstParam(filters, "all_tenants")
-			projectID = ""
 		}
 		var groups []domain.Group
 		if groupFiltersMatch(filters, spec) {
-			groups = h.service.Groups(projectID)
+			groups = h.service.Groups(projectID, allProjects)
 		}
 		page, _ := groupPage(params, filters, groups)
 		reserved := h.service.DefaultCGSnapshotGroupTypeID()
@@ -313,6 +315,16 @@ func (h handler) deleteGroup(w http.ResponseWriter, r *http.Request, projectID, 
 		return
 	}
 	writeEmptyBody(w, http.StatusAccepted)
+}
+
+// Cinder finds no delete method on its groups controller and dispatches the
+// route to the delete action instead.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L977-L1009
+func (h handler) deleteGroupByMethod(w http.ResponseWriter, r *http.Request, projectID string) {
+	if body, ok := checkGroupBody(w, r, 3, 13, groupDeleteSchema); ok {
+		h.deleteGroup(w, r, projectID, pathParam(r, "groupID"), body.fields["delete"])
+	}
 }
 
 func (h handler) groupMemberAction(w http.ResponseWriter, r *http.Request, projectID string) {

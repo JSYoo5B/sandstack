@@ -123,7 +123,7 @@ func TestVolumeConsistencyGroupLifecycleWire(t *testing.T) {
 	assert.Equal(t, http.StatusAccepted, renamed)
 	assert.Equal(t, "available", consistencyGroupStatus(t, wire, id))
 
-	deleted, _, _ := wire.call(http.MethodPost, group+"/delete", "", "")
+	deleted, _, _ := wire.call(http.MethodPost, group+"/delete", "", "{}")
 	assert.Equal(t, http.StatusAccepted, deleted)
 	assert.Equal(t, "error", consistencyGroupStatus(t, wire, id))
 }

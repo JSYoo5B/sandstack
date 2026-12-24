@@ -24,6 +24,8 @@ type Caller struct {
 	UserDomainID    string
 	ProjectID       string
 	ProjectDomainID string
+	DomainID        string
+	System          bool
 	Roles           []string
 }
 
@@ -52,13 +54,18 @@ type access struct {
 }
 
 func authorize(caller Caller) access {
-	credentials := policy.Credentials{
+	scoped := policy.Credentials{
 		UserID:          caller.UserID,
 		UserDomainID:    caller.UserDomainID,
 		ProjectID:       caller.ProjectID,
 		ProjectDomainID: caller.ProjectDomainID,
+		DomainID:        caller.DomainID,
 		Roles:           caller.Roles,
-	}.Values()
+	}
+	if caller.System {
+		scoped.SystemScope = "all"
+	}
+	credentials := scoped.Values()
 	return access{
 		projectID:   caller.ProjectID,
 		credentials: credentials,
