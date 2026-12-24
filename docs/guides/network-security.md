@@ -166,8 +166,9 @@ SecurityGroupDefaultAlreadyExists`. The default group keeps its name and
 returns `409 SecurityGroupCannotUpdateDefault` when a name is supplied, but
 its description and mode can change. Changing the mode of a group bound to
 a port returns `409 SecurityGroupInUse`. Sending the current mode
-succeeds. A rejected update changes no field. SandStack does not expose
-revision numbers, so `UpdateOpts.RevisionNumber` is not supported.
+succeeds. A rejected update changes no field. Set
+`UpdateOpts.RevisionNumber` to update the group [only at that
+revision](network.md#make-a-write-conditional-on-a-revision).
 See the [Neutron stateful group attribute] for the mode field.
 
 ## Read security group rules

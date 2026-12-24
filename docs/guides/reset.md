@@ -20,13 +20,16 @@ backup creations and restores, and
 and reruns the [Identity bootstrap](identity.md#bootstrap), which restores
 the bootstrap resources and the primary fixture with their fixed IDs. Reset also restores a deleted fixture server and deleted seed flavors with
 empty access lists and extra specs, stops holding
-server builds and [server snapshots](compute-snapshots.md), and clears volume attachments, server locks,
+server builds, [server actions](compute-actions.md#hold-server-actions), and
+[server snapshots](compute-snapshots.md), removes
+[share fixtures](share-fixtures.md), and clears volume attachments, server locks,
 [server action history](compute-actions.md) except the fixture `create`
 record, replaced [console output](compute-console.md), remote console tokens, service faults,
 stale detail snapshots, [Nova quota limits](compute-quotas.md#reset),
 [Networking quota overrides](network-quotas.md#exercise-network-quota-exhaustion),
-pending [network](network-list-fault.md), [subnet](subnet-list-fault.md), and
-[port](port-list-fault.md) list failures, and the [request journal](requests.md).
+pending [network](network-list-fault.md), [subnet](subnet-list-fault.md),
+[port](port-list-fault.md), [image](image-list-fault.md), and
+[volume](volume-list-fault.md) list failures, and the [request journal](requests.md).
 
 ```sh
 curl --fail -X POST -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" \

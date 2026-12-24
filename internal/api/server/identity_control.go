@@ -103,7 +103,9 @@ func decodeAdminTokenScope(w http.ResponseWriter, r *http.Request) (bool, bool) 
 		return false, false
 	}
 	switch {
-	case request.Scope == nil || *request.Scope == "project":
+	case request.Scope == nil:
+		return false, false
+	case *request.Scope == "project":
 		return false, true
 	case *request.Scope == "system":
 		return true, true

@@ -51,8 +51,9 @@ name/flavor selectors; exotic Python regex forms and complete schema
 error rendering remain outside claims. The last of repeated
 `ip` values applies. Backslashes return
 `400` with `The IP filter does not support backslash escaping.` Backend
-LIKE escaping is outside the supported subset. IPv6 selection is separate
-and remains unsupported.
+LIKE escaping is outside the supported subset. IPv6 selection uses the
+separate [`ip6` filter](compute-microversion-changes.md#ipv6-list-filter)
+from microversion 2.5.
 
 Lists, renames and port updates leave a scheduled
 [server detail failure](compute-faults.md#fail-the-next-detail-read)

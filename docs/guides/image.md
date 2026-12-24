@@ -671,7 +671,8 @@ other than the owner. Deactivation still permits metadata reads, so it also
 permits this failure to be consumed.
 
 Image lists, downloads, updates, and Nova and Cinder's internal image
-lookups leave the metadata failure pending. The download control is
+lookups leave the metadata failure pending. The [Compute image
+proxy](compute-image-proxy.md) forwards a client's read and consumes it. The download control is
 independent: a download can consume its own failure while metadata remains
 scheduled. Deleting an image or [resetting the sandbox](reset.md) clears
 its pending metadata failure.

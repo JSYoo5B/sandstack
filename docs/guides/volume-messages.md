@@ -102,7 +102,7 @@ This scenario follows Cinder commit
 `e44a02bac805e89eacaf0cf0c0837396c1d94f75`, verified as the latest
 upstream commit when implemented. The policies `message:get_all` and
 `message:get` allow project readers and `message:delete` allows project
-members, so every fixture token passes them. See the [Cinder message
+members, so a token with only the `reader` role cannot delete a message. See the [Cinder message
 policies].
 
 Raw HTTP tests against the assembled server cover the generic `404` below

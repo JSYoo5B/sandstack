@@ -70,9 +70,10 @@ projects still receive `404` for the network. See the [network shared
 attribute], [network shared filter], and [RBAC visibility query].
 
 The target project can read but not update, delete, or tag the network.
-The owner's port list does not include the target project's ports, and
-Nova's automatic network selection still uses only the project's own
-networks.
+The owner lists the target project's ports on the network; see [network
+owner access](network-policy.md#network-owner-access). A server created
+without `networks` selects among the project's own networks and those shared
+with it.
 
 ## List and read policies
 

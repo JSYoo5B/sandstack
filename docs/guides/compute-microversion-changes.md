@@ -689,9 +689,7 @@ detail, update, and delete (`user_id`); the server group list
 (`all_projects`, `limit`, `offset`); the volume attachment list (`limit`,
 `offset`); the service list (`host`, `binary`); and both flavor lists (`limit`, `marker`, `is_public`,
 `minRam`, `minDisk`, `sort_key`, `sort_dir`). Below 2.75 these routes
-ignore unknown parameters, except that the flavor list and the server lists
-refuse parameters SandStack does not support at every microversion. Parameters in the schema that SandStack does not
-support keep that refusal at 2.75.
+ignore unknown parameters.
 
 From 2.75, `PUT /servers/{id}` and the `rebuild` action return the same
 view as `GET /servers/{id}`, including the availability zone,

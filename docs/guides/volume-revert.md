@@ -45,9 +45,9 @@ metadata, bootable flag, and image metadata, because the Cinder volume
 manager only copies data. SandStack does not model volume contents. See
 the [Cinder revert state checks] and [Cinder revert completion].
 
-The revert policy `volume:revert_to_snapshot` allows project members.
-Every fixture token is a member, so SandStack has no policy refusal for
-this action. See the [Cinder revert policy].
+The revert policy `volume:revert_to_snapshot` allows project members and
+administrators. A token with only the `reader` role gets the
+[policy `403`](volume-policy.md). See the [Cinder revert policy].
 
 ## Errors
 

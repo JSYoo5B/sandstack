@@ -93,10 +93,15 @@ Reverting a resize to a smaller flavor takes back the difference, so
 Nova checks the `cores` and `ram` quota again. Its revert handler does
 not expect the refusal: SandStack answers Nova's `500` `computeFault`
 naming `nova.exception.TooManyInstances` and leaves the server in
-`VERIFY_RESIZE`, where it can still be confirmed. See the [Nova revert
-quota check].
+`VERIFY_RESIZE`, where it can still be confirmed. When the exceeded
+resource is one the revert does not increase, the fault names `KeyError`
+instead. The lock and state checks run first, and a refused revert records
+no action. See the [Nova revert quota check], [Nova revert handler errors],
+and [Nova over-quota detail].
 
-[Nova revert quota check]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4142-L4157
+[Nova revert quota check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4143-L4158
+[Nova revert handler errors]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L1104-L1126
+[Nova over-quota detail]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/utils.py#L1233-L1243
 
 ## Wait for the resize
 

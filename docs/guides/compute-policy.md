@@ -240,10 +240,13 @@ lock. See [Nova lock handler] and [Nova lock API].
 ## Admin-only fields
 
 At microversion 2.1, `GET /servers/{id}` and `GET /servers/detail` add
-`OS-EXT-SRV-ATTR:host` for a token that passes
-`os_compute_api:os-extended-server-attributes`. The value is
-`sandstack` for a scheduled server and `null` for a server that was never
-scheduled or is offloaded. Rename and rebuild responses do not add it.
+`OS-EXT-SRV-ATTR:host`, `OS-EXT-SRV-ATTR:hypervisor_hostname`, and
+`OS-EXT-SRV-ATTR:instance_name` for a token that passes
+`os_compute_api:os-extended-server-attributes`. The host and the
+hypervisor host name are `sandstack` for a scheduled server and `null` for
+a server that was never scheduled or is offloaded. The instance name is
+`instance-` followed by a number in eight hexadecimal digits, such as
+`instance-00000001` for the fixture server. Rename and rebuild responses do not add them.
 See the [Nova server view].
 
 ## Admin-only routes
@@ -268,11 +271,8 @@ See the [Nova server view].
   parameter needs 2.10. Below them the key pair rules are evaluated only
   for the token's own user. See [Host status](compute-microversion-changes.md#host-status)
   and [Key pairs of other users](compute-microversion-changes.md#key-pairs-of-other-users).
-- Responses omit `OS-EXT-SRV-ATTR:instance_name` and
-  `OS-EXT-SRV-ATTR:hypervisor_hostname`, because SandStack models no
-  instance database ID and reports no hypervisor node in server views. The
-  `traceback` that `os_compute_api:os-instance-actions:events` exposes is
-  always `null`. See [Action events](compute-actions.md#action-events).
+- The `traceback` that `os_compute_api:os-instance-actions:events` exposes
+  is always `null`. See [Action events](compute-actions.md#action-events).
 - An existing server in `BUILD` that is held before scheduling returns
   `Forbidden` to a domain- or system-scoped token without `admin`. Nova
   reads such a server from its build request and returns the

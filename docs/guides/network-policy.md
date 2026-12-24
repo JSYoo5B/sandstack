@@ -163,10 +163,24 @@ quotas and default quotas; quota details of another project require
 [quota administration](network-quotas.md#administer-quotas). See the
 [Neutron quota controller].
 
+## Hidden attributes
+
+Neutron leaves out of a response each attribute whose `get_*` attribute
+rule refuses the caller. SandStack does the same for these attributes:
+
+| Resource | Attributes | Shown to |
+| --- | --- | --- |
+| Network | `provider:network_type`, `provider:physical_network`, `provider:segmentation_id`, `segments` | `admin` |
+| Subnet | `segment_id` | `admin` |
+| Port | `binding:host_id`, `binding:profile`, `binding:vif_type`, `binding:vif_details` | `admin`, `service` |
+| Router | `ha` | `admin` |
+
+See the [Neutron attribute exclusion].
+
+[Neutron attribute exclusion]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/pecan_wsgi/hooks/policy_enforcement.py#L223-L250
+
 ## Omissions
 
-- Responses contain no attribute that a `get_*` attribute rule hides from
-  non-administrators, so no field is removed.
 - Tag routes keep their own role checks, described in [tags](network-tags.md).
 - Lists of other roles keep SandStack's existing scope: routers, floating
   IPs, security group rules, and RBAC policies of the token's project;

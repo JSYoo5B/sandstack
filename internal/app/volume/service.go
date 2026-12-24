@@ -327,19 +327,23 @@ func (s *Service) SetFailed(volumeID string, failed bool) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	switch {
-	case failed && (volume.State == domain.StateInUse || volume.State == domain.StateExtending ||
-		volume.State == domain.StateBackingUp || volume.State == domain.StateRestoringBackup ||
-		volume.State == domain.StateAwaitingTransfer || volume.State == domain.StateAttaching ||
-		volume.State == domain.StateDetaching):
-		return ErrVolumeStateConflict
-	case failed && (volume.State == domain.StateCreating || volume.State == domain.StateAvailable):
+	if !failed {
+		if volume.State == domain.StateError || volume.State == domain.StateErrorExtending {
+			s.updateState(volume, settledState(volume))
+		}
+		return nil
+	}
+	switch volume.State {
+	case domain.StateCreating, domain.StateAvailable:
 		volume.BootableOnProvision = false
 		s.updateState(volume, domain.StateError)
-	case failed && volume.State == domain.StateManaging:
+	case domain.StateManaging:
 		s.updateState(volume, domain.StateErrorManaging)
-	case !failed && (volume.State == domain.StateError || volume.State == domain.StateErrorExtending):
-		s.updateState(volume, settledState(volume))
+	case domain.StateReverting:
+	default:
+		if !strings.HasPrefix(string(volume.State), "error") {
+			return ErrVolumeStateConflict
+		}
 	}
 	return nil
 }

@@ -245,20 +245,21 @@ func (h handler) describeVolumeSummary(r *http.Request, volume domain.Volume) vo
 }
 
 func (h handler) showVolume(w http.ResponseWriter, r *http.Request, projectID string) {
-	volume, err := h.service.Get(projectID, pathParam(r, "volumeID"))
+	volumeID := pathParam(r, "volumeID")
+	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy) {
+		return
+	}
+	volume, err := h.service.Get(projectID, volumeID)
 	if errors.Is(err, app.ErrDetailUnavailable) {
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Volume details are temporarily unavailable.")
 		return
 	}
 	if errors.Is(err, app.ErrVolumeNotFound) {
-		writeVolumeNotFound(w, pathParam(r, "volumeID"))
+		writeVolumeNotFound(w, volumeID)
 		return
 	}
 	if err != nil {
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the volume.")
-		return
-	}
-	if !h.authorizeVolume(w, r, volume.ProjectID, volume.ID, volumeGetPolicy) {
 		return
 	}
 	writeJSON(w, http.StatusOK, volumeResponse{Volume: h.describeDetailedVolume(r, volume)})

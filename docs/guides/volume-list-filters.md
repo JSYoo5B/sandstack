@@ -68,7 +68,8 @@ configures none, so SandStack adds nothing for 3.34.
 evaluated as Python literals when they parse: `'available'` matches
 `available`, `2` and `2.0` match a size of 2, and `None` matches an unset
 field. Text that does not parse is used as is. Each SandStack volume is in
-zone `nova` and consumes quota. `group_id=None` selects the volumes
+zone `nova` and consumes quota. `group_id` matches the volume's
+[group](volume-groups.md), and `group_id=None` selects the volumes
 outside a group. `migration_status=None` selects the volumes without a
 migration status, which includes one reset to `none`. Another value
 selects the volumes that hold it: `starting`, `success`, or `error` after a

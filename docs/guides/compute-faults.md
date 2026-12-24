@@ -86,8 +86,8 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$outa
 
 The next authorized detail request for that server receives `503` with a
 `serviceUnavailable` error. A retry reads the same server state with the
-same token. List requests and rejected detail requests leave the outage
-pending. Repeating `PUT` while the outage is pending keeps one failure
+same token. List requests, subresource reads such as the server topology, and
+rejected detail requests leave the outage pending. Repeating `PUT` while the outage is pending keeps one failure
 scheduled. `DELETE` or a [sandbox reset](reset.md) clears it.
 
 An active stale-detail snapshot is used on retry after the outage is

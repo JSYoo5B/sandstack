@@ -61,8 +61,7 @@ func registerShareControls(router chi.Router, service *appshare.Service, default
 			http.Error(w, "Share not found", http.StatusNotFound)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]shareFixtureBody{"share": describeShareFixture(share)})
+		writeControlJSON(w, http.StatusOK, map[string]shareFixtureBody{"share": describeShareFixture(share)})
 	})
 	router.Delete(sharePath, func(w http.ResponseWriter, r *http.Request) {
 		if err := service.Delete(controlPathParam(r, "shareID")); err != nil {
@@ -80,10 +79,11 @@ func readShareFixture(
 ) (domain.Share, bool) {
 	var request shareFixtureRequest
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxShareFixture))
-	if err == nil && len(bytes.TrimSpace(data)) > 0 {
+	if data = bytes.TrimSpace(data); err == nil && len(data) > 0 {
 		decoder := json.NewDecoder(bytes.NewReader(data))
 		decoder.DisallowUnknownFields()
-		if err = decoder.Decode(&request); err == nil && decoder.More() {
+		err = decoder.Decode(&request)
+		if data[0] != '{' || err == nil && decoder.InputOffset() != int64(len(data)) {
 			err = io.ErrUnexpectedEOF
 		}
 	}

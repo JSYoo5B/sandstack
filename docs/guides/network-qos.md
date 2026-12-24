@@ -32,7 +32,8 @@ A policy reports `id`, `name`, `description`, `shared`, `is_default`,
 `project_id`, `tenant_id`, `rules`, `tags`, `created_at`, `updated_at`, and
 `revision_number`. Each entry of `rules` carries `id`, `qos_policy_id`,
 `type`, and the attributes of its type. Bandwidth limit and minimum bandwidth
-entries include `direction`.
+entries include `direction`. As in [Neutron][tag attributes], a create or
+update refuses `tags`; set them through the [tag routes](network-tags.md).
 Creating, changing, or deleting a rule raises the policy's revision number.
 
 ## Rules
@@ -192,9 +193,9 @@ needs the `reader` role. See [Networking policy](network-policy.md).
 ## Not supported
 
 - Applying rules to traffic.
-- Tags on create. Set them through the [tag routes](network-tags.md).
 
 [Neutron's emulated bulk creation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L402-L436
+[tag attributes]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/tagging.py#L60-L69
 [driver checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/manager.py#L137-L164
 [port checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/qos_plugin.py#L425-L437
 [OVN driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/ovn/driver.py

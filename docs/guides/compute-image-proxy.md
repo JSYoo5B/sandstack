@@ -32,6 +32,12 @@ A metadata write replaces the image's properties and is limited by the
 `metadata_items` quota, which returns `403` `Image metadata limit
 exceeded`. Deleting a protected or unowned image gets `403`.
 
+A pending [image list](image-list-fault.md) or [image
+metadata](image.md#fail-the-next-image-metadata-read) failure is consumed by
+the matching proxied read, which returns `500` `computeFault` naming
+`glanceclient.exc.HTTPServiceUnavailable`. The metadata routes read the image
+first and consume it too.
+
 See the [Nova image proxy], [Nova image metadata], [Nova Glance client],
 and [python-glanceclient list].
 

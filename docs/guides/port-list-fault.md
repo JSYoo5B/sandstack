@@ -29,8 +29,9 @@ query whose `project_id` filter names another project.
 
 Authentication and all query, fixed-IP filter, sort, and pagination
 validation precede consumption. With a positive limit, a marker must
-refer to a port owned by the requesting project. A foreign port remains
-an invalid marker even when its network is shared. Empty-owner gateway
+refer to a port of the requesting project or a port on a
+[network it owns](network-policy.md#network-owner-access). Another project's
+port on a network shared with it remains an invalid marker. Empty-owner gateway
 and Floating IP ports are also invalid anchors for an ordinary project.
 The resulting `404` preserves the pending failure. An owned marker may
 remain valid when excluded by the current filters.

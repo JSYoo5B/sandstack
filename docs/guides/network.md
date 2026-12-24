@@ -271,9 +271,10 @@ check][Neutron attribute refusal] does:
 `project_id` and `tenant_id` name the same attribute, so an update that
 sends either one is refused as `tenant_id`. A `project_id` longer than 255
 characters, or `null`, is refused on create, as `project_id` for address groups
-and port forwardings and as `tenant_id` otherwise. Router attributes that Neutron
-accepts and SandStack does not implement, such as `enable_snat`, return
-`400 BadRequest`.
+and port forwardings and as `tenant_id` otherwise. A router's own
+`enable_snat` is read-only and refused the same way, as [Neutron defines
+it][router enable_snat]. An administrator sets it in
+[`external_gateway_info`](network-routers.md#set-an-external-gateway).
 
 Creates and updates of networks, subnets, ports, and subnet pools check a
 body in [Neutron's order][Neutron attribute order], after the
@@ -298,6 +299,7 @@ a form of an existing resource's ID finds nothing.
 [oslo.utils takes as a UUID]: https://github.com/openstack/oslo.utils/blob/c235a42180fd192aeec6059cb3ed6c49b326f908/oslo_utils/uuidutils.py
 
 [Neutron attribute order]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L148-L237
+[router enable_snat]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py
 [Neutron attribute refusal]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
 
 ## Extension resource requests

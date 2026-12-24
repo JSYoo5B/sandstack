@@ -172,14 +172,16 @@ which Nova accepts, so `/defaults` returns `200` for any project ID. See
 
 ## Enforcement
 
-SandStack checks the stored limits on these paths. Every refusal returns
-`403` with `{"forbidden":{"code":403,"message":...}}`, because Nova
-converts each over-quota error to `HTTPForbidden` at this commit.
+SandStack checks the stored limits on these paths. Every refusal except
+that of `revertResize` returns `403` with
+`{"forbidden":{"code":403,"message":...}}`, because Nova converts each of
+those over-quota errors to `HTTPForbidden` at this commit.
 
 | Path | Resources | Message |
 |---|---|---|
 | `POST /servers` | `instances`, `cores`, `ram` | `Quota exceeded for {resources}: Requested {requested}, but already used {used} of {limits} {resources}` |
 | `resize` action | added `cores` and `ram` | Same format with the added amount as requested |
+| `revertResize` action after a downsize | returned `cores` and `ram` | `500`, see [Confirm or revert](compute-resize.md#confirm-or-revert) |
 | `POST /os-keypairs` | `key_pairs` | `Quota exceeded, too many key pairs.` |
 | `POST /os-server-groups` | `server_groups` | `Quota exceeded, too many server groups.` |
 | `POST /servers` into a server group | `server_group_members` | `Quota exceeded, too many servers in group` |
@@ -216,6 +218,22 @@ The checks follow Nova's project and user rules:
 - Metadata checks the project and user limits of the token's project and
   reports the project limit.
 
+With Nova's default configuration, quotas never refuse two other actions:
+
+- `unshelve` ignores the limits. Nova checks it only with
+  `[quota]count_usage_from_placement`, which defaults to `False`, or the
+  unified limits driver. By default a `SHELVED_OFFLOADED` server keeps
+  counting toward `instances`, `cores`, and `ram`. See the [Nova unshelve
+  quota check], [Nova unshelve recheck], [Nova placement usage option], and
+  [Nova quota driver option].
+- `restore` checks the quota only after it finds the server `SOFT_DELETED`.
+  With the default `reclaim_instance_interval` of `0` no server reaches that
+  state, so [`restore`](compute.md#force-delete-and-restore) returns `409`
+  first. See the [Nova restore quota check] and [Nova reclaim option].
+
+These two rules follow Nova at commit
+`f965b100c43f86fb9a92da68223ce60fce532bcb`.
+
 Concurrent server creates and resizes are admitted one at a time, so
 together they stay within the limits.
 
@@ -226,7 +244,6 @@ limit, so all routes return the defaults again. See [Reset](reset.md).
 
 ## Omissions
 
-- Revert resize, unshelve, and restore do not check quotas.
 - A resize that exceeds a limit for a resource it does not increase
   returns `500`, as the absent requested amount makes Nova's message
   fail.
@@ -235,7 +252,8 @@ limit, so all routes return the defaults again. See [Reset](reset.md).
 - The nova-network limits are stored and returned but not enforced, as Nova
   does not count those resources. The injected file limits apply to
   [personality files](compute-servers.md#personality-files).
-- Unified limits and the no-op quota driver are not modelled.
+- Unified limits, the no-op quota driver, and
+  `count_usage_from_placement` are not modelled.
 
 ## Verification
 
@@ -246,7 +264,9 @@ server group, and metadata refusals with their messages. Raw HTTP tests
 in `internal/api/server` check the exact v2.1 and v2.36 bodies and key
 order, the validation messages, policy refusals for members and readers,
 the project check, `user_id` handling, quota class bodies, reset, and the
-`403` refusals and `/limits` values after a change. A Gophercloud v2.15.0
+`403` refusals and `/limits` values after a change. They also check that a
+shelved server still counts, that it unshelves with every limit at `0`,
+and that `restore` returns its state `409` there. A Gophercloud v2.15.0
 test reads, updates, and deletes a quota set with an administrator token
 from `POST /_sandstack/identity/admin-token` and checks that a member's
 server create is refused while the limit is lowered.
@@ -272,6 +292,12 @@ server create is refused while the limit is lowered.
 [Nova server create quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L834-L836
 [Nova resize quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4093-L4140
 [Nova resize refusal]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/servers.py#L1178-L1180
+[Nova unshelve quota check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4817-L4851
+[Nova unshelve recheck]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1143-L1155
+[Nova placement usage option]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/quota.py#L234-L271
+[Nova quota driver option]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/quota.py#L184-L200
+[Nova restore quota check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2825-L2833
+[Nova reclaim option]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/compute.py#L1155-L1168
 [Nova key pair quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L7203-L7211
 [Nova key pair refusal]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L102-L103
 [Nova server group quota]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_groups.py#L222-L231

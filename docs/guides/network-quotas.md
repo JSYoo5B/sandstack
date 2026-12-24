@@ -467,7 +467,8 @@ individual detail reads do not initialize default groups.
 
 This scenario uses stock generated-rule templates, ordinary project-owned
 groups, single client rules, and batches with one group and one project.
-Custom default-rule templates remain outside the supported modes. Invalid mixed-group batches retain the
+It does not change the [default rule
+templates](network-security.md#default-rule-templates). Invalid mixed-group batches retain the
 sandbox's earlier request rejection; their error precedence relative to
 quota is not advertised.
 

@@ -339,9 +339,9 @@ See the [Neutron subnet read policy] and [Neutron external subnet rule].
 
 The project cannot change the external subnet. `PUT` and `DELETE` on it
 return `403` with `PolicyNotAuthorized`, because Neutron reports a policy
-failure on a readable resource instead of hiding it. SandStack does not
-allocate ports on the external network, and a port request for it returns
-`404`. See the [Neutron subnet update policy], [Neutron subnet delete policy],
+failure on a readable resource instead of hiding it. A project's
+port request on the external network returns `404`, while an
+administrator's creates the port. See the [Neutron subnet update policy], [Neutron subnet delete policy],
 [Neutron update authorization], and [Neutron delete authorization].
 
 ## IPv6 subnets and dual-stack ports

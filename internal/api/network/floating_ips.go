@@ -347,16 +347,18 @@ func (h handler) showFloatingIP(w http.ResponseWriter, r *http.Request, projectI
 	floatingIPID := pathParam(r, "floatingIPID")
 	caller := h.policyCaller(r)
 	target, found := h.service.FloatingIPTarget(floatingIPID)
-	floatingIP, err := h.service.GetFloatingIPDetail(caller.acting(projectID, target, found), floatingIPID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.GetFloatingIP(acting, floatingIPID); err == nil &&
+		!caller.authorizeShow(w, "get_floatingip", target) {
+		return
+	}
+	floatingIP, err := h.service.GetFloatingIPDetail(acting, floatingIPID)
 	if errors.Is(err, app.ErrFloatingIPDetailUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "HTTPServiceUnavailable", "Floating IP details are temporarily unavailable.")
 		return
 	}
 	if err != nil {
 		writeFloatingIPError(w, floatingIPID, "", err)
-		return
-	}
-	if !caller.authorizeShow(w, "get_floatingip", target) {
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {

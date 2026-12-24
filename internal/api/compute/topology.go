@@ -1,11 +1,6 @@
 package compute
 
-import (
-	"errors"
-	"net/http"
-
-	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
-)
+import "net/http"
 
 const serverTopologyVersion = 78
 
@@ -24,13 +19,10 @@ func (h handler) showServerTopology(w http.ResponseWriter, r *http.Request, scop
 	if !allowed {
 		return
 	}
-	_, err := h.servers.Get(scope.projectID, pathParam(r, "serverID"))
-	switch {
-	case errors.Is(err, appcompute.ErrServerNotFound):
+	owner, found := h.service.Owner(pathParam(r, "serverID"))
+	if !found || owner.ProjectID != scope.projectID {
 		writeServerNotFound(w, r)
-	case err != nil:
-		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the server.")
-	default:
-		writeJSON(w, http.StatusOK, serverTopologyBody{Nodes: []any{}})
+		return
 	}
+	writeJSON(w, http.StatusOK, serverTopologyBody{Nodes: []any{}})
 }

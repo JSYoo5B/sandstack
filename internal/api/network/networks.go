@@ -198,7 +198,11 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 	networkID := pathParam(r, "networkID")
 	caller := h.policyCaller(r)
 	target, found := h.service.NetworkTarget(projectID, networkID)
-	network, err := h.service.GetDetail(caller.acting(projectID, target, found), networkID)
+	acting := caller.acting(projectID, target, found)
+	if _, err := h.service.Get(acting, networkID); err == nil && !caller.authorizeShow(w, "get_network", target) {
+		return
+	}
+	network, err := h.service.GetDetail(acting, networkID)
 	if errors.Is(err, app.ErrDetailUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "ServiceUnavailable", "The service is unavailable.")
 		return
@@ -209,9 +213,6 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to read the network.")
-		return
-	}
-	if !caller.authorizeShow(w, "get_network", target) {
 		return
 	}
 	fields := requestedFields(r.URL.Query())

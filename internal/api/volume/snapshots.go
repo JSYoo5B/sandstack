@@ -246,15 +246,19 @@ func (h handler) listSnapshots(detailed bool) projectHandler {
 }
 
 func (h handler) showSnapshot(w http.ResponseWriter, r *http.Request, projectID string) {
-	snapshot, err := h.service.GetSnapshotDetail(projectID, pathParam(r, "snapshotID"))
+	snapshotID := pathParam(r, "snapshotID")
+	if !h.guardSnapshot(w, r, projectID, snapshotID, snapshotGetPolicy) {
+		return
+	}
+	snapshot, err := h.service.GetSnapshotDetail(projectID, snapshotID)
 	switch {
 	case errors.Is(err, app.ErrSnapshotDetailUnavailable):
 		writeFault(w, http.StatusServiceUnavailable, "serviceUnavailable", "Snapshot details are temporarily unavailable.")
 	case errors.Is(err, app.ErrSnapshotNotFound):
-		writeSnapshotNotFound(w, pathParam(r, "snapshotID"))
+		writeSnapshotNotFound(w, snapshotID)
 	case err != nil:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the snapshot.")
-	case h.authorize(w, r, snapshot.ProjectID, snapshotGetPolicy):
+	default:
 		writeJSON(w, http.StatusOK, struct {
 			Snapshot snapshotDetailBody `json:"snapshot"`
 		}{Snapshot: describeSnapshotDetail(snapshot, volumeVersion(r), h.extendedSnapshots(r))})

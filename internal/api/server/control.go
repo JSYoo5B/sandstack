@@ -237,7 +237,7 @@ func registerVolumeControls(router chi.Router, service *appvolume.Service, proje
 		switch {
 		case errors.Is(err, appvolume.ErrVolumeNotFound):
 			http.Error(w, "Volume not found", http.StatusNotFound)
-		case errors.Is(err, appvolume.ErrVolumeStateConflict):
+		case errors.Is(err, appvolume.ErrVolumeStateConflict), errors.As(err, new(appvolume.QuotaExceededError)):
 			http.Error(w, "Volume creation cannot be completed in its current state", http.StatusConflict)
 		case err != nil:
 			http.Error(w, "Unable to complete volume creation", http.StatusInternalServerError)

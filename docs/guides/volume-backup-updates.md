@@ -30,8 +30,9 @@ renamed. Any supplied field sets `updated_at`; an empty `backup` object
 changes nothing. See the [Cinder backup update controller], [Cinder
 backup update schema], [Cinder backup update], and [Cinder backup save].
 
-The update policy `backup:update` allows project members. Every fixture
-token is a member, so SandStack has no policy refusal for this request.
+The update policy `backup:update` allows project members and
+administrators. A token with only the `reader` role gets the
+[policy `403`](volume-policy.md).
 See the [Cinder backup policies].
 
 Gophercloud v2.15.0 `backups.Update` sends the `UpdateOpts` fields

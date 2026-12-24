@@ -194,8 +194,8 @@ in every project for an admin. An admin token [manages volume types](volume-admi
 [changes quota sets](volume-limits.md#change-a-quota-set), and sees
 private volume types.
 Group type changes are [admin-only](volume-groups.md#group-types-311). The
-[admin-only operator APIs](volume-admin-refusals.md) return their refusal
-for every token, because SandStack does not perform them. Volume show and the detailed list add
+[admin-only operator APIs](volume-admin-refusals.md) refuse other tokens
+and answer an admin token from SandStack's own state. Volume show and the detailed list add
 `os-vol-host-attr:host` and `os-vol-mig-status-attr:*` for an admin
 token, as described in [lists across
 projects](volume-administration.md#lists-across-projects).

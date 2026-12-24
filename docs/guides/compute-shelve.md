@@ -32,8 +32,9 @@ holds a host, so an anti-affinity server group can place another member.
 `OS-EXT-AZ:availability_zone` is empty, because Nova clears the zone with
 the host, and returns to `nova` after unshelve. See the [Nova host
 release]. Ports stay
-on the server with their addresses and `device_id`, but lose their host
-binding and read `DOWN` until unshelve binds them again. Volumes stay mapped to the server, but
+on the server with their addresses and `device_id`, but lose their [host
+binding](network-port-binding.md) and read `DOWN` until unshelve binds them
+again. Volumes stay mapped to the server, but
 offload replaces each attachment with a new `reserved` one without a
 connector, so they show `reserved` until unshelve attaches them again.
 [Cinder lets anyone delete](volume-attachments.md#nova-and-os-attach-attachments)
@@ -102,6 +103,9 @@ even if it was stopped before shelving. The `image` field keeps the
 original boot image, and Nova deletes the `-shelved` image. See the [Nova
 unshelve on compute].
 
+Exceeded quotas do not refuse an unshelve by default; see [quota
+enforcement](compute-quotas.md#enforcement).
+
 Nova's conductor can still fail after it accepts the request:
 
 | Condition | Result |
@@ -143,8 +147,7 @@ Deleting a shelved server also deletes its `-shelved` image. See the
 
 SandStack has one compute host and does not model the scheduler beyond
 anti-affinity, so a positive or negative `shelved_offload_time`, the
-`SHELVED` state, quota checks for unshelving, accelerators, and vTPM are
-absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
+`SHELVED` state, accelerators, and vTPM are absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
 return `409` below microversion 2.20; see [Attach a volume to a shelved
 server](compute-microversion-changes.md#attach-a-volume-to-a-shelved-server).
 

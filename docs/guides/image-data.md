@@ -232,7 +232,7 @@ image_url="http://127.0.0.1:8080/_sandstack/image/images/${image_id}/deactivated
 curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$image_url"
 ```
 
-The control returns `204`. Image metadata remains readable and reports
+The control returns `204`, or `404` for any image but the fixture image. Image metadata remains readable and reports
 `deactivated`, while the Nova server still references the same image.
 Full and ranged downloads with the fixture project's token now return `403`.
 Send `DELETE` to the control URL to reactivate the image and download the
@@ -243,8 +243,8 @@ original image and requires a fresh token. See the [Glance download policy].
 
 Send `PUT` to
 `/_sandstack/image/images/{image_id}/unavailable-download` with
-`X-SandStack-Admin-Token`. The control returns `204`. The next valid
-download of the active image returns `503`. This also applies to a
+`X-SandStack-Admin-Token`. The control accepts the fixture image and returns
+`204`, or `404` for any other image. The next valid download of the active image returns `503`. This also applies to a
 valid byte-range request. Glance returns `503` when its image store is
 temporarily unavailable. SandStack sends a text error without image data,
 an image checksum, or a content range. See the [Glance store error

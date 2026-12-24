@@ -309,7 +309,7 @@ with descending ID order to break creation-time ties. Use
 [`sort=created_at:asc`](volume-oldest.md) to select older volumes first,
 with ascending ID order for ties.
 
-## Fail the next detailed volume list request
+## Fail the next volume list request
 
 See [Project-scoped volume list failures](volume-list-fault.md) to inject
 one `503` and verify a fresh client retry with unchanged list results.
@@ -438,7 +438,9 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$comp
 ```
 
 The control returns `204` and moves the volume to `available`. Repeating
-it for an available volume keeps its update timestamp. To exercise a
+it for an available volume keeps its update timestamp. It returns `409` when
+the outcome cannot be applied, such as a [managed volume](volume-admin-refusals.md)
+that exceeds the gigabytes quota and ends in `error`. To exercise a
 failed create, inject the volume fault instead to move it to `error`.
 
 With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`, creation, extension,
@@ -836,7 +838,10 @@ or `in-use` for an attached volume.
 The fault control uses the same path and admin-header rules as
 [creation completion](#create-and-provision-a-volume). During a pending
 extension, `PUT` on the fault control returns `409`. Use
-`fail-extend` to make the extension fail.
+`fail-extend` to make the extension fail. `PUT` also returns `409` for an
+`in-use` or `reserved` volume and while a backup, restore, transfer,
+re-image, or locked migration is in progress. It changes nothing for a
+volume already in an error status.
 [Reset the sandbox](reset.md) to restore the original values and timestamps.
 
 ## Fail the next volume detail read

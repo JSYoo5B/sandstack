@@ -1,4 +1,4 @@
-# Fail the next detailed volume list request
+# Fail the next volume list request
 
 Use this SandStack control to test an explicit retry of a Cinder detailed
 volume list without changing volumes. With a project-scoped Gophercloud
@@ -9,7 +9,7 @@ v2.15.0 Block Storage client, obtain a baseline using
 Send `PUT` to
 `/_sandstack/volume/projects/{project_id}/unavailable-list` with
 `X-SandStack-Admin-Token` set to the configured `SANDSTACK_ADMIN_TOKEN`.
-The next valid detailed volume list for that project returns `503`,
+The next valid volume list for that project returns `503`,
 `Content-Type: application/json`, and `Cache-Control: no-store`, with this
 body and no `Retry-After` header:
 
@@ -42,8 +42,8 @@ requests, and internal volume lookups leave the list failure pending.
 The [volume detail failure](volume.md#fail-the-next-volume-detail-read)
 is independent. Neither fault changes volume state or the retained response
 from a stale-detail control. Deleting a volume does not clear the project
-list failure. Only the detailed volume list is supported by this control;
-it does not add a summary volume list endpoint.
+list failure. The summary list `GET /volumes` and the detailed list share the
+pending failure, so whichever is read first consumes it.
 
 ## Arm, cancel, and reset
 

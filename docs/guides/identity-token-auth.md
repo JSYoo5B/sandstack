@@ -116,8 +116,9 @@ The requested project is resolved before proof validation. An unknown
 project and invalid proof together therefore return `401`. For an existing
 project, proof validation precedes the user's project-access check. Failed
 requests issue no token. This flow accepts one `token` identity method with
-a configured project scope or an unscoped request. Domain-scoped and
-system-scoped issuance are outside the fixture modes.
+a project, domain, or system scope or an unscoped request. Domain and
+system scope need a [role assignment](identity-grants.md) that fixture users
+lack.
 
 ## Verification
 

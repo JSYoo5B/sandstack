@@ -39,9 +39,9 @@ Both project-prefixed and projectless Compute URLs are supported. As in the
 other Compute endpoints, a URL project different from the token's project
 returns `400`.
 
-At the implemented microversion `2.1`, extra query parameters are ignored.
-The response contains all matching addresses in one page. This flow does
-not implement the stricter query validation introduced upstream in `2.102`.
+Below microversion `2.102`, extra query parameters are ignored. From
+`2.102` they return `400` `Additional properties are not allowed ('{name}'
+was unexpected)`. The response contains all matching addresses in one page.
 See [Nova IP query schema].
 
 ## Observe address changes independently of detail faults

@@ -15,15 +15,18 @@ states, and client-visible effects.
 | `/network/networks/{id}` | `fault`, `stale-detail`, `unavailable-detail` | [Networking sandbox](network.md) |
 | `/network/ports/{id}` | `unavailable-update` | [Fail the next port update](network-ports.md#fail-the-next-port-update) |
 | `/network/floatingips/{id}` | `unavailable-detail` | [Floating IPs](network-floating-ips.md) |
-| `/image/images/{id}` | `unavailable-detail`, `deactivated`, `unavailable-download` | [Image metadata](image.md), [image data](image-data.md) |
-| `/volume/volumes/{id}` | `stale-detail`, `unavailable-detail` | [Block Storage sandbox](volume.md) |
+| `/image/images/{id}` | `unavailable-detail` | [Image metadata](image.md#fail-the-next-image-metadata-read) |
+| `/image/images/{id}` of the fixture image | `deactivated`, `unavailable-download` | [Image data](image-data.md) |
+| `/volume/volumes/{id}` | `fault`, `stale-detail`, `unavailable-detail` | [Block Storage sandbox](volume.md) |
 | `/volume/snapshots/{id}` | `unavailable-detail` | [Volume snapshots](volume-snapshots.md) |
 
 `PUT` enables a toggle and `DELETE` clears it. A successful request returns
 `204` with an empty body. No request body is needed. Resource IDs are
 decoded once per path segment: an escaped unreserved character selects the
 same resource, while a double-escaped ID returns `404`. Unknown resources
-also return `404` and leave existing resources unchanged.
+also return `404` and leave existing resources unchanged. The volume `fault`
+control returns `409` for a [volume with an operation in
+progress](volume.md#inject-and-clear-a-volume-fault).
 
 For example, enable an outage with `PUT` to a resource's
 `unavailable-detail` URL. Its next authorized SDK detail read returns

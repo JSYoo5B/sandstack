@@ -231,7 +231,7 @@ snapshots.
 
 SandStack does not model the compute task states after
 `image_snapshot_pending` (`image_snapshot`, `image_pending_upload`, and
-`image_uploading`), the Glance `saving` status, quiescing, image members for snapshots by another project, or
+`image_uploading`), the Glance `saving` status, quiescing, or
 the `owner_project_name` and `owner_user_name` properties.
 
 ## Verification

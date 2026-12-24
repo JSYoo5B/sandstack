@@ -171,7 +171,7 @@ func instanceHeadroom(quotas, usages map[string]int, flavor domain.Flavor) int {
 // checkRevertQuota checks the cores and RAM that reverting a downsize takes
 // back, with the compute lock held.
 //
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L4142-L4157
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L4143-L4158
 func (s *Service) checkRevertQuota(projectID string, server domain.Server) error {
 	err := s.checkUpsizeQuota(projectID, server, server.Flavor.Flavor, server.Resize.Flavor.Flavor)
 	switch {
