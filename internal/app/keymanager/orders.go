@@ -31,8 +31,9 @@ var (
 	asymmetricAlgorithms = []string{"rsa", "dsa", "ec", "mldsa", "mlkem"}
 )
 
-// CreateOrder processes the order at once unless orders are held, in which
-// case it stays PENDING until FinishOrder.
+// CreateOrder processes the order before it returns, with two exceptions. An
+// order whose keys are slow to generate is still PENDING and finishes in the
+// background. While orders are held, one stays PENDING until FinishOrder.
 func (s *Service) CreateOrder(order domain.Order) domain.Order {
 	created, held := s.addOrder(order)
 	if held {
@@ -104,6 +105,7 @@ func (s *Service) DeleteOrder(projectID, id string) error {
 		return ErrOrderNotFound
 	}
 	s.orders = slices.DeleteFunc(s.orders, func(other *domain.Order) bool { return other == order })
+	s.cancelGeneration(id)
 	return nil
 }
 
@@ -116,12 +118,14 @@ func (s *Service) HoldOrders(hold bool) {
 	s.holdOrders = hold
 }
 
-// FinishOrder processes a pending order, or fails it as an unexpected error would.
+// FinishOrder processes a pending order as CreateOrder does, or fails it as an
+// unexpected error would.
 func (s *Service) FinishOrder(id string, failed bool) error {
 	if !failed {
 		return s.process(id)
 	}
 	return s.changePendingOrder(id, func(order *domain.Order) {
+		s.cancelGeneration(id)
 		s.failOrder(order, unexpectedFailure)
 	})
 }
@@ -153,21 +157,29 @@ var (
 	unsupportedAlgorithm = &orderFault{http.StatusBadRequest, orderIssue + keyUnsupported + "."}
 )
 
-// process generates the keys without the lock, because a large key pair takes
-// seconds.
+// process generates the keys without the lock, so that other requests go on.
 func (s *Service) process(id string) error {
 	var order domain.Order
-	if err := s.changePendingOrder(id, func(pending *domain.Order) { order = pending.Clone() }); err != nil {
+	var slow bool
+	err := s.changePendingOrder(id, func(pending *domain.Order) {
+		order = pending.Clone()
+		if slow = generatesSlowly(order); slow {
+			s.startGeneration(order)
+		}
+	})
+	if err != nil || slow {
 		return err
 	}
-	keys, fault := s.generate(order)
-	return s.changePendingOrder(id, func(order *domain.Order) {
-		if fault != nil {
-			s.failOrder(order, fault)
-			return
-		}
-		s.completeOrder(order, keys)
-	})
+	keys, fault := generate(s.random, order)
+	return s.changePendingOrder(id, func(order *domain.Order) { s.finishOrder(order, keys, fault) })
+}
+
+func (s *Service) finishOrder(order *domain.Order, keys []generatedKey, fault *orderFault) {
+	if fault != nil {
+		s.failOrder(order, fault)
+		return
+	}
+	s.completeOrder(order, keys)
 }
 
 type generatedKey struct {
@@ -179,7 +191,7 @@ type generatedKey struct {
 
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/plugin/store_crypto.py
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/plugin/crypto/simple_crypto.py#L300-L322
-func (s *Service) generate(order domain.Order) ([]generatedKey, *orderFault) {
+func generate(random io.Reader, order domain.Order) ([]generatedKey, *orderFault) {
 	spec := order.Spec
 	algorithm := strings.ToLower(spec.Algorithm)
 	generated := symmetricAlgorithms
@@ -193,23 +205,25 @@ func (s *Service) generate(order domain.Order) ([]generatedKey, *orderFault) {
 		return nil, unsupportedAlgorithm
 	}
 	if order.Type == domain.OrderAsymmetric {
-		return s.generateKeyPair(algorithm, spec)
+		return generateOrderedKeyPair(random, algorithm, spec)
 	}
 	if !slices.Contains(symmetricKeyLengths, effectiveBits(spec)) {
 		return nil, unexpectedFailure
 	}
 	key := make([]byte, spec.BitLength/8)
-	if _, err := io.ReadFull(s.random, key); err != nil {
+	if _, err := io.ReadFull(random, key); err != nil {
 		return nil, unexpectedFailure
 	}
 	return []generatedKey{{secretType: domain.SecretTypeSymmetric, payload: key}}, nil
 }
 
-func (s *Service) generateKeyPair(algorithm string, spec domain.KeySpec) ([]generatedKey, *orderFault) {
+func generateOrderedKeyPair(random io.Reader, algorithm string, spec domain.KeySpec) (
+	[]generatedKey, *orderFault,
+) {
 	if spec.UnusablePassphrase {
 		return nil, unexpectedFailure
 	}
-	pair, err := generateKeyPair(s.random, algorithm, spec.BitLength, spec.Passphrase)
+	pair, err := generateKeyPair(random, algorithm, spec.BitLength, spec.Passphrase)
 	if err != nil {
 		return nil, unexpectedFailure
 	}

@@ -4,6 +4,7 @@
 package keymanager
 
 import (
+	"context"
 	"errors"
 	"io"
 	"slices"
@@ -48,19 +49,31 @@ type Service struct {
 	orders     []*domain.Order
 	quotas     []*domain.ProjectQuotas
 	holdOrders bool
+
+	// generations cancels the background generation of an order's keys.
+	generations map[string]context.CancelFunc
+	// generationSlot is held by the one background generation that runs.
+	generationSlot chan struct{}
 }
 
 // New creates an empty service. Generated keys take their randomness from
 // random, which concurrent orders read at the same time.
 func New(now func() time.Time, newID func() string, random io.Reader) *Service {
-	return &Service{now: now, newID: newID, random: random}
+	return &Service{
+		now: now, newID: newID, random: random,
+		generations: map[string]context.CancelFunc{}, generationSlot: make(chan struct{}, 1),
+	}
 }
 
-// Reset drops every secret, container, order and quota and stops holding orders.
+// Reset drops every secret, container, order and quota, stops holding orders
+// and cancels the generation of keys.
 func (s *Service) Reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	for id := range s.generations {
+		s.cancelGeneration(id)
+	}
 	s.secrets, s.containers, s.orders, s.quotas, s.holdOrders = nil, nil, nil, nil, false
 }
 

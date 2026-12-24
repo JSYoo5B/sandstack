@@ -107,7 +107,11 @@ A private key is in PKCS #8 form and a public key in X.509 form. The member
 `private_key_passphrase`. As in Barbican, the order itself keeps showing the
 passphrase in its `meta`. The secrets have the name, content type and expiration
 of the order, and belong to the user who sent it. Key pairs differ on every run.
-A 4096-bit `dsa` order can take many seconds, during which it is `PENDING`.
+
+An `asymmetric` order also finishes before the response is sent, except for
+4096-bit `rsa` and `dsa` keys. Their orders are `PENDING` at first and generate
+their keys one order at a time, which can take many seconds for `dsa`. Deleting
+or failing such an order, or a reset, discards its keys.
 
 Hold orders to test polling. The controls take the SandStack administrator
 token:
@@ -115,12 +119,13 @@ token:
 | Request | Effect |
 | --- | --- |
 | `PUT /_sandstack/key-manager/hold-orders` | New orders stay `PENDING` |
-| `DELETE /_sandstack/key-manager/hold-orders` | New orders finish at once again |
+| `DELETE /_sandstack/key-manager/hold-orders` | New orders are processed again |
 | `PUT /_sandstack/key-manager/orders/{id}/complete-create` | Processes a pending order |
 | `PUT /_sandstack/key-manager/orders/{id}/fail-create` | Ends a pending order in `ERROR` with code `500` |
 
 They return `204`. The order controls return `404` for an unknown order and
-`409` for one that is not pending.
+`409` for one that is not pending. After `complete-create`, an order for a
+4096-bit key pair stays `PENDING` until its keys are generated.
 
 ## Quotas
 
