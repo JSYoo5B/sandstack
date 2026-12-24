@@ -116,7 +116,9 @@ A project sees only its own zones. An administrator adds
 `X-Auth-All-Projects: true` to reach every project, or
 `X-Auth-Sudo-Project-ID` to act as another one. Other roles receive `403`
 without a body. Gophercloud sets these through `AllProjects` and
-`SudoTenantID`.
+`SudoTenantID`. Its options for quotas and zone transfers lack them, so set
+`MoreHeaders` on the service client there. Its `ZoneID` option for listing the
+record sets of every zone returns `400`, because Designate has no such filter.
 
 To move a zone, the owner creates a transfer request and hands its `id` and
 `key` to the other project, which creates a transfer accept. A request with a
