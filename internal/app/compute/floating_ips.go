@@ -193,11 +193,11 @@ func (s *Servers) AddFloatingIP(
 			address, fixed[index], serverID, cause)
 	}
 	// Nova looks the port up by the server's availability zone, which an
-	// offloaded server has lost.
+	// offloaded server has lost, also after a failed unshelve put it in ERROR.
 	//
 	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L2725-L2741
 	if detail, err := s.compute.Get(projectID, serverID); err == nil &&
-		detail.Server.Status() == domain.StatusShelvedOffloaded {
+		!detail.Placed && detail.Server.Status() != domain.StatusBuild {
 		return unable("Fixed IP not found for address " + fixed[index].String() + ".")
 	}
 

@@ -40,7 +40,8 @@ An unreachable subnet or an already associated fixed address returns `400`,
 an unknown address `404`. A `SHELVED_OFFLOADED` server has no availability
 zone, by which [Nova finds the
 port](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L2725-L2741),
-so `addFloatingIp` returns `400` for it. `removeFloatingIp` returns `409` when the address
+so `addFloatingIp` returns `400` for it, also after a failed unshelve puts it
+in `ERROR`. `removeFloatingIp` returns `409` when the address
 is not associated with the server. Its policy target is the server holding
 the address, so an address on no server is refused with `403` for everyone
 but an administrator. See the [Nova floating IP removal]. The Neutron error

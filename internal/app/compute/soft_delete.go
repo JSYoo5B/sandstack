@@ -126,6 +126,9 @@ func (s *Servers) Restore(request ActionRequest, serverID string) error {
 	}
 	record.softDeletedAt = time.Time{}
 	return s.compute.perform(record, request, domain.ActionRestore, taskRestoring, func() error {
+		if s.compute.failUnboundPowerOn(record, request, domain.ActionRestore) {
+			return nil
+		}
 		s.compute.recordAction(record, request, domain.ActionRestore)
 		server.SetGuestState(domain.StatusActive)
 		server.TaskState = ""

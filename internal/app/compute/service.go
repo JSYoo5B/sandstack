@@ -35,6 +35,7 @@ type Service struct {
 	lastID      int
 	now         func() time.Time
 	attachments attachmentLookup
+	ports       devicePortLookup
 	flavors     flavorCatalog
 	computeHost computeHostState
 	shares      shareCatalog

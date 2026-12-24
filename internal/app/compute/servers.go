@@ -225,6 +225,7 @@ func NewServers(
 	keyPairs *KeyPairs,
 	newID, newPassword func() string,
 ) *Servers {
+	compute.ports = networks
 	return &Servers{
 		compute: compute, images: images, networks: networks, volumes: volumes, keyPairs: keyPairs,
 		newID: newID, newPassword: newPassword, allocation: &sync.Mutex{},

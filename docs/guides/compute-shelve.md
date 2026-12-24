@@ -87,6 +87,17 @@ are `reserved`, and the others keep their attachments. Once the volume is
 `shelve` finishes the volume-backed one. Nova's power state follows at its next
 periodic check; SandStack keeps the last one.
 
+Until then the server cannot be powered on, because `os-start`, a hard
+`reboot` and `restore` [create the guest
+again](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L4402-L4409)
+without binding its ports. The accepted action fails with
+`Unexpected vif_type=unbound`. A hard reboot leaves the server in `ERROR`,
+which an administrator resets before the next `shelve`. The other two keep the
+state, but the restore has cleared the deletion time, so the server is
+[reclaimed next](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L11444-L11448).
+SandStack does not model the missing guest otherwise, so a soft reboot,
+`pause`, `suspend` and `resize` succeed where Nova fails.
+
 ## Offload a shelved server
 
 `servers.ShelveOffload` sends `{"shelveOffload":null}`. Nova's default

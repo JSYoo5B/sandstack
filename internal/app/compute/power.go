@@ -95,7 +95,11 @@ func (s *Service) transition(
 		return &UnqualifiedStateError{ServerID: serverID}
 	}
 	record.abandonHeld()
+	powersOn := action == domain.ActionStart || taskState == taskRebootingHard
 	return s.perform(record, request, action, taskState, func() error {
+		if powersOn && s.failUnboundPowerOn(record, request, action) {
+			return nil
+		}
 		previous := *server
 		server.SetGuestState(target)
 		server.ClearFault()
