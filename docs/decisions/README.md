@@ -20,6 +20,9 @@ changes through a new record that supersedes the old one.
 | [0012](0012-runtime-fixture-identities.md) | Runtime fixture identities through SandStack controls | Superseded by [0013](0013-keystone-data-service.md) |
 | [0013](0013-keystone-data-service.md) | Keystone as a complete data service | Accepted |
 | [0014](0014-share-fixtures.md) | Share fixtures for Compute share attachments | Accepted |
+| [0015](0015-load-balancer.md) | Optional Load Balancer Service | Proposed |
+| [0016](0016-dns.md) | DNS Service | Proposed |
+| [0017](0017-key-manager.md) | Key Manager as an Optional Test Double | Proposed |
 
 ## Not Carried Over
 
