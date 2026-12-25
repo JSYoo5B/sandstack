@@ -283,7 +283,8 @@ func (s *Service) DeleteProject(token, projectID string) error {
 			". Set resource option \"immutable\" to false first."}
 	}
 	if project.IsDomain && project.Enabled {
-		return RefusedError{Message: "Cannot delete a domain that is enabled, please disable it first."}
+		return ValidationError{Message: "cannot delete an enabled project acting as a domain. " +
+			"Please disable the project " + projectID + " first."}
 	}
 	if project.IsDomain {
 		return s.purgeDomain(projectID)

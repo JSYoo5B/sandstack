@@ -252,7 +252,8 @@ func TestDeleteProjectRefusesChildrenAndEnabledDomains(t *testing.T) {
 
 	assert.EqualError(t, childrenErr, "Cannot delete the project "+parent.ID+" since it is not a leaf in the "+
 		"hierarchy. Use the cascade option if you want to delete a whole subtree.")
-	assert.EqualError(t, domainErr, "Cannot delete a domain that is enabled, please disable it first.")
+	assert.Equal(t, app.ValidationError{Message: "cannot delete an enabled project acting as a domain. " +
+		"Please disable the project " + area.ID + " first."}, domainErr)
 	_, err := admin.service.UpdateProject(admin.admin, area.ID,
 		map[string]any{"project": map[string]any{"enabled": false}})
 	require.NoError(t, err)

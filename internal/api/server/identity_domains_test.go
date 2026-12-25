@@ -198,6 +198,8 @@ func TestDomainRequestErrors(t *testing.T) {
 				". Set resource option \"immutable\" to false first."},
 		{"enabled delete", http.MethodDelete, "/domains/default", "", http.StatusForbidden,
 			"Cannot delete a domain that is enabled, please disable it first."},
+		{"enabled delete as project", http.MethodDelete, "/projects/default", "", http.StatusBadRequest,
+			"cannot delete an enabled project acting as a domain. Please disable the project default first."},
 		{"unknown delete", http.MethodDelete, "/domains/missing", "", http.StatusNotFound,
 			"Could not find domain: missing."},
 		{"enabled filter", http.MethodGet, "/domains?enabled=f", "", http.StatusBadRequest,

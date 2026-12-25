@@ -179,10 +179,14 @@ project {project_id} since it is not a leaf in the hierarchy. Use the
 cascade option if you want to delete a whole subtree.`. That option exists only
 inside Keystone: its [delete handler] never passes it on, and `?cascade=true`
 changes nothing. A project acting as
-a domain must first be disabled, as `403` with `Cannot delete a domain that
-is enabled, please disable it first.` reports; deleting it removes its
+a domain must first be disabled; until then `DELETE` returns `400` with
+`cannot delete an enabled project acting as a domain. Please disable the
+project {project_id} first.`, as the [resource manager][domain project delete]
+does. Deleting it removes its
 contents as [deleting a domain](identity-domains.md) does. An immutable
 project returns `403`.
+
+[domain project delete]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/resource/core.py#L560-L575
 
 ## Tags
 
