@@ -73,7 +73,9 @@ The target project can read but not update, delete, or tag the network.
 The owner lists the target project's ports on the network; see [network
 owner access](network-policy.md#network-owner-access). A server created
 without `networks` selects among the project's own networks and those shared
-with it.
+with it. An external network that the project owns is one of them, so a
+server that the admin project boots without `networks` lands on `public`.
+Without the `admin` role such a server ends in `ERROR`.
 
 ## List and read policies
 

@@ -8,14 +8,17 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-// AvailableNetworks returns the project's own networks that are not external, ordered by ID.
+// AvailableNetworks returns the networks that the project owns or that are shared
+// with it, external ones included, ordered by ID.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L417-L457
 func (s *Service) AvailableNetworks(projectID string) []domain.Network {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	networks := []domain.Network{}
 	for _, network := range s.networks {
-		if !network.External && (network.ProjectID == projectID || s.networkSharedWith(network.ID, projectID)) {
+		if network.ProjectID == projectID || s.networkSharedWith(network.ID, projectID) {
 			networks = append(networks, snapshot(network))
 		}
 	}

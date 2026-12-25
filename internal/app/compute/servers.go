@@ -704,6 +704,8 @@ func (s *Servers) planNetworks(
 			return []plannedPort{{
 				networkID: available[0].ID,
 				hasSubnet: len(available[0].SubnetIDs) > 0,
+				admin:     admin,
+				external:  s.externalAttachForbidden(request, available[0]),
 			}}, nil
 		default:
 			return nil, createError(ErrNetworkAmbiguous,
