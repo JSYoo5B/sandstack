@@ -346,6 +346,10 @@ first. See the [Cinder body reader], [Cinder method lookup], and [Cinder
 schema decorator]. Raw HTTP tests send every such route no body, an empty
 JSON body, and a body without `Content-Type`.
 
+Cinder also takes a `.json` suffix on its [resource paths], as in
+`/volumes.json`. SandStack answers such a path with `404`.
+
+[resource paths]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/router.py#L174-L178
 [Cinder's content type check]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L256-L270
 [Cinder body reader]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L722-L734
 [Cinder method lookup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L852-L1010

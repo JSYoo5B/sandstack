@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -199,14 +200,14 @@ func (q queryPairs) first(key string) (string, bool) {
 //
 // https://github.com/pallets/werkzeug/blob/48d43973bb934b4dd918a071f88c59deea84fdf0/src/werkzeug/datastructures/multi.py#L430-L443
 func (q queryPairs) grouped() queryPairs {
-	grouped := make(queryPairs, 0, len(q))
-	for _, key := range q.object().keys {
-		for _, pair := range q {
-			if pair.key == key {
-				grouped = append(grouped, pair)
-			}
+	first := make(map[string]int, len(q))
+	for i, pair := range q {
+		if _, found := first[pair.key]; !found {
+			first[pair.key] = i
 		}
 	}
+	grouped := slices.Clone(q)
+	slices.SortStableFunc(grouped, func(a, b queryPair) int { return first[a.key] - first[b.key] })
 	return grouped
 }
 
