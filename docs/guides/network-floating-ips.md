@@ -195,9 +195,11 @@ association checks].
 To change the association, send `PUT` with `port_id` and an optional
 `fixed_ip_address`. Send `port_id: null` to disassociate. In Gophercloud,
 pass `PortID` as a pointer in `floatingips.UpdateOpts`. A pointer to an
-empty string sends `null`. An update without `port_id` keeps the current
-association. See the [floating IP update reference] and [Neutron
-association update].
+empty string sends `null`. An update that names other attributes but not
+`port_id` keeps the current association. An empty update,
+`{"floatingip": {}}`, drops it like `port_id: null`, and a floating IP on a
+router alone keeps its router. See the [floating IP update reference],
+[Neutron association update], and [Neutron empty association update].
 
 For a port with several fixed IPv4 addresses, `fixed_ip_address` selects
 one of them, and the router is chosen for that address's subnet. Without
@@ -477,6 +479,7 @@ reference OpenStack deployment.
 [Neutron internal address selection]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1376-L1409
 [Neutron port association checks]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L1364-L1410
 [Neutron association update]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/db/l3_db.py#L1446-L1509
+[Neutron empty association update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L1476-L1490
 [Neutron floating IP address policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip.py#L61-L77
 [Neutron floating IP port fixed IPs]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1554-L1569
 [Neutron IPAM exceptions]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/ipam/exceptions.py#L34-L35

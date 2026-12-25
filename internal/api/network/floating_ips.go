@@ -132,6 +132,11 @@ func parseFloatingIPFields(data []byte, create bool) (floatingIPFields, error) {
 	if err != nil {
 		return parsed, errInvalidFloatingIPRequest
 	}
+	if !create && len(fields) == 0 {
+		// An update that names nothing drops the association.
+		// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L1476-L1490
+		parsed.portID = new(string)
+	}
 	for field, value := range fields {
 		null := bytes.Equal(value, []byte("null"))
 		switch {
