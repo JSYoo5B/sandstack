@@ -18,7 +18,7 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET`, `PATCH`, `DELETE /nodes/{node}` | Shows, changes with a JSON Patch, or removes a node by UUID or name. |
 | `GET /nodes/{node}/validate`, `/nodes/validate?node={node}` | Reports the result of each interface. |
 | `PUT`, `DELETE /nodes/{node}/maintenance` | Sets or clears maintenance. |
-| `GET /nodes/{node}/states` | Shows the power and provision states. |
+| `GET /nodes/{node}/states` | Shows the power and provision states. As in Ironic, the node may also come last in this path and the ones below it: `/nodes/states/console/{node}`. |
 | `PUT /nodes/{node}/states/power` | Changes the power state and returns `202`. |
 | `PUT /nodes/{node}/states/provision` | Starts a provision state change and returns `202`. |
 | `GET`, `PUT /nodes/{node}/states/console` | Shows the console or turns it on or off. `console_info` is empty, since nothing serves a console. |
@@ -40,7 +40,7 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET`, `POST /ports`, `GET /ports/detail`, and `GET`, `PATCH`, `DELETE /ports/{port}` | Manages ports. |
 | `GET`, `POST /portgroups`, `GET /portgroups/detail`, and `GET`, `PATCH`, `DELETE /portgroups/{portgroup}` | Manages port groups. `GET /portgroups/{portgroup}/ports` lists the members by the UUID of the group. |
 | `GET`, `POST /chassis`, `GET /chassis/detail`, and `GET`, `PATCH`, `DELETE /chassis/{chassis}` | Manages chassis. `GET /chassis/{chassis}/nodes` lists the nodes of one. |
-| `GET /volume`, `GET`, `POST /volume/connectors`, `/volume/targets`, and `GET`, `PATCH`, `DELETE` on one of them | Manages volume connectors and targets. A change needs a node that is powered off, and so does a removal unless the node may be deleted. |
+| `GET /volume`, `GET`, `POST /volume/connectors`, `/volume/targets`, and `GET`, `PATCH`, `DELETE` on one of them | Manages volume connectors and targets. A change needs a node that is powered off, and so does a removal unless the node is `enroll`, `manageable`, or `adopt failed`. |
 | `GET /nodes/{node}/volume`, `/volume/connectors`, `/volume/targets` | Lists the ones of a node. The last two take its UUID. |
 | `GET`, `POST /deploy_templates` and `GET`, `PATCH`, `DELETE /deploy_templates/{template}` | Manages deploy templates. |
 | `GET`, `POST /runbooks` and `GET`, `PATCH`, `DELETE /runbooks/{runbook}` | Manages runbooks. `/traits` below one manages its traits. |

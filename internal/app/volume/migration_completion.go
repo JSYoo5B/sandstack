@@ -50,7 +50,7 @@ func (s *Service) CompleteMigration(
 		}
 		_, err = s.LegacyAttach(newProjectID, newVolumeID, AttachRequest{
 			InstanceUUID: attachment.ServerID,
-			HostName:     attachment.HostName,
+			HostName:     AttachedHost(attachment),
 			MountPoint:   attachment.Device,
 			Mode:         AttachModeReadWrite,
 		})

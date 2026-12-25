@@ -312,7 +312,10 @@ func (s *Service) DeleteVolume(caller Caller, kind VolumeKind, uuid string, nest
 	if err := lock(node); err != nil {
 		return err
 	}
-	if !slices.Contains(domain.DeleteAllowedStates, node.ProvisionState) && node.PowerState != domain.PowerOff {
+	// Only the removal of a node counts an available node among those states.
+	removable := node.ProvisionState != domain.StateAvailable &&
+		slices.Contains(domain.DeleteAllowedStates, node.ProvisionState)
+	if !removable && node.PowerState != domain.PowerOff {
 		return invalidState("volume "+kind.Name+" deletion", node, powerText(node))
 	}
 	delete(s.volumes[kind.Name], uuid)

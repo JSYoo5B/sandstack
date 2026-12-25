@@ -138,8 +138,9 @@ update can repeat, for example after completion, and moves the volume
 back to `attaching`. The only status that refuses an update is an error
 status, with `409`. A
 volume that is not multiattach and already has several attachments, one of
-them with a connector, also returns `409` `duplicate connectors detected on
-volume <id>`. See the [Cinder attachment update] and [Cinder
+them with connection info, also returns `409` `duplicate connectors detected
+on volume <id>`. An `os-attach` attachment has no connection info, so it does
+not count, even with a host name. See the [Cinder attachment update] and [Cinder
 volume service update].
 
 ## Complete an attachment

@@ -51,7 +51,16 @@ func (c call) routeNodes() error {
 		if len(c.path) == 1 {
 			return c.choose(methods{"GET": call.validateNode})
 		}
-	case "maintenance", "management", "states", "vendor_passthru":
+	case "states":
+		// Pecan also finds the node behind the name of a state operation.
+		//
+		// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/rest.py#L203-L242
+		if last := len(c.path) - 1; last > 0 {
+			c.path = slices.Concat([]string{c.path[last], "states"}, c.path[1:last])
+			break
+		}
+		return abort(http.StatusNotFound)
+	case "maintenance", "management", "vendor_passthru":
 		return abort(http.StatusNotFound)
 	}
 	ident := c.path[0]
@@ -168,10 +177,12 @@ func (c call) routeStates(rest []string) error {
 		"boot_mode": {"PUT": call.setBootMode}, "secure_boot": {"PUT": call.setSecureBoot},
 		"console": {"GET": call.showConsole, "PUT": call.setConsole},
 	}[rest[0]]
-	if operations == nil || len(rest) > 1 {
+	switch {
+	case len(rest) > 1, operations == nil && (c.request.Method == http.MethodGet || c.request.Method == http.MethodHead):
 		return abort(http.StatusNotFound)
+	default:
+		return c.choose(operations)
 	}
-	return c.choose(operations)
 }
 
 func (c call) routeManagement(rest []string) error {

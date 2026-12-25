@@ -408,9 +408,10 @@ func (s *Service) takeOverRecord(volume domain.Volume, attachment domain.Attachm
 	return record
 }
 
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2560-L2580
 func duplicateConnectors(volume domain.Volume) bool {
 	return len(volume.Attachments) > 1 && slices.ContainsFunc(volume.Attachments, func(a domain.Attachment) bool {
-		return AttachedHost(a) != ""
+		return len(a.ConnectionInfo) > 0 || !a.Stored() && connectedToServer(a)
 	})
 }
 
