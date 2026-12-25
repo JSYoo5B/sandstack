@@ -50,9 +50,12 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	}
 	var existing *app.SecurityGroupRuleExistsError
 	var addresses *app.AddressGroupLookupError
+	var missing *app.SecurityGroupNotFoundError
 	switch {
 	case errors.As(err, &addresses):
 		writeAddressGroupError(w, addresses.ID, err)
+	case errors.As(err, &missing):
+		writeSecurityGroupNotFound(w, missing.ID)
 	case errors.Is(err, app.ErrSecurityGroupNotFound):
 		writeSecurityGroupNotFound(w, params.groupID)
 	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
