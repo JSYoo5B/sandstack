@@ -73,26 +73,6 @@ var (
 	nodeUUIDs = []string{"chassis_uuid", "instance_uuid", "uuid"}
 )
 
-// networkDataSchema is the outline of Ironic's schema, whose links, networks,
-// and services SandStack does not look into.
-//
-// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/network-data-schema.json
-var networkDataSchema = objectSchema{
-	open: true, required: []string{"links", "networks", "services"},
-	properties: map[string]property{
-		"links": {types: []string{"array"}}, "networks": {types: []string{"array"}},
-		"services": {types: []string{"array"}},
-	},
-}
-
-func refuseNetworkData(value any) string {
-	document, isObject := value.(map[string]any)
-	if value == nil || isObject && len(document) == 0 || networkDataSchema.refusal(value) == "" {
-		return ""
-	}
-	return Repr(value) + " is not valid under any of the given schemas"
-}
-
 // checkNodeBody validates a body and turns its booleans into Go ones.
 func checkNodeBody(schema objectSchema, name string, body map[string]any) error {
 	if err := schema.check(name, body); err != nil {

@@ -146,8 +146,7 @@ sensitive inspection rule hides its conditions and actions.
   always that of the driver.
 - History keeps every record until the node is removed. The steps in a record
   list their members in alphabetical order.
-- The entries of `network_data` and the deeper structure of a configuration
-  drive are not checked.
+- The deeper structure of a configuration drive is not checked.
 - Messages that quote a request body list its members in alphabetical order, and
   some schema messages are shorter.
 - A JSON Patch error does not quote the stored `driver_info`, `instance_info`,

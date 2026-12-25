@@ -70,7 +70,15 @@ A server on the host holds the resources of its flavor under its own UUID:
 
 - `DISK_GB` adds the root disk, the ephemeral disk and the swap rounded up to a
   gibibyte. The root disk of a server that boots from a volume does not count.
-- Extra specs such as `resources:VCPU=2` replace the amount of their class.
+- Extra specs such as `resources:CUSTOM_GPU=1` add their class, and
+  `resources:VCPU=2` replaces the amount that the flavor takes. Numbered groups
+  such as `resources1:` add up, a zero releases the class, and `resources:PCPU`
+  also replaces `VCPU`.
+- A server holds only classes of which the host has an inventory when it claims
+  them. To see a custom class, create it and add its inventory to the host
+  first. Nova finds no host for a server that requests a missing class.
+  SandStack creates the server and leaves the class out, since Placement cannot
+  store such an allocation.
 - During a resize the server holds the new flavor, and the UUID of its migration
   holds the old one. Confirming releases the old one. Reverting gives it back to
   the server. The consumer types are `COMPUTE_MIGRATION` for the migration and
@@ -98,9 +106,11 @@ resources change.
   database error.
 - Lists and allocation candidates are in creation order. Placement uses the
   order of its database, and `randomize_allocation_candidates` is off in both.
-- Nova also reports resources for devices and other extra spec classes, and
-  updates a provider on a period. SandStack reports the three classes above, and
-  does so around each service request.
+- Nova also reports resources for devices, and updates a provider on a period.
+  SandStack offers the three classes above, and reports around each service
+  request. Extra specs that Nova turns into classes, such as
+  `hw:mem_encryption`, claim nothing more. With `hw:cpu_policy=dedicated` a
+  server holds `VCPU`, as in Nova when no host offers `PCPU`.
 - The generations of the host and of a server's consumer rise with each change,
   but their numbers can differ from those that Nova causes.
 - A search for allocation candidates stops after 100,000 candidates or 1,000,000

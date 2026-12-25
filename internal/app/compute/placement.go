@@ -31,6 +31,7 @@ const (
 	cpuAllocationRatio   = 4.0
 	statusDisabledTrait  = "COMPUTE_STATUS_DISABLED"
 	placementVCPU        = "VCPU"
+	placementPCPU        = "PCPU"
 	placementMemory      = "MEMORY_MB"
 	placementDisk        = "DISK_GB"
 	mebibytesPerGibibyte = 1024
@@ -220,35 +221,49 @@ func (s *Service) sourceClaim(record *serverRecord) (placement.Claim, bool) {
 
 var resourceSpec = regexp.MustCompile(`^resources(?:[a-zA-Z0-9_-]{1,64})?:(.+)$`)
 
-// claimedResources reads a flavor as Nova's scheduler does. Extra specs
-// override the amounts of the classes that the host offers.
+// claimedResources reads a flavor as Nova's scheduler does. Extra specs request
+// further classes and override what the flavor itself takes, also with zero.
+// Nova ignores an amount that is not a nonnegative integer.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/utils.py#L155-L199
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/request_spec.py#L1416-L1435
 func claimedResources(flavor domain.InstanceFlavor, bootsFromVolume bool) []placement.ClaimedResource {
 	disk := flavor.EphemeralGiB + (flavor.SwapMiB+mebibytesPerGibibyte-1)/mebibytesPerGibibyte
 	if !bootsFromVolume {
 		disk += flavor.DiskGiB
 	}
-	overrides := map[string]int{}
+	requested := map[string]int{}
 	for key, value := range flavor.ExtraSpecs {
 		if match := resourceSpec.FindStringSubmatch(key); match != nil {
-			if amount, err := strconv.Atoi(value); err == nil {
-				overrides[match[1]] += amount
+			if amount, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && amount >= 0 {
+				requested[match[1]] += amount
 			}
 		}
 	}
-	var resources []placement.ClaimedResource
-	for _, resource := range []placement.ClaimedResource{
+	own := []placement.ClaimedResource{
 		{Class: placementVCPU, Amount: flavor.VCPUs},
 		{Class: placementMemory, Amount: flavor.RAMMiB},
 		{Class: placementDisk, Amount: disk},
-	} {
-		if amount, ok := overrides[resource.Class]; ok {
-			resource.Amount = amount
+	}
+	if _, dedicated := requested[placementPCPU]; dedicated {
+		own[0].Amount = 0
+	}
+	var resources []placement.ClaimedResource
+	add := func(class string, amount int) {
+		if amount > 0 {
+			resources = append(resources, placement.ClaimedResource{Class: class, Amount: amount})
 		}
-		if resource.Amount > 0 {
-			resources = append(resources, resource)
+	}
+	for _, resource := range own {
+		amount, overridden := requested[resource.Class]
+		if !overridden {
+			amount = resource.Amount
 		}
+		delete(requested, resource.Class)
+		add(resource.Class, amount)
+	}
+	for _, class := range slices.Sorted(maps.Keys(requested)) {
+		add(class, requested[class])
 	}
 	return resources
 }

@@ -37,6 +37,10 @@ adds one service to them.
   needs no Placement code.
 - Do not consult Placement when Compute schedules a server. A server is created
   even if Placement shows no room for it.
+- Let a server claim every class that its flavor requests, whatever the capacity,
+  but leave out a class of which the host has no inventory. Placement can hold
+  more than the capacity after an inventory shrinks, but it cannot store an
+  allocation without an inventory.
 - Return allocation candidates in creation order of the providers, so that a
   `limit` selects the same ones on every run
   ([ADR 0006](0006-runtime-determinism.md)).

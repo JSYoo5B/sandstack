@@ -117,7 +117,25 @@ func (s *Service) release(record *provider, consumerUUID string) {
 	s.bump(record)
 }
 
+// claim writes what a consumer holds. Placement cannot store an allocation of a
+// class that the provider has no inventory of, so the claim leaves it out.
+// Capacity does not matter.
+//
+// https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/objects/allocation.py#L216-L227
 func (s *Service) claim(record *provider, claim domain.Claim) {
+	now := s.now().UTC()
+	var held []allocation
+	for _, resource := range claim.Resources {
+		if _, offered := record.inventory(resource.Class); offered {
+			held = append(held, allocation{
+				provider: record, class: resource.Class, used: resource.Amount, createdAt: now,
+			})
+		}
+	}
+	if len(held) == 0 {
+		s.release(record, claim.ConsumerUUID)
+		return
+	}
 	owner, ok := s.findConsumer(claim.ConsumerUUID)
 	if !ok {
 		owner = &consumer{Consumer: domain.Consumer{UUID: claim.ConsumerUUID}}
@@ -126,12 +144,6 @@ func (s *Service) claim(record *provider, claim domain.Claim) {
 	owner.ProjectID, owner.UserID = claim.ProjectID, claim.UserID
 	owner.Type = claim.Type
 	owner.Generation++
-	owner.allocations = nil
-	now := s.now().UTC()
-	for _, resource := range claim.Resources {
-		owner.allocations = append(owner.allocations, allocation{
-			provider: record, class: resource.Class, used: resource.Amount, createdAt: now,
-		})
-	}
+	owner.allocations = held
 	s.bump(record)
 }
