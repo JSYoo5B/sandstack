@@ -5,7 +5,7 @@ image reference, reads its metadata, and downloads the image data.
 Authenticate with the [Identity fixture](identity.md), read the
 [Compute fixture](compute.md), and take its `image.id`. Use Gophercloud's
 `NewImageV2` to discover the public `image` endpoint in `RegionOne` and
-`images.Get` to read that ID. The image is private to the fixture project.
+`images.Get` to read that ID. The image is public, so every project can read it.
 
 See [Glance response request IDs](image-request-ids.md) to distinguish a
 metadata read, an injected failure, and an explicit retry. See the
@@ -221,10 +221,10 @@ sees an image when it owns it, when the image is `public` or `community`,
 or when the image is `shared` and the project is a
 [member](image-members.md) in any status. Detail, download, and member
 requests for an image the project cannot see return `404`, and a list
-marker that names it returns `403`. The startup image stays `private` to the
-primary [Identity fixture](identity.md) project, so an [additional
-fixture](identity.md#additional-identities) project cannot read it. See the
-[Glance image visibility check].
+marker that names it returns `403`. The startup image is `public` and
+belongs to the primary [Identity fixture](identity.md) project, so an
+[additional fixture](identity.md#additional-identities) project can read it
+but not change it. See the [Glance image visibility check].
 
 Only a `member` of the owner project or an `admin` token changes an image.
 Update, delete, and upload requests from another project return `403` when

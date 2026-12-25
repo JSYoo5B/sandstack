@@ -41,8 +41,7 @@ Storage, with fixed IDs. Identity also has an `internal` endpoint with the
 same path, because [auth_token looks there by
 default](identity-tokens.md#services-that-validate-tokens). Their URLs are kept as paths and joined to
 `SANDSTACK_PUBLIC_URL` or the request's scheme and host whenever they are
-returned, so they follow the address a client uses. The Compute and Block
-Storage endpoints keep Keystone's `$(project_id)s` template:
+returned, so they follow the address a client uses:
 
 ```json
 {"endpoint": {
@@ -51,7 +50,7 @@ Storage endpoints keep Keystone's `$(project_id)s` template:
   "region": "RegionOne",
   "region_id": "RegionOne",
   "service_id": "f1746a2a9de3473aa728b42dd5da3c7d",
-  "url": "http://127.0.0.1:8080/compute/v2.1/$(project_id)s",
+  "url": "http://127.0.0.1:8080/compute/v2.1",
   "enabled": true,
   "links": {"self": "http://127.0.0.1:8080/identity/v3/endpoints/8adbd297bb4a4551a7fe5676a5fece03"}
 }}

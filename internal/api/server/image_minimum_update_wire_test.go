@@ -13,6 +13,7 @@ import (
 
 func TestImageMinimumUpdatesWireValidationAndOwnership(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	provider, second := authenticate(t, instance), authenticateSecond(t, instance)
 	detail := imagesPath + "/" + fixtureImageID
 	auth := map[string]string{"X-Auth-Token": provider.Token()}

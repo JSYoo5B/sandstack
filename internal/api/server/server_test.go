@@ -85,7 +85,7 @@ func TestScopedPasswordTokenWire(t *testing.T) {
 	assert.WithinDuration(t, issued.IssuedAt.Add(time.Hour), issued.ExpiresAt, time.Second)
 	assertResource(t, issued.User, username)
 	assertResource(t, issued.Project, projectName)
-	assertCatalog(t, issued.Catalog, publicOrigin, issued.Project.ID)
+	assertCatalog(t, issued.Catalog, publicOrigin)
 
 	// The Identity v3 project ID and user ID selectors need no domain selector.
 	idBasedRequest := fmt.Sprintf(`{"auth":{
@@ -259,7 +259,7 @@ func TestScopedTokenWithoutCatalogCanReadCatalog(t *testing.T) {
 		Catalog []catalogService `json:"catalog"`
 	}
 	require.NoError(t, json.Unmarshal(body, &result))
-	assertCatalog(t, result.Catalog, instance.URL, project.ID)
+	assertCatalog(t, result.Catalog, instance.URL)
 }
 
 func TestHealthAndReadinessWithoutCredentials(t *testing.T) {
@@ -308,14 +308,14 @@ func assertResource(t *testing.T, resource namedResource, name string) {
 	assert.Equal(t, "Default", resource.Domain.Name)
 }
 
-func assertCatalog(t *testing.T, entries []catalogService, origin, projectID string) {
+func assertCatalog(t *testing.T, entries []catalogService, origin string) {
 	t.Helper()
 	expectedEndpoints := map[string]string{
 		"identity":      origin + identityPath,
-		"compute":       origin + computePath + "/" + projectID,
+		"compute":       origin + computePath,
 		"network":       origin + networkPath,
 		"image":         origin + imagePath,
-		"block-storage": origin + volumePath + "/" + projectID,
+		"block-storage": origin + volumePath,
 	}
 	require.Len(t, entries, len(expectedEndpoints))
 	for _, entry := range entries {

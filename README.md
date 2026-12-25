@@ -81,9 +81,10 @@ openstack catalog list
 To act as the administrator, start SandStack with `SANDSTACK_ADMIN_PASSWORD` too,
 then set `OS_USERNAME` and `OS_PROJECT_NAME` to `admin` and `OS_PASSWORD` to that
 password. For a system-scoped token, unset `OS_PROJECT_NAME` and
-`OS_PROJECT_DOMAIN_NAME` and set `OS_SYSTEM_SCOPE=all`. The catalog of such a
-token has no Compute or Block Storage endpoints, because their URLs carry a
-project ID, so the CLI cannot reach those services with it.
+`OS_PROJECT_DOMAIN_NAME` and set `OS_SYSTEM_SCOPE=all`. The policies of
+[Compute](docs/guides/compute-policy.md#domain--and-system-scoped-tokens) and
+[Block Storage](docs/guides/volume-policy.md#domain--and-system-scoped-tokens)
+refuse most requests of such a token, as Nova and Cinder do.
 
 The optional services need the client's plugins: `python-octaviaclient`,
 `python-designateclient`, `python-barbicanclient`, `osc-placement`, and

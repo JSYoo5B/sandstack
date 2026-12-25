@@ -9,7 +9,7 @@ changes through a new record that supersedes the old one.
 | [0001](0001-router.md) | HTTP router: Chi | Accepted |
 | [0002](0002-emulate-openstack-apis.md) | Emulate OpenStack APIs instead of deploying OpenStack | Accepted |
 | [0003](0003-gophercloud-client-contract.md) | Gophercloud as the primary client contract | Accepted |
-| [0004](0004-service-url-layout.md) | Single-port service URL layout | Accepted |
+| [0004](0004-service-url-layout.md) | Single-port service URL layout | Accepted, refined by [0020](0020-project-free-catalog-urls.md) |
 | [0005](0005-layered-architecture.md) | Layered architecture and dependency direction | Accepted |
 | [0006](0006-runtime-determinism.md) | Injected clock and generators | Accepted |
 | [0007](0007-dependency-policy.md) | Dependency policy | Accepted |
@@ -25,6 +25,7 @@ changes through a new record that supersedes the old one.
 | [0017](0017-key-manager.md) | Key Manager as an Optional Test Double | Accepted |
 | [0018](0018-placement.md) | Placement as an Optional Service Fed by Compute | Accepted |
 | [0019](0019-bare-metal.md) | Optional Bare Metal Service | Accepted |
+| [0020](0020-project-free-catalog-urls.md) | Compute and Block Storage catalog URLs without a project ID | Accepted |
 
 ## Not Carried Over
 

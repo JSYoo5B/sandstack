@@ -137,7 +137,7 @@ func TestGophercloudManagesServicesAndEndpoints(t *testing.T) {
 	assert.True(t, gophercloud.ResponseCodeIs(endpointErr, http.StatusNotFound), "%v", endpointErr)
 }
 
-func TestBootstrapEndpointsKeepTheirTemplatesAndRequestHost(t *testing.T) {
+func TestBootstrapEndpointsFollowRequestHost(t *testing.T) {
 	const origin = "https://identity.example.test"
 	instance := startServer(t, origin)
 	admin := issueAdminToken(t, instance, "").ID
@@ -147,7 +147,7 @@ func TestBootstrapEndpointsKeepTheirTemplatesAndRequestHost(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, "%s", data)
 	assert.JSONEq(t, `{"endpoint":{"id":"`+computeEndpointID+`","interface":"public",`+
 		`"region":"RegionOne","region_id":"RegionOne","service_id":"f1746a2a9de3473aa728b42dd5da3c7d",`+
-		`"url":"`+origin+`/compute/v2.1/$(project_id)s","enabled":true,`+
+		`"url":"`+origin+`/compute/v2.1","enabled":true,`+
 		`"links":{"self":"`+origin+identityPath+`/endpoints/`+computeEndpointID+`"}}}`, string(data))
 
 	status, data = keystoneRequest(t, instance, admin, http.MethodPatch, "/endpoints/"+computeEndpointID,
@@ -161,6 +161,22 @@ func TestBootstrapEndpointsKeepTheirTemplatesAndRequestHost(t *testing.T) {
 			assert.Equal(t, "http://compute.example.test/v2.1/"+member.Token.Project.ID, entry.Endpoints[0]["url"])
 		}
 	}
+}
+
+func TestSystemTokenFindsComputeAndBlockStorageInItsCatalog(t *testing.T) {
+	instance := startServer(t, "")
+	system := issueAdminToken(t, instance, `{"scope":"system"}`).ID
+
+	status, _, data := request(t, instance, http.MethodGet, tokensPath, "",
+		map[string]string{"X-Auth-Token": system, "X-Subject-Token": system})
+	volumeStatus, _, volumes := request(t, instance, http.MethodGet, volumePath+"/volumes/detail?all_tenants=1", "",
+		map[string]string{"X-Auth-Token": system})
+
+	require.Equal(t, http.StatusOK, status, "%s", data)
+	assert.Contains(t, string(data), `"`+instance.URL+computePath+`"`)
+	assert.Contains(t, string(data), `"`+instance.URL+volumePath+`"`)
+	assert.Equal(t, http.StatusOK, volumeStatus, "%s", volumes)
+	assert.Contains(t, string(volumes), fixtureVolumeID)
 }
 
 func TestRegionWireBodiesAndErrors(t *testing.T) {

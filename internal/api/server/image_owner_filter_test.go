@@ -193,6 +193,7 @@ type imageOwnerFixtures struct {
 func createImageOwnerFixtures(t *testing.T) imageOwnerFixtures {
 	t.Helper()
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	provider, second := authenticate(t, instance), authenticateSecond(t, instance)
 	clients := imageClients(t, provider, second)
 	create := func(client *gophercloud.ServiceClient, name string, visibility images.ImageVisibility) images.Image {

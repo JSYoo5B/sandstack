@@ -37,7 +37,7 @@ func TestGophercloudIsLimitedByAccessRules(t *testing.T) {
 	instance := startServer(t, "")
 	ctx := t.Context()
 	provider := ruledCredentialProvider(t, instance,
-		applicationcredentials.AccessRule{Service: "compute", Method: "GET", Path: "/compute/v2.1/*/servers/detail"})
+		applicationcredentials.AccessRule{Service: "compute", Method: "GET", Path: "/compute/v2.1/servers/detail"})
 	compute, err := openstack.NewComputeV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})
 	require.NoError(t, err)
 

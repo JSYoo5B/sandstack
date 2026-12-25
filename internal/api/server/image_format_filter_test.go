@@ -229,6 +229,7 @@ type imageFormatFixtures struct {
 func createImageFormatFixtures(t *testing.T) imageFormatFixtures {
 	t.Helper()
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	provider, second := authenticate(t, instance), authenticateSecond(t, instance)
 	clients := imageClients(t, provider, second)
 	tag := func(client *gophercloud.ServiceClient, imageID string) images.Image {

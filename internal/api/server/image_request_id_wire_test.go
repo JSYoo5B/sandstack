@@ -13,6 +13,7 @@ import (
 
 func TestAuthenticatedImageV2ResponsesCarryDistinctRequestIDs(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	provider, second := authenticate(t, instance), authenticateSecond(t, instance)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 	seen := map[string]bool{}

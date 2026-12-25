@@ -3,7 +3,7 @@
 Use the Block Storage sandbox to test a client that discovers a volume and
 handles a storage error. Authenticate with the [Identity fixture](identity.md).
 Gophercloud's `NewBlockStorageV3` selects the public `block-storage` endpoint
-in `RegionOne`. The catalog endpoint is `/volume/v3/{project_id}`.
+in `RegionOne`. The catalog endpoint is `/volume/v3`.
 
 Use `volumes.List` for `GET /volumes/detail` and `volumes.Get` for
 `GET /volumes/{volume_id}` on that endpoint. Use the project's `X-Auth-Token`.
@@ -175,11 +175,11 @@ has one `versions` entry:
 
 The `self` link uses the configured public URL, or the request host
 otherwise, as the catalog does. The catalog endpoint
-`/volume/v3/{project_id}` is not a version document. In Gophercloud
-v2.15.0, pass `utils.BaseVersionedEndpoint(client.Endpoint)` as the
-`Endpoint` of a copy of the Block Storage client, then call
-`utils.GetSupportedMicroversions` or `utils.RequireMicroversion` on that
-copy. `utils.GetServiceVersions` reads the unversioned `/volume/`
+serves this document, so Gophercloud v2.15.0's
+`utils.GetSupportedMicroversions` and `utils.RequireMicroversion` accept
+the Block Storage client. `/volume/v3/{project_id}` is not a version
+document; pass `utils.BaseVersionedEndpoint(client.Endpoint)` as the
+`Endpoint` of a copy of a client that uses it. `utils.GetServiceVersions` reads the unversioned `/volume/`
 document. See the [Cinder version routes], [Cinder versions controller],
 [Cinder version view], and [Gophercloud version discovery].
 

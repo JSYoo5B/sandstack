@@ -111,7 +111,7 @@ func TestGophercloudDiscoversVolumeAndObservesFaultAndReset(t *testing.T) {
 			Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
 		})
 		require.NoError(t, err)
-		assert.Equal(t, instance.URL+volumePath+"/"+volumeProjectID(t, provider)+"/", service.Endpoint)
+		assert.Equal(t, instance.URL+volumePath+"/", service.Endpoint)
 		return service
 	}
 	service := discover(provider)

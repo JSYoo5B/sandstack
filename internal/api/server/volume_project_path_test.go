@@ -23,7 +23,7 @@ func TestGophercloudUsesEquivalentEncodedProjectEndpointForVolumeLifecycle(t *te
 	projectID := volumeProjectID(t, provider)
 	encodedProject := fmt.Sprintf("%%%02X%s", projectID[0], projectID[1:])
 	encoded := *canonical
-	encoded.Endpoint = strings.Replace(canonical.Endpoint, projectID, encodedProject, 1)
+	encoded.Endpoint = canonical.Endpoint + encodedProject + "/"
 	require.NotEqual(t, canonical.Endpoint, encoded.Endpoint)
 	ctx := t.Context()
 	baseline, err := volumes.Get(ctx, canonical, fixtureVolumeID).Extract()

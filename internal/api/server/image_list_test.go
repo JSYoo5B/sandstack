@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGophercloudListsPrivateImageAcrossStatusChanges(t *testing.T) {
+func TestGophercloudListsPublicImageAcrossStatusChanges(t *testing.T) {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	client, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
@@ -39,7 +39,7 @@ func TestGophercloudListsPrivateImageAcrossStatusChanges(t *testing.T) {
 	require.Equal(t, "fixture-image", baseline.Name)
 	require.Equal(t, images.ImageStatusActive, baseline.Status)
 	assert.Equal(t, routerProjectID(t, provider), baseline.Owner)
-	assert.Equal(t, images.ImageVisibilityPrivate, baseline.Visibility)
+	assert.Equal(t, images.ImageVisibilityPublic, baseline.Visibility)
 	assert.Equal(t, []images.Image{*baseline}, list(nil))
 	assert.Equal(t, []images.Image{*baseline}, list(images.ListOpts{Name: baseline.Name}))
 	assert.Equal(t, []images.Image{*baseline}, list(images.ListOpts{Status: images.ImageStatusActive}))
@@ -57,7 +57,7 @@ func TestGophercloudListsPrivateImageAcrossStatusChanges(t *testing.T) {
 	deactivated := get()
 	require.Equal(t, images.ImageStatusDeactivated, deactivated.Status)
 	assert.Equal(t, baseline.Owner, deactivated.Owner)
-	assert.Equal(t, images.ImageVisibilityPrivate, deactivated.Visibility)
+	assert.Equal(t, images.ImageVisibilityPublic, deactivated.Visibility)
 	assert.Empty(t, list(active))
 	assert.Equal(t, []images.Image{*deactivated}, list(inactive))
 	assert.Equal(t, []images.Image{*deactivated}, list(images.ListOpts{Name: baseline.Name}))

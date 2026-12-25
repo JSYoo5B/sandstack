@@ -61,7 +61,7 @@ func TestGophercloudListsCinderVolumeTypes(t *testing.T) {
 	require.NoError(t, json.Unmarshal(body, &journal))
 	var typeListStatuses []int
 	for _, entry := range journal.Requests {
-		if entry.Method == http.MethodGet && entry.Route == volumePath+"/{projectID}/types" {
+		if entry.Method == http.MethodGet && entry.Route == volumePath+"/types" {
 			typeListStatuses = append(typeListStatuses, entry.Status)
 		}
 	}

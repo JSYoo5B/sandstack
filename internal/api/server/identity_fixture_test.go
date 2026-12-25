@@ -92,15 +92,15 @@ func TestGophercloudAuthenticatesSeparateFixtures(t *testing.T) {
 	secondNetworks, err := openstack.NewNetworkV2(second, endpoints)
 	require.NoError(t, err)
 
-	assert.Equal(t, instance.URL+volumePath+"/"+primaryProject.ID+"/", primaryVolumes.Endpoint)
-	assert.Equal(t, instance.URL+volumePath+"/"+secondProject.ID+"/", secondVolumes.Endpoint)
-	assert.Equal(t, instance.URL+computePath+"/"+secondProject.ID+"/", secondCompute.Endpoint)
+	assert.Equal(t, instance.URL+volumePath+"/", primaryVolumes.Endpoint)
+	assert.Equal(t, instance.URL+volumePath+"/", secondVolumes.Endpoint)
+	assert.Equal(t, instance.URL+computePath+"/", secondCompute.Endpoint)
 
 	page, err := catalog.List(identityClient(t, second, instance.URL)).AllPages(t.Context())
 	require.NoError(t, err)
 	listed, err := catalog.ExtractServiceCatalog(page)
 	require.NoError(t, err)
-	assertGophercloudCatalogProject(t, listed, instance.URL, secondProject.ID)
+	assertGophercloudCatalog(t, listed, instance.URL)
 
 	primaryPages, err := volumes.List(primaryVolumes, volumes.ListOpts{}).AllPages(t.Context())
 	require.NoError(t, err)
@@ -111,17 +111,15 @@ func TestGophercloudAuthenticatesSeparateFixtures(t *testing.T) {
 	assertSecondProjectEmpty(t, secondVolumes, secondCompute, secondImages, secondNetworks)
 }
 
-func assertGophercloudCatalogProject(
-	t *testing.T, entries []tokens.CatalogEntry, origin, projectID string,
-) {
+func assertGophercloudCatalog(t *testing.T, entries []tokens.CatalogEntry, origin string) {
 	t.Helper()
 	urls := make(map[string]string, len(entries))
 	for _, entry := range entries {
 		require.NotEmpty(t, entry.Endpoints)
 		urls[entry.Type] = strings.TrimSuffix(entry.Endpoints[0].URL, "/")
 	}
-	assert.Equal(t, origin+computePath+"/"+projectID, urls["compute"])
-	assert.Equal(t, origin+volumePath+"/"+projectID, urls["block-storage"])
+	assert.Equal(t, origin+computePath, urls["compute"])
+	assert.Equal(t, origin+volumePath, urls["block-storage"])
 }
 
 func assertSecondProjectEmpty(
@@ -144,7 +142,8 @@ func assertSecondProjectEmpty(
 	require.NoError(t, err)
 	listedImages, err := images.ExtractImages(imagePages)
 	require.NoError(t, err)
-	assert.Empty(t, listedImages)
+	require.Len(t, listedImages, 1)
+	assert.Equal(t, fixtureImageID, listedImages[0].ID)
 
 	networkPages, err := networks.List(networkClient, networks.ListOpts{}).AllPages(t.Context())
 	require.NoError(t, err)
@@ -212,7 +211,7 @@ func TestAdditionalFixtureTokenWire(t *testing.T) {
 	assert.NotEqual(t, primary.Token.User.ID, issued.User.ID)
 	assert.NotEqual(t, primary.Token.Project.ID, issued.Project.ID)
 	assert.ElementsMatch(t, []string{"member", "reader"}, roleNames(issued.Roles))
-	assertCatalog(t, issued.Catalog, publicOrigin, issued.Project.ID)
+	assertCatalog(t, issued.Catalog, publicOrigin)
 
 	// https://docs.openstack.org/api-ref/identity/v3/?expanded=get-service-catalog-detail
 	status, _, body = request(t, instance, http.MethodGet, catalogPath, "", map[string]string{
@@ -276,7 +275,6 @@ func TestAdditionalFixtureCannotReachPrimaryResources(t *testing.T) {
 	hidden := map[string]string{
 		"volume":  volumePath + "/" + secondProjectID + "/volumes/" + fixtureVolumeID,
 		"server":  computePath + "/" + secondProjectID + "/servers/" + fixtureServerID,
-		"image":   imagesPath + "/" + fixtureImageID,
 		"network": networksPath + "/" + fixtureNetworkID,
 	}
 	for name, path := range hidden {
@@ -290,6 +288,10 @@ func TestAdditionalFixtureCannotReachPrimaryResources(t *testing.T) {
 			assert.Equal(t, http.StatusNotFound, status, "%s", body)
 		})
 	}
+
+	status, _, body = request(t, instance, http.MethodDelete, imagesPath+"/"+fixtureImageID, "", auth)
+
+	assert.Equal(t, http.StatusForbidden, status, "%s", body)
 
 	primaryAuth := map[string]string{"X-Auth-Token": primary.Token()}
 	for name, path := range map[string]string{
@@ -345,5 +347,5 @@ func TestGophercloudApplicationCredentialsFollowTheirFixture(t *testing.T) {
 	assert.Equal(t, secondUser.ID, jobUser.ID)
 	jobVolumes, err := openstack.NewBlockStorageV3(job, gophercloud.EndpointOpts{Region: "RegionOne"})
 	require.NoError(t, err)
-	assert.Equal(t, instance.URL+volumePath+"/"+secondProject.ID+"/", jobVolumes.Endpoint)
+	assert.Equal(t, instance.URL+volumePath+"/", jobVolumes.Endpoint)
 }

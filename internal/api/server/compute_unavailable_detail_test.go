@@ -71,7 +71,7 @@ func TestGophercloudCanRetryComputeDetailAfterOneTransientFailure(t *testing.T) 
 	failed := journal.Requests[len(journal.Requests)-2]
 	retried := journal.Requests[len(journal.Requests)-1]
 	assert.Equal(t, http.MethodGet, failed.Method)
-	assert.Equal(t, computePath+"/{projectID}/servers/{serverID}", failed.Route)
+	assert.Equal(t, computePath+"/servers/{serverID}", failed.Route)
 	assert.Equal(t, http.StatusServiceUnavailable, failed.Status)
 	assert.Equal(t, failed.Method, retried.Method)
 	assert.Equal(t, failed.Route, retried.Route)

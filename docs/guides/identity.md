@@ -180,9 +180,10 @@ six zero fraction digits, such as `2026-12-04T03:47:11.000000Z`, as the
 `X-Openstack-Request-Id` of `req-` followed by a UUID4, which the request
 ID middleware in Keystone's pipeline adds. The
 [request journal](requests.md) records it as `request_id`. The
-Compute and Block Storage catalog endpoints end with the token's project ID,
-as Keystone substitutes `$(project_id)s` in endpoint URLs. See the
-[Keystone catalog substitution].
+Compute and Block Storage catalog endpoints have no project ID, as DevStack
+registers them. Keystone substitutes `$(project_id)s` in an endpoint URL that
+contains it. See the [Keystone catalog substitution] and
+[ADR 0020](../decisions/0020-project-free-catalog-urls.md).
 
 Services keep the primary project as the only project with seeded resources:
 
@@ -192,9 +193,9 @@ Services keep the primary project as the only project with seeded resources:
   snapshots, backups, and transfers and accept transfers. The fixture
   volume returns `404` unless it is transferred to that project. See
   [Block Storage projects](volume.md#projects).
-- `fixture-image` is private to the primary project, so another project does
-  not list it. It uploads its own image, or an administrator publishes the
-  fixture with `openstack image set --public fixture-image`.
+- `fixture-image` is public, like the images that [DevStack
+  uploads][DevStack image upload], so every project lists it, downloads it,
+  and boots from it. Only the primary project and administrators change it.
 - Compute records the owning project on each server. Another project
   lists the public flavors and boots, operates, and deletes its own
   servers. It starts with no available network, so a server it boots
@@ -204,8 +205,8 @@ Services keep the primary project as the only project with seeded resources:
   projects](compute.md#projects).
 - Image records the owning project on each image. Another project can
   create, upload, update, and delete its own images and read the images
-  other projects share with it. The fixture image is `private` and returns
-  `404`. See [Image visibility across
+  other projects share with it. The fixture image is `public`, so a change
+  returns `403`. See [Image visibility across
   projects](image.md#image-visibility-across-projects) and [Image
   members](image-members.md).
 - Networking records the owning project on each resource. Another project
@@ -771,3 +772,4 @@ pinned to commit `ffeba71ada0492f95c0e370b65d324005130000b`, the latest
 [Keystone simple certificate handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_simple_cert.py#L29-L48
 [Keystone SAML2 metadata handler]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/os_federation.py#L498-L514
 [Keystone metadata file error]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/exception.py#L629-L676
+[DevStack image upload]: https://opendev.org/openstack/devstack/src/commit/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/functions#L128

@@ -61,7 +61,7 @@ func TestGophercloudTransfersVolumeThroughEncodedTransferIDs(t *testing.T) {
 	assert.Equal(t, "handoff%2Dname", accepted.Name)
 	assert.Empty(t, accepted.AuthKey)
 	assert.Contains(t, accepted.Links, map[string]string{
-		"rel": "self", "href": instance.URL + volumePath + "/" + volumeProjectID(t, secondary) + "/os-volume-transfer/" + pending.ID,
+		"rel": "self", "href": instance.URL + volumePath + "/os-volume-transfer/" + pending.ID,
 	})
 	_, err = volumes.Get(ctx, donor, fixtureVolumeID).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
@@ -89,7 +89,7 @@ func TestEncodedTransferPathsPreserveProofAndOwnershipBoundaries(t *testing.T) {
 	donorAuth := map[string]string{"X-Auth-Token": primary.Token()}
 	receiverAuth := map[string]string{"X-Auth-Token": secondary.Token()}
 	donorRoot := volumePath + "/" + volumeProjectID(t, primary) + "/os-volume-transfer/"
-	receiverRoot := volumePath + "/" + volumeProjectID(t, secondary) + "/os-volume-transfer/"
+	receiverRoot := volumePath + "/os-volume-transfer/"
 	cancelled, err := transfers.Create(ctx, donor, transfers.CreateOpts{VolumeID: fixtureVolumeID}).Extract()
 	require.NoError(t, err)
 	encoded := strings.Replace(cancelled.ID, "-", "%2D", 1)

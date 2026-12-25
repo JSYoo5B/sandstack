@@ -79,6 +79,7 @@ func TestGophercloudRetriesFilteredImagePagesAfterOneProjectListFailure(t *testi
 
 func TestImageListFailureControlsRespectValidationCancellationAndReset(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	provider, second := authenticate(t, instance), authenticateSecond(t, instance)
 	clients, ctx := imageClients(t, provider, second), t.Context()
 	primaryID, secondaryID := tokenProjectID(t, provider), tokenProjectID(t, second)
@@ -196,16 +197,12 @@ func TestImageListFailureControlsRespectValidationCancellationAndReset(t *testin
 	}
 	createControlFixture(t, instance, secondFixtureBody)
 	fresh := imageClients(t, authenticate(t, instance), authenticateSecond(t, instance))
-	for i, client := range fresh {
+	for _, client := range fresh {
 		pages, err := images.List(client, images.ListOpts{}).AllPages(ctx)
 		require.NoError(t, err)
 		listed, err := images.ExtractImages(pages)
 		require.NoError(t, err)
-		if i == 0 {
-			require.Len(t, listed, 1)
-			assert.Equal(t, fixtureImageID, listed[0].ID)
-		} else {
-			assert.Empty(t, listed)
-		}
+		require.Len(t, listed, 1)
+		assert.Equal(t, fixtureImageID, listed[0].ID)
 	}
 }

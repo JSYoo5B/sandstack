@@ -36,7 +36,7 @@ func TestGophercloudCorrelatesResponseIDsWithSandStackRequestJournal(t *testing.
 		name, route, control string
 		get                  func() (http.Header, any, error)
 	}{
-		{"Nova", computePath + "/{projectID}/servers/{serverID}",
+		{"Nova", computePath + "/servers/{serverID}",
 			"/_sandstack/compute/servers/" + fixtureServerID + "/unavailable-detail",
 			func() (http.Header, any, error) {
 				result := servers.Get(t.Context(), compute, fixtureServerID)
@@ -50,7 +50,7 @@ func TestGophercloudCorrelatesResponseIDsWithSandStackRequestJournal(t *testing.
 				value, err := result.Extract()
 				return result.Header, value, err
 			}},
-		{"Cinder", volumePath + "/{projectID}/volumes/{volumeID}",
+		{"Cinder", volumePath + "/volumes/{volumeID}",
 			"/_sandstack/volume/volumes/" + fixtureVolumeID + "/unavailable-detail",
 			func() (http.Header, any, error) {
 				result := volumes.Get(t.Context(), storage, fixtureVolumeID)

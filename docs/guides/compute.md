@@ -8,7 +8,7 @@ project's `fixture-server`. Use its ID to read `GET /servers/{server_id}`.
 In Gophercloud, `NewComputeV2` selects the endpoint and `servers.List` and
 `servers.Get` read these resources.
 
-The catalog uses `/compute/v2.1/{project_id}`. The project-qualified and
+The catalog uses `/compute/v2.1`. The project-qualified and
 projectless URLs accept an `X-Auth-Token` from the fixture project. Without
 a microversion header the responses use baseline Nova v2.1 fields for
 server identity, ownership, timestamps, and state; see
@@ -109,7 +109,7 @@ SandStack does not serve the legacy v2 API.
 `GET /compute/v2.1/` returns `200` with the same values in a `version`
 object, a `describedby` link to `http://docs.openstack.org/`, and
 `media-types` with type `application/vnd.openstack.compute+json;version=2.1`.
-It needs no token and negotiates the microversion. The catalog endpoint
+It needs no token and negotiates the microversion. The project-qualified
 `GET /compute/v2.1/{project_id}/` returns the same document for a token
 whose project matches the URL, and `/compute/v2.1` also answers without
 the trailing slash. Links use the configured public URL, or

@@ -18,7 +18,7 @@ completed requests that match a supported OpenStack route. Entries appear
 from oldest to newest. An empty journal returns `{"requests":[]}`.
 
 The route is a registered template such as
-`/compute/v2.1/{projectID}/servers/{serverID}`. Records contain the template,
+`/compute/v2.1/servers/{serverID}`. Records contain the template,
 method, status, sequence, and optional response ID. Identity requests
 rejected by the [JSON precheck](identity.md#request-bodies) are recorded when
 they match a supported route, using its template. Unknown paths remain

@@ -64,7 +64,6 @@ type CatalogEntry struct {
 	Name               string
 	Path               string
 	RegionID           string
-	ProjectScoped      bool
 }
 
 type CatalogService struct {

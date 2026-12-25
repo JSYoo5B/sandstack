@@ -126,23 +126,18 @@ func TestGophercloudDiscoversVolumeMicroversionRange(t *testing.T) {
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
 	})
 	require.NoError(t, err)
-	versionedEndpoint, err := utils.BaseVersionedEndpoint(storage.Endpoint)
-	require.NoError(t, err)
-	require.Equal(t, instance.URL+volumePath+"/", versionedEndpoint)
-	discovery := *storage
-	discovery.Endpoint = versionedEndpoint
 
-	supported, err := utils.GetSupportedMicroversions(t.Context(), &discovery)
+	supported, err := utils.GetSupportedMicroversions(t.Context(), storage)
 
 	require.NoError(t, err)
 	assert.Equal(t, utils.SupportedMicroversions{MinMajor: 3, MinMinor: 0, MaxMajor: 3, MaxMinor: 71}, supported)
 
-	versioned, err := utils.RequireMicroversion(t.Context(), discovery, "3.71")
+	versioned, err := utils.RequireMicroversion(t.Context(), *storage, "3.71")
 
 	require.NoError(t, err)
 	assert.Equal(t, "3.71", versioned.Microversion)
 
-	_, err = utils.RequireMicroversion(t.Context(), discovery, "3.72")
+	_, err = utils.RequireMicroversion(t.Context(), *storage, "3.72")
 
 	assert.ErrorContains(t, err, "microversion 3.72 not supported")
 }

@@ -214,15 +214,15 @@ deployment:
 
 Deployments mount the same API at different URLs. DevStack serves Compute at
 `/compute/v2.1` and Networking at `/networking`, while SandStack serves
-Compute at `/compute/v2.1/{project_id}` and Networking at `/network`. The
-harness reads the public endpoints of each identity's token catalog in the
+Compute at `/compute/v2.1` and Networking at `/network`. Other deployments
+register Compute with the project ID. The harness reads the public endpoints of each identity's token catalog in the
 configured region and derives three bases for every endpoint whose path
 contains a version segment such as `v2.1` or `v3`:
 
 | Base | Example on DevStack | Example on SandStack | Placeholder |
 | --- | --- | --- | --- |
-| Endpoint | `{origin}/compute/v2.1` | `{origin}/compute/v2.1/{project_id}` | `{compute}` |
-| Bookmark: endpoint without its version segment | `{origin}/compute` | `{origin}/compute/{project_id}` | `{compute-bookmark}` |
+| Endpoint | `{origin}/compute/v2.1` | `{origin}/compute/v2.1` | `{compute}` |
+| Bookmark: endpoint without its version segment | `{origin}/compute` | `{origin}/compute` | `{compute-bookmark}` |
 | Root: path before the version segment | `{origin}/compute` | `{origin}/compute` | `{compute-root}` |
 
 A URL under an endpoint becomes `{service}/path`, which also covers request

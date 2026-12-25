@@ -58,6 +58,7 @@ func listedImageIDs(t *testing.T, client *gophercloud.ServiceClient, opts images
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/db/sqlalchemy/api.py#L588-L625
 func TestGophercloudSharesGlanceImageWithAnotherProject(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	ownerProvider, consumerProvider := authenticate(t, instance), authenticateSecond(t, instance)
 	clients := imageClients(t, ownerProvider, consumerProvider)
 	owner, consumer := clients[0], clients[1]
@@ -118,6 +119,7 @@ func TestGophercloudSharesGlanceImageWithAnotherProject(t *testing.T) {
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/policies/base.py#L36-L71
 func TestGophercloudCreatesVolumeFromImageSharedByAnotherProject(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	ownerProvider, consumerProvider := authenticate(t, instance), authenticateSecond(t, instance)
 	clients := imageClients(t, ownerProvider, consumerProvider)
 	owner, consumer := clients[0], clients[1]
@@ -153,6 +155,16 @@ func TestGophercloudCreatesVolumeFromImageSharedByAnotherProject(t *testing.T) {
 	assert.Empty(t, created.TenantID)
 	assert.Equal(t, consumerID, detail.TenantID)
 	assert.Equal(t, qcow2Text("shared bytes"), bytes.String())
+}
+
+func hideFixtureImage(t *testing.T, instance *httptest.Server) {
+	t.Helper()
+	status, _, body := request(t, instance, http.MethodPatch, imagesPath+"/"+fixtureImageID,
+		`[{"op":"replace","path":"/visibility","value":"private"}]`, map[string]string{
+			"X-Auth-Token": authenticate(t, instance).Token(),
+			"Content-Type": "application/openstack-images-v2.1-json-patch",
+		})
+	require.Equal(t, http.StatusOK, status, "%s", body)
 }
 
 func fixtureVisibility(t *testing.T, client *gophercloud.ServiceClient) images.ImageVisibility {
@@ -285,6 +297,7 @@ func TestGlanceImageMembersWire(t *testing.T) {
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1582-L1597
 func TestGlanceCrossProjectImageWire(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	hideFixtureImage(t, instance)
 	ownerProvider, consumerProvider := authenticate(t, instance), authenticateSecond(t, instance)
 	owner := map[string]string{"X-Auth-Token": ownerProvider.Token()}
 	consumer := map[string]string{"X-Auth-Token": consumerProvider.Token()}

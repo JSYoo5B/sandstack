@@ -82,7 +82,7 @@ func TestEndpointPolicyWireBodies(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, checkStatus)
 	assert.Equal(t, http.StatusNotFound, serviceStatus)
 	assert.JSONEq(t, `{"endpoints":[{"id":"`+computeEndpointID+`","interface":"public","region_id":"RegionOne",`+
-		`"service_id":"`+computeServiceID+`","url":"`+instance.URL+`/compute/v2.1/$(project_id)s",`+
+		`"service_id":"`+computeServiceID+`","url":"`+instance.URL+`/compute/v2.1",`+
 		`"enabled":true,"links":{"self":"`+instance.URL+`/identity/v3/endpoints/`+computeEndpointID+`"}}],`+
 		`"links":{"self":"`+instance.URL+`/identity/v3`+associations+`/endpoints","previous":null,"next":null}}`,
 		string(endpoints))

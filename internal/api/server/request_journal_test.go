@@ -94,7 +94,7 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 			Status: http.StatusCreated, RequestID: issued.Header.Get("X-Openstack-Request-Id"),
 		},
 		{
-			Sequence: 2, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/{serverID}",
+			Sequence: 2, Method: http.MethodGet, Route: computePath + "/servers/{serverID}",
 			Status: http.StatusOK, RequestID: serverResult.Header.Get("X-Openstack-Request-Id"),
 		},
 		{
@@ -123,7 +123,7 @@ func TestRequestJournalRecordsRoutesWithoutRequestData(t *testing.T) {
 	require.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
 	resumed, _ := readJournal()
 	assert.Equal(t, []journalEntry{{
-		Sequence: 1, Method: http.MethodGet, Route: computePath + "/{projectID}/servers/{serverID}",
+		Sequence: 1, Method: http.MethodGet, Route: computePath + "/servers/{serverID}",
 		Status: http.StatusUnauthorized, RequestID: unauthorized.Header.Get("X-Openstack-Request-Id"),
 	}}, resumed)
 }

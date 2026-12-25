@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted.
+Accepted. [ADR 0020](0020-project-free-catalog-urls.md) replaces the project ID in
+the Compute and Block Storage catalog URLs.
 
 ## Context
 

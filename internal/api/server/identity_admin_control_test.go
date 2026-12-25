@@ -324,7 +324,7 @@ func TestGophercloudUsesCreatedIdentityUntilRemoved(t *testing.T) {
 	assert.Equal(t, "default", available[0].DomainID)
 	serviceCatalog, err := result.ExtractServiceCatalog()
 	require.NoError(t, err)
-	assertGophercloudCatalogProject(t, serviceCatalog.Entries, instance.URL, created.ProjectID)
+	assertGophercloudCatalog(t, serviceCatalog.Entries, instance.URL)
 
 	volumeClient, err := openstack.NewBlockStorageV3(provider, endpoints)
 	require.NoError(t, err)

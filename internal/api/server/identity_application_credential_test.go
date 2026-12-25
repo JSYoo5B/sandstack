@@ -372,7 +372,7 @@ func TestApplicationCredentialWire(t *testing.T) {
 	assert.Equal(t, []string{"application_credential"}, issued.Token.Methods)
 	assertResource(t, issued.Token.Project, projectName)
 	assert.ElementsMatch(t, []string{"member", "reader"}, roleNames(issued.Token.Roles))
-	assertCatalog(t, issued.Token.Catalog, instance.URL, issued.Token.Project.ID)
+	assertCatalog(t, issued.Token.Catalog, instance.URL)
 	assert.Equal(t, map[string]any{"id": id, "name": "monitoring", "restricted": true},
 		issued.Token.ApplicationCredential)
 

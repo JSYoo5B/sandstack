@@ -159,7 +159,7 @@ func TestGophercloudReadsComputeServerFaultAndRecovery(t *testing.T) {
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, instance.URL+computePath+"/"+project.ID+"/", compute.Endpoint)
+	assert.Equal(t, instance.URL+computePath+"/", compute.Endpoint)
 	compute.Microversion = "2.1"
 
 	baseline, err := servers.Get(t.Context(), compute, fixtureServerID).Extract()

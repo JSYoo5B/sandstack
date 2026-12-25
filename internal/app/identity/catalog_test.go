@@ -39,7 +39,7 @@ func (s *CatalogSuite) SetupTest() {
 			Type: "identity", Name: "keystone", Path: "/identity/v3",
 		}, {
 			ServiceID: catalogComputeServiceID, EndpointID: catalogComputeEndpointID,
-			Type: "compute", Name: "nova", Path: "/compute/v2.1", ProjectScoped: true,
+			Type: "compute", Name: "nova", Path: "/compute/v2.1/$(project_id)s",
 		}},
 	}, time.Hour, time.Now, func() string { return "entropy" }, store.NewResources(), store.New(),
 		store.NewApplicationCredentials(), nil)
