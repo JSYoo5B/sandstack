@@ -36,6 +36,14 @@ For example, enable an outage with `PUT` to a resource's
 failure pending. Send `DELETE` before the detail read to cancel the failure.
 The [sandbox reset](reset.md) also clears these toggles.
 
+A client that retries `503` by itself consumes the one failure before its
+caller sees it. openstacksdk does so for images: its
+[defaults][openstacksdk retry defaults] allow five retries, and its
+[Image proxy][openstacksdk Image proxy] retries `503`. Set
+`image_status_code_retries: 0` in `clouds.yaml` to observe the image failures.
+Its Compute, Network, and Block Storage clients report the failure unless
+`{service}_status_code_retries` is set.
+
 A port's `unavailable-update` toggle returns `503` on its next valid,
 authorized API update and leaves the existing port state intact. Retrying
 applies the update. Send `DELETE` to cancel a pending failure.
@@ -74,3 +82,6 @@ failure. Raw HTTP checks reject invalid admin headers and double-escaped
 IDs without changing the SDK-visible state. Port update checks observe one
 pre-publication failure and a successful retry through Gophercloud. The
 tests exercise SandStack's own control API.
+
+[openstacksdk retry defaults]: https://github.com/openstack/openstacksdk/blob/8999ec66a3f50c358fc4eff0dadcb6a996647b82/openstack/config/defaults.json#L3-L5
+[openstacksdk Image proxy]: https://github.com/openstack/openstacksdk/blob/8999ec66a3f50c358fc4eff0dadcb6a996647b82/openstack/image/v2/_proxy.py#L82
