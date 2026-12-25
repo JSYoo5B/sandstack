@@ -55,6 +55,7 @@ func Register(
 	router.Get(Path+"/security-group-rules", h.withProject(h.listSecurityGroupRules))
 	router.Post(Path+"/security-group-rules", h.withProject(h.createSecurityGroupRule))
 	router.Get(Path+"/security-group-rules/{ruleID}", h.withProject(h.showSecurityGroupRule))
+	router.Put(Path+"/security-group-rules/{ruleID}", h.withProject(h.updateSecurityGroupRule))
 	router.Delete(Path+"/security-group-rules/{ruleID}", h.withProject(h.deleteSecurityGroupRule))
 	h.registerDefaultSecurityGroupRules(router)
 	h.registerDefaultStatefulness(router)

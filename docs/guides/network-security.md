@@ -360,6 +360,11 @@ an owned rule, including rules in the default group. It returns `204`
 with an empty body. Reset restores the default rules. See the [Neutron
 rule deletion].
 
+Rules cannot be updated. `PUT` checks the body first and returns `400` for an
+attribute other than `description`, then `404` for a missing rule. A body that
+passes returns `500`, because [Neutron has no rule update to
+run](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L684-L693).
+
 ### Rule remote address groups
 
 The `security-groups-remote-address-group` extension adds

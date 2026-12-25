@@ -70,6 +70,32 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L633-L693
+func (h handler) updateSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
+	data, ok := readCreateBody(w, r, "security group rule")
+	if !ok {
+		return
+	}
+	if fault := checkSecurityGroupRuleUpdate(data); fault != nil {
+		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+		return
+	}
+	ruleID := pathParam(r, "ruleID")
+	caller := h.policyCaller(r)
+	target, found := h.service.SecurityGroupRuleTarget(ruleID)
+	_, err := h.service.GetSecurityGroupRule(caller.acting(projectID, target, found), ruleID)
+	switch {
+	case errors.Is(err, app.ErrSecurityGroupRuleForbidden):
+		writeResourceNotFound(w)
+	case err != nil:
+		writeSecurityGroupRuleNotFound(w, ruleID)
+	case !caller.authorizeChange(w, "update_security_group_rule", "get_security_group_rule", nil, target):
+	default:
+		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+			"Request Failed: internal server error while processing your request.")
+	}
+}
+
 func (h handler) deleteSecurityGroupRule(w http.ResponseWriter, r *http.Request, projectID string) {
 	if !requireEmptyDeleteBody(w, r) {
 		return

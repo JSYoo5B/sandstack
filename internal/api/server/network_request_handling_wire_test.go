@@ -108,7 +108,6 @@ func TestNeutronRefusesUnsupportedMethodsWithNeutronError(t *testing.T) {
 		{http.MethodPatch, networksPath},
 		{http.MethodPost, networksPath + "/" + missingSecurityGroupID},
 		{http.MethodPatch, securityGroupsPath},
-		{http.MethodPut, securityGroupRulesPath + "/" + missingSecurityGroupID},
 	} {
 		status, headers, body := request(t, instance, test.method, test.path, "", auth)
 		require.Equal(t, http.StatusMethodNotAllowed, status, "%s %s: %s", test.method, test.path, body)
@@ -139,4 +138,31 @@ func TestGophercloudMissingRuleGroupPrecedesPortChecksForMember(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, response.Actual)
 	assert.JSONEq(t, `{"NeutronError":{"type":"SecurityGroupNotFound",`+
 		`"message":"Security group `+missingSecurityGroupID+` does not exist","detail":""}}`, string(response.Body))
+}
+
+func TestNeutronChecksSecurityGroupRuleUpdatesBeforeFailing(t *testing.T) {
+	wire := newNeutronWire(t)
+	group := wire.object(http.MethodPost, securityGroupsPath, `{"security_group":{"name":"g"}}`,
+		http.StatusCreated, "security_group")
+	rule := wire.object(http.MethodPost, securityGroupRulesPath,
+		`{"security_group_rule":{"security_group_id":"`+group["id"].(string)+`","direction":"ingress"}}`,
+		http.StatusCreated, "security_group_rule")["id"].(string)
+
+	for _, test := range []struct {
+		id, body string
+		status   int
+		message  string
+	}{
+		{rule, `{}`, 400, "Resource body required"},
+		{rule, `{"zz":{}}`, 400, "Unable to find 'security_group_rule' in request body"},
+		{rule, `{"security_group_rule":{"zz":1}}`, 400, "Unrecognized attribute(s) 'zz'"},
+		{rule, `{"security_group_rule":{"protocol":"tcp"}}`, 400, "Cannot update read-only attribute protocol"},
+		{missingSecurityGroupID, `{"security_group_rule":{"description":"d"}}`, 404,
+			"Security group rule " + missingSecurityGroupID + " does not exist"},
+		{rule, `{"security_group_rule":{"description":"d"}}`, 500,
+			"Request Failed: internal server error while processing your request."},
+	} {
+		refusal := wire.neutronError(http.MethodPut, securityGroupRulesPath+"/"+test.id, test.body, test.status)
+		assert.Equal(t, test.message, refusal["message"], test.body)
+	}
 }

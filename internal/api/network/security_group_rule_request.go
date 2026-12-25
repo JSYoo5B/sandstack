@@ -36,6 +36,26 @@ type createSecurityGroupRuleParams struct {
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8f/neutron/extensions/securitygroup.py#L230-L285
+func checkSecurityGroupRuleUpdate(data []byte) *neutronError {
+	attributes, fault := readResourceAttributes(data, "security_group_rule",
+		slices.Concat(securityGroupRuleCreateAttributes, securityGroupRuleReadOnlyAttributes))
+	if fault != nil {
+		return ruleRequestError(fault)
+	}
+	if fault := attributes.rejectReadOnly(
+		"id", "security_group_id", "remote_group_id", "direction", "protocol", "port_range_min", "port_range_max",
+		"ethertype", "remote_ip_prefix", "tenant_id", "remote_address_group_id", "normalized_cidr",
+		"belongs_to_default_sg", "revision_number", "created_at", "updated_at",
+	); fault != nil {
+		return ruleRequestError(fault)
+	}
+	var description string
+	if fault := attributes.string("description", &description, false, 255); fault != nil {
+		return ruleRequestError(fault)
+	}
+	return nil
+}
+
 func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *neutronError) {
 	var params createSecurityGroupRuleParams
 	attributes, requestFault := readResourceAttributes(data, "security_group_rule",
