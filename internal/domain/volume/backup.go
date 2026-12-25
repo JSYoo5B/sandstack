@@ -21,6 +21,8 @@ type Backup struct {
 	UpdatedAt        time.Time
 	DataTimestamp    time.Time
 	RestoreVolumeID  string
+	// RestorePending outlives a status that an administrator writes meanwhile.
+	RestorePending   bool
 	AvailabilityZone string
 	Service          string
 	Source           BackupSource

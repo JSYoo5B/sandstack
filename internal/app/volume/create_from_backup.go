@@ -49,6 +49,7 @@ func (s *Service) createFromBackup(
 		return volume, nil
 	}
 	backup.State = domain.StateRestoring
+	backup.RestorePending = true
 	backup.RestoreVolumeID = volume.ID
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup

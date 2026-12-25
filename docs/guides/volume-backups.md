@@ -221,6 +221,10 @@ return `409` and the backup stays in `restoring`, because Cinder
 [updates the volume first](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L726-L762).
 An administrator can still reset its status.
 
+A pending restore outlives `os-reset_status` on the volume or the backup. Cinder
+writes both final statuses without reading the current ones, so either control
+still finishes the restore and replaces the status that was set.
+
 ## Delete a backup
 
 Use `backups.Delete` for `DELETE /backups/{backup_id}`. An `available` or

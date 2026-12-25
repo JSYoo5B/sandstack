@@ -453,6 +453,7 @@ func (s *Service) restoreBackup(
 		return domain.Restore{}, ErrNoBackupService
 	}
 	backup.State = domain.StateRestoring
+	backup.RestorePending = true
 	s.origins[backupID] = messageOrigin{projectID, strings.Join(requestID, "")}
 	backup.RestoreVolumeID = volume.ID
 	backup.UpdatedAt = s.now().UTC()
@@ -472,34 +473,32 @@ func (s *Service) FinishBackupRestore(backupID string, failed bool) error {
 	return s.finishBackupRestoreLocked(backupID, failed)
 }
 
+// finishBackupRestoreLocked overwrites whatever status an administrator gave the
+// volume and the backup in the meantime.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L726-L762
 func (s *Service) finishBackupRestoreLocked(backupID string, failed bool) error {
 	backup, ok := s.backups[backupID]
 	if !ok {
 		return ErrBackupNotFound
 	}
-	if backup.State != domain.StateRestoring {
-		return ErrBackupRestoreNotPending
-	}
 	volume, found := s.volumes[backup.RestoreVolumeID]
-	if !found {
+	if !backup.RestorePending || !found {
 		return ErrBackupRestoreNotPending
 	}
-	if volume.State == domain.StateRestoringBackup || volume.State == domain.StateCreating {
-		mismatched := backup.Source.EncryptionKeyID != "" &&
-			EffectiveVolumeTypeID(volume.TypeID) != EffectiveVolumeTypeID(backup.Source.TypeID)
-		failed = failed || mismatched
-		if failed {
-			s.updateState(volume, domain.StateErrorRestoring)
-		} else {
-			s.updateState(restoreSource(volume, backup), domain.StateAvailable)
-		}
-	}
+	mismatched := backup.Source.EncryptionKeyID != "" &&
+		EffectiveVolumeTypeID(volume.TypeID) != EffectiveVolumeTypeID(backup.Source.TypeID)
+	failed = failed || mismatched
 	if failed {
+		s.updateState(volume, domain.StateErrorRestoring)
 		s.recordFailureLocked(backupID, backup.ProjectID, messageBackupResource, backupID,
 			messageRestoreAction, messageRestoreFailed)
+	} else {
+		s.updateState(restoreSource(volume, backup), domain.StateAvailable)
 	}
 	delete(s.origins, backupID)
 	backup.State = domain.StateAvailable
+	backup.RestorePending = false
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
 	return nil
