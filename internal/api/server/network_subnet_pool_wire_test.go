@@ -139,6 +139,7 @@ func TestSubnetPoolViewsWire(t *testing.T) {
 // https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/faults.py
 func TestSubnetPoolNeutronErrorsWire(t *testing.T) {
 	instance := startServer(t, "")
+	clearNetworkDefaults(t, instance)
 	token := authenticate(t, instance).Token()
 	admin := issueAdminToken(t, instance, "").ID
 	scopeID := createPolicyNetworkResource(t, instance, addressScopesPath,

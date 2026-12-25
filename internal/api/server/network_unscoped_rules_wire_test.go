@@ -14,6 +14,7 @@ import (
 // https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/attributes.py#L239-L274
 func TestNeutronUnscopedTokenFollowsProjectRulesWire(t *testing.T) {
 	f := newL3SchedulerFixture(t)
+	clearNetworkDefaults(t, f.instance)
 	create := func(path, body string) string {
 		return createPolicyNetworkResource(t, f.instance, path, body, f.admin)
 	}

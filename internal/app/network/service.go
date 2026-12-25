@@ -29,6 +29,7 @@ type Service struct {
 	seed                    domain.Network
 	external                domain.Network
 	externalSubnet          domain.Subnet
+	defaultPools            []domain.SubnetPool
 	networks                map[string]domain.Network
 	subnets                 map[string]domain.Subnet
 	ports                   map[string]domain.Port
@@ -170,6 +171,7 @@ func (s *Service) restoreFixtures() {
 	s.addressGroups = make(map[string]domain.AddressGroup)
 	s.trunks = make(map[string]domain.Trunk)
 	s.subnetPools = make(map[string]domain.SubnetPool)
+	s.restoreDefaultSubnetPools()
 	s.qosPolicies = make(map[string]domain.QoSPolicy)
 	s.flavorState = flavorState{}
 	s.restoreAgents()

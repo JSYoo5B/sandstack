@@ -7,6 +7,7 @@ import domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 // the clock used by later client-created resources.
 type fixtureStandardAttributes struct {
 	segments map[string]domain.StandardAttributes
+	pools    map[string]domain.StandardAttributes
 	seed     domain.StandardAttributes
 	external domain.StandardAttributes
 	subnet   domain.StandardAttributes
@@ -26,6 +27,10 @@ func (s *Service) captureFixtureAttributes() {
 	}
 	for _, rule := range group.Rules {
 		attributes.rules[rule.ID] = rule.StandardAttributes
+	}
+	attributes.pools = make(map[string]domain.StandardAttributes, len(s.defaultPools))
+	for _, pool := range s.defaultPools {
+		attributes.pools[pool.ID] = s.subnetPools[pool.ID].StandardAttributes
 	}
 	attributes.segments = make(map[string]domain.StandardAttributes)
 	for _, id := range []string{s.seed.ID, s.external.ID} {
@@ -50,6 +55,11 @@ func (s *Service) restoreFixtureAttributes() {
 		subnet := s.subnets[s.externalSubnet.ID]
 		subnet.StandardAttributes = s.fixtureAttributes.subnet
 		s.subnets[subnet.ID] = subnet
+	}
+	for id, attributes := range s.fixtureAttributes.pools {
+		pool := s.subnetPools[id]
+		pool.StandardAttributes = attributes
+		s.subnetPools[id] = pool
 	}
 	for _, id := range []string{s.seed.ID, s.external.ID} {
 		for index, segment := range s.networks[id].Segments {

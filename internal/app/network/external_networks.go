@@ -128,15 +128,15 @@ func (s *Service) restoreExternalPolicy() {
 	if !s.external.External {
 		return
 	}
-	id := externalPolicyID(s.external.ID)
+	id := fixturePolicyID(domain.RBACActionAccessExternal, s.external.ID)
 	s.rbacPolicies[id] = domain.RBACPolicy{
 		ID: id, ProjectID: s.external.ProjectID, ObjectType: domain.RBACObjectNetwork,
 		ObjectID: s.external.ID, TargetProject: domain.RBACTargetAllProjects, Action: domain.RBACActionAccessExternal,
 	}
 }
 
-func externalPolicyID(networkID string) string {
-	sum := sha1.Sum([]byte("access_as_external:" + networkID))
+func fixturePolicyID(action, objectID string) string {
+	sum := sha1.Sum([]byte(action + ":" + objectID))
 	sum[6] = sum[6]&0x0f | 0x50
 	sum[8] = sum[8]&0x3f | 0x80
 	text := hex.EncodeToString(sum[:16])

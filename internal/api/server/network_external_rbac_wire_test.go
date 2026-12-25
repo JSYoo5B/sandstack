@@ -35,6 +35,7 @@ func externalPolicies(t *testing.T, body []byte, networkID string) []externalPol
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/rbac.py
 func TestNetworkExternalRBACWire(t *testing.T) {
 	instance := startServer(t, "")
+	clearNetworkDefaults(t, instance)
 	owner := authenticate(t, instance)
 	ownerProject := tokenProjectID(t, owner)
 	admin := issueAdminToken(t, instance, "").ID

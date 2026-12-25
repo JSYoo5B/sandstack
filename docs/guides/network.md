@@ -27,8 +27,10 @@ network read, an injected failure, and an explicit retry.
 
 Use project-scoped `X-Auth-Token` credentials. Networks the project creates
 are private and start with no subnets. The fixture also provides a
-read-only external network, `public`, owned by a separate administrative
-project. Every project can read its subnet but cannot change it. See
+read-only external network, `public`, and two shared
+[default subnet pools](network-auto-allocated-topology.md#defaults), owned by
+the admin project. Every project can read the external subnet but cannot
+change it. See
 [Set an external gateway](network-routers.md#set-an-external-gateway) and
 [Read the external subnet](network-subnets.md#read-the-external-subnet).
 [Reset the sandbox](reset.md) to restore the seeds and remove networks,

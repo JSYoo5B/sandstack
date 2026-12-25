@@ -163,6 +163,7 @@ func TestGophercloudManagesServerTags(t *testing.T) {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2520-L2552
 func TestGophercloudCreatesServersWithNetworkAllocation(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	clearNetworkDefaults(t, instance)
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	compute := clients.compute
@@ -229,6 +230,7 @@ func (opts keyPairPageOpts) ToKeyPairListQuery() (string, error) {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L177-L224
 func TestGophercloudPagesKeyPairs(t *testing.T) {
 	instance := startServer(t, "")
+	clearNetworkDefaults(t, instance)
 	clients := newBootClients(t, instance)
 	compute := clients.compute
 	ctx := t.Context()

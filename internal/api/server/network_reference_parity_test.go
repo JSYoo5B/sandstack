@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
@@ -12,8 +13,9 @@ import (
 )
 
 type neutronWire struct {
-	t    *testing.T
-	call func(method, path, body string) (int, []byte)
+	t        *testing.T
+	instance *httptest.Server
+	call     func(method, path, body string) (int, []byte)
 }
 
 func newNeutronWire(t *testing.T) neutronWire {
@@ -21,7 +23,7 @@ func newNeutronWire(t *testing.T) neutronWire {
 	instance := startServer(t, "")
 	provider := authenticate(t, instance)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
-	return neutronWire{t: t, call: func(method, path, body string) (int, []byte) {
+	return neutronWire{t: t, instance: instance, call: func(method, path, body string) (int, []byte) {
 		t.Helper()
 		status, _, response := request(t, instance, method, path, body, auth)
 		return status, response

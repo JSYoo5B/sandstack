@@ -8,14 +8,25 @@ network. Nova uses it for `"networks": "auto"`. Gophercloud v2.15.0 has no
 helper for these paths or for a network's `is_default`, so send them through
 its service client. See the [auto allocation plugin].
 
-## Prepare the defaults
+## Defaults
 
-The sandbox starts with neither default, so an administrator sets both:
+As in a [default DevStack][DevStack networks], the sandbox starts with both
+defaults, so a project can build its topology at once:
 
-1. `PUT /v2.0/networks/{id}` with `{"network":{"is_default":true}}` on the
-   external network.
-2. Create a shared [subnet pool](network-subnet-pools.md) with `is_default`
-   for IPv4, IPv6, or both.
+- The external network `public` has `is_default` set.
+- The admin project owns two shared default
+  [subnet pools](network-subnet-pools.md), which every project can use:
+
+  | Name | Prefix | Default prefix length |
+  | --- | --- | --- |
+  | `shared-default-subnetpool-v4` | `10.0.0.0/22` | `26` |
+  | `shared-default-subnetpool-v6` | `fd4c:7a1e:5b00::/56` | `64` |
+
+DevStack picks a random unique local prefix for IPv6; SandStack's is fixed.
+To test missing defaults, an administrator deletes the pools and sends
+`PUT /v2.0/networks/{id}` with `{"network":{"is_default":false}}` on `public`.
+To use other pools, delete these first, because a second default pool for the
+same IP version is refused. [Reset](reset.md) restores them.
 
 `is_default` is admin only and applies to external networks; other networks
 ignore it. One external network at a time is the default, and a second
@@ -79,4 +90,5 @@ leaves the server in `ERROR` with the same message. See [Nova
 auto-allocation].
 
 [auto allocation plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/auto_allocate/db.py
+[DevStack networks]: https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/neutron_plugins/services/l3
 [Nova auto-allocation]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/network/neutron.py#L2463-L2510

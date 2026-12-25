@@ -202,6 +202,7 @@ func TestGophercloudRequestAttributesNeutronRefuses(t *testing.T) {
 // Each list combines every filter that Gophercloud offers and Neutron accepts.
 func TestGophercloudNetworkingOptionsSelectWhatTheyCreate(t *testing.T) {
 	instance := startServer(t, "")
+	clearNetworkDefaults(t, instance)
 	client := adminNetworkClient(t, instance.URL, issueAdminToken(t, instance, "").ID)
 	ctx := t.Context()
 	yes, no := true, false

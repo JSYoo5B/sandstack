@@ -10,6 +10,7 @@ import (
 
 func TestRefusedExternalNetworkUpdateChangesNothingWire(t *testing.T) {
 	instance := startServer(t, "")
+	clearNetworkDefaults(t, instance)
 	admin := issueAdminToken(t, instance, "").ID
 	policyID := createPolicyNetworkResource(t, instance, qosPoliciesPath, `{"policy":{}}`, admin)
 	createPolicyNetworkResource(t, instance, qosPoliciesPath+"/"+policyID+"/packet_rate_limit_rules",

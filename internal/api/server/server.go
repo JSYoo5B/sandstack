@@ -135,7 +135,25 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 			Start: netip.MustParseAddr("203.0.113.2"),
 			End:   netip.MustParseAddr("203.0.113.254"),
 		}},
-	}, randomUUID).WithClock(now)
+	}, randomUUID).WithDefaultSubnetPools(network.SubnetPool{
+		ID:               "3f0c5b7e-6d2a-4c19-8e4b-7a1d9c5e2f60",
+		Name:             "shared-default-subnetpool-v4",
+		ProjectID:        appidentity.AdminProjectID,
+		IPVersion:        4,
+		Prefixes:         []netip.Prefix{netip.MustParsePrefix("10.0.0.0/22")},
+		DefaultPrefixLen: 26,
+		MinPrefixLen:     8,
+		MaxPrefixLen:     32,
+	}, network.SubnetPool{
+		ID:               "b81e4d2f-59c7-4a36-9f0d-2c6e8b3a7d15",
+		Name:             "shared-default-subnetpool-v6",
+		ProjectID:        appidentity.AdminProjectID,
+		IPVersion:        6,
+		Prefixes:         []netip.Prefix{netip.MustParsePrefix("fd4c:7a1e:5b00::/56")},
+		DefaultPrefixLen: 64,
+		MinPrefixLen:     64,
+		MaxPrefixLen:     128,
+	}).WithClock(now)
 	volumeService := appvolume.NewWithImageLookup(volume.Volume{
 		ID:        "7b37635e-be9b-4bfb-bc2e-d163b75921e6",
 		Name:      volume.NullableText{Value: "fixture-volume", Valid: true},

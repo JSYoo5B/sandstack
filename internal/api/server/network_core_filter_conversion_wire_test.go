@@ -110,6 +110,7 @@ func TestFilterConversionPrecedesInvalidFilterWire(t *testing.T) {
 // https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/db/model_query.py#L253-L288
 func TestPoolAndScopeFiltersConvertWire(t *testing.T) {
 	wire := newNeutronWire(t)
+	clearNetworkDefaults(t, wire.instance)
 	pool := wire.object(http.MethodPost, networkPath+"/v2.0/subnetpools",
 		`{"subnetpool":{"name":"pool","prefixes":["10.64.0.0/16"],"default_quota":10}}`,
 		http.StatusCreated, "subnetpool")["id"].(string)

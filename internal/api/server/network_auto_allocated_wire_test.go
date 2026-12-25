@@ -10,7 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const autoTopologyPath = networkPath + "/v2.0/auto-allocated-topology/"
+const (
+	autoTopologyPath      = networkPath + "/v2.0/auto-allocated-topology/"
+	defaultSubnetPoolV4ID = "3f0c5b7e-6d2a-4c19-8e4b-7a1d9c5e2f60"
+	defaultSubnetPoolV6ID = "b81e4d2f-59c7-4a36-9f0d-2c6e8b3a7d15"
+)
 
 type autoAllocationFixture struct {
 	instance *httptest.Server
@@ -22,6 +26,7 @@ type autoAllocationFixture struct {
 func newAutoAllocationFixture(t *testing.T) autoAllocationFixture {
 	t.Helper()
 	instance := startServer(t, "")
+	clearNetworkDefaults(t, instance)
 	provider := authenticate(t, instance)
 	return autoAllocationFixture{
 		instance: instance,
@@ -29,6 +34,18 @@ func newAutoAllocationFixture(t *testing.T) autoAllocationFixture {
 		member:   provider.Token(),
 		project:  routerProjectID(t, provider),
 	}
+}
+
+func clearNetworkDefaults(t *testing.T, instance *httptest.Server) {
+	t.Helper()
+	admin := issueAdminToken(t, instance, "").ID
+	for _, id := range []string{defaultSubnetPoolV4ID, defaultSubnetPoolV6ID} {
+		status, body := networkPolicySend(t, instance, http.MethodDelete, networkPath+"/v2.0/subnetpools/"+id, "", admin)
+		require.Equal(t, http.StatusNoContent, status, "%s", body)
+	}
+	status, body := networkPolicySend(t, instance, http.MethodPut, networksPath+"/"+externalNetworkID,
+		`{"network":{"is_default":false}}`, admin)
+	require.Equal(t, http.StatusOK, status, "%s", body)
 }
 
 func (f autoAllocationFixture) send(t *testing.T, method, path, body, token string, status int) []byte {

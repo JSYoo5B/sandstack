@@ -11,6 +11,10 @@ commit `d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400`. Authenticate with the
 Gophercloud v2.15.0 `openstack.NewNetworkV2`. Rules are listed in
 [Networking policy](network-policy.md).
 
+The sandbox starts with one shared default pool for each IP version, so a
+subnet pool list is never empty. See
+[Defaults](network-auto-allocated-topology.md#defaults).
+
 | Request | Gophercloud | Behavior |
 | --- | --- | --- |
 | `POST /network/v2.0/address-scopes` | `addressscopes.Create` | Creates a scope. Returns `201`. |

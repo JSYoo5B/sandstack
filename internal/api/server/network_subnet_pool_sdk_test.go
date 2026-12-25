@@ -20,6 +20,7 @@ import (
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/address_scope_db.py#L58-L136
 func TestGophercloudManagesSubnetPoolsAndAddressScopes(t *testing.T) {
 	instance := startServer(t, "")
+	clearNetworkDefaults(t, instance)
 	client, err := openstack.NewNetworkV2(authenticate(t, instance), gophercloud.EndpointOpts{Region: "RegionOne"})
 	require.NoError(t, err)
 	ctx := t.Context()
