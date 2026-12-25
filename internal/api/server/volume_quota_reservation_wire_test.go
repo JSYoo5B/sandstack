@@ -43,12 +43,19 @@ func TestVolumeQuotaPendingExtensionReservationWire(t *testing.T) {
 	assert.Contains(t, string(below), "Current usage is 5 and the requested limit is 4.")
 }
 
-// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/validation/validators.py#L241-L261
+// https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/schemas/quotas.py#L20-L31
 func TestVolumeQuotaSetOfAnotherTypeWire(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
 
-	for _, body := range []string{``, `{"quota_set":[]}`, `{"quota_set":null}`, `{"quota_set":"volumes"}`} {
-		f.adminRequest(t, http.MethodPut, "/os-quota-sets/"+f.project, body, http.StatusInternalServerError)
+	f.adminRequest(t, http.MethodPut, "/os-quota-sets/"+f.project, ``, http.StatusInternalServerError)
+	for body, expected := range map[string]string{
+		`{"quota_set":[]}`:        "[] is not of type 'object'",
+		`{"quota_set":null}`:      "None is not of type 'object'",
+		`{"quota_set":"volumes"}`: "'volumes' is not of type 'object'",
+	} {
+		response := f.adminRequest(t, http.MethodPut, "/os-quota-sets/"+f.project, body, http.StatusBadRequest)
+
+		assert.Contains(t, string(response), expected)
 	}
 }
 

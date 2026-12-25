@@ -96,9 +96,9 @@ controller], [Cinder quota resources], [Cinder quota set validator], and
 `PUT /os-quota-sets/{project_id}` takes a `quota_set` object with one or
 more quota keys. Cinder validates the body before the policy check:
 
-- A missing or empty `quota_set` returns the schema `400`. A `quota_set`
-  that is not an object returns `500` `computeFault`, because Cinder's
-  format check fails on it.
+- A missing or empty `quota_set`, and a `quota_set` that is not an object,
+  return the schema `400`. A request without a body returns `500`
+  `computeFault`.
 - An unknown key returns `400` `Invalid input received: Bad key(s) in
   quota set: <keys>`. `tenant_id` and `id` are accepted and ignored.
 - A value that is not an integer from -1 to 2147483647 returns `400`

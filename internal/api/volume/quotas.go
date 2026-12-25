@@ -69,7 +69,7 @@ func (h handler) updateQuotaSet(w http.ResponseWriter, r *http.Request, _ string
 	if !ok {
 		return
 	}
-	if hasNonObjectQuotaSet(body) {
+	if len(body) == 0 {
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 		return
 	}
@@ -118,18 +118,6 @@ func (h handler) deleteQuotaSet(w http.ResponseWriter, r *http.Request, _ string
 	}
 	h.service.DeleteQuotas(target)
 	writeEmptyJSON(w, http.StatusOK)
-}
-
-func hasNonObjectQuotaSet(body json.RawMessage) bool {
-	if len(body) == 0 {
-		return true
-	}
-	value, ok := decodeValidJSON(bytes.TrimSpace(body))
-	if !ok || value.kind != kindObject {
-		return false
-	}
-	set, present := value.fields["quota_set"]
-	return present && set.kind != kindObject
 }
 
 func (h handler) validateQuotaBody(w http.ResponseWriter, body json.RawMessage) bool {
