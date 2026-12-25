@@ -64,9 +64,9 @@ parameters, `+` is a space, a name without `=` has an empty value, and an escape
 that is not hexadecimal stays in the text. `name=%my%name%` therefore filters on
 that literal name, and `name=a;b` is a filter on `a` followed by a parameter
 `b`. Send `%3B` for a semicolon in a value. Identity [differs](identity.md) in
-that `;` is part of the value, as do the `start`, `end`, and `user_id` parameters
-that Nova takes [from the raw query][raw query] for usage reports and for changes
-to quota sets.
+that `;` is part of the value, as do the `start`, `end`, `detailed`, and
+`user_id` parameters that Nova takes [from the raw query][raw query] for usage
+reports and for quota sets other than their `detail`.
 
 A name or value whose bytes are not UTF-8 is refused where the service first
 reads the query:
@@ -80,9 +80,19 @@ reads the query:
 | Networking | `500` | `HTTPInternalServerError` |
 | DNS | `500` | `unknown` |
 
+A route that does not read its query takes any, such as the Networking reads of
+tags, quotas, and agent schedulers, and a Block Storage group below 3.25.
+Differences from the services:
+
+- Compute refuses the query of a `GET` before it answers `404` for a route that
+  the microversion does not have. Nova answers `404`.
+- Placement's `GET /usages` answers `400` after its policy check, where Placement
+  fails with `500` before it.
+
 Load Balancer, Key Manager, and Bare Metal take such a value as text that
 matches nothing, where Octavia, Barbican, and Ironic fail with `500`. A list
-request with more than 10,000 parameters can be refused with `400`.
+request with more than 10,000 parameters can be refused with `400`; every other
+request applies all of them.
 
 ## Forwarded headers
 

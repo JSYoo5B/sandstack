@@ -53,7 +53,7 @@ func TestParseQueryKeepsTheParameterLimitOfNetURL(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, values["a"], 9_999)
 	assert.Error(t, exceeded)
-	assert.Empty(t, Query(within+"&a=1"))
+	assert.Len(t, Query(within + "&a=1")["a"], 10_000)
 }
 
 func TestQueryNamesKeepFirstPositions(t *testing.T) {

@@ -36,11 +36,11 @@ func (h handler) registerQuotaRoutes(router chi.Router) {
 }
 
 func (h handler) showQuotaSet(w http.ResponseWriter, r *http.Request, projectID string) {
-	target := pathParam(r, "quotaProjectID")
-	if !h.authorize(w, r, target, quotaShowPolicy) {
+	if refuseUndecodableQuery(w, r) {
 		return
 	}
-	if refuseUndecodableQuery(w, r) {
+	target := pathParam(r, "quotaProjectID")
+	if !h.authorize(w, r, target, quotaShowPolicy) {
 		return
 	}
 	query := webob.Query(r.URL.RawQuery)

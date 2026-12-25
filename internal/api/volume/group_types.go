@@ -257,11 +257,8 @@ func (h handler) listGroupTypes(w http.ResponseWriter, r *http.Request, projectI
 		response.GroupTypes[i] = h.describeGroupType(r, groupType)
 	}
 	if len(page.types) > 0 && page.limited {
-		query, err := webob.ParseQuery(r.URL.RawQuery)
-		if err == nil {
-			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/group_types",
-				page.types[len(page.types)-1].ID)
-		}
+		response.Links = h.detailListLinks(r, webob.Query(r.URL.RawQuery),
+			Path+projectLinkPath(r)+"/group_types", page.types[len(page.types)-1].ID)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

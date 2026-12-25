@@ -128,7 +128,7 @@ func (h handler) usageReport(
 		return usageReport{}, false
 	}
 
-	detailed := rule == "show" || firstNonEmpty(given["detailed"]) == "1"
+	detailed := rule == "show" || firstNonEmpty(times["detailed"]) == "1"
 	report := summarizeUsages(usages, period, detailed)
 	if paged {
 		report.pageSize = page.limit

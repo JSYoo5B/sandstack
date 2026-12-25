@@ -135,9 +135,9 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 			return
 		}
 		route, core := corePattern(r)
-		// Pecan reads the parameters of every request, the older controllers those of a read.
+		// Pecan reads the parameters of every request, the older controllers those of most reads.
 		// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L523-L545
-		if (core || r.Method == http.MethodGet) && !webob.IsUTF8Query(r.URL.RawQuery) {
+		if (core || r.Method == http.MethodGet && readsQuery(r)) && !webob.IsUTF8Query(r.URL.RawQuery) {
 			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
 				"Request Failed: internal server error while processing your request.")
 			return

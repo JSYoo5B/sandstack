@@ -90,6 +90,21 @@ func extensionRoute(method, pattern string) bool {
 	return classifyRoute(pattern) != legacyCollectionRoute || method == http.MethodGet || method == http.MethodPost
 }
 
+// readsQuery is false for the tag, quota, and agent scheduler controllers, which
+// take only the path.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/tagging.py#L205-L222
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/quotasv2.py#L82-L124
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/dhcpagentscheduler.py#L36-L76
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/l3agentscheduler.py#L44-L117
+func readsQuery(r *http.Request) bool {
+	path := strings.TrimPrefix(chi.RouteContext(r.Context()).RoutePattern(), Path+"/")
+	if path == "quotas" || strings.HasPrefix(path, "quotas/") {
+		return false
+	}
+	last := path[strings.LastIndex(path, "/")+1:]
+	return !slices.Contains([]string{"tags", "{tag}", "dhcp-networks", "dhcp-agents", "l3-routers", "l3-agents"}, last)
+}
+
 // checkLegacyRequest answers what Neutron's extension resources refuse before
 // their handlers run: a body that is not JSON, then the If-Match header, then
 // the shape of the body.

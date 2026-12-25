@@ -13,14 +13,14 @@ func (h handler) registerSummaryRoutes(router chi.Router) {
 }
 
 func (h handler) showVolumeSummary(w http.ResponseWriter, r *http.Request, projectID string) {
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	if !h.authorize(w, r, projectID, volumeGetAllPolicy) {
 		return
 	}
 	summary := h.service.Summarize(projectID)
 	if h.isAdmin(r) {
-		if refuseUndecodableQuery(w, r) {
-			return
-		}
 		query := webob.Query(r.URL.RawQuery)
 		allTenants, ok := queryBool(w, query, "all_tenants")
 		if !ok {

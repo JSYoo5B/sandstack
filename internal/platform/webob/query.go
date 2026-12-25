@@ -34,16 +34,16 @@ func ParseQuery(raw string) (url.Values, error) {
 	if strings.Count(raw, "&")+strings.Count(raw, ";") >= maxQueryParameters {
 		return url.Values{}, errTooManyParameters
 	}
+	return Query(raw), nil
+}
+
+// Query reads any number of parameters, as WebOb does, so that a caller without
+// a refusal of its own never acts on a query that lost its parameters.
+func Query(raw string) url.Values {
 	values := url.Values{}
 	for _, parameter := range QueryParameters(raw) {
 		values.Add(parameter.Name, parameter.Value)
 	}
-	return values, nil
-}
-
-// Query is ParseQuery without parameters where that fails.
-func Query(raw string) url.Values {
-	values, _ := ParseQuery(raw)
 	return values
 }
 

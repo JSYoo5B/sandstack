@@ -88,9 +88,8 @@ func (h handler) listQoSSpecs(w http.ResponseWriter, r *http.Request, projectID 
 	for i, specs := range page.Specs {
 		response.QoSSpecs[i] = describeQoSSpecs(specs)
 	}
-	if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil {
-		response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/"+qosSpecsCollection, page.NextMarker)
-	}
+	response.Links = h.detailListLinks(r, webob.Query(r.URL.RawQuery),
+		Path+projectLinkPath(r)+"/"+qosSpecsCollection, page.NextMarker)
 	writeJSON(w, http.StatusOK, response)
 }
 

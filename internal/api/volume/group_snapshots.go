@@ -103,6 +103,10 @@ func (h handler) listGroupSnapshots(detail bool) projectHandler {
 		if !h.authorize(w, r, projectID, groupSnapshotGetAllPolicy) {
 			return
 		}
+		// Below 3.29 the links are the first to read the query.
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
 		var snapshots []domain.GroupSnapshot
 		if matches {
 			snapshots = h.service.GroupSnapshots(projectID, allProjects)
@@ -132,8 +136,8 @@ func (h handler) listGroupSnapshots(detail bool) projectHandler {
 			}
 			response.GroupSnapshots = summaries
 		}
-		if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil && full {
-			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/group_snapshots", last)
+		if full {
+			response.Links = h.detailListLinks(r, webob.Query(r.URL.RawQuery), Path+projectLinkPath(r)+"/group_snapshots", last)
 		}
 		writeJSON(w, http.StatusOK, response)
 	}

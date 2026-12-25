@@ -143,9 +143,8 @@ func (h handler) listGroups(detail bool) projectHandler {
 			response.Groups = summaries
 		}
 		if pageReachesLimit(params, len(page)) {
-			if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil {
-				response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/groups", page[len(page)-1].ID)
-			}
+			response.Links = h.detailListLinks(r, webob.Query(r.URL.RawQuery),
+				Path+projectLinkPath(r)+"/groups", page[len(page)-1].ID)
 		}
 		writeJSON(w, http.StatusOK, response)
 	}
@@ -208,9 +207,11 @@ func (h handler) genericGroup(w http.ResponseWriter, r *http.Request, projectID,
 }
 
 func (h handler) findGroup(w http.ResponseWriter, r *http.Request, projectID string) {
-	if group, ok := h.genericGroup(w, r, projectID, pathParam(r, "groupID")); ok {
-		writeJSON(w, http.StatusOK, map[string]groupDetail{"group": h.describeGroup(r, group)})
+	group, ok := h.genericGroup(w, r, projectID, pathParam(r, "groupID"))
+	if !ok || volumeVersion(r).AtLeast(3, 25) && refuseUndecodableQuery(w, r) {
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]groupDetail{"group": h.describeGroup(r, group)})
 }
 
 func writeReservedGroupType(w http.ResponseWriter, typeID string) {

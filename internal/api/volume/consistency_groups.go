@@ -281,8 +281,8 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 			}
 			response.Groups = summaries
 		}
-		if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil && limited {
-			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/consistencygroups",
+		if limited {
+			response.Links = h.detailListLinks(r, webob.Query(r.URL.RawQuery), Path+projectLinkPath(r)+"/consistencygroups",
 				page[len(page)-1].ID)
 		}
 		writeJSON(w, http.StatusOK, response)

@@ -48,6 +48,9 @@ func (h handler) limitsProject(r *http.Request, projectID string) string {
 }
 
 func (h handler) showLimits(w http.ResponseWriter, r *http.Request, projectID string) {
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	limits := h.service.Limits(h.limitsProject(r, projectID))
 	absolute := absoluteLimitsBody{
 		MaxTotalVolumes:         limits.MaxVolumes,
