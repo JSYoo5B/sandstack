@@ -52,6 +52,14 @@ func TestSchemaReportsBarbicanMessages(t *testing.T) {
 			metadatumSchema, `{"zz":1}`,
 			`Additional properties are not allowed ('zz' was unexpected). Invalid property: 'None'`,
 		},
+		"length before choice": {
+			secretSchema, `{"payload_content_encoding":"` + strings.Repeat("a", 256) + `"}`,
+			`'` + strings.Repeat("a", 256) + `' is too long. Invalid property: 'payload_content_encoding'`,
+		},
+		"short type before choice": {
+			secretSchema, `{"secret_type":"` + strings.Repeat("a", 81) + `"}`,
+			`'` + strings.Repeat("a", 81) + `' is too long. Invalid property: 'secret_type'`,
+		},
 		"concealed payload": {
 			secretSchema, `{"payload":["hidden"]}`,
 			`The value is not of type 'string'. Invalid property: 'payload'`,

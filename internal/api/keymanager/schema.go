@@ -56,6 +56,11 @@ func nullableText(maxLength int) schema {
 
 func choice(values ...string) schema { return schema{types: []string{"string"}, enum: values} }
 
+func bounded(maxLength int, rules schema) schema {
+	rules.maxLength = maxLength
+	return rules
+}
+
 func object(fields ...field) schema {
 	return schema{types: []string{"object"}, fields: fields, concealed: true}
 }

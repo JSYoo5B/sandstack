@@ -22,9 +22,10 @@ var secretSchema = object(
 	field{"bit_length", schema{types: []string{"integer"}, minimum: 1, maximum: 32767}},
 	field{"expiration", text(255)},
 	field{"payload", schema{types: []string{"string"}, concealed: true}},
-	field{"secret_type", choice("symmetric", "passphrase", "private", "public", "certificate", "opaque")},
+	field{"secret_type", bounded(80, choice(
+		"symmetric", "passphrase", "private", "public", "certificate", "opaque"))},
 	field{"payload_content_type", nullableText(255)},
-	field{"payload_content_encoding", choice("base64")},
+	field{"payload_content_encoding", bounded(255, choice("base64"))},
 	field{"transport_key_needed", choice("true", "false")},
 	field{"transport_key_id", text(0)},
 )
