@@ -180,7 +180,7 @@ func (n vipNetworking) CreateVIPPort(request apploadbalancer.VIPPortRequest) (ap
 	}
 	if request.QoSPolicyID != "" {
 		create.QoS = &appnetwork.QoSAttachment{
-			PolicyID: request.QoSPolicyID, ProjectID: request.ProjectID, AllProjects: true,
+			PolicyID: request.QoSPolicyID, ProjectID: request.ProjectID, AllProjects: true, Admin: true,
 		}
 	}
 	port, err := n.networks.CreatePortWithRequest(request.ProjectID, request.NetworkID, create)
@@ -211,7 +211,7 @@ func (n vipNetworking) UpdateVIPPort(projectID, portID string, change apploadbal
 	update := appnetwork.PortUpdate{SecurityGroups: change.SecurityGroupIDs, Admin: true, AnyProject: true}
 	if change.QoSPolicyID != nil {
 		update.QoS = &appnetwork.QoSAttachment{
-			PolicyID: *change.QoSPolicyID, ProjectID: projectID, AllProjects: true,
+			PolicyID: *change.QoSPolicyID, ProjectID: projectID, AllProjects: true, Admin: true,
 		}
 	}
 	_, err = n.networks.UpdatePort(port.ProjectID, portID, update)

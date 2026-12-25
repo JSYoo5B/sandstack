@@ -35,7 +35,8 @@ func (s *Service) CreateDevicePort(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	port, err := s.createPortLocked(caller.ProjectID, networkID, PortCreate{
-		Address: address, SecurityGroups: securityGroups, AllocationOwner: deviceOwner, AnyNetwork: caller.Admin,
+		Address: address, SecurityGroups: securityGroups, AllocationOwner: deviceOwner,
+		Admin: caller.Admin, AnyNetwork: caller.Admin,
 	})
 	if err != nil {
 		return domain.Port{}, err

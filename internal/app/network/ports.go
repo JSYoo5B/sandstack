@@ -159,7 +159,7 @@ func (s *Service) createPortLocked(
 	if !enabled && securityGroups == nil {
 		securityGroups = &[]string{}
 	}
-	groupIDs, err := s.portSecurityGroups(projectID, securityGroups, request.AnyNetwork)
+	groupIDs, err := s.portSecurityGroups(projectID, securityGroups, request.Admin)
 	if err != nil {
 		return domain.Port{}, err
 	}

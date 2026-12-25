@@ -204,12 +204,14 @@ Other parameters return `400`.
 
 ## Access
 
-A project sees its own policies and shared ones. `admin` and `service` see
-every policy. Creating, changing, and deleting a policy or a rule needs the
-`manager` role in the owning project or `admin`. Only the owner and
-administrators read rules on the rule routes; another project gets an empty
-list there, although the shared policy body lists them. Listing rule types
-needs the `reader` role. See [Networking policy](network-policy.md).
+A project sees its own policies and shared ones. `admin` and `service`
+see every policy, but `service` replaces or removes a bound policy on a
+network or port only when its own project owns or shares it. Creating,
+changing, and deleting a policy or a rule needs the `manager` role in
+the owning project or `admin`. Only the owner and administrators read
+rules on the rule routes; another project gets an empty list there,
+although the shared policy body lists them. Listing rule types needs the
+`reader` role. See [Networking policy](network-policy.md).
 
 ## Not supported
 

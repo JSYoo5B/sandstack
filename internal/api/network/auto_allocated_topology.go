@@ -41,7 +41,7 @@ func (h handler) autoAllocationTarget(
 	if target == "None" {
 		target = projectID
 	}
-	if !caller.global && target != projectID {
+	if !caller.admin() && target != projectID {
 		writeError(w, http.StatusForbidden, "NotAuthorized", "Not authorized.")
 		return policyCaller{}, app.Caller{}, "", false
 	}

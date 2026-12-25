@@ -27,11 +27,13 @@ func (e *QoSRuleConflictError) Error() string {
 }
 
 // QoSAttachment asks to bind a network or port to a QoS policy, or to unbind it
-// when PolicyID is empty. ProjectID and AllProjects describe who asks.
+// when PolicyID is empty. ProjectID, AllProjects, and Admin describe who asks:
+// AllProjects sees every policy, and only Admin replaces one it has no share of.
 type QoSAttachment struct {
 	PolicyID    string
 	ProjectID   string
 	AllProjects bool
+	Admin       bool
 }
 
 func (a *QoSAttachment) apply(current string) string {
@@ -221,15 +223,15 @@ func (s *Service) checkQoSAttachment(current string, attachment *QoSAttachment) 
 	if attachment == nil {
 		return nil
 	}
-	accessible := func(id string) bool {
+	accessible := func(id string, anyPolicy bool) bool {
 		item, ok := s.qosPolicies[id]
-		return ok && (attachment.AllProjects || item.ProjectID == attachment.ProjectID ||
+		return ok && (anyPolicy || item.ProjectID == attachment.ProjectID ||
 			s.qosPolicySharedWith(id, attachment.ProjectID))
 	}
-	if current != "" && !accessible(current) {
+	if current != "" && !accessible(current, attachment.Admin) {
 		return &QoSAttachmentError{PolicyID: current, Removal: true}
 	}
-	if attachment.PolicyID != "" && !accessible(attachment.PolicyID) {
+	if attachment.PolicyID != "" && !accessible(attachment.PolicyID, attachment.AllProjects) {
 		return &QoSAttachmentError{PolicyID: attachment.PolicyID}
 	}
 	return nil

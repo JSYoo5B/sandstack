@@ -134,15 +134,20 @@ project belongs to that project and counts toward its quota.
 
 An `admin` token also refers to any project's resources in a request: it
 creates subnets and ports on an unshared network, assigns another
-project's security groups to a port, names them as `remote_group_id`, and
-associates a floating IP with another project's port through a router of
-any project. The new resource belongs to the requested project, which is
-the token's project by default, not to the owner of the resource it refers
-to. A security group rule added to another project's group therefore counts
-against the adding project's quota, while the group owner still reads and
-deletes it. The `service` role creates ports on any network and assigns any
-security group. See the [Neutron subnet creation], the [Neutron floating IP
-association], and the [Neutron project population].
+project's security groups to a port, names them as `remote_group_id`,
+and associates a floating IP with another project's port through a
+router of any project. The new resource belongs to the requested
+project, which is the token's project by default, not to the owner of
+the resource it refers to. A security group rule added to another
+project's group therefore counts against the adding project's quota,
+while the group owner still reads and deletes it. The `service` role
+creates ports on any network, but a new port takes only security groups
+that the port's project owns or shares; an update assigns any group. It
+cannot replace or remove a bound QoS policy that its own project neither
+owns nor shares, nor build another project's [auto-allocated
+topology](network-auto-allocated-topology.md). See the [Neutron subnet
+creation], the [Neutron floating IP association], and the [Neutron
+project population].
 
 List calls for networks, subnets, ports, routers, floating IPs, security
 groups, security group rules, and RBAC policies return every project's

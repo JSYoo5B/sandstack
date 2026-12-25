@@ -101,7 +101,7 @@ func (c policyCaller) qosAttachment(projectID string, id *string) *app.QoSAttach
 	if id == nil {
 		return nil
 	}
-	return &app.QoSAttachment{PolicyID: *id, ProjectID: projectID, AllProjects: c.global}
+	return &app.QoSAttachment{PolicyID: *id, ProjectID: projectID, AllProjects: c.global, Admin: c.admin()}
 }
 
 // bindGateway describes the caller to a gateway change. A removal needs access to
