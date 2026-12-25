@@ -465,3 +465,18 @@ func TestPlacementChecksMediaTypesAndNamesWire(t *testing.T) {
 	assert.JSONEq(t, `{"traits":["COMPUTE_IMAGE_TYPE_VDI","COMPUTE_IMAGE_TYPE_VHD","COMPUTE_IMAGE_TYPE_VHDX",`+
 		`"COMPUTE_IMAGE_TYPE_VMDK"]}`, string(named))
 }
+
+func TestPlacementPatternsAllowOneFinalNewlineWire(t *testing.T) {
+	caller := newPlacementCaller(t)
+
+	caller.must(http.StatusCreated, http.MethodPut, "1.39", "/traits/CUSTOM_GOLD%0A", "")
+	caller.must(http.StatusCreated, http.MethodPost, "1.39", "/resource_classes", `{"name":"CUSTOM_GPU\n"}`)
+	caller.must(http.StatusOK, http.MethodGet, "1.39", "/usages?project_id=p&consumer_type=INSTANCE%0A", "")
+	caller.must(http.StatusOK, http.MethodGet, "1.39", "/allocation_candidates?resources=VCPU:1&limit=1%0A", "")
+	twice, _ := caller.refusal(http.StatusBadRequest, http.MethodPut, "1.39", "/traits/CUSTOM_GOLD%0A%0A", "")
+	unknown, _ := caller.refusal(http.StatusBadRequest, http.MethodGet, "1.39",
+		"/allocation_candidates?resources=VCPU:1&zz=1", "")
+
+	assert.Contains(t, twice, "The trait is invalid.")
+	assert.Contains(t, unknown, `'^in_tree([a-zA-Z0-9_-]{1,64})?$'`)
+}

@@ -186,14 +186,18 @@ func properties(entries ...property) keyword {
 	})
 }
 
+func written(pattern *regexp.Regexp) string {
+	return strings.ReplaceAll(pattern.String(), `\n?$`, "$")
+}
+
 func patterned(pattern *regexp.Regexp, member schema) keyword {
-	members := pythontext.Dict{{Key: pattern.String(), Value: member.dict()}}
+	members := pythontext.Dict{{Key: written(pattern), Value: member.dict()}}
 	return onObject("patternProperties", members, func(value *object) []violation {
 		var found []violation
 		for _, key := range value.keys {
 			if pattern.MatchString(key) {
 				failed := member.violations(value.values[key])
-				found = append(found, below(failed, key, "patternProperties", pattern.String())...)
+				found = append(found, below(failed, key, "patternProperties", written(pattern))...)
 			}
 		}
 		return found
@@ -203,7 +207,7 @@ func patterned(pattern *regexp.Regexp, member schema) keyword {
 func patternedText(patterns []*regexp.Regexp) keyword {
 	members := make(pythontext.Dict, len(patterns))
 	for i, pattern := range patterns {
-		members[i] = pythontext.Entry{Key: pattern.String(), Value: pythontext.Dict{{Key: "type", Value: "string"}}}
+		members[i] = pythontext.Entry{Key: written(pattern), Value: pythontext.Dict{{Key: "type", Value: "string"}}}
 	}
 	return keyword{name: "patternProperties", value: members}
 }
@@ -245,7 +249,7 @@ func closed(names []string, patterns ...*regexp.Regexp) keyword {
 		if len(patterns) > 0 {
 			quoted := make([]string, len(patterns))
 			for i, pattern := range patterns {
-				quoted[i] = pythontext.Repr(pattern.String())
+				quoted[i] = pythontext.Repr(written(pattern))
 			}
 			slices.Sort(quoted)
 			verb := "do"
@@ -357,9 +361,9 @@ func maxLength(limit int) keyword {
 }
 
 func matches(pattern *regexp.Regexp) keyword {
-	return onText("pattern", pattern.String(), func(text string) []violation {
+	return onText("pattern", written(pattern), func(text string) []violation {
 		if !pattern.MatchString(text) {
-			return fail("%s does not match %s", pythontext.Repr(text), pythontext.Repr(pattern.String()))
+			return fail("%s does not match %s", pythontext.Repr(text), pythontext.Repr(written(pattern)))
 		}
 		return nil
 	})

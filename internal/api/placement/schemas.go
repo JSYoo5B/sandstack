@@ -17,14 +17,14 @@ const (
 )
 
 var (
-	uuidKey             = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
-	upperName           = regexp.MustCompile(`^[A-Z0-9_]+$`)
-	customName          = regexp.MustCompile(`^CUSTOM_[A-Z0-9_]+$`)
-	consumerTypeFilter  = regexp.MustCompile(`^[A-Z0-9_]+$|^all|^unknown$`)
-	limitPattern        = regexp.MustCompile(`^[1-9][0-9]*$`)
+	uuidKey             = regexp.MustCompile(`^[0-9a-fA-F-]{36}\n?$`)
+	upperName           = regexp.MustCompile(`^[A-Z0-9_]+\n?$`)
+	customName          = regexp.MustCompile(`^CUSTOM_[A-Z0-9_]+\n?$`)
+	consumerTypeFilter  = regexp.MustCompile(`^[A-Z0-9_]+\n?$|^all|^unknown\n?$`)
+	limitPattern        = regexp.MustCompile(`^[1-9][0-9]*\n?$`)
 	mappingSuffix       = regexp.MustCompile(textSuffix)
-	numericGroupPattern = regexp.MustCompile(`^(resources|required|member_of|in_tree)(` + numericSuffix + `)?$`)
-	textGroupPattern    = regexp.MustCompile(`^(resources|required|member_of|in_tree)(` + textSuffix + `)?$`)
+	numericGroupPattern = regexp.MustCompile(`^(resources|required|member_of|in_tree)(` + numericSuffix + `)?\n?$`)
+	textGroupPattern    = regexp.MustCompile(`^(resources|required|member_of|in_tree)(` + textSuffix + `)?\n?$`)
 )
 
 var (
@@ -237,7 +237,7 @@ func candidatesQuery(at version) schema {
 	}
 	patterns := make([]*regexp.Regexp, len(keys))
 	for i, key := range keys {
-		patterns[i] = regexp.MustCompile("^" + key + "(" + suffix + ")?$")
+		patterns[i] = regexp.MustCompile("^" + key + "(" + suffix + `)?\n?$`)
 	}
 	return schema{
 		typed("object"), properties(entries...), closed(namesOf(entries), patterns...), patternedText(patterns),

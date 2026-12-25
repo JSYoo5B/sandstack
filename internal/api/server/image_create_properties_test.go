@@ -31,6 +31,10 @@ func TestImageCreateCustomProperties(t *testing.T) {
 		`{"name":"nullable","kernel_id":null,"os_hash_algo":"sha1"}`, auth)
 	require.Equal(t, http.StatusCreated, status, "%s", body)
 
+	status, _, body = request(t, instance, http.MethodPost, imagesPath,
+		`{"name":"newline","kernel_id":"11111111-1111-4111-8111-111111111111\n"}`, auth)
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+
 	properties := func(count int) string {
 		fields := map[string]string{"name": "many"}
 		for i := range count {

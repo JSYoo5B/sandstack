@@ -52,7 +52,7 @@ func validateImageProperty(name string, value any) error {
 		return refuse(pythonStringRepr(text)+" is too long", "maxLength")
 	}
 	declaredPattern, _ := declared.lookup("pattern")
-	if pattern, ok := declaredPattern.(string); ok && !regexp.MustCompile(pattern).MatchString(text) {
+	if pattern, ok := declaredPattern.(string); ok && !regexp.MustCompile(strings.ReplaceAll(pattern, "$", `\n?$`)).MatchString(text) {
 		return refuse(pythonStringRepr(text)+" does not match "+pythonStringRepr(pattern), "pattern")
 	}
 	declaredChoices, _ := declared.lookup("enum")
