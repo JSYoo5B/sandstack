@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/compute"
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -98,3 +99,5 @@ func (seededAttachments) RenewAttachments(
 }
 
 func (seededAttachments) ConnectAttachments([]volumedomain.Attachment) error { return nil }
+
+func (seededAttachments) HoldDevices(string, appvolume.GuestDevices) {}

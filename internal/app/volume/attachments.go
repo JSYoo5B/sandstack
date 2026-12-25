@@ -74,6 +74,12 @@ func (s *Service) AttachUnnamed(projectID, serverID, volumeID string) (domain.At
 	return attachment, nil
 }
 
+// NameDevices names the volumes that a server got while it was offloaded. Nova
+// maps every unnamed volume, the one to name included, before it looks for a
+// free name, so the first volume of a virtio server becomes /dev/vdc.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2204-L2213
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L13569-L13587
 func (s *Service) NameDevices(serverID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -83,8 +89,8 @@ func (s *Service) NameDevices(serverID string) error {
 	slices.SortFunc(unnamed, func(a, b domain.Attachment) int {
 		return cmp.Or(a.AttachedAt.Compare(b.AttachedAt), strings.Compare(a.VolumeID, b.VolumeID))
 	})
-	for _, attachment := range unnamed {
-		device, err := s.attachmentDevice(serverID)
+	for i, attachment := range unnamed {
+		device, err := s.deviceAfterUnnamed(serverID, len(unnamed)-i)
 		if err != nil {
 			return err
 		}
@@ -535,6 +541,10 @@ func (s *Service) detachAllLocked(volume *domain.Volume) {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L13569-L13587
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L567-L663
 func (s *Service) attachmentDevice(serverID string) (string, error) {
+	return s.deviceAfterUnnamed(serverID, 0)
+}
+
+func (s *Service) deviceAfterUnnamed(serverID string, unnamed int) (string, error) {
 	layout, ok := s.guestDevices[serverID]
 	if !ok {
 		layout = GuestDevices{Prefix: devicePrefix, Held: []string{rootDevice}}
@@ -547,6 +557,13 @@ func (s *Service) attachmentDevice(serverID string) (string, error) {
 		if attachment, ok := s.volumes[volumeID].ServerAttachment(serverID); ok {
 			used[guestView(attachment).Device] = true
 		}
+	}
+	for range unnamed {
+		name, err := nextDevice(layout.Prefix, used)
+		if err != nil {
+			return "", err
+		}
+		used[name] = true
 	}
 	if layout.ConfigDrive != "" {
 		drive, err := nextDevice(layout.ConfigDrive, used)

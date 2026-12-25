@@ -392,6 +392,9 @@ func localDiskMapping(disk domain.LocalDisk) string {
 		"boot_index":            disk.BootIndex,
 		"tag":                   disk.Tag,
 	}
+	if disk.DeviceName == "" {
+		values["device_name"], values["disk_bus"] = nil, nil
+	}
 	applyDeviceHints(values, disk.Hints)
 	return encodeMapping(values)
 }

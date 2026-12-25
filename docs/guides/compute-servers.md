@@ -302,6 +302,17 @@ architectures `aarch64`, `ppc*` and `s390*`, `sata` for a `hw_machine_type` with
 `disk_bus` uses the same bus. A config drive is also a CD-ROM and holds the
 first name that the other disks leave free. See the [Nova CD-ROM bus].
 
+A volume attached while the server is [shelved and
+offloaded](compute-shelve.md) has no name until the server is unshelved. Nova then maps every
+unnamed volume, [the one to name included][Nova missing names], before it looks
+for a free name. The first such volume of a server with only `/dev/vda` thus
+becomes `/dev/vdc`. A server that runs out of names stays `SHELVED_OFFLOADED`.
+
+A resize to a flavor with swap or ephemeral space adds a disk, and one to a flavor
+without swap [removes the swap disk][Nova resized swap]. An added disk
+takes the first names after the root disk, also one that a volume has, so a
+later attachment gets the name after it.
+
 An `ide` bus takes [four disks][Nova disk limit], and the config drive counts. A
 server with more goes to `ERROR` with `Build of instance {server_id} aborted:
 The maximum allowed number of disk devices (4) to attach to a single instance
@@ -1378,6 +1389,8 @@ OpenStack deployment.
 [Nova legacy mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L305-L344
 [Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930
 [Nova disk limit]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
+[Nova missing names]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2204-L2213
+[Nova resized swap]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5316-L5358
 [Nova CD-ROM bus]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L219-L286
 [Nova disk mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/blockinfo.py#L567-L706
 [Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992

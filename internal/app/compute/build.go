@@ -76,8 +76,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		return nil
 	}
 	mappings := serverVolumeMappings(*server)
-	failure := diskLimitFailure(
-		guestDevices(server.ImageMeta, server.ConfigDrive, server.RootDevice(), server.LocalDisks), mappings)
+	failure := diskLimitFailure(serverGuestDevices(*server), mappings)
 	unnamed := failure != ""
 	if !unnamed {
 		failure = s.prepareVolumes(server.ProjectID, server.UserID, serverID, &mappings)

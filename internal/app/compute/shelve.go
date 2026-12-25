@@ -237,11 +237,12 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			setEvents(record, rejection, append(names, eventScheduling)...)
 			return nil
 		}
-		if err := s.volumes.NameDevices(serverID); err != nil {
-			return err
+		// Nova names and connects the volumes before the step that would release the claim.
+		err := s.volumes.NameDevices(serverID)
+		if err == nil {
+			err = s.volumes.ConnectAttachments(s.compute.retainedVolumes(record))
 		}
-		// Nova connects the volumes before the step that would release the claim.
-		if err := s.volumes.ConnectAttachments(s.compute.retainedVolumes(record)); err != nil {
+		if err != nil {
 			fault := connectionFault(err)
 			s.compute.recordFault(record, fault)
 			names := []string{eventScheduling, eventUnshelve}

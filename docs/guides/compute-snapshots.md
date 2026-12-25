@@ -254,7 +254,8 @@ Each item keeps its boot item's `disk_bus` and `device_type`. Only a local disk
 item keeps its `tag` and `guest_format`, which Nova does not copy to a snapshot
 item. `disk_bus` is the bus the [device
 name](compute-servers.md#device-names) used. Without a type, SandStack sets `device_type` `disk`, the values
-the libvirt driver records, and orders the keys alphabetically. Nova's key
+the libvirt driver records. A swap disk added by a resize has no `device_name` or
+`disk_bus`. SandStack orders the keys alphabetically. Nova's key
 order varies. These values have not been checked against a reference
 deployment. See the [Nova snapshot mapping] and [Nova block device
 fields].

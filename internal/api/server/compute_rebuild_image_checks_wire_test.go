@@ -60,6 +60,7 @@ func TestNovaServerListReportsLockedValueAfterStatusWire(t *testing.T) {
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5229-L5251
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2204-L2213
 func TestNovaShelvedAttachmentHasNoDeviceUntilUnshelveWire(t *testing.T) {
 	instance := startServer(t, "")
 	member, _ := primaryComputeToken(t, instance)
@@ -84,7 +85,7 @@ func TestNovaShelvedAttachmentHasNoDeviceUntilUnshelveWire(t *testing.T) {
 
 	call(http.MethodPost, server+"/action", `{"unshelve":null}`)
 
-	assert.Contains(t, string(call(http.MethodGet, server+"/os-volume_attachments", "")), `"device":"/dev/vdb"`)
+	assert.Contains(t, string(call(http.MethodGet, server+"/os-volume_attachments", "")), `"device":"/dev/vdc"`)
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L215-L240

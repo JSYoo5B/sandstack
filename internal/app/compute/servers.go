@@ -106,7 +106,6 @@ type serverVolumes interface {
 	CreateAttachment(projectID string, request appvolume.AttachmentCreateRequest) (volumedomain.Attachment, error)
 	DeleteAttachment(projectID, attachmentID string) ([]volumedomain.Attachment, error)
 	AttachmentOwner(projectID, attachmentID string) string
-	HoldDevices(serverID string, devices appvolume.GuestDevices)
 	ForgetServer(serverID string)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
@@ -411,7 +410,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		build.rootName = assignDeviceNames(imageMeta,
 			s.imageRootName(projectID, cmp.Or(spec.ImageID, source.metaImageID)), spec.BlockDevices,
 			&build.mappings, build.local)
-		disks := guestDevices(imageMeta, spec.ConfigDrive, build.rootName, build.local)
+		disks := guestDevices(imageMeta, spec.ConfigDrive, build.rootName, build.local, flavor.EphemeralGiB)
 		s.volumes.HoldDevices(serverID, disks)
 		if err := s.reserveVolumes(request.Admin, projectID, serverID, &build.mappings); err != nil {
 			s.volumes.ForgetServer(serverID)

@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"github.com/JSYoo5B/sandstack/internal/domain/placement"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -110,6 +111,7 @@ type attachmentLookup interface {
 	DropStaleAttachments(projectID, serverID string) []string
 	RenewAttachments(serverID string, mapped []volumedomain.Attachment) ([]volumedomain.Attachment, error)
 	ConnectAttachments(mapped []volumedomain.Attachment) error
+	HoldDevices(serverID string, devices appvolume.GuestDevices)
 }
 
 // ServerDetail is the server and the resources visible at the time of the read.

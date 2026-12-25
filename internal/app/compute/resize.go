@@ -127,6 +127,7 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		server.Resize = &domain.ResizeOrigin{FlavorID: server.FlavorID, Flavor: server.Flavor, State: server.Status()}
 		server.FlavorID = flavor.ID
 		server.Flavor = newFlavor
+		s.compute.resizeLocalDisks(server, oldFlavor.Flavor)
 		server.SetGuestState(server.Resize.State)
 		server.State = domain.StatusResized
 		server.AutoDiskConfig = autoDiskConfig != nil && *autoDiskConfig
@@ -253,8 +254,10 @@ func (s *Service) finishResize(request ActionRequest, serverID, method, action s
 				return nil
 			}
 			record.revertClaim()
+			resized := server.Flavor.Flavor
 			server.FlavorID = server.Resize.FlavorID
 			server.Flavor = server.Resize.Flavor
+			s.resizeLocalDisks(server, resized)
 			migrationStatus = domain.MigrationStatusReverted
 		}
 		server.SetGuestState(server.Resize.State)

@@ -81,16 +81,66 @@ func volumeBus(meta *domain.ImageMeta, hints domain.DeviceHints) string {
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/configdrive.py#L156-L170
 func guestDevices(
-	meta *domain.ImageMeta, configDrive bool, root string, local []domain.LocalDisk,
+	meta *domain.ImageMeta, configDrive bool, root string, local []domain.LocalDisk, ephemeralGiB int,
 ) appvolume.GuestDevices {
 	devices := appvolume.GuestDevices{Prefix: devicePrefix(serverDiskBus(meta)), Held: []string{root}}
+	names := deviceNames{defaultBus: serverDiskBus(meta), used: map[string]bool{root: true}}
+	hold := func(name string) {
+		if name == "" {
+			name = names.next(names.defaultBus)
+		}
+		names.used[name] = true
+		devices.Held = append(devices.Held, name)
+	}
+	mapped := slices.ContainsFunc(local, func(disk domain.LocalDisk) bool { return !swapDisk(disk) })
+	if ephemeralGiB > 0 && !mapped {
+		hold("")
+	}
 	for _, disk := range local {
-		devices.Held = append(devices.Held, disk.DeviceName)
+		hold(disk.DeviceName)
 	}
 	if configDrive || meta != nil && meta.Properties["img_config_drive"] == "mandatory" {
 		devices.ConfigDrive = devicePrefix(cdromBus(meta))
 	}
 	return devices
+}
+
+func serverGuestDevices(server domain.Server) appvolume.GuestDevices {
+	return guestDevices(server.ImageMeta, server.ConfigDrive, server.RootDevice(), server.LocalDisks,
+		server.Flavor.EphemeralGiB)
+}
+
+func swapDisk(disk domain.LocalDisk) bool { return disk.Hints.GuestFormat == "swap" }
+
+// resizeLocalDisks gives the server the swap disk of its new flavor. Nova maps
+// an added swap disk without a name, and it never maps an added ephemeral disk.
+// Both take the first names after the root disk when a volume is attached, also
+// a name that a volume already has.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5316-L5358
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L615-L648
+func (s *Service) resizeLocalDisks(server *domain.Server, old domain.Flavor) {
+	swap := server.Flavor.SwapMiB
+	switch {
+	case swap == old.SwapMiB:
+	case old.SwapMiB == 0:
+		boot := -1
+		server.LocalDisks = append(slices.Clone(server.LocalDisks), domain.LocalDisk{
+			Size: swap, DeleteOnTermination: true, BootIndex: &boot,
+			Hints: domain.DeviceHints{DeviceType: "disk", GuestFormat: "swap"},
+		})
+	default:
+		server.LocalDisks = slices.DeleteFunc(slices.Clone(server.LocalDisks),
+			func(disk domain.LocalDisk) bool { return swap == 0 && swapDisk(disk) })
+		for i := range server.LocalDisks {
+			if swapDisk(server.LocalDisks[i]) {
+				server.LocalDisks[i].Size = swap
+			}
+		}
+	}
+	if s.attachments != nil {
+		s.attachments.HoldDevices(server.ID, serverGuestDevices(*server))
+	}
 }
 
 // diskLimitFailure is the reason that aborts a build with more disks than an
