@@ -54,15 +54,53 @@ func (s *Service) checkQuota(projectID, resource string, count int) error {
 		used = countOwned(s.monitors, func(m *domain.HealthMonitor) string { return m.ProjectID }, projectID)
 	case l7PolicyResource:
 		limit = quota.L7Policy
-		used = countOwned(s.l7Policies, func(p *domain.L7Policy) string { return p.ProjectID }, projectID)
+		used = s.l7InUse(projectID).policies
 	case l7RuleResource:
 		limit = quota.L7Rule
-		used = countOwned(s.l7Rules, func(r *domain.L7Rule) string { return r.ProjectID }, projectID)
+		used = s.l7InUse(projectID).rules
 	}
 	if limit != domain.Unlimited && used+count > limit {
 		return overQuota(resource)
 	}
 	return nil
+}
+
+// l7Usage counts the policies and rules of a project as Octavia does, which is
+// not always how many there are. Only requests for a single one add to it, and
+// only its own deletion takes it away. What a whole tree creates, and what goes
+// with a deleted parent, leaves the count as it is.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/db/repositories.py#L587-L630
+type l7Usage struct{ policies, rules int }
+
+// l7InUse counts the resources themselves while the project's count is zero.
+func (s *Service) l7InUse(projectID string) l7Usage {
+	usage := s.l7Usage[projectID]
+	if usage.policies == 0 {
+		usage.policies = countOwned(s.l7Policies, func(p *domain.L7Policy) string { return p.ProjectID }, projectID)
+	}
+	if usage.rules == 0 {
+		usage.rules = countOwned(s.l7Rules, func(r *domain.L7Rule) string { return r.ProjectID }, projectID)
+	}
+	return usage
+}
+
+func (s *Service) occupyL7Policy(projectID string) {
+	usage := s.l7Usage[projectID]
+	usage.policies = s.l7InUse(projectID).policies + 1
+	s.l7Usage[projectID] = usage
+}
+
+func (s *Service) occupyL7Rule(projectID string) {
+	usage := s.l7Usage[projectID]
+	usage.rules = s.l7InUse(projectID).rules + 1
+	s.l7Usage[projectID] = usage
+}
+
+func (s *Service) releaseL7(projectID string, released l7Usage) {
+	usage := s.l7Usage[projectID]
+	s.l7Usage[projectID] = l7Usage{
+		policies: max(0, usage.policies-released.policies), rules: max(0, usage.rules-released.rules),
+	}
 }
 
 func countOwned[T any](items map[string]*T, owner func(*T) string, projectID string) int {

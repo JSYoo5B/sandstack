@@ -107,6 +107,7 @@ func (s *Service) CreateL7Rule(caller Credentials, policyID string, request L7Ru
 	if err != nil {
 		return domain.L7Rule{}, err
 	}
+	s.occupyL7Rule(policy.ProjectID)
 	rule := s.addL7Rule(policy, request)
 	s.start(balancerID, &rule.Resource)
 	view := *rule

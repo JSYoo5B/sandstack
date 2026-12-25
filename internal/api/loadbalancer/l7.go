@@ -31,10 +31,7 @@ func (h handler) getL7Policy(c call) (any, error) {
 }
 
 func (h handler) updateL7Policy(c call) (any, error) {
-	given, err := readUpdate(c.Request, "l7policy_", "l7policy", l7PolicyUpdate, func() error {
-		_, err := h.service.GetL7Policy(c.caller, c.id("l7PolicyID"))
-		return err
-	})
+	given, err := readObject(c.Request, "l7policy_", "l7policy", l7PolicyUpdate)
 	if err != nil {
 		return nil, err
 	}
@@ -78,10 +75,7 @@ func (h handler) getL7Rule(c call) (any, error) {
 }
 
 func (h handler) updateL7Rule(c call) (any, error) {
-	given, err := readUpdate(c.Request, "l7rule_", "rule", l7RuleUpdate, func() error {
-		_, err := h.service.GetL7Rule(c.caller, c.id("l7PolicyID"), c.id("l7RuleID"))
-		return err
-	})
+	given, err := readObject(c.Request, "l7rule_", "rule", l7RuleUpdate)
 	if err != nil {
 		return nil, err
 	}

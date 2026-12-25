@@ -33,13 +33,10 @@ func (e *crash) Error() string { return e.message }
 // with an AttributeError once it reads an attribute.
 type emptyWrapper struct {
 	name string
+	null bool
 }
 
-func (e *emptyWrapper) Error() string { return e.Unwrap().Error() }
-
-func (e *emptyWrapper) Unwrap() error {
-	return inputError(e.name, nil, "Mandatory field missing.")
-}
+func (e *emptyWrapper) Error() string { return "missing " + e.name }
 
 // readBody converts the wrapped value of a request body. The argument is the
 // name of the controller parameter, which WSME puts in its messages.
@@ -71,7 +68,7 @@ func readBody[T any](
 	keep := func(value any, _ string) (any, string, error) { return value, "", nil }
 	wrapper, err := decode(document, argument, []attribute{optional(name, keep)})
 	if err == nil && wrapper[name] == nil {
-		return none, &emptyWrapper{name: name}
+		return none, &emptyWrapper{name: name, null: wrapper.has(name)}
 	}
 	if err == nil {
 		converted, err = convert(wrapper[name], argument+"."+name)
@@ -87,21 +84,6 @@ func readObject(r *http.Request, argument, name string, attributes []attribute) 
 	return readBody(r, argument, name, func(value any, path string) (object, error) {
 		return decode(value, path, attributes)
 	})
-}
-
-// readUpdate reads the body of an update. Octavia looks the resource up before
-// it reads an attribute, so an unknown one is reported before an empty wrapper.
-func readUpdate(
-	r *http.Request, argument, name string, attributes []attribute, find func() error,
-) (object, error) {
-	given, err := readObject(r, argument, name, attributes)
-	var empty *emptyWrapper
-	if errors.As(err, &empty) {
-		if missing := find(); missing != nil {
-			return nil, missing
-		}
-	}
-	return given, err
 }
 
 func missingArgument(name string) error {

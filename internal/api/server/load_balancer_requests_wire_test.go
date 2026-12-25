@@ -73,6 +73,11 @@ func TestLoadBalancerRefusesNullRequiredAttributes(t *testing.T) {
 			http.MethodPost, "/healthmonitors", monitor, `"type":"TCP","delay":1,"timeout":1,"max_retries":null`,
 			http.StatusBadRequest, "None is not a valid option for max_retries",
 		},
+		"monitor retries down": {
+			http.MethodPost, "/healthmonitors", monitor,
+			`"type":"TCP","delay":1,"timeout":1,"max_retries":1,"max_retries_down":null`,
+			http.StatusInternalServerError, unknown,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			status, answer := caller.send(t, test.method, loadBalancerPath+test.path,
@@ -104,10 +109,6 @@ func TestLoadBalancerLooksUpTheResourceBeforeAnEmptyWrapper(t *testing.T) {
 			assert.Equal(t, resource+" "+absentID+" not found.", answer["faultstring"])
 		})
 	}
-
-	status, _ := caller.send(t, http.MethodPut, loadBalancerPath+"/pools/"+pool, `{}`)
-
-	assert.Equal(t, http.StatusBadRequest, status)
 }
 
 func TestLoadBalancerReadsTheBodyBeforeItMissesTheID(t *testing.T) {

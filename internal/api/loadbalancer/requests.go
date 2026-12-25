@@ -260,10 +260,14 @@ func memberUpdateRequest(given object) app.MemberUpdate {
 }
 
 func monitorCreateRequest(given object) app.MonitorCreate {
+	retriesDown := defaultMaxRetriesDown
+	if given.has("max_retries_down") {
+		retriesDown = or(given, "max_retries_down", 0)
+	}
 	return app.MonitorCreate{
 		Settings: settings(given), PoolID: or(given, "pool_id", ""), Type: or(given, "type", ""),
 		Delay: field[int](given, "delay").Value, Timeout: field[int](given, "timeout").Value,
-		MaxRetries: or(given, "max_retries", 0), MaxRetriesDown: or(given, "max_retries_down", defaultMaxRetriesDown),
+		MaxRetries: or(given, "max_retries", 0), MaxRetriesDown: retriesDown,
 		HTTPMethod: or(given, "http_method", ""), URLPath: or(given, "url_path", ""),
 		ExpectedCodes: or(given, "expected_codes", ""), HTTPVersion: or(given, "http_version", 0.0),
 		DomainName: or(given, "domain_name", ""),

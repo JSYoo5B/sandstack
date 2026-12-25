@@ -199,6 +199,7 @@ func (s *Service) CreateL7Policy(caller Credentials, request L7PolicyCreate) (L7
 	if err := s.lockBalancer(listener.LoadBalancerID, listener); err != nil {
 		return L7PolicyView{}, err
 	}
+	s.occupyL7Policy(listener.ProjectID)
 	policy := s.addL7Policy(listener, request, target)
 	s.start(listener.LoadBalancerID, &policy.Resource)
 	view := s.viewL7Policy(policy)

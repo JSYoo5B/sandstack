@@ -42,6 +42,7 @@ type Service struct {
 	order      map[string]uint64
 	sequence   uint64
 	quotas     map[string]domain.Quota
+	l7Usage    map[string]l7Usage
 	pending    map[string]operation
 	held       bool
 }
@@ -90,6 +91,7 @@ func (s *Service) clear() {
 	s.order = make(map[string]uint64)
 	s.sequence = 0
 	s.quotas = make(map[string]domain.Quota)
+	s.l7Usage = make(map[string]l7Usage)
 	s.pending = make(map[string]operation)
 	s.held = false
 }
@@ -187,11 +189,13 @@ func (s *Service) completeL7Policies(listenerID string, now time.Time) {
 	for _, policy := range s.l7PoliciesOf(listenerID) {
 		if policy.ProvisioningStatus == domain.ProvisioningDelete {
 			s.removeL7Policy(policy)
+			s.releaseL7(policy.ProjectID, l7Usage{policies: 1})
 			continue
 		}
 		for _, rule := range s.l7RulesOf(policy.ID) {
 			if rule.ProvisioningStatus == domain.ProvisioningDelete {
 				s.removeL7Rule(rule)
+				s.releaseL7(rule.ProjectID, l7Usage{rules: 1})
 				continue
 			}
 			activate(&rule.Resource, now)

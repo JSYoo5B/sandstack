@@ -7,7 +7,8 @@ import (
 )
 
 // MonitorCreate has no delay or timeout where the request gave null, because
-// zero is a valid number for them. The other required options are never empty.
+// zero is a valid number for them. The other required options are never empty,
+// so MaxRetries and MaxRetriesDown are zero for null.
 type MonitorCreate struct {
 	Settings
 	PoolID         string
@@ -156,6 +157,10 @@ func (s *Service) addMonitor(pool *domain.Pool, request MonitorCreate) (*domain.
 	}
 	if err := checkMonitorDomain(request.HTTPVersion, request.DomainName); err != nil {
 		return nil, err
+	}
+	// Only the database refuses this null, as it does a second monitor.
+	if request.MaxRetriesDown == 0 {
+		return nil, missingColumn()
 	}
 	if s.monitorOf(pool.ID) != nil {
 		return nil, refuse(KindConflict, "This pool already has a health monitor")

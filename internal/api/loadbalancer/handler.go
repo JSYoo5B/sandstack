@@ -69,7 +69,7 @@ func (h handler) registerRoot(router chi.Router, root string) {
 		quota    = "/quotas/{projectID}"
 	)
 	route := func(method, path string, status int, run func(call) (any, error)) {
-		served := h.serve(status, run)
+		served := h.serve(status, path, run)
 		switch {
 		case strings.HasPrefix(path, members):
 			served = requireParent("Pool", "poolID", h.service.HasPool, served)
@@ -92,16 +92,22 @@ func (h handler) registerRoot(router chi.Router, root string) {
 	get("/loadbalancers", h.listBalancers)
 	post("/loadbalancers", h.createBalancer)
 	get(balancer, h.getBalancer)
+	get(balancer+"/{fields}", narrowed(h.getBalancer))
 	put(balancer, h.updateBalancer)
 	remove(balancer, h.deleteBalancer)
+	remove(balancer+"/{cascade}", h.deleteBalancerByPath)
 	get(balancer+"/status", h.balancerStatus)
 	get(balancer+"/statuses", h.balancerStatus)
 	get(balancer+"/stats", h.balancerStats)
 	route(http.MethodPut, balancer+"/failover", http.StatusAccepted, h.failoverBalancer)
+	// Octavia's failover controller inherits these from the load balancers.
+	get(balancer+"/failover", h.listBalancers)
+	post(balancer+"/failover", h.createBalancer)
 
 	get("/listeners", h.listListeners)
 	post("/listeners", h.createListener)
 	get(listener, h.getListener)
+	get(listener+"/{fields}", narrowed(h.getListener))
 	put(listener, h.updateListener)
 	remove(listener, h.deleteListener)
 	get(listener+"/stats", h.listenerStats)
@@ -109,6 +115,7 @@ func (h handler) registerRoot(router chi.Router, root string) {
 	get("/pools", h.listPools)
 	post("/pools", h.createPool)
 	get(pool, h.getPool)
+	get(pool+"/{fields}", narrowed(h.getPool))
 	put(pool, h.updatePool)
 	remove(pool, h.deletePool)
 
@@ -116,24 +123,28 @@ func (h handler) registerRoot(router chi.Router, root string) {
 	post(members, h.createMember)
 	route(http.MethodPut, members, http.StatusAccepted, h.replaceMembers)
 	get(member, h.getMember)
+	get(member+"/{fields}", narrowed(h.getMember))
 	put(member, h.updateMember)
 	remove(member, h.deleteMember)
 
 	get("/healthmonitors", h.listMonitors)
 	post("/healthmonitors", h.createMonitor)
 	get(monitor, h.getMonitor)
+	get(monitor+"/{fields}", narrowed(h.getMonitor))
 	put(monitor, h.updateMonitor)
 	remove(monitor, h.deleteMonitor)
 
 	get("/l7policies", h.listL7Policies)
 	post("/l7policies", h.createL7Policy)
 	get(policy, h.getL7Policy)
+	get(policy+"/{fields}", narrowed(h.getL7Policy))
 	put(policy, h.updateL7Policy)
 	remove(policy, h.deleteL7Policy)
 
 	get(rules, h.listL7Rules)
 	post(rules, h.createL7Rule)
 	get(rule, h.getL7Rule)
+	get(rule+"/{fields}", narrowed(h.getL7Rule))
 	put(rule, h.updateL7Rule)
 	remove(rule, h.deleteL7Rule)
 
@@ -150,11 +161,13 @@ func (h handler) registerRoot(router chi.Router, root string) {
 		get("/"+kind.collection, h.listOfferings(kind))
 		post("/"+kind.collection, h.createOffering(kind))
 		get(offering, h.getOffering(kind))
+		get(offering+"/{fields}", narrowed(h.getOffering(kind)))
 		put(offering, h.updateOffering(kind))
 		remove(offering, h.deleteOffering(kind))
 		get("/"+kind.profiles, h.listProfiles(kind))
 		post("/"+kind.profiles, h.createProfile(kind))
 		get(profile, h.getProfile(kind))
+		get(profile+"/{fields}", narrowed(h.getProfile(kind)))
 		put(profile, h.updateProfile(kind))
 		remove(profile, h.deleteProfile(kind))
 	}
@@ -182,7 +195,7 @@ func acceptJSON(next http.Handler) http.Handler {
 	})
 }
 
-func (h handler) serve(status int, run func(call) (any, error)) http.HandlerFunc {
+func (h handler) serve(status int, path string, run func(call) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		current := call{Request: r}
 		token, err := h.tokenContext(r.Header.Get("X-Auth-Token"))
@@ -197,7 +210,15 @@ func (h handler) serve(status int, run func(call) (any, error)) http.HandlerFunc
 				return
 			}
 		}
+		if err := refuseUnknownArguments(r, path); err != nil {
+			writeError(w, err)
+			return
+		}
 		response, err := run(current)
+		var empty *emptyWrapper
+		if errors.As(err, &empty) {
+			err = h.service.RefuseEmptyBody(current.caller, emptyBody(r, empty))
+		}
 		switch {
 		case err != nil:
 			writeRequestError(w, r, err)
@@ -210,6 +231,11 @@ func (h handler) serve(status int, run func(call) (any, error)) http.HandlerFunc
 }
 
 func writeRequestError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, errViewOnly) {
+		w.Header().Set("Allow", http.MethodGet)
+		writeRoutingError(w, http.StatusMethodNotAllowed, "Method Not Allowed", "")
+		return
+	}
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		webob.Write(w, r, http.StatusRequestEntityTooLarge, "Request is too large.", "")

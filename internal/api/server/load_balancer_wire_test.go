@@ -236,9 +236,6 @@ func TestLoadBalancerRequestValidation(t *testing.T) {
 		"no wrapper": {
 			"/pools", `{"protocol":"HTTP"}`, "Unknown attribute for argument pool_: protocol",
 		},
-		"empty wrapper": {
-			"/pools", `{}`, invalid + "pool. Value: 'None'. Mandatory field missing.",
-		},
 		"ID after POST": {
 			"/pools/some-id", `{}`, invalid + "pool_. Value: 'some-id'. unable to convert to PoolRootPOST. " +
 				"Error: Base.__init__() takes 1 positional argument but 2 were given",

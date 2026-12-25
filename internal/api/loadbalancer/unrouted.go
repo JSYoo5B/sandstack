@@ -102,6 +102,10 @@ func (h handler) refuse(w http.ResponseWriter, r *http.Request) {
 	}
 	collection, known := refusedCollections[path[0]]
 	known = known && child == collection.child
+	var unknownArgument error
+	if known && r.Method != http.MethodGet {
+		unknownArgument = refuseUnknownArguments(r, "/"+path[0]+"/{id}")
+	}
 	switch {
 	case slices.Contains(unserved, path[0]), !known && r.Method == http.MethodGet:
 		notFound()
@@ -109,10 +113,14 @@ func (h handler) refuse(w http.ResponseWriter, r *http.Request) {
 		notAllowed(http.MethodGet)
 	case len(path) == 3 && isView(path[0], path[2]):
 		notAllowed(http.MethodGet)
+	case len(path) == 3 && r.Method == http.MethodPut && collection.id != "":
+		writeError(w, unconvertible(updateArgument(path[0], collection), path[2], collection.putType()))
 	case len(path) > 2:
 		notFound()
 	case !slices.Contains(strings.Split(collection.methods, ", "), r.Method), collection.id == "":
 		notAllowed(collection.methods)
+	case len(path) == 1 && unknownArgument != nil:
+		writeError(w, unknownArgument)
 	case len(path) == 1 && r.Method == http.MethodDelete && collection.deleted != "":
 		writeFault(w, http.StatusBadRequest, `Missing argument: "`+collection.deleted+`"`)
 	case len(path) == 1 && r.Method == http.MethodPut:
@@ -120,9 +128,32 @@ func (h handler) refuse(w http.ResponseWriter, r *http.Request) {
 	case len(path) == 1:
 		writeFault(w, http.StatusBadRequest, `Missing argument: "`+collection.id+`"`)
 	default:
-		writeError(w, inputError(collection.argument, path[1], "unable to convert to "+collection.postType+
-			". Error: Base.__init__() takes 1 positional argument but 2 were given"))
+		writeError(w, unconvertible(collection.argument, path[1], collection.postType))
 	}
+}
+
+// unconvertible refuses a path segment that Pecan passes in place of the body.
+func unconvertible(argument, segment, bodyType string) error {
+	return inputError(argument, segment, "unable to convert to "+bodyType+
+		". Error: Base.__init__() takes 1 positional argument but 2 were given")
+}
+
+func (c refusedCollection) putType() string {
+	switch c.postType {
+	case "":
+		return "QuotaRootPUT"
+	case "PoolRootPOST":
+		return "PoolRootPut"
+	default:
+		return strings.TrimSuffix(c.postType, "POST") + "PUT"
+	}
+}
+
+func updateArgument(name string, collection refusedCollection) string {
+	if updated, known := updatedBodies[name]; known {
+		return updated.argument
+	}
+	return collection.argument
 }
 
 // updatedBodies are the bodies of the updates. WSME reads them before it misses

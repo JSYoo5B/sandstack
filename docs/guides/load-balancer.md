@@ -46,11 +46,29 @@ to delete the port, for example because it is the parent port of a trunk, the
 load balancer stays in `ERROR` without its children and can be deleted again.
 `vip_sg_ids` replaces the security groups of either port. An address in use returns `409`.
 
+The addresses in `additional_vips` are on the same port. A `port_id` given there
+is ignored, and that port stays as it is.
+
 Work on the load balancer itself changes the port when it finishes, not when the
 request is answered. An update whose port is gone leaves the load balancer in
 `ERROR`. A failover, or a creation that is still pending, builds a new port at
 the same address, and ends in `ERROR` when that address is taken. See Octavia's
 [load balancer flows] and [VIP allocation].
+
+## Requests that Octavia misreads
+
+- An unknown query argument on a create, update, or delete returns `400`, as it
+  does on the status tree, counters, and single quotas. Lists and other views
+  ignore it.
+- A body without its resource, such as `{}`, usually fails with `500`. A listener
+  update and a new L7 rule return `400`.
+- A null `max_retries_down` in a new health monitor fails with `500`.
+- One more segment below a resource is taken for an argument. `GET` returns the
+  resource without attributes, and `PUT` returns `400`.
+  `DELETE /loadbalancers/{id}/true` deletes the load balancer with its children,
+  and any other last segment deletes one that has none.
+- `/loadbalancers/{id}/failover` lists all load balancers for `GET` and creates
+  one for `POST`.
 
 ## Create a whole tree
 
@@ -98,6 +116,11 @@ request sets it.
 A listener uses the pool of a policy when the policy is enabled and has at least
 one rule. The pool then appears in the listener's part of the status tree. A pool
 that a policy names cannot be deleted and returns `409`.
+
+The quotas for policies and rules follow Octavia's counters. Once a project has
+created one with a request of its own, those created inside a whole tree are not
+counted. Rules that are deleted with their policy, and policies and rules that are
+deleted with their listener or load balancer, stay counted.
 
 ## TLS references
 
@@ -204,25 +227,15 @@ over a limit returns `403`.
 - Failures that Octavia passes on from its database, such as a flavor with an
   unknown profile, return `500` with a shorter message.
 - Octavia's security group and the amphorae with their ports are not created.
-- `port_id` in `additional_vips` is ignored in requests.
-- A body without its resource wrapper, such as `{}`, returns `400`, or `404`
-  when an update names an unknown resource. Octavia fails with `500` instead of
-  `400`.
-- A null `max_retries_down` in a new health monitor becomes 3. Octavia returns
-  `400`.
-- L7 policies and rules created inside a whole tree always use up quota for later
-  creates. Octavia leaves them out when it already counts others of the project.
 - Broken regular expressions in L7 rules are refused with Go's explanation of
   the error. Python constructs that Go lacks, such as lookarounds, are accepted
   without a check.
-- XML bodies return `415`. Octavia reads them.
-- A path below a resource that is not listed above, such as
-  `/loadbalancers/{id}/other`, returns `404`. Octavia routes some of these to the
-  resource itself, where `DELETE` can delete it. `/loadbalancers/{id}/failover`
-  returns `404` for methods other than `PUT`, although Octavia lists or creates
-  load balancers there for `GET` and `POST`.
-- An unknown query argument on a create, update, or delete is ignored. Octavia
-  returns `400`.
+- `text/xml` bodies return `415`. Octavia reads them, although it only answers in
+  JSON.
+- A path below `/loadbalancers/{id}/failover` returns `404`. Octavia serves all
+  load balancers there again.
+- An `id` in the query of an update or delete is accepted without effect. Octavia
+  uses it instead of the one in the path.
 
 ## Not supported
 

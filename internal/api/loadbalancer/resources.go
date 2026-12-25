@@ -74,10 +74,7 @@ func (h handler) getBalancer(c call) (any, error) {
 }
 
 func (h handler) updateBalancer(c call) (any, error) {
-	given, err := readUpdate(c.Request, "load_balancer", "loadbalancer", balancerUpdate, func() error {
-		_, err := h.service.GetLoadBalancer(c.caller, c.id("balancerID"))
-		return err
-	})
+	given, err := readObject(c.Request, "load_balancer", "loadbalancer", balancerUpdate)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +92,21 @@ func (h handler) updateBalancer(c call) (any, error) {
 func (h handler) deleteBalancer(c call) (any, error) {
 	cascade := boolFromString(webob.Query(c.URL.RawQuery).Get("cascade"))
 	return nil, h.service.DeleteLoadBalancer(c.caller, c.id("balancerID"), cascade)
+}
+
+// deleteBalancerByPath serves a path with one more segment, which Pecan passes
+// as the cascade argument. A cascade in the query replaces it.
+func (h handler) deleteBalancerByPath(c call) (any, error) {
+	switch name := c.id("cascade"); {
+	case isView("loadbalancers", name):
+		return nil, errViewOnly
+	case name == "failover":
+		return nil, missingArgument("id")
+	case webob.Query(c.URL.RawQuery).Has("cascade"):
+		return h.deleteBalancer(c)
+	default:
+		return nil, h.service.DeleteLoadBalancer(c.caller, c.id("balancerID"), boolFromString(name))
+	}
 }
 
 func (h handler) balancerStatus(c call) (any, error) {
@@ -146,10 +158,7 @@ func (h handler) getListener(c call) (any, error) {
 }
 
 func (h handler) updateListener(c call) (any, error) {
-	given, err := readUpdate(c.Request, "listener_", "listener", listenerUpdate, func() error {
-		_, err := h.service.GetListener(c.caller, c.id("listenerID"))
-		return err
-	})
+	given, err := readObject(c.Request, "listener_", "listener", listenerUpdate)
 	if err != nil {
 		return nil, err
 	}
@@ -201,10 +210,7 @@ func (h handler) getPool(c call) (any, error) {
 }
 
 func (h handler) updatePool(c call) (any, error) {
-	given, err := readUpdate(c.Request, "pool_", "pool", poolUpdate, func() error {
-		_, err := h.service.GetPool(c.caller, c.id("poolID"))
-		return err
-	})
+	given, err := readObject(c.Request, "pool_", "pool", poolUpdate)
 	if err != nil {
 		return nil, err
 	}
@@ -274,10 +280,7 @@ func (h handler) getMember(c call) (any, error) {
 }
 
 func (h handler) updateMember(c call) (any, error) {
-	given, err := readUpdate(c.Request, "member_", "member", memberUpdate, func() error {
-		_, err := h.service.GetMember(c.caller, c.id("poolID"), c.id("memberID"))
-		return err
-	})
+	given, err := readObject(c.Request, "member_", "member", memberUpdate)
 	if err != nil {
 		return nil, err
 	}
@@ -322,10 +325,7 @@ func (h handler) getMonitor(c call) (any, error) {
 }
 
 func (h handler) updateMonitor(c call) (any, error) {
-	given, err := readUpdate(c.Request, "health_monitor_", "healthmonitor", monitorUpdate, func() error {
-		_, err := h.service.GetMonitor(c.caller, c.id("monitorID"))
-		return err
-	})
+	given, err := readObject(c.Request, "health_monitor_", "healthmonitor", monitorUpdate)
 	if err != nil {
 		return nil, err
 	}

@@ -15,6 +15,9 @@ type clientError struct {
 	status  int
 }
 
+// errViewOnly refuses to change a path that only answers GET.
+var errViewOnly = errors.New("only GET is allowed")
+
 func (e *clientError) Error() string { return e.message }
 
 var statusByKind = map[app.ErrorKind]int{
