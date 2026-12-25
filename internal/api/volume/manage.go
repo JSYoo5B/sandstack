@@ -202,7 +202,7 @@ func (h handler) manageSnapshot(w http.ResponseWriter, r *http.Request, projectI
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 		return
 	}
-	if h.authorize(w, r, owner, "snapshot_extension:snapshot_manage") {
+	if h.authorizeVolume(w, r, owner, volumeID, volumeGetPolicy, "snapshot_extension:snapshot_manage") {
 		h.manageSnapshotOfVolume(w, r, projectID, volume, request.Snapshot)
 	}
 }
