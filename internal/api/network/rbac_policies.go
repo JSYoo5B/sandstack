@@ -328,6 +328,9 @@ func sharingInUseDetail(networkID string) string {
 }
 
 func rbacSharingInUseDetail(objectID string, err error) string {
+	if errors.Is(err, app.ErrRBACDefaultExternal) {
+		return "Default external networks must be shared to everyone."
+	}
 	if errors.Is(err, app.ErrRBACExternalInUse) {
 		return "There are routers attached to this network that depend on this policy for access."
 	}

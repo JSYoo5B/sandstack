@@ -11,6 +11,8 @@ import (
 
 var ErrRBACExternalInUse = fmt.Errorf("routers depend on the external network policy: %w", ErrRBACPolicyInUse)
 
+var ErrRBACDefaultExternal = fmt.Errorf("default external network policy must be shared to everyone: %w", ErrRBACPolicyInUse)
+
 type ExternalNetworkInUseError struct{ NetworkID string }
 
 func (e *ExternalNetworkInUseError) Error() string {
@@ -107,6 +109,9 @@ func (s *Service) ensureExternalTargetReleasable(policy domain.RBACPolicy, newTa
 			return ErrRBACExternalInUse
 		}
 		return nil
+	}
+	if s.networks[policy.ObjectID].IsDefault {
+		return ErrRBACDefaultExternal
 	}
 	if newTarget != "" {
 		others = append(others, newTarget)

@@ -101,3 +101,29 @@ func TestNetworkExternalFlagManagesWildcardPolicyWire(t *testing.T) {
 	require.Equal(t, http.StatusOK, updateStatus, "%s", updated)
 	assert.Empty(t, externalPolicies(t, internal, networkID))
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L202-L254
+func TestDefaultExternalNetworkWildcardPolicyStaysWire(t *testing.T) {
+	instance := startServer(t, "")
+	owner := authenticate(t, instance)
+	admin := issueAdminToken(t, instance, "").ID
+	path := networksPath + "/" + externalNetworkID
+	status, body := networkPolicySend(t, instance, http.MethodPut, path, `{"network":{"is_default":true}}`, admin)
+	require.Equal(t, http.StatusOK, status, "%s", body)
+	_, listed := networkPolicySend(t, instance, http.MethodGet, rbacPoliciesPath, "", admin)
+	policyPath := rbacPoliciesPath + "/" + externalPolicies(t, listed, externalNetworkID)[0].ID
+
+	deleteStatus, deleted := networkPolicySend(t, instance, http.MethodDelete, policyPath, "", admin)
+	updateStatus, updated := networkPolicySend(t, instance, http.MethodPut, policyPath,
+		`{"rbac_policy":{"target_tenant":"`+tokenProjectID(t, owner)+`"}}`, admin)
+	_, network := networkPolicySend(t, instance, http.MethodGet, path, "", admin)
+
+	expected := neutronErrorBody("RbacPolicyInUse", "RBAC policy on object "+externalNetworkID+
+		" cannot be removed because other objects depend on it.\n"+
+		"Details: Default external networks must be shared to everyone.")
+	assert.Equal(t, http.StatusConflict, deleteStatus)
+	assert.JSONEq(t, expected, string(deleted))
+	assert.Equal(t, http.StatusConflict, updateStatus)
+	assert.JSONEq(t, expected, string(updated))
+	assert.Equal(t, true, networkField(t, network, "network", "router:external"))
+}

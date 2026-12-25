@@ -170,6 +170,13 @@ gateway router belongs to a project without its own policy. After the last
 a router gateway still uses it. Administrators bypass the network owner
 check for both actions. See [external network RBAC handling].
 
+The `*` policy of a network with `is_default: true` cannot be deleted or moved:
+both return `409 RbacPolicyInUse` with `Default external networks must be
+shared to everyone.`, as Neutron's [check before release][default external
+policy] does.
+
+[default external policy]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/external_net_db.py#L233-L240
+
 ## Errors
 
 | Case | Response |
