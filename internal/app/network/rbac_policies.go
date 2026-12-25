@@ -165,8 +165,11 @@ func (s *Service) UpdateRBACPolicyTargetAs(
 	if err != nil {
 		return domain.RBACPolicy{}, err
 	}
-	if err := s.validateRBACObjectOwner(projectID, policy.ObjectType, policy.ObjectID, admin); err != nil {
-		return domain.RBACPolicy{}, err
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/external_net_db.py#L201-L217
+	if policy.Action != domain.RBACActionAccessExternal {
+		if err := s.validateRBACObjectOwner(projectID, policy.ObjectType, policy.ObjectID, admin); err != nil {
+			return domain.RBACPolicy{}, err
+		}
 	}
 	if targetProject == "" {
 		if !s.sharesNetworkWithOwner(policy) {

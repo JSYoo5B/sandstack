@@ -241,7 +241,11 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		writeRBACPolicyNotFound(w, policyID)
 		return
 	}
-	if errors.Is(err, app.ErrRBACNetworkNotOwned) || errors.Is(err, app.ErrNetworkNotFound) {
+	if errors.Is(err, app.ErrNetworkNotFound) {
+		writeRBACPolicyInUse(w, original.ObjectID, "Network "+original.ObjectID+" could not be found.")
+		return
+	}
+	if errors.Is(err, app.ErrRBACNetworkNotOwned) {
 		writeRBACPolicyInUse(w, original.ObjectID, "Only admins can manipulate policies on networks they do not own")
 		return
 	}

@@ -108,7 +108,10 @@ changes nothing.
 A project that created a policy on an object it does not own, such as a
 member of the administrator project, cannot move it: the update returns
 `409 RbacPolicyInUse` with `Only admins can manipulate policies on objects
-they do not own` (`networks` for a network).
+they do not own` (`networks` for a network). A network that the project cannot
+see gives `Network <id> could not be found.` instead. An `access_as_external`
+policy moves without this check, because Neutron [looks for its owner only on
+create](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/external_net_db.py#L161-L217).
 
 Neither operation may strand ports. While the previous target project
 still has ports on the network, update and delete return `409`:
