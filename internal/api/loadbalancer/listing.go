@@ -42,6 +42,13 @@ func newCollection(empty body, hidden func(body) body) collection {
 	return collection{fields: fields, hidden: hidden}
 }
 
+func (c collection) within(column, id string) collection {
+	return collection{
+		fields: append(slices.Clone(c.fields), column),
+		hidden: func(body) body { return body{column: id} },
+	}
+}
+
 func (c collection) value(item body, name string) any {
 	if value, found := item[name]; found {
 		return value

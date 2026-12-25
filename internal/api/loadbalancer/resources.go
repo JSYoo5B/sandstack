@@ -234,7 +234,7 @@ func (h handler) listMembers(c call) (any, error) {
 		return nil, err
 	}
 	c = markedBy(c, h.service.MarkedMember, memberBody)
-	return h.list(c, members, "members", bodies(found, memberBody))
+	return h.list(c, members.within("pool_id", c.id("poolID")), "members", bodies(found, memberBody))
 }
 
 func (h handler) createMember(c call) (any, error) {

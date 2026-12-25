@@ -53,7 +53,7 @@ func (h handler) listL7Rules(c call) (any, error) {
 		return nil, err
 	}
 	c = markedBy(c, h.service.MarkedL7Rule, l7RuleBody)
-	return h.list(c, l7Rules, "rules", bodies(found, l7RuleBody))
+	return h.list(c, l7Rules.within("l7policy_id", c.id("l7PolicyID")), "rules", bodies(found, l7RuleBody))
 }
 
 func (h handler) createL7Rule(c call) (any, error) {
