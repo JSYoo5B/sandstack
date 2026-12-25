@@ -70,7 +70,9 @@ func (s *Service) CreateMetadefObject(
 	if err != nil {
 		return none, err
 	}
-	if err := s.addObject(&namespace, fields, "Couldn't create metadata object: "); err != nil {
+	taken := objectIndex(namespace, fields.Name) >= 0
+	namespace.Objects = slices.Clip(namespace.Objects)
+	if err := s.addObject(&namespace, fields, "Couldn't create metadata object: ", taken); err != nil {
 		return none, err
 	}
 	s.namespaces[namespaceName] = namespace
@@ -145,14 +147,17 @@ func (s *Service) DeleteMetadefObjects(caller Caller, namespaceName string) erro
 		func(namespace *domain.MetadefNamespace) { namespace.Objects = nil })
 }
 
-func (s *Service) addObject(namespace *domain.MetadefNamespace, fields MetadefObjectFields, refusal string) error {
+// addObject appends in place. taken tells whether the namespace has the name.
+func (s *Service) addObject(
+	namespace *domain.MetadefNamespace, fields MetadefObjectFields, refusal string, taken bool,
+) error {
 	if fields.Unconstructible {
 		return &MetadefError{Kind: MetadefUnavailable, Message: "Unable to create the metadata object."}
 	}
 	if err := checkObjectText(fields, refusal); err != nil {
 		return err
 	}
-	if objectIndex(*namespace, fields.Name) >= 0 {
+	if taken {
 		return &MetadefError{
 			Kind: MetadefConflict,
 			Message: "A metadata definition object with name=" + fields.Name +
@@ -164,7 +169,7 @@ func (s *Service) addObject(namespace *domain.MetadefNamespace, fields MetadefOb
 	object.ID = s.metadefSequence
 	object.CreatedAt = s.now().UTC().Truncate(time.Second)
 	object.UpdatedAt = object.CreatedAt
-	namespace.Objects = append(slices.Clip(namespace.Objects), object)
+	namespace.Objects = append(namespace.Objects, object)
 	return nil
 }
 

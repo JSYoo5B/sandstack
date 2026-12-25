@@ -115,7 +115,9 @@ func (s *Service) CreateMetadefTag(
 	if err := access.enforceNamespace("add_metadef_tag", access.namespaceTarget(namespace)); err != nil {
 		return none, err
 	}
-	if err := s.addTag(&namespace, name, "Couldn't create metadata tag: "); err != nil {
+	taken := tagIndex(namespace, name) >= 0
+	namespace.Tags = slices.Clip(namespace.Tags)
+	if err := s.addTag(&namespace, name, "Couldn't create metadata tag: ", taken); err != nil {
 		return none, err
 	}
 	s.namespaces[namespaceName] = namespace
@@ -143,11 +145,17 @@ func (s *Service) CreateMetadefTags(
 		namespace.Tags = nil
 	}
 	existing := len(namespace.Tags)
+	used := make(map[string]bool, existing+len(batch.Names))
+	for _, tag := range namespace.Tags {
+		used[tag.Name] = true
+	}
+	namespace.Tags = slices.Grow(slices.Clip(namespace.Tags), len(batch.Names))
 	for _, name := range batch.Names {
-		if tagIndex(namespace, name) >= 0 {
+		if used[name] {
 			return nil, duplicateTag(namespaceName, name)
 		}
-		s.appendTag(&namespace, name)
+		used[name] = true
+		namespace.Tags = append(namespace.Tags, s.newTag(name))
 	}
 	s.namespaces[namespaceName] = namespace
 	return slices.Clone(namespace.Tags[existing:]), nil
@@ -216,22 +224,22 @@ func (s *Service) DeleteMetadefTags(caller Caller, namespaceName string) error {
 		func(namespace *domain.MetadefNamespace) { namespace.Tags = nil }, "delete_metadef_tags")
 }
 
-func (s *Service) addTag(namespace *domain.MetadefNamespace, name, refusal string) error {
+// addTag appends in place. taken tells whether the namespace has the name.
+func (s *Service) addTag(namespace *domain.MetadefNamespace, name, refusal string, taken bool) error {
 	if err := checkTagName(name, refusal); err != nil {
 		return err
 	}
-	if tagIndex(*namespace, name) >= 0 {
+	if taken {
 		return duplicateTag(namespace.Namespace, name)
 	}
-	s.appendTag(namespace, name)
+	namespace.Tags = append(namespace.Tags, s.newTag(name))
 	return nil
 }
 
-func (s *Service) appendTag(namespace *domain.MetadefNamespace, name string) {
+func (s *Service) newTag(name string) domain.MetadefTag {
 	s.metadefSequence++
 	created := s.now().UTC().Truncate(time.Second)
-	namespace.Tags = append(slices.Clip(namespace.Tags),
-		domain.MetadefTag{ID: s.metadefSequence, Name: name, CreatedAt: created, UpdatedAt: created})
+	return domain.MetadefTag{ID: s.metadefSequence, Name: name, CreatedAt: created, UpdatedAt: created}
 }
 
 func checkTagName(name, refusal string) error {

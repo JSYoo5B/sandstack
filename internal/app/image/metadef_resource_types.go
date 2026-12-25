@@ -63,7 +63,12 @@ func (s *Service) CreateMetadefAssociation(
 	if err := access.enforceNamespace("add_metadef_resource_type_association", target); err != nil {
 		return none, err
 	}
-	if err := s.associate(&namespace, fields); err != nil {
+	known := slices.ContainsFunc(s.resourceTypes, func(resourceType domain.MetadefResourceType) bool {
+		return resourceType.Name == fields.Name
+	})
+	taken := associationIndex(namespace, fields.Name) >= 0
+	namespace.Associations = slices.Clip(namespace.Associations)
+	if err := s.associate(&namespace, fields, known, taken); err != nil {
 		return none, err
 	}
 	s.namespaces[name] = namespace
@@ -101,22 +106,25 @@ func (s *Service) DeleteMetadefAssociation(caller Caller, name, resourceType str
 	return nil
 }
 
-func (s *Service) associate(namespace *domain.MetadefNamespace, fields MetadefAssociationFields) error {
+// associate appends in place. known tells whether the resource type exists, and
+// taken whether the namespace has it already.
+func (s *Service) associate(
+	namespace *domain.MetadefNamespace, fields MetadefAssociationFields, known, taken bool,
+) error {
 	created := s.now().UTC().Truncate(time.Second)
-	known := func(resourceType domain.MetadefResourceType) bool { return resourceType.Name == fields.Name }
-	if !slices.ContainsFunc(s.resourceTypes, known) {
+	if !known {
 		s.resourceTypes = append(s.resourceTypes, domain.MetadefResourceType{
 			Name: fields.Name, CreatedAt: created, UpdatedAt: created,
 		})
 	}
-	if associationIndex(*namespace, fields.Name) >= 0 {
+	if taken {
 		return &MetadefError{
 			Kind: MetadefConflict,
 			Message: "The metadata definition resource-type association of resource-type=" + fields.Name +
 				" to namespace=" + namespace.Namespace + " already exists.",
 		}
 	}
-	namespace.Associations = append(slices.Clip(namespace.Associations), domain.MetadefResourceTypeAssociation{
+	namespace.Associations = append(namespace.Associations, domain.MetadefResourceTypeAssociation{
 		Name:             fields.Name,
 		Prefix:           fields.Prefix,
 		PropertiesTarget: fields.PropertiesTarget,

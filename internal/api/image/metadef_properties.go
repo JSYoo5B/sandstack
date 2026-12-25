@@ -158,13 +158,15 @@ func orderedMembers(raw json.RawMessage) []string {
 		return nil
 	}
 	var names []string
+	seen := map[string]bool{}
 	for decoder.More() {
 		token, err := decoder.Token()
 		var skipped json.RawMessage
 		if err != nil || decoder.Decode(&skipped) != nil {
 			return names
 		}
-		if name, ok := token.(string); ok && !slices.Contains(names, name) {
+		if name, ok := token.(string); ok && !seen[name] {
+			seen[name] = true
 			names = append(names, name)
 		}
 	}

@@ -73,6 +73,7 @@ func parseResources(value string) ([]app.ResourceAmount, error) {
 		return nil, badRequest(malformed, "empty string")
 	}
 	var resources []app.ResourceAmount
+	positions := map[string]int{}
 	for _, item := range strings.Split(value, ",") {
 		class, given, ok := strings.Cut(item, ":")
 		if !ok || strings.Contains(given, ":") {
@@ -89,8 +90,9 @@ func parseResources(value string) ([]app.ResourceAmount, error) {
 		if err != nil {
 			amount = math.MaxInt
 		}
-		index := slices.IndexFunc(resources, func(known app.ResourceAmount) bool { return known.Class == class })
-		if index < 0 {
+		index, repeated := positions[class]
+		if !repeated {
+			positions[class] = len(resources)
 			resources = append(resources, app.ResourceAmount{Class: class, Amount: amount})
 		} else {
 			resources[index].Amount = amount
@@ -145,6 +147,14 @@ func parseTraits(value string, allowForbidden, allowAny bool) (required [][]stri
 	return required, forbidden, nil
 }
 
+func setOf(names []string) map[string]bool {
+	set := make(map[string]bool, len(names))
+	for _, name := range names {
+		set[name] = true
+	}
+	return set
+}
+
 func isForbidden(trait string) bool { return strings.HasPrefix(trait, "!") }
 
 func splitTrimmed(value string) []string {
@@ -158,7 +168,10 @@ func splitTrimmed(value string) []string {
 // required collects the required parameters of a group. Before microversion
 // 1.39 only the last one counts.
 func (q queryValues) required(suffix string, at version) (required [][]string, forbidden []string, err error) {
-	values := q.all("required" + suffix)
+	return requiredTraits(q.all("required"+suffix), at)
+}
+
+func requiredTraits(values []string, at version) (required [][]string, forbidden []string, err error) {
 	if at < 39 && len(values) > 1 {
 		values = values[len(values)-1:]
 	}
@@ -176,7 +189,12 @@ func (q queryValues) required(suffix string, at version) (required [][]string, f
 //
 // https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/util.py#L470-L560
 func (q queryValues) memberOf(suffix string, at version) (required [][]string, forbidden []string, err error) {
-	values := q.all("member_of" + suffix)
+	return memberOfAggregates(q.all("member_of"+suffix), suffix, at)
+}
+
+func memberOfAggregates(
+	values []string, suffix string, at version,
+) (required [][]string, forbidden []string, err error) {
 	if at < 24 && len(values) > 1 {
 		return nil, nil, badRequest("Multiple member_of%s parameters are not supported", suffix)
 	}
@@ -274,9 +292,11 @@ func (q queryValues) requestWide(query *app.CandidateQuery) error {
 		}
 		query.RootRequired, query.RootForbidden = slices.Concat(required...), forbidden
 		var conflicts []string
+		unwanted := setOf(forbidden)
 		for _, trait := range query.RootRequired {
-			if slices.Contains(forbidden, trait) && !slices.Contains(conflicts, trait) {
+			if unwanted[trait] {
 				conflicts = append(conflicts, trait)
+				delete(unwanted, trait)
 			}
 		}
 		if len(conflicts) > 0 {
@@ -300,25 +320,37 @@ func (q queryValues) requestGroups(query *app.CandidateQuery, at version) error 
 	if at >= 33 {
 		pattern = textGroupPattern
 	}
+	positions := map[string]int{}
+	byName := map[string][]string{}
+	for _, entry := range q {
+		byName[entry.name] = append(byName[entry.name], entry.value)
+	}
 	for _, entry := range q {
 		match := pattern.FindStringSubmatch(entry.name)
 		if match == nil {
 			continue
 		}
 		suffix := match[2]
-		index := slices.IndexFunc(query.Groups, func(group app.RequestGroup) bool { return group.Suffix == suffix })
-		if index < 0 {
+		index, known := positions[suffix]
+		if !known {
 			index = len(query.Groups)
+			positions[suffix] = index
 			query.Groups = append(query.Groups, app.RequestGroup{Suffix: suffix})
 		}
 		group, err := &query.Groups[index], error(nil)
+		// The values of a repeated name are read together, once.
+		values := byName[entry.name]
+		delete(byName, entry.name)
+		if values == nil && (match[1] == "required" || match[1] == "member_of") {
+			continue
+		}
 		switch match[1] {
 		case "resources":
 			group.Resources, err = parseResources(entry.value)
 		case "required":
-			group.Required, group.ForbiddenTraits, err = q.required(suffix, at)
+			group.Required, group.ForbiddenTraits, err = requiredTraits(values, at)
 		case "member_of":
-			group.MemberOf, group.ForbiddenAggregates, err = q.memberOf(suffix, at)
+			group.MemberOf, group.ForbiddenAggregates, err = memberOfAggregates(values, suffix, at)
 		case "in_tree":
 			group.InTree = pythontext.TrimSpace(entry.value)
 			if !uuids.IsLike(group.InTree) {
@@ -367,19 +399,22 @@ func checkOrphans(query app.CandidateQuery) error {
 // checkSubtrees lets a group without resources appear in a same_subtree.
 func checkSubtrees(query app.CandidateQuery) error {
 	listed := slices.Concat(query.SameSubtrees...)
+	inSubtree, known := setOf(listed), map[string]bool{}
 	var suffixes, resourceless, unlisted, unknown []any
 	for _, group := range query.Groups {
 		suffixes = append(suffixes, group.Suffix)
+		known[group.Suffix] = true
 		if len(group.Resources) > 0 {
 			continue
 		}
 		resourceless = append(resourceless, group.Suffix)
-		if !slices.Contains(listed, group.Suffix) {
+		if !inSubtree[group.Suffix] {
 			unlisted = append(unlisted, group.Suffix)
 		}
 	}
 	for _, suffix := range listed {
-		if !slices.Contains(suffixes, any(suffix)) && !slices.Contains(unknown, any(suffix)) {
+		if !known[suffix] {
+			known[suffix] = true
 			unknown = append(unknown, suffix)
 		}
 	}
@@ -400,9 +435,10 @@ func checkSubtrees(query app.CandidateQuery) error {
 func checkForbidden(groups []app.RequestGroup) error {
 	var conflicts []string
 	for _, group := range groups {
+		forbidden := setOf(group.ForbiddenTraits)
 		for _, alternatives := range group.Required {
 			if !slices.ContainsFunc(alternatives, func(trait string) bool {
-				return !slices.Contains(group.ForbiddenTraits, trait)
+				return !forbidden[trait]
 			}) {
 				conflicts = append(conflicts, "required"+group.Suffix+": ("+
 					strings.Join(slices.Sorted(slices.Values(alternatives)), ", ")+")")

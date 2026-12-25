@@ -36,10 +36,10 @@ func (h handler) listClusters(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	for _, param := range orderedQuery(r.URL.RawQuery) {
-		query[param.key] = param.value
-		if !slices.Contains(allowed, param.key) && !slices.Contains(invalid, param.key) {
+		if _, repeated := query[param.key]; !repeated && !slices.Contains(allowed, param.key) {
 			invalid = append(invalid, param.key)
 		}
+		query[param.key] = param.value
 	}
 	if len(invalid) > 0 {
 		writeFault(w, http.StatusBadRequest, "badRequest",
@@ -201,9 +201,11 @@ func manageableQueryFault(query map[string]string) string {
 
 func unlisted(values []string, allowed ...string) string {
 	var invalid []string
+	seen := map[string]bool{}
 	for _, value := range values {
 		value = strings.TrimSpace(value)
-		if !slices.Contains(allowed, value) && !slices.Contains(invalid, value) {
+		if !slices.Contains(allowed, value) && !seen[value] {
+			seen[value] = true
 			invalid = append(invalid, value)
 		}
 	}

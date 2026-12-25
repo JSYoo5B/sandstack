@@ -87,6 +87,7 @@ func decodeOrderedValue(decoder *json.Decoder) (any, error) {
 		return items, err
 	case json.Delim('{'):
 		object := orderedObject{}
+		positions := map[string]int{}
 		for decoder.More() {
 			name, err := decoder.Token()
 			if err != nil {
@@ -97,8 +98,9 @@ func decodeOrderedValue(decoder *json.Decoder) (any, error) {
 				return nil, err
 			}
 			key, _ := name.(string)
-			index := slices.IndexFunc(object, func(member orderedMember) bool { return member.name == key })
-			if index < 0 {
+			index, repeated := positions[key]
+			if !repeated {
+				positions[key] = len(object)
 				object = append(object, orderedMember{name: key, value: value})
 			} else {
 				object[index].value = value

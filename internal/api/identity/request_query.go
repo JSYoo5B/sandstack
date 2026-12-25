@@ -19,8 +19,10 @@ func requestQuery(r *http.Request) url.Values {
 
 func queryKeys(r *http.Request) []string {
 	var keys []string
+	seen := map[string]bool{}
 	for _, pair := range orderedQuery(r.URL.RawQuery) {
-		if !slices.Contains(keys, pair[0]) {
+		if !seen[pair[0]] {
+			seen[pair[0]] = true
 			keys = append(keys, pair[0])
 		}
 	}

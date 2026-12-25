@@ -123,7 +123,9 @@ func (s *Service) CreateMetadefProperty(
 	if err != nil {
 		return none, err
 	}
-	if err := addProperty(&namespace, fields, "Couldn't create metadata property: "); err != nil {
+	taken := propertyIndex(namespace, fields.Name) >= 0
+	namespace.Properties = slices.Clip(namespace.Properties)
+	if err := addProperty(&namespace, fields, "Couldn't create metadata property: ", taken); err != nil {
 		return none, err
 	}
 	s.namespaces[namespaceName] = namespace
@@ -218,18 +220,21 @@ func (s *Service) deleteMetadefContent(
 	return nil
 }
 
-func addProperty(namespace *domain.MetadefNamespace, fields MetadefPropertyFields, refusal string) error {
+// addProperty appends in place. taken tells whether the namespace has the name.
+func addProperty(
+	namespace *domain.MetadefNamespace, fields MetadefPropertyFields, refusal string, taken bool,
+) error {
 	if err := checkPropertyText(fields, refusal); err != nil {
 		return err
 	}
-	if propertyIndex(*namespace, fields.Name) >= 0 {
+	if taken {
 		return &MetadefError{
 			Kind: MetadefConflict,
 			Message: "A metadata definition property with name=" + fields.Name +
 				" already exists in namespace=" + namespace.Namespace + ".",
 		}
 	}
-	namespace.Properties = append(slices.Clip(namespace.Properties),
+	namespace.Properties = append(namespace.Properties,
 		domain.MetadefProperty{Name: fields.Name, Schema: fields.Schema})
 	return nil
 }

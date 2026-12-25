@@ -288,8 +288,10 @@ func (a *arguments) list(name string) []string {
 		return nil
 	}
 	items := []string{}
+	seen := map[string]bool{}
 	for _, item := range strings.Split(*given, ",") {
-		if item = strings.ToLower(strings.TrimSpace(item)); item != "" && !slices.Contains(items, item) {
+		if item = strings.ToLower(strings.TrimSpace(item)); item != "" && !seen[item] {
+			seen[item] = true
 			items = append(items, item)
 		}
 	}

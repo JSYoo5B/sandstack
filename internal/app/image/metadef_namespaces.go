@@ -264,16 +264,26 @@ func (s *Service) CreateMetadefNamespace(
 	namespace.ID = s.metadefSequence
 	namespace.CreatedAt = created
 	namespace.UpdatedAt = created
+	known := make(map[string]bool, len(s.resourceTypes))
+	for _, resourceType := range s.resourceTypes {
+		known[resourceType.Name] = true
+	}
+	taken := map[string]bool{}
 	for _, association := range content.Associations {
-		if err := s.associate(&namespace, association); err != nil {
+		err := s.associate(&namespace, association, known[association.Name], taken[association.Name])
+		known[association.Name], taken[association.Name] = true, true
+		if err != nil {
 			if namespace.Protected {
 				s.namespaces[namespace.Namespace] = namespace
 			}
 			return none, err
 		}
 	}
+	taken = map[string]bool{}
 	for _, object := range content.Objects {
-		if err := s.addObject(&namespace, object, "Couldn't create metadata namespace: "); err != nil {
+		err := s.addObject(&namespace, object, "Couldn't create metadata namespace: ", taken[object.Name])
+		taken[object.Name] = true
+		if err != nil {
 			refusal, refused := err.(*MetadefError)
 			if !refused || refusal.Kind != MetadefConflict || namespace.Protected {
 				s.namespaces[namespace.Namespace] = namespace
@@ -281,8 +291,11 @@ func (s *Service) CreateMetadefNamespace(
 			return none, err
 		}
 	}
+	taken = map[string]bool{}
 	for _, tag := range content.Tags {
-		if err := s.addTag(&namespace, tag, "Couldn't create metadata namespace: "); err != nil {
+		err := s.addTag(&namespace, tag, "Couldn't create metadata namespace: ", taken[tag])
+		taken[tag] = true
+		if err != nil {
 			refusal, refused := err.(*MetadefError)
 			if !refused || refusal.Kind != MetadefConflict || namespace.Protected {
 				s.namespaces[namespace.Namespace] = namespace
@@ -290,8 +303,11 @@ func (s *Service) CreateMetadefNamespace(
 			return none, err
 		}
 	}
+	taken = map[string]bool{}
 	for _, property := range content.Properties {
-		if err := addProperty(&namespace, property, "Couldn't create metadata namespace: "); err != nil {
+		err := addProperty(&namespace, property, "Couldn't create metadata namespace: ", taken[property.Name])
+		taken[property.Name] = true
+		if err != nil {
 			s.namespaces[namespace.Namespace] = namespace
 			return none, err
 		}
