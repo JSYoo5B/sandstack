@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -34,9 +35,11 @@ func assertCostFollowsSize(t *testing.T, size int, prepare func(size int) func()
 		for range attempts {
 			send := prepare(size)
 			runtime.GC()
+			collection := debug.SetGCPercent(-1)
 			started := processTime(t)
 			send()
 			least = min(least, processTime(t)-started)
+			debug.SetGCPercent(collection)
 		}
 		return least
 	}
@@ -44,7 +47,6 @@ func assertCostFollowsSize(t *testing.T, size int, prepare func(size int) func()
 	small := cost(size, 3)
 	large := cost(costGrowth*size, 1)
 	if large >= maxCostGrowth*small {
-		// A garbage collection can fall into one request and not into another.
 		large = min(large, cost(costGrowth*size, 2))
 	}
 
