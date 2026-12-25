@@ -2,7 +2,6 @@ package volume
 
 import (
 	"errors"
-	"maps"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
@@ -137,13 +136,7 @@ func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, o
 		if volume.EncryptionKeyID != "" && currentLUKS || keyID != "" && targetLUKS {
 			return false
 		}
-		for _, attachment := range volume.Attachments {
-			if attachment.ConnectionInfo != nil {
-				attachment.ConnectionInfo = maps.Clone(attachment.ConnectionInfo)
-				attachment.ConnectionInfo["encrypted"] = keyID != ""
-				volume.PutAttachment(attachment)
-			}
-		}
+		*volume = s.renewMigratedAttachmentsLocked(*volume, false)
 	}
 	volume.EncryptionKeyID = keyID
 	volume.MigrationStatus = "success"

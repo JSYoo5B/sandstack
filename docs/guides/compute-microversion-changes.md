@@ -1064,7 +1064,8 @@ field for it. See the [Nova zone pin update] and [Nova 2.104 update schema].
 ## Rebuild a volume-backed server
 
 Below 2.93, `rebuild` of a volume-backed server accepts only the image
-already in its root volume. From 2.93 it accepts another image and writes it
+already in its root volume and leaves the volume as it is, which is
+[Nova bug 1482040]. From 2.93 it accepts another image and writes it
 to the root volume, also when the image is unchanged. The volume keeps its
 ID, and the `image` of the server stays empty. SandStack does this before the
 response, without the separate
@@ -1250,6 +1251,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova rebuild attachments]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4266-L4303
 [Nova volume rebuild]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3733-L3803
 [Nova re-image wait]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3776-L3803
+[Nova bug 1482040]: https://bugs.launchpad.net/nova/+bug/1482040
 [Nova bug 2062127]: https://bugs.launchpad.net/nova/+bug/2062127
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274

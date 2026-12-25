@@ -37,12 +37,17 @@ func TestEncryptionRetypeNeedsNovaAttachmentsWire(t *testing.T) {
 				http.StatusOK)
 			volumeID := w.create(`"size":1,"volume_type":"standard"`)
 			test.attach(w, volumeID)
+			attachmentID := func() any {
+				return w.volume(volumeID)["attachments"].([]any)[0].(map[string]any)["attachment_id"]
+			}
+			before := attachmentID()
 
 			w.post("/volumes/"+volumeID+"/action", `{"os-retype":{"new_type":"sealed","migration_policy":"on-demand"}}`)
 
 			volume := w.volume(volumeID)
 			assert.Equal(t, "in-use", volume["status"])
 			assert.Equal(t, test.want, volume["volume_type"])
+			assert.Equal(t, test.want == "sealed", before != attachmentID(), "a finished swap renews the attachment")
 		})
 	}
 }

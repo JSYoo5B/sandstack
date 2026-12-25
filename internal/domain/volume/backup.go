@@ -21,8 +21,9 @@ type Backup struct {
 	UpdatedAt        time.Time
 	DataTimestamp    time.Time
 	RestoreVolumeID  string
-	// RestorePending outlives a status that an administrator writes meanwhile.
-	RestorePending   bool
+	// PendingRestores lists the target volumes of unfinished restores, oldest
+	// first. They outlive a status that an administrator writes meanwhile.
+	PendingRestores  []string
 	AvailabilityZone string
 	Service          string
 	Source           BackupSource

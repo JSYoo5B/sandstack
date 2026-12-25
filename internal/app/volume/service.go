@@ -321,6 +321,10 @@ func (s *Service) completeCreationLocked(volumeID string) error {
 	}
 	switch volume.State {
 	case domain.StateCreating:
+		if backup, restoring := s.restoringBackupLocked(volumeID); restoring {
+			s.finishRestoreLocked(backup, volume, false)
+			return nil
+		}
 		if err := s.finishProvisioning(&volume); err != nil {
 			volume.BootableOnProvision = false
 			s.updateState(volume, domain.StateError)

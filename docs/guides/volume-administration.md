@@ -242,9 +242,9 @@ unchanged when an attachment was made through the Block Storage API, for a host
 or a server, because Nova cannot [swap an attachment] it did not make. The
 migration status becomes `success` when the volume changes and `error` when the
 migration fails; a volume that never migrates, because of the policy or a
-snapshot, keeps its own.
-[Transfers of encrypted volumes](volume-transfers.md#encrypted-volumes) depend
-on the resource and microversion.
+snapshot, keeps its own. A change also [renews the attachments](#migration) of
+an attached volume. [Transfers of encrypted
+volumes](volume-transfers.md#encrypted-volumes) depend on the resource and microversion.
 Uploading one to an image requires `raw` and `bare`, and records
 `cinder_encryption_key_id` and its deletion policy on the image. A restored
 volume takes the backed-up key, or none for an unencrypted backup. Restoring an
@@ -474,8 +474,11 @@ force, until a test drives the outcome. Send `PUT` with the dedicated
 admin token to `complete-migrate` or `fail-migrate` under
 `/_sandstack/volume/volumes/<volume_id>/`. The migration status becomes
 `success` or `error`, and a `maintenance` volume returns to its earlier
-status. The host does not change. Both controls return `204` for a
-starting migration and `409` otherwise. Cinder decides the outcome in its
+status. A successful migration of an attached volume gives every attachment
+that Nova made a new ID, because Nova [attaches the destination volume] and
+Cinder [moves that attachment][Cinder migrated attachments] to the volume's
+ID. The device and Nova's `bdm_uuid` stay the same. The host does not change.
+Both controls return `204` for a starting migration and `409` otherwise. Cinder decides the outcome in its
 scheduler and volume driver, and SandStack models neither.
 `os-reset_status` writes `migration_status`, and `none` clears it.
 
@@ -602,6 +605,8 @@ without a reference OpenStack deployment.
 [Cinder backup list controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/backups.py#L101-L140
 [Cinder backup view]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/views/backups.py#L24-L40
 [Cinder filter check]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L455-L500
+[attaches the destination volume]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5561-L5564
+[Cinder migrated attachments]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2652-L2658
 [Cinder migration action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L162-L183
 [Cinder migration destination]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/common.py#L363-L392
 [Cinder migration checks]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1726-L1802

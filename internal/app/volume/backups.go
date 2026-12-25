@@ -453,7 +453,7 @@ func (s *Service) restoreBackup(
 		return domain.Restore{}, ErrNoBackupService
 	}
 	backup.State = domain.StateRestoring
-	backup.RestorePending = true
+	backup.PendingRestores = append(slices.Clone(backup.PendingRestores), volume.ID)
 	s.origins[backupID] = messageOrigin{projectID, strings.Join(requestID, "")}
 	backup.RestoreVolumeID = volume.ID
 	backup.UpdatedAt = s.now().UTC()
@@ -473,19 +473,31 @@ func (s *Service) FinishBackupRestore(backupID string, failed bool) error {
 	return s.finishBackupRestoreLocked(backupID, failed)
 }
 
-// finishBackupRestoreLocked overwrites whatever status an administrator gave the
-// volume and the backup in the meantime.
-//
-// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L726-L762
+// finishBackupRestoreLocked finishes the oldest pending restore whose volume exists.
 func (s *Service) finishBackupRestoreLocked(backupID string, failed bool) error {
 	backup, ok := s.backups[backupID]
 	if !ok {
 		return ErrBackupNotFound
 	}
-	volume, found := s.volumes[backup.RestoreVolumeID]
-	if !backup.RestorePending || !found {
+	next := slices.IndexFunc(backup.PendingRestores, func(volumeID string) bool {
+		_, found := s.volumes[volumeID]
+		return found
+	})
+	if next < 0 {
 		return ErrBackupRestoreNotPending
 	}
+	s.finishRestoreLocked(backup, s.volumes[backup.PendingRestores[next]], failed)
+	return nil
+}
+
+// finishRestoreLocked overwrites whatever status an administrator gave the volume
+// and the backup in the meantime.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L726-L762
+func (s *Service) finishRestoreLocked(backup domain.Backup, volume domain.Volume, failed bool) {
+	backupID := backup.ID
+	pending := slices.Index(backup.PendingRestores, volume.ID)
+	backup.PendingRestores = slices.Delete(slices.Clone(backup.PendingRestores), pending, pending+1)
 	mismatched := backup.Source.EncryptionKeyID != "" &&
 		EffectiveVolumeTypeID(volume.TypeID) != EffectiveVolumeTypeID(backup.Source.TypeID)
 	failed = failed || mismatched
@@ -496,12 +508,12 @@ func (s *Service) finishBackupRestoreLocked(backupID string, failed bool) error 
 	} else {
 		s.updateState(restoreSource(volume, backup), domain.StateAvailable)
 	}
-	delete(s.origins, backupID)
+	if len(backup.PendingRestores) == 0 {
+		delete(s.origins, backupID)
+	}
 	backup.State = domain.StateAvailable
-	backup.RestorePending = false
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
-	return nil
 }
 
 func restoreSource(volume domain.Volume, backup domain.Backup) domain.Volume {

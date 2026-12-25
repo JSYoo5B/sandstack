@@ -223,7 +223,8 @@ An administrator can still reset its status.
 
 A pending restore outlives `os-reset_status` on the volume or the backup. Cinder
 writes both final statuses without reading the current ones, so either control
-still finishes the restore and replaces the status that was set.
+still finishes the restore and replaces the status that was set. When the reset
+let more restores of the backup start, each call finishes the oldest one.
 
 ## Delete a backup
 

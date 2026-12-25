@@ -204,7 +204,8 @@ moves to `restoring`. The backup's [restore
 controls](volume-backups.md#restore-a-backup) drive the outcome.
 `complete-restore` makes the volume `available` and applies the restore
 metadata rules, including `src_backup_id`. `fail-restore` moves the
-volume to `error_restoring`. Both return the backup to `available`. See
+volume to `error_restoring`. Both return the backup to `available`. The
+volume's own `complete-create` control finishes the restore as well. See
 the [Cinder create from backup] and [Cinder backup restore].
 
 Below 3.47 the schema does not check `backup_id`, but Cinder still reads

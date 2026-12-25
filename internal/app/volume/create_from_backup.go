@@ -3,6 +3,7 @@ package volume
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -49,7 +50,7 @@ func (s *Service) createFromBackup(
 		return volume, nil
 	}
 	backup.State = domain.StateRestoring
-	backup.RestorePending = true
+	backup.PendingRestores = append(slices.Clone(backup.PendingRestores), volume.ID)
 	backup.RestoreVolumeID = volume.ID
 	backup.UpdatedAt = s.now().UTC()
 	s.backups[backupID] = backup
@@ -57,4 +58,16 @@ func (s *Service) createFromBackup(
 		return volume, s.finishBackupRestoreLocked(backupID, false)
 	}
 	return volume, nil
+}
+
+// restoringBackupLocked finds the backup whose restore is to fill the volume.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/manager/create_volume.py#L1186-L1208
+func (s *Service) restoringBackupLocked(volumeID string) (domain.Backup, bool) {
+	for _, backup := range s.backups {
+		if slices.Contains(backup.PendingRestores, volumeID) {
+			return backup, true
+		}
+	}
+	return domain.Backup{}, false
 }

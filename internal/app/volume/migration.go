@@ -82,6 +82,7 @@ func (s *Service) finishMigrationLocked(volumeID string, failed bool) error {
 	if failed {
 		volume.MigrationStatus = "error"
 	}
+	volume = s.renewMigratedAttachmentsLocked(volume, failed)
 	state := volume.State
 	if state == domain.StateMaintenance {
 		state = volume.PreviousState

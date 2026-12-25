@@ -58,7 +58,8 @@ dictionary there; Gophercloud reads `Extra` from it.
 `POST` takes `user` with a required `name` and optional `domain_id`,
 `password`, `default_project_id`, `enabled`, `description`, `federated`,
 `options`, and additional attributes. Without `domain_id` the user goes to
-the domain of a domain-scoped token, otherwise to `default`. The name is
+the domain of a domain-scoped token, otherwise to `default`, which
+is [Keystone bug 1283539]. The name is
 trimmed. Additional attribute names have `:` and `-` replaced by `_`, and
 `extra` and `password_expires_at` keys are ignored. A `null` option is not
 stored. A name already used in the domain returns `409`, an unknown domain
@@ -203,6 +204,7 @@ Gophercloud checks create, update, filtered list, get, and delete. The
 `identity-admin-users` conformance scenario runs the same flow; no reference
 OpenStack deployment was observed for it.
 
+[Keystone bug 1283539]: https://bugs.launchpad.net/keystone/+bug/1283539
 [Keystone user handlers]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/users.py
 [Keystone identity manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/core.py
 [Keystone identity SQL driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/identity/backends/sql.py
