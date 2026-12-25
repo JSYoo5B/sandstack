@@ -255,13 +255,15 @@ func (s *Service) quotaCountedLocked(projectID string) map[string]int {
 // reserves until they finish.
 func (s *Service) quotaReservedLocked(projectID string) map[string]int {
 	reserved := map[string]int{}
-	for volumeID, newSize := range s.extensions {
+	for volumeID, pending := range s.extensions {
 		volume, ok := s.volumes[volumeID]
 		if !ok || volume.ProjectID != projectID {
 			continue
 		}
-		reserved["gigabytes"] += newSize - volume.Size
-		reserved["gigabytes_"+s.VolumeTypeName(volume.TypeID)] += newSize - volume.Size
+		for _, extension := range pending {
+			reserved["gigabytes"] += extension.increase
+			reserved["gigabytes_"+s.VolumeTypeName(volume.TypeID)] += extension.increase
+		}
 	}
 	return reserved
 }

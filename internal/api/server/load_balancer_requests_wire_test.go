@@ -187,3 +187,18 @@ func TestLoadBalancerShowsNoAddressWhereTheGivenPortHasNone(t *testing.T) {
 	assert.Equal(t, second, additional["subnet_id"])
 	assert.Nil(t, additional["ip_address"])
 }
+
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/tests/functional/api/test_content_types.py#L128-L152
+func TestLoadBalancerRefusesOtherFormatsAsPecanDoes(t *testing.T) {
+	caller := newLoadBalancerCaller(t, startLoadBalancerServer(t))
+
+	for _, path := range []string{"/load-balancer/", loadBalancerPath + "/loadbalancers"} {
+		status, _, body := request(t, caller.instance, http.MethodGet, path, "", map[string]string{
+			"X-Auth-Token": caller.token, "Accept": "application/xml,text/html",
+		})
+
+		assert.Equal(t, http.StatusNotAcceptable, status, path)
+		assert.JSONEq(t, `{"code":406,"title":"Not Acceptable",
+			"description":"Only content type application/json is accepted."}`, string(body), path)
+	}
+}

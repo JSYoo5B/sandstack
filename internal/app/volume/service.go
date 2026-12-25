@@ -42,7 +42,7 @@ type Service struct {
 	orphaned          []domain.Attachment
 	// guestDevices are the device names a server's boot disks take.
 	guestDevices               map[string]GuestDevices
-	extensions                 map[string]int
+	extensions                 map[string][]pendingExtension
 	origins                    map[string]messageOrigin
 	reimages                   map[string]pendingReimage
 	creations                  map[string]pendingCreation
@@ -418,7 +418,7 @@ func (s *Service) Reset() {
 	s.attachmentVolumes = make(map[string]string)
 	s.orphaned = nil
 	s.guestDevices = make(map[string]GuestDevices)
-	s.extensions = make(map[string]int)
+	s.extensions = make(map[string][]pendingExtension)
 	s.origins = make(map[string]messageOrigin)
 	s.reimages = make(map[string]pendingReimage)
 	s.creations = make(map[string]pendingCreation)

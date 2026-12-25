@@ -97,3 +97,41 @@ func TestHeldBuildOutlivesAStateResetWire(t *testing.T) {
 		assert.Equal(t, http.StatusConflict, control("servers/"+created.ID+test.opposite), "%+v", test)
 	}
 }
+
+// A reset needs the server in its cell, where Nova looks it up in the project of
+// the caller.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3143-L3188
+func TestHeldBuildIsHiddenFromOtherProjectsAfterAStateResetWire(t *testing.T) {
+	instance := startServer(t, "")
+	clients := newBootClients(t, instance)
+	prepareBootNetwork(t, clients.network)
+	admin := issueAdminToken(t, instance, "").ID
+	other := imagePolicyToken(t, instance, createGrantProject(t, instance, admin, "other", "default"), "member")
+	held, _, _ := request(t, instance, http.MethodPut, "/_sandstack/compute/hold-builds", "", adminHeaders)
+	require.Equal(t, http.StatusNoContent, held)
+	created, err := servers.Create(t.Context(), clients.compute, servers.CreateOpts{
+		Name: "web", FlavorRef: "1", ImageRef: fixtureImageID,
+	}, nil).Extract()
+	require.NoError(t, err)
+	path := "/servers/" + created.ID
+	calls := []struct{ method, path, body string }{
+		{http.MethodGet, path, ""},
+		{http.MethodPost, path + "/action", `{"lock":null}`},
+		{http.MethodDelete, path, ""},
+	}
+	for _, call := range calls {
+		status, _, body := computeVersionCall(t, instance, other, "2.1", call.method, call.path, call.body)
+		require.Equal(t, http.StatusForbidden, status, "%+v: %s", call, body)
+	}
+
+	status, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodPost, path+"/action",
+		`{"os-resetState":{"state":"active"}}`)
+	require.Equal(t, http.StatusAccepted, status, "%s", body)
+
+	for _, call := range calls {
+		status, headers, body := computeVersionCall(t, instance, other, "2.1", call.method, call.path, call.body)
+		requireNovaMessage(t, http.StatusNotFound, "itemNotFound",
+			"Instance "+created.ID+" could not be found.", status, headers, body)
+	}
+}

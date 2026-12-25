@@ -16,6 +16,15 @@ type pendingCreation struct {
 	previous domain.State
 }
 
+// pendingExtension is an unfinished extension with the quota that Cinder
+// reserved for it. A volume has several when an administrator resets its status
+// in between. They finish in the order of the requests.
+type pendingExtension struct {
+	size     int
+	increase int
+	origin   messageOrigin
+}
+
 // pendingReimage is the image of an unfinished re-image and the status that
 // the volume gets back.
 type pendingReimage struct {

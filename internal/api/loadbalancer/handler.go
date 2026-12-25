@@ -181,14 +181,15 @@ func (h handler) identify(next http.Handler) http.Handler {
 }
 
 // acceptJSON refuses clients that do not take the only format Octavia writes.
+// Pecan replaces the body that Octavia gives the refusal.
+//
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/common/hooks.py#L49-L58
+// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L683-L704
 func acceptJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !webob.Accepts(strings.Join(r.Header.Values("Accept"), ","), "application/json") {
-			writeJSON(w, http.StatusNotAcceptable, body{"errors": []body{{
-				"status": http.StatusNotAcceptable, "title": "Not Acceptable",
-				"detail":     "Only content type application/json is accepted.",
-				"request_id": w.Header().Get(requestHeader),
-			}}})
+			writeRoutingError(w, http.StatusNotAcceptable, "Not Acceptable",
+				"Only content type application/json is accepted.")
 			return
 		}
 		next.ServeHTTP(w, r)

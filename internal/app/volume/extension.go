@@ -105,8 +105,10 @@ func (s *Service) startExtensionLocked(
 		s.updateState(volume, domain.StateExtending)
 	default:
 		s.updateState(volume, domain.StateExtending)
-		s.extensions[volumeID] = newSize
-		s.origins[volumeID] = messageOrigin{requester.ProjectID, strings.Join(requestID, "")}
+		s.extensions[volumeID] = append(s.extensions[volumeID], pendingExtension{
+			size: newSize, increase: newSize - volume.Size,
+			origin: messageOrigin{requester.ProjectID, strings.Join(requestID, "")},
+		})
 		if s.completesOperations {
 			return s.finishExtensionLocked(volumeID, false)
 		}
@@ -138,25 +140,29 @@ func (s *Service) finishExtensionLocked(volumeID string, failed bool) ([]string,
 	if !ok {
 		return nil, ErrVolumeNotFound
 	}
-	newSize, pending := s.extensions[volumeID]
-	if !pending {
+	pending := s.extensions[volumeID]
+	if len(pending) == 0 {
 		return nil, ErrVolumeStateConflict
 	}
-	state := domain.StateErrorExtending
-	if !failed {
-		state = settledState(volume)
-		volume.Size = newSize
+	extension := pending[0]
+	s.extensions[volumeID] = pending[1:]
+	if len(pending) == 1 {
+		delete(s.extensions, volumeID)
 	}
-	s.updateState(volume, state)
 	if failed {
-		s.recordFailureLocked(volumeID, volume.ProjectID, messageVolumeResource, volumeID,
+		s.updateState(volume, domain.StateErrorExtending)
+		s.recordMessageLocked(extension.origin, messageVolumeResource, volumeID,
 			messageExtendAction, messageExtendFailed)
-	}
-	delete(s.origins, volumeID)
-	delete(s.extensions, volumeID)
-	if failed {
 		return nil, nil
 	}
+	if repeated := extension.increase - (extension.size - volume.Size); repeated != 0 {
+		// Cinder commits what it reserved, whatever the size has become since.
+		s.offsetQuotaUsageLocked(volume.ProjectID, map[string]int{
+			"gigabytes": repeated, "gigabytes_" + s.VolumeTypeName(volume.TypeID): repeated,
+		})
+	}
+	volume.Size = extension.size
+	s.updateState(volume, settledState(volume))
 	var serverIDs []string
 	for _, attachment := range volume.Attachments {
 		if attachment.ServerID != "" {

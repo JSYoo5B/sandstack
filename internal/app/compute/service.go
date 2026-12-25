@@ -203,7 +203,7 @@ func (s *Service) Owner(serverID string) (ServerOwner, bool) {
 	server := record.server
 	return ServerOwner{
 		ProjectID: server.ProjectID, UserID: server.UserID, LockedBy: server.LockedBy,
-		Unscheduled: record.building,
+		Unscheduled: server.State == domain.StatusBuild && !server.Placed,
 	}, true
 }
 

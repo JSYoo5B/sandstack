@@ -341,6 +341,14 @@ and a [backup creation](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62c
 A [revert](volume-revert.md) ends with the reset. Deleting the resource ends
 its work, and an extension keeps its quota reserved until it finishes.
 
+A volume that is extended again after the reset has several pending extensions,
+each with its own reservation. The controls finish the oldest first, and each
+writes its own size. Cinder [adds what each one reserved] to the usage, so the
+`gigabytes` in use can exceed the sizes of the volumes afterwards: a 2 GiB volume
+extended to 5 GiB and, after a reset, to 4 GiB ends at 4 GiB and counts 7.
+
+[adds what each one reserved]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3036-L3061
+
 ### Forced deletion
 
 Volume `os-force_delete` deletes the volume whatever its status unless it

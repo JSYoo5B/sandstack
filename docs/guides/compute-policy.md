@@ -102,7 +102,9 @@ checks the rule:
   `404`, as an unknown ID does. A server [held in
   `BUILD`](compute-servers.md#wait-for-the-server) is
   different: Nova reads it from its build request for any token, so the
-  rule refuses with `403`. The rule target is the server's `project_id`
+  rule refuses with `403`. An administrator's
+  `os-resetState` ends this, because a server that can be reset is in its cell.
+  The rule target is the server's `project_id`
   and `user_id`. See [Nova instance lookup] and [Nova user context].
 - Server tag routes look up the server's project mapping instead, so
   their rule targets the owning project and another project's server

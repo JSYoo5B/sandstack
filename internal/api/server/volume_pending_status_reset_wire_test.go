@@ -76,16 +76,82 @@ func TestPendingVolumeWorkOverwritesAStatusResetWire(t *testing.T) {
 
 func (w genericGroupWire) reservedGigabytes(t *testing.T) int {
 	t.Helper()
+	_, reserved := w.gigabytes(t)
+	return reserved
+}
+
+func (w genericGroupWire) gigabytes(t *testing.T) (used, reserved int) {
+	t.Helper()
 	var quota struct {
 		Set struct {
 			Gigabytes struct {
+				Used     int `json:"in_use"`
 				Reserved int `json:"reserved"`
 			} `json:"gigabytes"`
 		} `json:"quota_set"`
 	}
 	data := w.member(t, http.MethodGet, "/os-quota-sets/"+w.f.project+"?usage=true", "", http.StatusOK)
 	require.NoError(t, json.Unmarshal(data, &quota))
-	return quota.Set.Gigabytes.Reserved
+	return quota.Set.Gigabytes.Used, quota.Set.Gigabytes.Reserved
+}
+
+// A second extension after a reset has its own reservation, which Cinder adds to
+// the usage when that extension finishes, whatever the volume's size is by then.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L1577-L1650
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3036-L3061
+func TestOverlappingExtensionsFinishInOrderWire(t *testing.T) {
+	type outcome struct {
+		finish, status       string
+		size, used, reserved int
+	}
+	for _, test := range []struct {
+		name     string
+		outcomes []outcome
+	}{
+		{"both complete", []outcome{
+			{"complete-extend", "available", 5, 5, 2}, {"complete-extend", "available", 4, 7, 0},
+		}},
+		{"the first fails", []outcome{
+			{"fail-extend", "error_extending", 2, 2, 2}, {"complete-extend", "available", 4, 4, 0},
+		}},
+		{"the second fails", []outcome{
+			{"complete-extend", "available", 5, 5, 2}, {"fail-extend", "error_extending", 5, 5, 0},
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			wire := genericGroupWire{newVolumePolicyWireFixture(t)}
+			before, _ := wire.gigabytes(t)
+			volume := wire.volume(t, `{"volume":{"size":2}}`)
+			path := "/volumes/" + volume
+			control := "/_sandstack/volume" + path + "/"
+			completeVolumeControl(t, wire.f, control+"complete-create")
+			wire.member(t, http.MethodPost, path+"/action", `{"os-extend":{"new_size":5}}`, http.StatusAccepted)
+			wire.admin(t, http.MethodPost, path+"/action", `{"os-reset_status":{"status":"available"}}`,
+				http.StatusAccepted)
+			wire.member(t, http.MethodPost, path+"/action", `{"os-extend":{"new_size":4}}`, http.StatusAccepted)
+			require.Equal(t, 5, wire.reservedGigabytes(t))
+
+			for _, want := range test.outcomes {
+				completeVolumeControl(t, wire.f, control+want.finish)
+
+				var shown struct {
+					Volume struct {
+						Status string `json:"status"`
+						Size   int    `json:"size"`
+					} `json:"volume"`
+				}
+				require.NoError(t, json.Unmarshal(wire.member(t, http.MethodGet, path, "", http.StatusOK), &shown))
+				used, reserved := wire.gigabytes(t)
+				assert.Equal(t, want, outcome{
+					want.finish, shown.Volume.Status, shown.Volume.Size, used - before, reserved,
+				})
+			}
+
+			repeated, _, _ := request(t, wire.f.instance, http.MethodPut, control+"complete-extend", "", adminHeaders)
+			assert.Equal(t, http.StatusConflict, repeated)
+		})
+	}
 }
 
 func TestPendingCopiesOverwriteAStatusResetWire(t *testing.T) {
