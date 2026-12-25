@@ -26,8 +26,9 @@ type patchDocument []patchOperation
 var (
 	// The path pattern refuses "~", so an escaped key cannot reach a patch even
 	// from microversion 1.98 on.
-	patchPath   = regexp.MustCompile(`^(/[\p{L}\p{N}_-]+)+$`)
-	patchSchema = objectSchema{
+	patchPath     = regexp.MustCompile(`^(/[\p{L}\p{N}_-]+)+$`)
+	invalidEscape = regexp.MustCompile(`~([^01]|$)`)
+	patchSchema   = objectSchema{
 		required: []string{"op", "path"},
 		properties: map[string]property{
 			"path":  {types: []string{"string"}, check: refusePatchPath},
@@ -57,14 +58,27 @@ func parsePatch(body any) (patchDocument, error) {
 		if err := patchSchema.check("patch", item); err != nil {
 			return nil, err
 		}
-		raw := documentOf(item)
-		operation := patchOperation{raw: raw}
-		operation.op, _ = raw["op"].(string)
-		operation.path, _ = raw["path"].(string)
-		operation.value, operation.hasValue = raw["value"]
-		patch = append(patch, operation)
+		patch = append(patch, readOperation(item))
 	}
 	return patch, nil
+}
+
+func freePatch(body any) patchDocument {
+	items, _ := body.([]any)
+	var patch patchDocument
+	for _, item := range items {
+		patch = append(patch, readOperation(item))
+	}
+	return patch
+}
+
+func readOperation(item any) patchOperation {
+	raw := documentOf(item)
+	operation := patchOperation{raw: raw}
+	operation.op, _ = raw["op"].(string)
+	operation.path, _ = raw["path"].(string)
+	operation.value, operation.hasValue = raw["value"]
+	return operation
 }
 
 func (p patchDocument) values(path string) []any {
@@ -90,8 +104,11 @@ func (p patchDocument) removes(path string) bool {
 
 func (p patchDocument) checkFields(allowed []string) error {
 	for _, operation := range p {
-		field := strings.Split(operation.path, "/")[1]
-		if !slices.Contains(allowed, field) {
+		parts := strings.Split(operation.path, "/")
+		if len(parts) < 2 {
+			return refuse(KindInternal, "list index out of range")
+		}
+		if !slices.Contains(allowed, parts[1]) {
 			return invalid("Cannot patch %s. Only the following can be updated: %s",
 				operation.path, strings.Join(allowed, ", "))
 		}
@@ -110,12 +127,32 @@ func (p patchDocument) apply(attributes map[string]any) (map[string]any, error) 
 		}
 	}
 	for _, operation := range p {
-		tokens := strings.Split(operation.path, "/")[1:]
-		if _, reason := applyAt(patched, tokens, operation); reason != "" {
+		reason := ""
+		if tokens, malformed := pointerTokens(operation.path); malformed != "" {
+			reason = malformed
+		} else {
+			_, reason = applyAt(patched, tokens, operation)
+		}
+		if reason != "" {
 			return nil, invalid("Couldn't apply patch '%s'. Reason: %s", Repr(operation.raw), reason)
 		}
 	}
 	return patched, nil
+}
+
+func pointerTokens(path string) ([]string, string) {
+	rest, rooted := strings.CutPrefix(path, "/")
+	if !rooted {
+		return nil, "Location must start with /"
+	}
+	if escape := invalidEscape.FindString(path); escape != "" {
+		return nil, "Found invalid escape " + escape
+	}
+	tokens := strings.Split(rest, "/")
+	for i, token := range tokens {
+		tokens[i] = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+	}
+	return tokens, ""
 }
 
 // shown is a container in an error message. Ironic quotes stored credentials

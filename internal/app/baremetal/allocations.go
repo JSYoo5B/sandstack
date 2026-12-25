@@ -486,10 +486,7 @@ func (s *Service) UpdateAllocation(caller Caller, ident string, body any) (domai
 	if err := checkAllocationPatch(body); err != nil {
 		return domain.Allocation{}, err
 	}
-	patch, err := parsePatch(body)
-	if err != nil {
-		return domain.Allocation{}, err
-	}
+	patch := freePatch(body)
 	allocation, err := s.visibleAllocation(caller, ident, "allocation:update")
 	if err != nil {
 		return domain.Allocation{}, err

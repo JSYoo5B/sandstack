@@ -30,6 +30,21 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 			"PATCH", allocationPath, `[{"op":"replace","path":"/candidate_nodes","value":1.5}]`, 400,
 			"Schema error: 1.5 is not of type 'string', 'object', 'null', 'integer', 'boolean'",
 		},
+		"allocation patch path without a slash": {
+			"PATCH", allocationPath, `[{"op":"replace","path":"name","value":"a"}]`, 500, "list index out of range",
+		},
+		"allocation patch path that is only a slash": {
+			"PATCH", allocationPath, `[{"op":"remove","path":"/"}]`, 400,
+			"Cannot patch /. Only the following can be updated: name, extra",
+		},
+		"allocation patch path below no root": {
+			"PATCH", allocationPath, `[{"op":"replace","path":"x/extra","value":1}]`, 400,
+			"Reason: Location must start with /",
+		},
+		"allocation patch path with a bad escape": {
+			"PATCH", allocationPath, `[{"op":"add","path":"/extra/~2","value":1}]`, 400,
+			"Reason: Found invalid escape ~2",
+		},
 		"candidate node that is no string": {
 			"POST", "/allocations", `{"resource_class":"gold","candidate_nodes":[1]}`, 400,
 			"Schema error: 1 is not valid under any of the given schemas. Possible root cause: " +
