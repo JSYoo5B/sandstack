@@ -216,6 +216,11 @@ metadata restore].
 the backup to `available`. A volume in `error_restoring` can be deleted.
 Both controls return `204` for a pending restore and `409` otherwise.
 
+When an administrator force deletes the target of a pending restore, both
+return `409` and the backup stays in `restoring`, because Cinder
+[updates the volume first](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L726-L762).
+An administrator can still reset its status.
+
 ## Delete a backup
 
 Use `backups.Delete` for `DELETE /backups/{backup_id}`. An `available` or

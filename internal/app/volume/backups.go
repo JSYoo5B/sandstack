@@ -481,7 +481,10 @@ func (s *Service) finishBackupRestoreLocked(backupID string, failed bool) error 
 		return ErrBackupRestoreNotPending
 	}
 	volume, found := s.volumes[backup.RestoreVolumeID]
-	if found && (volume.State == domain.StateRestoringBackup || volume.State == domain.StateCreating) {
+	if !found {
+		return ErrBackupRestoreNotPending
+	}
+	if volume.State == domain.StateRestoringBackup || volume.State == domain.StateCreating {
 		mismatched := backup.Source.EncryptionKeyID != "" &&
 			EffectiveVolumeTypeID(volume.TypeID) != EffectiveVolumeTypeID(backup.Source.TypeID)
 		failed = failed || mismatched
