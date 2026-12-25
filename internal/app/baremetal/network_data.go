@@ -110,25 +110,8 @@ func networkSchema(kinds []string, address, netmask, network, gateway, service *
 	})
 }
 
-// nodeNetworkData also lets a node have none, or an empty object.
 var nodeNetworkData = anySchemaOf(
 	&jsonRule{types: []string{"null"}},
 	&jsonRule{types: []string{"object"}, closed: true},
 	networkDataSchema,
 )
-
-// refuseNetworkData is the refusal of the field in a node, as args.schema
-// words it.
-//
-// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/args.py#L224-L241
-func refuseNetworkData(value any) string {
-	best, refused := bestMatch(nodeNetworkData.errors(value, nil))
-	if !refused {
-		return ""
-	}
-	message := best.message
-	if cause := best.rootCause(); cause != "" {
-		message += ". Possible root cause: " + cause
-	}
-	return message
-}

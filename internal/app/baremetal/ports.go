@@ -2,8 +2,6 @@ package baremetal
 
 import (
 	"cmp"
-	"fmt"
-	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -99,6 +97,29 @@ func checkPortBody(name string, body map[string]any) error {
 	return checkLocalLink(documentOf(body["local_link_connection"]))
 }
 
+var localLinkSchema = anySchemaOf(
+	switchLink([]string{"managed", "unmanaged"}, "port_id", "switch_id"),
+	switchLink([]string{"managed", "unmanaged"}, "port_id", "hostname"),
+	switchLink([]string{"unmanaged"}, "network_type"),
+	switchLink([]string{"managed", "unmanaged"}, "port_id", "vtep-logical-switch", "vtep-physical-switch"),
+	&jsonRule{types: []string{"object"}, closed: true},
+)
+
+func switchLink(networkTypes []string, required ...string) *jsonRule {
+	text := &jsonRule{types: []string{"string"}}
+	return &jsonRule{
+		types: []string{"object"}, required: required, requiredLast: true, closed: true,
+		members: map[string]*jsonRule{
+			"port_id": text, "switch_id": text, "hostname": text, "switch_info": text,
+			"network_type":        {types: []string{"string"}, enum: networkTypes},
+			"vtep-logical-switch": text, "vtep-physical-switch": text,
+		},
+		dependencies: [][2]string{
+			{"vtep-logical-switch", "vtep-physical-switch"}, {"vtep-physical-switch", "vtep-logical-switch"},
+		},
+	}
+}
+
 // checkLocalLink accepts the switch descriptions of Ironic and normalizes the
 // switch address.
 //
@@ -107,20 +128,8 @@ func checkLocalLink(link map[string]any) error {
 	if len(link) == 0 {
 		return nil
 	}
-	schema := objectSchema{properties: map[string]property{
-		"port_id": textField, "switch_id": textField, "hostname": textField, "switch_info": textField,
-		"network_type":        {types: []string{"string"}, enum: []string{"managed", "unmanaged"}},
-		"vtep-logical-switch": textField, "vtep-physical-switch": textField,
-	}}
-	has := func(names ...string) bool {
-		return !slices.ContainsFunc(names, func(name string) bool { _, ok := link[name]; return !ok })
-	}
-	described := has("port_id", "switch_id") || has("port_id", "hostname") ||
-		has("port_id", "vtep-logical-switch", "vtep-physical-switch") || link["network_type"] == "unmanaged"
-	pairedSwitches := has("vtep-logical-switch") == has("vtep-physical-switch")
-	if schema.refusal(link) != "" || !described || !pairedSwitches {
-		return invalid("Schema error for local_link_connection: %s is not valid under any of the given schemas. "+
-			"Possible root cause: %s", Repr(link), localLinkCause(schema, link))
+	if message := localLinkSchema.refusal(link); message != "" {
+		return invalid("Schema error for local_link_connection: %s", message)
 	}
 	given, present := link["switch_id"].(string)
 	if !present {
@@ -135,40 +144,6 @@ func checkLocalLink(link map[string]any) error {
 		return nil
 	}
 	return invalid("Expected a MAC address or OpenFlow datapath ID but received %s.", given)
-}
-
-func localLinkCause(schema objectSchema, link map[string]any) string {
-	missing := func(names ...string) string {
-		for _, name := range names {
-			if _, ok := link[name]; !ok {
-				return fmt.Sprintf("'%s' is a required property", name)
-			}
-		}
-		return ""
-	}
-	unknown := maps.Clone(link)
-	maps.DeleteFunc(unknown, func(name string, _ any) bool {
-		_, known := schema.properties[name]
-		return known
-	})
-	if len(unknown) > 0 {
-		return objectSchema{properties: schema.properties}.refusal(unknown)
-	}
-	_, logical := link["vtep-logical-switch"]
-	_, physical := link["vtep-physical-switch"]
-	switch {
-	case logical && !physical:
-		return "'vtep-physical-switch' is a dependency of 'vtep-logical-switch'"
-	case physical && !logical:
-		return "'vtep-logical-switch' is a dependency of 'vtep-physical-switch'"
-	}
-	return cmp.Or(
-		missing("port_id", "switch_id"),
-		missing("port_id", "hostname"),
-		missing("network_type"),
-		missing("port_id", "vtep-logical-switch", "vtep-physical-switch"),
-		(objectSchema{}).refusal(link),
-	)
 }
 
 func storePort(port *domain.Port, body map[string]any) {

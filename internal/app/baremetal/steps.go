@@ -2,6 +2,7 @@ package baremetal
 
 import (
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 
@@ -11,27 +12,18 @@ import (
 
 var (
 	stepInterfaces = []string{"vendor", "power", "management", "firmware", "deploy", "bios", "raid"}
-	stepName       = property{types: []string{"string"}, minLength: 1}
-	stepNumber     = property{
-		types: []string{"integer", "string"}, minLength: 1, pattern: digits, minimum: true,
-	}
-	cleanStepSchema = objectSchema{
-		required: []string{"interface", "step"},
-		properties: map[string]property{
-			"interface": {enum: stepInterfaces}, "step": stepName,
-			"args": {types: []string{"object"}}, "order": stepNumber,
-			"execute_on_child_nodes":     booleanField,
-			"limit_child_node_execution": {types: []string{"array"}},
-		},
-	}
-	serviceStepSchema = withFields(cleanStepSchema, map[string]property{
-		"interface": {enum: append(slices.Clone(stepInterfaces), "network")},
-	})
-	deployStepSchema = objectSchema{
-		required: []string{"interface", "step", "args", "priority"},
-		properties: map[string]property{
+	stepName       = &jsonRule{types: []string{"string"}, minLength: 1}
+	stepOrder      = anySchemaOf(
+		&jsonRule{types: []string{"integer"}, minimum: new(big.Float)},
+		&jsonRule{types: []string{"string"}, minLength: 1, pattern: digits},
+	)
+	cleanStepSchema   = cleaningStep(stepInterfaces)
+	serviceStepSchema = cleaningStep(append(slices.Clone(stepInterfaces), "network"))
+	deployStepSchema  = &jsonRule{
+		types: []string{"object"}, required: []string{"interface", "step", "args", "priority"}, closed: true,
+		members: map[string]*jsonRule{
 			"interface": {types: []string{"string"}, enum: stepInterfaces}, "step": stepName,
-			"args": {types: []string{"object"}}, "priority": stepNumber,
+			"args": {types: []string{"object"}}, "priority": stepOrder,
 		},
 	}
 	// The conductor runs these itself and drops them from the validated list.
@@ -50,14 +42,26 @@ var (
 	}
 )
 
+func cleaningStep(interfaces []string) *jsonRule {
+	return &jsonRule{
+		types: []string{"object"}, required: []string{"interface", "step"}, closed: true,
+		members: map[string]*jsonRule{
+			"interface": {enum: interfaces}, "step": stepName,
+			"args": {types: []string{"object"}}, "order": stepOrder,
+			"execute_on_child_nodes":     {types: []string{"boolean"}},
+			"limit_child_node_execution": {types: []string{"array"}},
+		},
+	}
+}
+
 // checkSteps validates requested steps. Ironic adds the schema and the
 // instance to the message, which SandStack leaves out.
-func (s *Service) checkSteps(caller Caller, kind string, steps []any, schema objectSchema) ([]map[string]any, error) {
+func (s *Service) checkSteps(caller Caller, kind string, steps []any, schema *jsonRule) ([]map[string]any, error) {
+	if message := listOf(schema).message(steps); message != "" {
+		return nil, invalid("Invalid %s_steps: %s", kind, message)
+	}
 	documents := make([]map[string]any, 0, len(steps))
 	for _, step := range steps {
-		if message := schema.refusal(step); message != "" {
-			return nil, invalid("Invalid %s_steps: %s", kind, message)
-		}
 		documents = append(documents, domain.CloneDocument(documentOf(step)))
 	}
 	for _, step := range documents {

@@ -11,18 +11,13 @@ import (
 )
 
 // stepList is the "steps" member of a deploy template or a runbook.
-func stepList(step objectSchema) property {
+func stepList(step *jsonRule) property {
 	return property{types: []string{"array"}, check: func(value any) string {
 		steps, _ := value.([]any)
 		if len(steps) == 0 {
 			return "[] should be non-empty"
 		}
-		for _, item := range steps {
-			if message := step.refusal(item); message != "" {
-				return message
-			}
-		}
-		return ""
+		return listOf(step).refusal(value)
 	}}
 }
 
@@ -44,11 +39,15 @@ func checkDuplicateSteps(steps []any) error {
 
 // pruneSteps drops the members of patched steps that the schema does not know,
 // as Ironic does before it validates each step.
-func pruneSteps(value any, schema objectSchema) {
+func pruneSteps(value any, schema *jsonRule) error {
 	steps, _ := value.([]any)
 	for _, item := range steps {
-		keepKnown(documentOf(item), schema)
+		maps.DeleteFunc(documentOf(item), func(field string, _ any) bool { return schema.members[field] == nil })
+		if message := schema.refusal(item); message != "" {
+			return invalid("Schema error for patch: %s", message)
+		}
 	}
+	return nil
 }
 
 func keepKnown(body map[string]any, schema objectSchema) {

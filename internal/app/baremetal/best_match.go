@@ -13,14 +13,15 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
-// jsonRule is a schema of which every error matters, since jsonschema picks the
-// message from the whole tree of them.
 type jsonRule struct {
 	types            []string
 	enum             []string
 	pattern          *regexp.Regexp
+	minLength        int
 	minimum, maximum *big.Float
 	required         []string
+	dependencies     [][2]string
+	requiredLast     bool
 	members          map[string]*jsonRule
 	closed           bool
 	items            *jsonRule
@@ -28,12 +29,9 @@ type jsonRule struct {
 }
 
 type schemaError struct {
-	message string
-	// path leads from the value of the enclosing anyOf or oneOf.
-	path []any
-	// weak marks anyOf and oneOf.
-	weak bool
-	// mismatched marks a schema that names no type of the value.
+	message    string
+	path       []any
+	weak       bool
 	mismatched bool
 	context    []schemaError
 }
@@ -54,7 +52,9 @@ func (r *jsonRule) errors(value any, path []any) []schemaError {
 	}
 	switch value := value.(type) {
 	case string:
-		// Python's "$" also matches before a final newline.
+		if len([]rune(value)) < r.minLength {
+			report(Repr(value)+" should be non-empty", nil)
+		}
 		if r.pattern != nil && !r.pattern.MatchString(value) &&
 			!r.pattern.MatchString(strings.TrimSuffix(value, "\n")) {
 			report(Repr(value)+" does not match "+pythontext.Repr(r.pattern.String()), nil)
@@ -74,15 +74,34 @@ func (r *jsonRule) errors(value any, path []any) []schemaError {
 			}
 		}
 	case map[string]any:
-		for _, name := range r.required {
-			if _, present := value[name]; !present {
-				report(pythontext.Repr(name)+" is a required property", nil)
+		missing := func() {
+			for _, name := range r.required {
+				if _, present := value[name]; !present {
+					report(pythontext.Repr(name)+" is a required property", nil)
+				}
 			}
 		}
-		if r.closed && len(value) > 0 {
-			report(unexpectedProperties(slices.Sorted(maps.Keys(value))), nil)
+		if !r.requiredLast {
+			missing()
 		}
-		for _, name := range slices.Sorted(maps.Keys(value)) {
+		names := slices.Sorted(maps.Keys(value))
+		if r.closed {
+			unknown := slices.DeleteFunc(slices.Clone(names), func(name string) bool { return r.members[name] != nil })
+			if len(unknown) > 0 {
+				report(unexpectedProperties(unknown), nil)
+			}
+		}
+		for _, dependency := range r.dependencies {
+			_, given := value[dependency[0]]
+			if _, present := value[dependency[1]]; given && !present {
+				report(fmt.Sprintf("%s is a dependency of %s",
+					pythontext.Repr(dependency[1]), pythontext.Repr(dependency[0])), nil)
+			}
+		}
+		if r.requiredLast {
+			missing()
+		}
+		for _, name := range names {
 			if member := r.members[name]; member != nil {
 				found = append(found, member.errors(value[name], slices.Concat(path, []any{name}))...)
 			}
@@ -112,8 +131,6 @@ func isJSONType(value any, name string) bool {
 	return kind == name
 }
 
-// relevance orders errors as jsonschema does: the first one is the deepest.
-//
 // https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L396-L425
 func relevance(a, b schemaError) int {
 	truth := map[bool]int{true: 1}
@@ -133,9 +150,6 @@ func relevance(a, b schemaError) int {
 	)
 }
 
-// bestMatch takes the most relevant error, and goes down into an anyOf or oneOf
-// as long as one error there is less relevant than all others.
-//
 // https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L440-L490
 func bestMatch(errors []schemaError) (schemaError, bool) {
 	if len(errors) == 0 {
@@ -152,12 +166,24 @@ func bestMatch(errors []schemaError) (schemaError, bool) {
 	return best, true
 }
 
-// rootCause is the message that args.py adds to one of an anyOf or oneOf.
-func (e schemaError) rootCause() string {
-	cause := ""
-	for len(e.context) > 0 {
-		e, _ = bestMatch(e.context)
-		cause = e.message
+func (r *jsonRule) message(value any) string {
+	best, _ := bestMatch(r.errors(value, nil))
+	return best.message
+}
+
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/args.py#L224-L241
+func (r *jsonRule) refusal(value any) string {
+	best, refused := bestMatch(r.errors(value, nil))
+	if !refused {
+		return ""
 	}
-	return cause
+	cause := ""
+	for current := best; len(current.context) > 0; {
+		current, _ = bestMatch(current.context)
+		cause = current.message
+	}
+	if cause != "" {
+		return best.message + ". Possible root cause: " + cause
+	}
+	return best.message
 }

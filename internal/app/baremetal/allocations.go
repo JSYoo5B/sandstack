@@ -48,7 +48,7 @@ func checkAllocationPatch(body any) error {
 func allocationSchema(minor int) objectSchema {
 	texts := property{types: []string{"array", "null"}, check: func(value any) string {
 		items, _ := value.([]any)
-		for _, item := range items {
+		for _, item := range slices.Backward(items) {
 			if message := candidateRefusal(item); message != "" {
 				return message
 			}

@@ -145,8 +145,8 @@ func checkNodePatch(caller Caller, patch patchDocument, reset bool) error {
 		}
 	}
 	for _, value := range patch.values("/network_data") {
-		if best, refused := bestMatch(networkDataSchema.errors(value, nil)); refused {
-			return invalid("Invalid network_data: %s ", best.message)
+		if message := networkDataSchema.message(value); message != "" {
+			return invalid("Invalid network_data: %s ", message)
 		}
 	}
 	return nil

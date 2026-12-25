@@ -17,6 +17,10 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 	allocationPath := "/allocations/" + allocation["uuid"].(string)
 	groupPath := "/portgroups/" + group["uuid"].(string)
 	port := `"node_uuid":"` + node + `","address":"52:54:00:00:00:12"`
+	wire.send("PUT", "/nodes/"+node+"/states/provision", `{"target":"manage"}`, 202)
+	template, _ := wire.send("POST", "/deploy_templates", `{"name":"CUSTOM_STEPS","steps":[`+
+		`{"interface":"deploy","step":"s","args":{},"priority":1}]}`, 201)
+	templatePath := "/deploy_templates/" + template["uuid"].(string)
 
 	for name, given := range map[string]struct {
 		method, path, body string
@@ -65,6 +69,35 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 		"network data with an unknown member": {
 			"POST", "/nodes", `{"driver":"fake-hardware","network_data":{"a":1}}`, 400,
 			"Possible root cause: {'a': 1} is not of type 'null'",
+		},
+		"local link where one schema finds the deepest error": {
+			"POST", "/ports", `{` + port + `,"local_link_connection":{"network_type":"managed"}}`, 400,
+			"Schema error for local_link_connection: 'managed' is not one of ['unmanaged']",
+		},
+		"last of two bad candidate nodes": {
+			"POST", "/allocations", `{"resource_class":"gold","candidate_nodes":[1,true]}`, 400,
+			"Schema error: True is not valid under any of the given schemas",
+		},
+		"priority that is no number": {
+			"POST", "/deploy_templates",
+			`{"name":"CUSTOM_A","steps":[{"interface":"deploy","step":"s","args":{},"priority":null}]}`, 400,
+			"Schema error for template: None is not valid under any of the given schemas. " +
+				"Possible root cause: None is not of type 'integer'",
+		},
+		"negative order": {
+			"POST", "/runbooks",
+			`{"name":"CUSTOM_B","steps":[{"interface":"deploy","step":"s","order":-1}]}`, 400,
+			"Schema error for runbook: -1 is less than the minimum of 0",
+		},
+		"last of two bad steps": {
+			"PUT", "/nodes/" + node + "/states/provision",
+			`{"target":"clean","clean_steps":[{"interface":"deploy","step":"s","order":null},` +
+				`{"interface":"deploy","step":"s","order":"abc"}]}`, 400,
+			"Invalid clean_steps: 'abc' does not match '^[0-9]+$'",
+		},
+		"patched step before the patched template": {
+			"PATCH", templatePath, `[{"op":"replace","path":"/steps/0/priority","value":true}]`, 400,
+			"Schema error for patch: True is not valid under any of the given schemas",
 		},
 		"two node names before a bad value": {
 			"POST", "/ports", `{` + port + `,"node_ident":1}`, 400,

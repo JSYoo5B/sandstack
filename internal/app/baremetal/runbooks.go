@@ -16,11 +16,12 @@ const runbookTraitsVersion = 112
 //
 // https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/runbook.py
 var (
-	runbookStepSchema = objectSchema{
+	runbookStepSchema = &jsonRule{
+		types: []string{"object"}, closed: true,
 		required: []string{"interface", "step", "order"},
-		properties: map[string]property{
+		members: map[string]*jsonRule{
 			"interface": {types: []string{"string"}, enum: append(slices.Clone(stepInterfaces), "network")},
-			"step":      stepName, "args": {types: []string{"object"}}, "order": stepNumber,
+			"step":      stepName, "args": {types: []string{"object"}}, "order": stepOrder,
 		},
 	}
 	namedRunbookSchema = objectSchema{
@@ -279,7 +280,9 @@ func (s *Service) UpdateRunbook(caller Caller, ident string, body any) (domain.R
 		return domain.Runbook{}, err
 	}
 	keepKnown(patched, runbookSchema)
-	pruneSteps(patched["steps"], runbookStepSchema)
+	if err := pruneSteps(patched["steps"], runbookStepSchema); err != nil {
+		return domain.Runbook{}, err
+	}
 	if err := checkStepBody(runbookSchema, "patch", patched); err != nil {
 		return domain.Runbook{}, err
 	}

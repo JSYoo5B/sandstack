@@ -84,7 +84,7 @@ func (s *Service) PutTraits(caller Caller, ident, trait string, body any) error 
 
 func refuseTraits(value any) string {
 	items, _ := value.([]any)
-	for _, item := range items {
+	for _, item := range slices.Backward(items) {
 		if message := traitRefusal(item); message != "" {
 			return message
 		}

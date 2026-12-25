@@ -55,7 +55,7 @@ var nodeSchema = func() objectSchema {
 	for _, name := range []string{"driver_info", "extra", "instance_info", "properties"} {
 		properties[name] = nullableObject
 	}
-	properties["network_data"] = property{check: refuseNetworkData}
+	properties["network_data"] = property{check: nodeNetworkData.refusal}
 	for _, kind := range InterfaceTypes {
 		properties[kind+"_interface"] = nullableText
 	}

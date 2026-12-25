@@ -175,7 +175,9 @@ func (s *Service) UpdateDeployTemplate(caller Caller, ident string, body any) (d
 		return domain.DeployTemplate{}, err
 	}
 	keepKnown(patched, deployTemplateSchema)
-	pruneSteps(patched["steps"], deployStepSchema)
+	if err := pruneSteps(patched["steps"], deployStepSchema); err != nil {
+		return domain.DeployTemplate{}, err
+	}
 	if err := checkStepBody(deployTemplateSchema, "patch", patched); err != nil {
 		return domain.DeployTemplate{}, err
 	}
