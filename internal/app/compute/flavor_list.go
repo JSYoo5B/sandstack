@@ -109,6 +109,8 @@ func compareFlavorColumn(column string, a, b *flavorRecord) int {
 		return compareBool(x.Public, y.Public)
 	case "created_at":
 		return cmp.Compare(a.internalID, b.internalID)
+	case "updated_at":
+		return a.updatedAt.Compare(b.updatedAt)
 	}
 	return 0
 }

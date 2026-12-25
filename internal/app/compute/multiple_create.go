@@ -29,9 +29,11 @@ type serverBuild struct {
 	failure string
 	// rescheduled marks a failure that Nova retries on another host.
 	rescheduled bool
-	local       []domain.LocalDisk
-	rootName    string
-	retained    []volumedomain.Attachment
+	// violation marks a forced server that its host refused for its group.
+	violation bool
+	local     []domain.LocalDisk
+	rootName  string
+	retained  []volumedomain.Attachment
 }
 
 // fault reports a retried build as exhausted, because the sandbox has one
@@ -43,6 +45,9 @@ type serverBuild struct {
 func (b serverBuild) fault(forced bool, now time.Time) *domain.Fault {
 	fault := &domain.Fault{Code: 500, CreatedAt: now}
 	switch {
+	case b.violation:
+		fault.Exception = "RescheduledByPolicyException"
+		fault.Message = b.failure
 	case !b.rescheduled:
 		fault.Exception = "BuildAbortException"
 		fault.Message = fmt.Sprintf("Build of instance %s aborted: %s", b.id, b.failure)

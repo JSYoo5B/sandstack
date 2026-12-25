@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"sync"
+	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -65,6 +66,8 @@ type flavorRecord struct {
 	internalID int
 	extraSpecs map[string]string
 	projects   []string
+	// updatedAt is zero until the description changes, as Nova leaves it unset.
+	updatedAt time.Time
 }
 
 type flavorCatalog struct {
@@ -162,6 +165,9 @@ func (s *Service) UpdateFlavorDescription(
 	record, err := s.flavors.visible(access, flavorID)
 	if err != nil {
 		return domain.Flavor{}, err
+	}
+	if !sameText(record.flavor.Description, description) {
+		record.updatedAt = s.now().UTC().Truncate(time.Second)
 	}
 	record.flavor.Description = cloneText(description)
 	return cloneFlavor(record.flavor), nil
@@ -330,6 +336,10 @@ func cloneText(text *string) *string {
 	}
 	copied := *text
 	return &copied
+}
+
+func sameText(a, b *string) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 func fixtureFlavors() []domain.Flavor {

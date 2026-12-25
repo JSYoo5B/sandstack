@@ -111,6 +111,12 @@ the compute host. A root volume stays reserved as after
 another member. See the [Nova anti-affinity filter] and [Nova scheduler
 failure].
 
+A server that an administrator [forces onto the
+host](compute-availability-zones.md) skips the scheduler's filter. The compute
+host then refuses it with the fault `Anti-affinity instance group policy was
+violated`. See [Nova's group
+validation](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L1863-L1945).
+
 A member runs on the host once its build completes as `ACTIVE`. A member
 whose build fails or that never left `BUILD` does not occupy the host,
 because Nova clears the host of a failed build. See the [Nova build

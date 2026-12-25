@@ -278,8 +278,6 @@ See the [Nova server view].
   `Forbidden` to a domain- or system-scoped token without `admin`. Nova
   reads such a server from its build request and returns the
   `os_compute_api` policy refusal instead.
-- Server list parameters that name no attribute SandStack models, such as
-  `launched_on`, are ignored.
 - `os_compute_api:servers:create_image:allow_volume_backed`, which Nova also
   checks for a volume-backed server, has the default of `:create_image`, so
   SandStack does not look it up.

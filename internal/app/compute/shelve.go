@@ -80,12 +80,13 @@ func (s *Servers) offload(record *serverRecord, request ActionRequest, action st
 	if err := s.networks.RebindDevicePorts(server.ProjectID, server.ID, ""); err != nil {
 		return err
 	}
+	record.guestGone = true
 	if err := s.compute.renewVolumes(record, false); err != nil {
 		s.compute.failAction(record, request, action, volumeRenewalFault(err))
 		return nil
 	}
 	record.retained = record.attachments(s.volumes.ListAttachments(server.ID))
-	record.claim = hostClaim{}
+	record.claim, record.guestGone = hostClaim{}, false
 	server.SetGuestState(domain.StatusShelvedOffloaded)
 	server.Placed = false
 	server.AvailabilityZone = ""
@@ -286,6 +287,7 @@ func (s *Servers) startShelved(record *serverRecord, request ActionRequest) {
 		s.dropShelvedImage(request, server.ShelvedImageID)
 		server.ShelvedImageID = ""
 	}
+	record.guestGone = false
 	server.SetGuestState(domain.StatusActive)
 }
 

@@ -384,8 +384,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	}
 	s.compute.mu.RLock()
 	held := s.compute.holdBuilds
-	rejection := s.compute.computeHost.rejection()
-	if rejection == "" && s.compute.groupHostExceeded(spec.GroupID, "", count) {
+	forced := spec.Forced()
+	rejection := s.compute.computeHost.buildRejection(forced)
+	if !forced && rejection == "" && s.compute.groupHostExceeded(spec.GroupID, "", count) {
 		rejection = buildFailureMessage
 	}
 	missed := s.compute.missesDestination(spec)
@@ -400,6 +401,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 	s.compute.mu.RUnlock()
 
 	var builds []serverBuild
+	placed := 0
 	for _, serverID := range serverIDs {
 		build := serverBuild{id: serverID, mappings: newVolumeMappings(spec.BlockDevices)}
 		if request.Admin {
@@ -417,6 +419,12 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			return CreatedServer{}, err
 		}
 		build.claimed = build.mappings.snapshot()
+		if forced && !unscheduled && !held && s.compute.violatesGroup(spec.GroupID, placed+1) {
+			// The host checks the group before it allocates networks and volumes.
+			build.failure, build.violation = groupViolationMessage, true
+			builds = append(builds, build)
+			continue
+		}
 		if !unscheduled {
 			build.failure, build.rescheduled = s.unusableNetworkResource(projectID, plan, foreignGroup, serverID)
 		}
@@ -442,6 +450,9 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 				build.ports = nil
 				build.retained = s.releaseVolumes(projectID, serverID, &build.mappings, build.rescheduled)
 			}
+		}
+		if build.failure == "" {
+			placed++
 		}
 		builds = append(builds, build)
 	}
@@ -514,7 +525,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			server.Fault = &fault
 		case build.failure != "":
 			server.State = domain.StatusError
-			server.Fault = build.fault(spec.Forced(), now)
+			server.Fault = build.fault(forced, now)
 		case held:
 			server.State = domain.StatusBuild
 		default:
@@ -526,7 +537,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		s.compute.lastID++
 		server.InstanceSequence = s.compute.lastID
 		record := &serverRecord{server: server, console: []byte{}, retained: build.retained,
-			claimAborted: !unscheduled && build.failure != ""}
+			claimAborted: !unscheduled && build.failure != "", forced: forced}
 		s.compute.servers[build.id] = record
 		s.compute.joinGroup(spec.GroupID, build.id)
 		s.compute.recordAction(record, request, domain.ActionCreate)

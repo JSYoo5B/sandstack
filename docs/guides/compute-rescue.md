@@ -179,7 +179,8 @@ writes, interface changes, and volume attachment and detachment return
 
 ## Omissions
 
-SandStack does not run a hypervisor driver or placement, so the
+SandStack does not run a hypervisor driver, and Compute does not ask
+[Placement](placement.md) for room, so the
 vDPA rejection, driver failures during rescue, and a disabled
 `enable_instance_password` are absent. `hw_rescue_bus` and
 `hw_rescue_device` decide only whether a volume-backed server can be

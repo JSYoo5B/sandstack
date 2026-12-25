@@ -134,8 +134,8 @@ format must be `LUKSv1`, and the image formats must be `bare` with `qcow2` or
 `luks` with `raw`. An image with `os_encrypt_key_id` or
 `cinder_encryption_key_id` must be `private`, or creation returns `400` with
 `Encrypted images must be created with visibility set to private.`
-SandStack has no key manager, so it does not
-register or verify the secret.
+Image does not register or verify the secret, also when the
+[Key Manager API](key-manager.md) is served.
 
 See the
 [create deserializer](https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/api/v2/images.py#L1546-L1590)

@@ -109,9 +109,9 @@ func TestEncodedResizePathsPreserveStatusesScopeAndLiteralFlavorBody(t *testing.
 				status int
 			}{
 				{resize, http.StatusAccepted},
-				{`{"confirmResize":null}`, http.StatusNoContent},
-				{`{"resize":{"flavorRef":"1"}}`, http.StatusAccepted},
 				{`{"revertResize":null}`, http.StatusAccepted},
+				{resize, http.StatusAccepted},
+				{`{"confirmResize":null}`, http.StatusNoContent},
 			} {
 				status, headers, body := request(t, instance, http.MethodPost, path, action.body, auth)
 				require.Equal(t, action.status, status, "%s", body)

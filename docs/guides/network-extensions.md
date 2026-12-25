@@ -154,7 +154,7 @@ resource`. Its `updated` field preserves the upstream literal. Discover it
 before [adding tags to an existing resource](network-tags.md#discover-additive-tag-creation).
 The `standard-attr-tag` extension's name includes the modeled parent resources. Neutron
 constructs this part of the name from its registered models, whose order
-depends on imports. SandStack reports its eight supported parents in the order
+depends on imports. SandStack reports its nine supported parents in the order
 shown above. See [Neutron tag parent mapping].
 
 ## Show an extension

@@ -207,6 +207,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 			s.compute.failAction(record, request, domain.ActionRebuild, *fault)
 			return nil
 		}
+		record.guestGone = false
 		if server.Status() != domain.StatusShutoff {
 			server.SetGuestState(domain.StatusActive)
 		}

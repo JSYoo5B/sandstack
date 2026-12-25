@@ -214,8 +214,8 @@ Deleting a type removes its encryption.
 
 A volume created while its type has encryption reports `encrypted: true` in
 show, detailed list and connection info, with every source: blank, image,
-snapshot, clone, and backup, including a restore into a new volume. SandStack
-has no key manager. The key ID is the all-zero UUID that Cinder's
+snapshot, clone, and backup, including a restore into a new volume. Volume
+does not use the [Key Manager API](key-manager.md). The key ID is the all-zero UUID that Cinder's
 [ConfKeyManager] yields, so `encryption_key_id` never appears in volume
 details. No data is encrypted.
 

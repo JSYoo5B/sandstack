@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -108,6 +109,14 @@ func (s *Servers) Resize(request ActionRequest, serverID, flavorID string, autoD
 		}
 		if s.compute.computeHost.rejection() != "" {
 			s.failResize(record, request, newFlavor)
+			return nil
+		}
+		if shrinksLocalDisk(*server, flavor) {
+			s.refuseDiskShrink(record, request, newFlavor)
+			return nil
+		}
+		if record.guestGone {
+			s.failResizeWithoutGuest(record, request, newFlavor)
 			return nil
 		}
 		if err := s.compute.renewVolumes(record, true); err != nil {
@@ -268,10 +277,43 @@ func (s *Servers) failVolumeReconnection(
 	record *serverRecord, request ActionRequest, flavor domain.InstanceFlavor, err error,
 ) {
 	fault := volumeRenewalFault(err)
-	s.recordFailedResize(record, request, flavor)
-	setEvents(record, fault.Message,
-		eventMigrateServer, eventColdMigrate, "compute_prep_resize", "compute_resize_instance")
+	s.failMigratingResize(record, request, flavor, fault.Message)
 	s.compute.failServer(record, fault)
+}
+
+// failMigratingResize records a resize that failed on the source host, after
+// the scheduler chose a destination.
+func (s *Servers) failMigratingResize(
+	record *serverRecord, request ActionRequest, flavor domain.InstanceFlavor, failure string,
+) {
+	s.recordFailedResize(record, request, flavor)
+	setEvents(record, failure,
+		eventMigrateServer, eventColdMigrate, "compute_prep_resize", "compute_resize_instance")
+}
+
+// shrinksLocalDisk compares the flavors only. Nova also sums the ephemeral
+// disks of the boot request, but it reads them from driver block devices, which
+// lack the type it selects them by, so the sum is always zero.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L12735-L12753
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/block_device.py#L432-L437
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/block_device.py#L306-L345
+func shrinksLocalDisk(server domain.Server, flavor domain.Flavor) bool {
+	return (flavor.DiskGiB < server.Flavor.DiskGiB && server.BootVolume == nil) ||
+		flavor.EphemeralGiB < server.Flavor.EphemeralGiB
+}
+
+// refuseDiskShrink fails the resize before the guest is powered off, so the
+// server keeps its state, its flavor and its volume attachments.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L6365-L6396
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L11487-L11499
+func (s *Servers) refuseDiskShrink(record *serverRecord, request ActionRequest, flavor domain.InstanceFlavor) {
+	const failure = "Resize error: Unable to resize disk down."
+	s.failMigratingResize(record, request, flavor, failure)
+	s.compute.recordFault(record, domain.Fault{
+		Code: http.StatusInternalServerError, Message: failure, Exception: "ResizeError",
+	})
 }
 
 func checkInstanceState(method string, server domain.Server, allowed ...domain.Status) error {

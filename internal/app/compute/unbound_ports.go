@@ -19,9 +19,7 @@ type devicePortLookup interface {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L4402-L4409
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/vif.py#L595-L638
 func (s *Service) failUnboundPowerOn(record *serverRecord, request ActionRequest, action string) bool {
-	server := record.server
-	if s.ports == nil || !server.Placed || !slices.ContainsFunc(s.ports.DevicePorts(server.ProjectID, server.ID),
-		func(port networkdomain.Port) bool { return port.Binding.VIFType() == networkdomain.VIFTypeUnbound }) {
+	if !record.server.Placed || !s.hasUnboundPort(record.server) {
 		return false
 	}
 	s.failAction(record, request, action, domain.Fault{
@@ -29,4 +27,9 @@ func (s *Service) failUnboundPowerOn(record *serverRecord, request ActionRequest
 		Exception: "InternalError",
 	})
 	return true
+}
+
+func (s *Service) hasUnboundPort(server domain.Server) bool {
+	return s.ports != nil && slices.ContainsFunc(s.ports.DevicePorts(server.ProjectID, server.ID),
+		func(port networkdomain.Port) bool { return port.Binding.VIFType() == networkdomain.VIFTypeUnbound })
 }

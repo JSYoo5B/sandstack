@@ -108,6 +108,7 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 			return nil
 		}
 		previousPower := server.PowerState
+		record.guestGone = false
 		server.SetGuestState(domain.StatusRescued)
 		server.ClearFault()
 		server.UpdatedAt = s.compute.now().UTC()

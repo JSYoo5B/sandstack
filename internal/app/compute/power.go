@@ -103,8 +103,17 @@ func (s *Service) transition(
 	record.abandonHeld()
 	powersOn := action == domain.ActionStart || taskState == taskRebootingHard
 	return s.perform(record, request, action, taskState, func() error {
-		if powersOn && s.failUnboundPowerOn(record, request, action) {
+		if record.guestGone && needsGuest(action, taskState) {
+			s.failWithoutGuest(record, request, action)
 			return nil
+		}
+		// A resume finds the domain that the suspend kept and leaves its ports alone.
+		recreates := powersOn || (record.guestGone && action == domain.ActionResume)
+		if recreates && s.failUnboundPowerOn(record, request, action) {
+			return nil
+		}
+		if recreates {
+			record.guestGone = false
 		}
 		previous := *server
 		server.SetGuestState(target)

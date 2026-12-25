@@ -67,6 +67,10 @@ type serverRecord struct {
 	sourceClaim       hostClaim
 	// claimAborted tells that the last build or unshelve failed on the host.
 	claimAborted bool
+	// guestGone tells that a refused offload destroyed the guest of a placed server.
+	guestGone bool
+	// forced tells that the create request forced the host or the node.
+	forced bool
 }
 
 func (r *serverRecord) attachments(

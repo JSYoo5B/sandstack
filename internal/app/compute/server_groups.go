@@ -211,6 +211,19 @@ func (s *Service) groupHostExceeded(groupID, serverID string, arriving int) bool
 	return placed+arriving > limit
 }
 
+const groupViolationMessage = "Anti-affinity instance group policy was violated"
+
+// violatesGroup applies the check of the compute host, which a forced server
+// meets first, because the scheduler runs no filter for it.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L1863-L1945
+func (s *Service) violatesGroup(groupID string, arriving int) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.groupHostExceeded(groupID, "", arriving)
+}
+
 func (s *Service) memberGroupID(serverID string) (string, bool) {
 	for _, group := range s.groups {
 		if slices.Contains(group.Members, serverID) {

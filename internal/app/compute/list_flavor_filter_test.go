@@ -57,8 +57,12 @@ func (s *ServersSuite) TestServerFlavorFilterTracksResizeWithoutConsumingDetailF
 	s.Require().Len(basic.Servers, 1)
 	s.NotEmpty(basic.NextMarker)
 
-	s.Require().NoError(s.servers.Resize(s.request("req-resize-back"), first, app.FixtureFlavorID, nil))
-	flavor = app.FixtureFlavorID
+	roomy, err := s.compute.CreateFlavor(app.FlavorCreate{
+		ID: "roomy", Name: "roomy", RAMMiB: 512, DiskGiB: 20, VCPUs: 1, Public: true,
+	})
+	s.Require().NoError(err)
+	s.Require().NoError(s.servers.Resize(s.request("req-resize-again"), first, roomy.ID, nil))
+	flavor = roomy.ID
 	filter.Status = nil
 	s.Equal([]string{first}, serverIDs(s.servers.List(serverProject, filter)))
 	s.Require().NoError(s.compute.RevertResize(s.request("req-revert"), first))

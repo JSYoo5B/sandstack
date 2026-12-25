@@ -72,7 +72,7 @@ func (s *Service) CheckDiagnostics(projectID, serverID string) error {
 	if !record.server.Placed {
 		return &NotReadyError{ServerID: serverID}
 	}
-	if _, power, _ := ServerStates(record.server); power != domain.PowerRunning {
+	if _, power, _ := ServerStates(record.server); power != domain.PowerRunning || record.guestGone {
 		return &InvalidStateError{Message: fmt.Sprintf(
 			"Cannot 'get_diagnostics' instance %s while it is in power state %s", serverID, powerStateNames[power])}
 	}

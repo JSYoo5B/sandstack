@@ -109,6 +109,12 @@ available.`, the hypervisor reports `down`, and its uptime returns
 `400` `Compute service of sandstack is unavailable at this time.`. See the [Nova status
 filter], [Nova placement failure], and [Nova compute filter].
 
+A [forced host](compute-availability-zones.md) passes [no scheduler
+filter](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/host_manager.py#L589-L612),
+so an administrator's server for `nova:sandstack` boots while the service is
+forced down. A disabled service still refuses it, because Placement offers no
+candidate.
+
 A resize with the service disabled answers `202`, fails in the scheduler,
 and leaves the server unchanged with an `error` migration. Unshelving an
 offloaded server while the service is disabled or forced down answers `202`

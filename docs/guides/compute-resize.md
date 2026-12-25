@@ -86,6 +86,21 @@ check. A rejected request leaves the server unchanged and records no
 action. See the [Nova state check], [Nova lock check], [Nova state
 conflict], [Nova flavor image check], and [Nova system metadata mapping].
 
+### Resizes that would shrink a local disk
+
+The compute host refuses to shrink a local disk after the API has answered
+`202`, before it powers the guest off. A smaller root disk is refused for an
+image-backed server only, and a smaller flavor ephemeral disk for every server.
+Swap may shrink. The server keeps its `ACTIVE` or `SHUTOFF` status, its flavor
+and its volume attachments. The migration ends in `error`, the event
+`compute_resize_instance` fails, and the fault `Resize error: Unable to resize
+disk down.` appears once the server is in `ERROR`. Most smaller root disks never
+reach the host, because the image properties the server kept already make the
+API return `400`. See [Nova's disk
+check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L12735-L12753)
+and [Nova's
+rollback](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L11487-L11499).
+
 ## Confirm or revert
 
 Use `servers.ConfirmResize` to keep the new flavor. It sends
@@ -169,9 +184,9 @@ their pending resizes.
 
 A resized server waits for `confirmResize` or `revertResize`, as with Nova's
 default `resize_confirm_window` of `0`. SandStack does not
-model another confirm window, disabled flavors or the scheduling effect of flavor extra
-specs, or apply the compute service check that rejects shrinking a local
-disk. A cold migration finds no second host; see
+model another confirm window or disabled flavors. Of the flavor extra specs, only
+those that [the scheduler refuses](compute-servers.md#settings-refused-while-scheduling)
+affect where a server can go. A cold migration finds no second host; see
 [Compute migrations](compute-migrations.md). Creating an image-backed server with a flavor of
 zero root disk, or resizing one between two such flavors, needs the `admin`
 role and otherwise returns `403` `Only

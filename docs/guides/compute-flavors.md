@@ -212,8 +212,8 @@ and clears access lists and extra specs.
 
 - Nova API database uniqueness may ignore letter case, depending on the
   database collation. SandStack compares IDs and names exactly.
-- Flavors keep no update time or `vcpu_weight`, so sorting by `updated_at`
-  or `vcpu_weight` leaves the order of internal IDs.
+- Flavors have no `vcpu_weight`, which the API cannot set either, so sorting by
+  it leaves the order of internal IDs.
 
 ## Verification
 

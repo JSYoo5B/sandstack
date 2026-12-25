@@ -129,6 +129,7 @@ func (s *Servers) Restore(request ActionRequest, serverID string) error {
 		if s.compute.failUnboundPowerOn(record, request, domain.ActionRestore) {
 			return nil
 		}
+		record.guestGone = false
 		s.compute.recordAction(record, request, domain.ActionRestore)
 		server.SetGuestState(domain.StatusActive)
 		server.TaskState = ""

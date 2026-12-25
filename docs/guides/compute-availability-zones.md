@@ -119,10 +119,8 @@ update and rebuild views].
 
 - Nova reports `UNKNOWN` for a server in a down cell. SandStack has no
   cells.
-- A forced-down compute service fails a forced server as it fails any
-  other. Nova skips its service filter for a forced destination.
-- A forced server that exceeds an anti-affinity group fails with the
-  scheduler's message. Nova fails it later, on the compute host.
+- Nova builds the servers of one forced request concurrently, so more of them
+  than an anti-affinity group requires can fail. SandStack builds them in turn.
 
 ## Verification
 

@@ -46,9 +46,10 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	now := s.compute.now().UTC()
 	server.State = domain.StatusActive
 	server.UpdatedAt = now
-	rejection := s.compute.computeHost.rejection()
-	if groupID, ok := s.compute.memberGroupID(serverID); ok && rejection == "" &&
-		s.compute.groupHostTaken(groupID, serverID) {
+	rejection := s.compute.computeHost.buildRejection(record.forced)
+	groupID, grouped := s.compute.memberGroupID(serverID)
+	taken := grouped && s.compute.groupHostTaken(groupID, serverID)
+	if taken && !record.forced && rejection == "" {
 		rejection = buildFailureMessage
 	}
 	if failed && rejection == "" {
@@ -66,6 +67,14 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	}
 	finishHeldBuild(record, "", now)
 	server.AvailabilityZone = s.compute.hostZone()
+	if taken {
+		record.claimAborted = true
+		s.releasePorts(server.ProjectID, serverID, server.Ports)
+		server.Ports = nil
+		server.State = domain.StatusError
+		server.Fault = serverBuild{violation: true, failure: groupViolationMessage}.fault(true, now)
+		return nil
+	}
 	mappings := serverVolumeMappings(*server)
 	failure := s.prepareVolumes(server.ProjectID, server.UserID, serverID, &mappings)
 	if failure != "" {

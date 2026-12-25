@@ -131,6 +131,18 @@ func (c *computeHostState) rejection() string {
 	return ""
 }
 
+// buildRejection leaves a forced host to the build, because the scheduler runs
+// no filter for it. The missing allocation of a disabled host still fails it.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/host_manager.py#L589-L612
+func (c *computeHostState) buildRejection(forced bool) string {
+	rejection := c.rejection()
+	if forced && rejection == buildFailureMessage {
+		return ""
+	}
+	return rejection
+}
+
 func (c *computeHostState) down() bool {
 	c.mu.RLock()
 	defer c.mu.RUnlock()

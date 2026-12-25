@@ -96,8 +96,20 @@ without binding its ports. The accepted action fails with
 which an administrator resets before the next `shelve`. The other two keep the
 state, but the restore has cleared the deletion time, so the server is
 [reclaimed next](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L11444-L11448).
-SandStack does not model the missing guest otherwise, so a soft reboot,
-`pause`, `suspend` and `resize` succeed where Nova fails.
+Other accepted actions fail because [libvirt no longer finds the
+guest](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/host.py#L767-L779):
+
+- `pause` and `unpause` keep the state.
+- `suspend` and a soft `reboot` leave the server in `ERROR`.
+- `resume` leaves it in `ERROR` with `Unexpected vif_type=unbound`.
+- `resize` leaves it in `ERROR` with `Unplug VIF failed because of unexpected
+  vif_type=unbound`.
+
+A missing guest [records no
+fault](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L192-L216),
+so the server shows the one of the refused shelve. A server without ports has
+nothing unbound: its `resize` also fails for the missing guest, and its
+`os-start`, hard `reboot` and `resume` create the guest again.
 
 ## Offload a shelved server
 
@@ -197,9 +209,9 @@ server. See the [Nova shelved image cleanup].
 
 ## Omissions
 
-SandStack has one compute host and does not model the scheduler beyond
-anti-affinity, so a positive or negative `shelved_offload_time`
-and accelerators are absent. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
+SandStack has one compute host. The scheduler refuses it only for its service
+state, an anti-affinity group, a zone or a requested host. A positive or negative `shelved_offload_time`
+and accelerators are not modeled. A server with [shares](compute-server-shares.md) cannot be shelved. Volume attachment and detachment on a `SHELVED_OFFLOADED` server
 return `409` below microversion 2.20; see [Attach a volume to a shelved
 server](compute-microversion-changes.md#attach-a-volume-to-a-shelved-server).
 

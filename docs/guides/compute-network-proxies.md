@@ -67,7 +67,7 @@ nothing. A locked server returns `500` to a non-administrator. See the
 
 ## Bare metal routes
 
-SandStack has no Ironic. Up to `2.35`, `os-baremetal-nodes` reads require an
+Compute does not use the [Bare Metal API](bare-metal.md). Up to `2.35`, `os-baremetal-nodes` reads require an
 administrator and return `500`, creating or deleting a node and the
 `add_interface` and `remove_interface` actions return `400` naming the Ironic
 command, and from `2.36` all return `404`. See the
