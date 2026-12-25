@@ -195,7 +195,9 @@ Services keep the primary project as the only project with seeded resources:
   [Block Storage projects](volume.md#projects).
 - `fixture-image` is public, like the images that [DevStack
   uploads][DevStack image upload], so every project lists it, downloads it,
-  and boots from it. Only the primary project and administrators change it.
+  and boots from it. It belongs to the `admin` project, so only an
+  administrator changes it. See [Change the fixture
+  image](image.md#change-the-fixture-image).
 - Compute records the owning project on each server. Another project
   lists the public flavors and boots, operates, and deletes its own
   servers. It starts with no available network, so a server it boots

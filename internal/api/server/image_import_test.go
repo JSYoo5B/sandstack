@@ -80,6 +80,7 @@ func TestGophercloudStagesAndImportsGlanceImage(t *testing.T) {
 
 func TestGlanceImageImportWire(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	ownFixtureImage(t, instance)
 	owner := authenticate(t, instance)
 	other := authenticateSecond(t, instance)
 	auth := map[string]string{"X-Auth-Token": owner.Token()}

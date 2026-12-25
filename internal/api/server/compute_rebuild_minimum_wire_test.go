@@ -15,6 +15,7 @@ import (
 
 func TestNovaRebuildUsesCurrentImageRAMAndAcceptsExactFlavorCapacity(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	clients := newBootClients(t, instance)
 	ctx := t.Context()

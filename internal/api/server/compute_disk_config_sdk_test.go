@@ -16,6 +16,7 @@ import (
 
 func TestGophercloudRebuildUsesCurrentImageAutomaticDiskConfiguration(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	client := imageClients(t, provider)[0]
 	compute, err := openstack.NewComputeV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})

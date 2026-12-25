@@ -11,6 +11,7 @@ import (
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3871-L3928
 func TestNovaRebuildImagePropertyChecksWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	member, _ := primaryComputeToken(t, instance)
 	create := `{"server":{"name":"web","flavorRef":"1","imageRef":"` + fixtureImageID + `","networks":"none"}}`
 	status, _, body := computeVersionCall(t, instance, member, "2.37", http.MethodPost, "/servers", create)

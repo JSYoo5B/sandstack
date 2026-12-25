@@ -17,6 +17,7 @@ import (
 
 func TestGophercloudAddsAndRemovesSingleImageTags(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	client, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,

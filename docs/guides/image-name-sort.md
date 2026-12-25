@@ -33,7 +33,7 @@ For example, with names `alpha`, `bravo`, and `zulu` selected, a visible
 retain the original sort text, including the existing Python-style
 surrounding whitespace handling.
 
-[Rename an image](image.md#rename-the-fixture-image), then issue a fresh
+[Rename an image](image.md#rename-an-image), then issue a fresh
 list to observe its new position. Sorting and renaming leave a pending
 [metadata failure](image.md#fail-the-next-image-metadata-read) intact;
 one detail request fails with `503`, and an explicit retry returns the

@@ -569,7 +569,16 @@ Decode the response into a JSON object. The SDK exposes the detail link
 as `Image.Schema` and the list link is in the raw response envelope.
 See the [Gophercloud image result].
 
-## Rename the fixture image
+## Change the fixture image
+
+`fixture-image` belongs to the `admin` project, as an image that DevStack
+uploads does. The primary project reads it and boots from it, and a change
+with its token returns `403`. Use an [administrator
+token](identity.md#administrator-tokens), or have the administrator hand the
+image over with a `replace` operation for `/owner`. An image that the primary
+project creates itself needs neither.
+
+## Rename an image
 
 Use `PATCH /image/v2/images/{image_id}` with the owning project's token.
 Send `Content-Type: application/openstack-images-v2.1-json-patch`
@@ -584,7 +593,7 @@ Gophercloud v2.15.0 sets the media type when you call `images.Update`.
 
 ```go
 image, err := images.Update(ctx, client, imageID, images.UpdateOpts{
-    images.ReplaceImageName{NewName: "renamed-fixture-image"},
+    images.ReplaceImageName{NewName: "renamed-image"},
 }).Extract()
 ```
 
@@ -593,7 +602,7 @@ The response is `200` with the full image representation. Subsequent
 status, and file data stay the same. See the [Glance update serializer]
 and [Gophercloud image update].
 
-## Replace the fixture image tags
+## Replace image tags
 
 Use the same image PATCH request with a `replace` operation for `/tags`.
 With Gophercloud v2.15.0, pass `images.ReplaceImageTags{NewTags: tags}`

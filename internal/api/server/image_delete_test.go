@@ -55,6 +55,7 @@ func TestGophercloudDeletesQueuedGlanceImage(t *testing.T) {
 
 func TestGlanceSeedImageDeletionWireAndReset(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 	admin := map[string]string{"X-SandStack-Admin-Token": adminToken}

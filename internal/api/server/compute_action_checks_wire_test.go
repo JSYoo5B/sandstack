@@ -13,6 +13,7 @@ import (
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L1352-L1354
 func TestNovaRebuildChecksKernelAndRamdiskWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	token := clients.compute.ProviderClient.Token()

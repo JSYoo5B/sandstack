@@ -27,7 +27,7 @@ as `eq:eq:literal` for the name `eq:literal`.
 The name condition combines with the other supported selectors, including
 the [OS annotation filters](image-distro-filter.md). It preserves project
 visibility: listing a private name never exposes another project's image.
-[Renaming an image](image.md#rename-the-fixture-image) changes subsequent
+[Renaming an image](image.md#rename-an-image) changes subsequent
 selection immediately without changing its ID or metadata failure control.
 Filtered list reads leave a pending detail failure untouched; the next
 metadata GET still returns its scheduled `503`, and an explicit retry

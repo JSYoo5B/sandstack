@@ -26,6 +26,7 @@ func addImageProperty(t *testing.T, instance *httptest.Server, token, name, valu
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L1762-L1763
 func TestNovaServerCreateFollowsImageDiskConfigWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	token := clients.compute.ProviderClient.Token()
@@ -85,6 +86,7 @@ func TestNovaServerCreateFollowsImageDiskConfigWire(t *testing.T) {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L683-L705
 func TestGophercloudServerCreateInheritsImageDiskConfig(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	addImageProperty(t, instance, clients.compute.ProviderClient.Token(), "auto_disk_config", "true")
@@ -100,6 +102,7 @@ func TestGophercloudServerCreateInheritsImageDiskConfig(t *testing.T) {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L837-L839
 func TestNovaServerCreateFollowsImageKernelWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	token := clients.compute.ProviderClient.Token()

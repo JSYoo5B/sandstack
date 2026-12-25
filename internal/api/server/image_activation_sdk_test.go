@@ -17,6 +17,7 @@ import (
 
 func TestGophercloudDeactivatesAndReactivatesImage(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	clients := newBootClients(t, instance)
 	client, err := openstack.NewImageV2(authenticate(t, instance), gophercloud.EndpointOpts{
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,

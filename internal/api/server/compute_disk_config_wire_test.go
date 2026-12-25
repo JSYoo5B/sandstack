@@ -13,6 +13,7 @@ import (
 
 func TestNovaImageDiskConfigNormalizationWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	auth := map[string]string{"X-Auth-Token": provider.Token(), "OpenStack-API-Version": "compute 2.1"}
 	detail := computePath + "/servers/" + fixtureServerID

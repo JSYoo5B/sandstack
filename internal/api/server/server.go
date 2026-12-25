@@ -110,7 +110,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 	imageFixture := image.Image{
 		ID:              "962a0750-d2e0-4400-88e0-a9ad35758eac",
 		Name:            "fixture-image",
-		ProjectID:       fixture.Project.ID,
+		ProjectID:       appidentity.AdminProjectID,
 		Visibility:      image.VisibilityPublic,
 		ContainerFormat: image.ContainerFormatBare,
 		DiskFormat:      image.DiskFormatQCOW2,

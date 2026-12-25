@@ -12,6 +12,7 @@ import (
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L786-L929
 func TestNovaCreateChecksImageAgainstFlavorWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	member, _ := primaryComputeToken(t, instance)
 	create := `{"server":{"name":"limited","flavorRef":"1","imageRef":"` + fixtureImageID + `"}}`
 	tests := []struct {

@@ -21,6 +21,7 @@ type flavorConstraintFixture struct {
 func newFlavorConstraintFixture(t *testing.T) flavorConstraintFixture {
 	t.Helper()
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	return flavorConstraintFixture{

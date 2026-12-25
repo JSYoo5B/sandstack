@@ -55,6 +55,7 @@ func TestImageCacheRoutesWithoutCache(t *testing.T) {
 // https://github.com/openstack/glance/blob/a5e540f5fce9cd58c385941c0c2c67122b146947/glance/common/wsgi.py#L372-L404
 func TestImageChunkedBodyByMethodWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	token := authenticate(t, instance).Token()
 	image := imagesPath + "/" + fixtureImageID
 

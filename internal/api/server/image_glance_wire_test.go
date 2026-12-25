@@ -140,6 +140,7 @@ func TestGlanceImageErrorsFollowAcceptWire(t *testing.T) {
 // https://github.com/openstack/glance/blob/3db7567fd77bad31d5fb2d484c7b8f6ff64eb8ef/glance/api/v2/images.py#L1835-L1857
 func TestGlanceImageNoContentTypesWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 	status, _, body := request(t, instance, http.MethodPost, imagesPath, `{"name":"no content","visibility":"shared"}`,

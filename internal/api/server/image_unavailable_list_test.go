@@ -79,6 +79,7 @@ func TestGophercloudRetriesFilteredImagePagesAfterOneProjectListFailure(t *testi
 
 func TestImageListFailureControlsRespectValidationCancellationAndReset(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	ownFixtureImage(t, instance)
 	hideFixtureImage(t, instance)
 	provider, second := authenticate(t, instance), authenticateSecond(t, instance)
 	clients, ctx := imageClients(t, provider, second), t.Context()

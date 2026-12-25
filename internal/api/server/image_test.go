@@ -87,6 +87,7 @@ func TestImageDiscoveryInfoWire(t *testing.T) {
 
 func TestImageDetailsWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	issued, ok := provider.GetAuthResult().(tokens.CreateResult)
 	require.True(t, ok)
@@ -183,12 +184,14 @@ func TestGophercloudFollowsNovaImageThroughDeactivationAndReset(t *testing.T) {
 	}
 
 	client := discover(provider)
+	seeded := readImage(client)
+	ownFixtureImage(t, instance)
 	baseline := readImage(client)
 
 	assert.Equal(t, fixtureImageID, baseline.ID)
 	assert.Equal(t, imageID, baseline.ID)
 	assert.Equal(t, "fixture-image", baseline.Name)
-	assert.Equal(t, server.TenantID, baseline.Owner)
+	assert.Equal(t, bootstrapProjectID, seeded.Owner)
 	assert.Equal(t, images.ImageVisibilityPublic, baseline.Visibility)
 	assert.Equal(t, images.ImageStatusActive, baseline.Status)
 	assert.False(t, baseline.CreatedAt.IsZero())
@@ -230,5 +233,5 @@ func TestGophercloudFollowsNovaImageThroughDeactivationAndReset(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, status, "%s", body)
 	_, err = images.Get(t.Context(), client, imageID).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusUnauthorized), "%v", err)
-	assert.Equal(t, baseline, readImage(discover(authenticate(t, instance))))
+	assert.Equal(t, seeded, readImage(discover(authenticate(t, instance))))
 }

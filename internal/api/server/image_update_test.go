@@ -18,6 +18,7 @@ import (
 
 func TestGophercloudRenamesImageWithoutChangingDataOrStatus(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	client, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
 		Region: "RegionOne", Availability: gophercloud.AvailabilityPublic,
@@ -99,6 +100,7 @@ func TestGophercloudRenamesImageWithoutChangingDataOrStatus(t *testing.T) {
 
 func TestImageNamePatchWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	const contentType = "application/openstack-images-v2.1-json-patch"
 	auth := map[string]string{"X-Auth-Token": provider.Token(), "Content-Type": contentType}

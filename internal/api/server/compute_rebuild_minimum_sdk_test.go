@@ -18,6 +18,7 @@ import (
 // https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/compute/api.py#L814-L815
 func TestGophercloudRebuildChecksUpdatedMinimumRAMForSameImage(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	imageClient := imageClients(t, provider)[0]
 	compute, err := openstack.NewComputeV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})

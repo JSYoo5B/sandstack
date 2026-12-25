@@ -11,6 +11,7 @@ import (
 
 func TestImageActivationWire(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	ownFixtureImage(t, instance)
 	auth := map[string]string{"X-Auth-Token": authenticate(t, instance).Token()}
 	otherAuth := map[string]string{"X-Auth-Token": authenticateSecond(t, instance).Token()}
 	type imageState struct {

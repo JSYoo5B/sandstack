@@ -59,6 +59,7 @@ func bootImageServer(t *testing.T, client *gophercloud.ServiceClient, name, imag
 // https://github.com/openstack/nova/blob/18898d20148c48b4671dbae0a461d723859380c5/nova/compute/utils.py#L1253-L1335
 func TestGophercloudSnapshotsServerAndBootsFromImage(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	clients := newBootClients(t, instance)
 	imageClient := newSnapshotImageClient(t, provider)

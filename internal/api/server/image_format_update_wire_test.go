@@ -13,6 +13,7 @@ import (
 
 func TestImageFormatUpdatesClearQueuedValuesAndRejectOtherStates(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	ownFixtureImage(t, instance)
 	provider, second := authenticate(t, instance), authenticateSecond(t, instance)
 	client := imageClients(t, provider)[0]
 	private := images.ImageVisibilityPrivate

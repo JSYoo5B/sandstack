@@ -15,6 +15,7 @@ import (
 
 func TestGophercloudFollowsGlanceImageListNextPage(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	client, err := openstack.NewImageV2(provider, gophercloud.EndpointOpts{
 		Region:       "RegionOne",
@@ -56,6 +57,7 @@ func TestGophercloudFollowsGlanceImageListNextPage(t *testing.T) {
 
 func TestGlanceImageListPaginationWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	provider := authenticate(t, instance)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
 	const patchType = "application/openstack-images-v2.1-json-patch"

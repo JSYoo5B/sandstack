@@ -21,6 +21,9 @@ func TestGophercloudCreatesAndListsQueuedGlanceImage(t *testing.T) {
 	client, err := openstack.NewImageV2(provider, endpoint)
 	require.NoError(t, err)
 	ctx := t.Context()
+	seeded, err := images.Get(ctx, client, fixtureImageID).Extract()
+	require.NoError(t, err)
+	ownFixtureImage(t, instance)
 	baseline, err := images.Get(ctx, client, fixtureImageID).Extract()
 	require.NoError(t, err)
 	visibility := images.ImageVisibilityPrivate
@@ -73,7 +76,7 @@ func TestGophercloudCreatesAndListsQueuedGlanceImage(t *testing.T) {
 
 	_, err = images.Get(ctx, client, created.ID).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "reset removes queued image: %v", err)
-	assert.Equal(t, []images.Image{*baseline}, list(client, images.ListOpts{Limit: 1}))
+	assert.Equal(t, []images.Image{*seeded}, list(client, images.ListOpts{Limit: 1}))
 }
 
 func TestGlanceQueuedImageCreateWire(t *testing.T) {

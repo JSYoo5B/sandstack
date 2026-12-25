@@ -97,6 +97,7 @@ func TestNovaVolumeBackedImageRefusalKeepsVolumeSnapshotsWire(t *testing.T) {
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/shelve.py#L51-L66
 func TestNovaShelveRefusedByGlanceLeavesServerShelvingWire(t *testing.T) {
 	instance := startServer(t, "")
+	ownFixtureImage(t, instance)
 	member, _ := primaryComputeToken(t, instance)
 	admin := issueAdminToken(t, instance, "").ID
 	server := "/servers/" + fixtureServerID

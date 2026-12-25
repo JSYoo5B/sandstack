@@ -20,6 +20,7 @@ import (
 // https://github.com/openstack/nova/blob/20e4cd8ba54b624cddadc720573483972b8ff528/nova/api/openstack/common.py#L367-L445
 func TestNovaPageWirePreservesURLModeFiltersAndGlobalMarkerAnchors(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	ownFixtureImage(t, instance)
 	clients := newBootClients(t, instance)
 	prepareBootNetwork(t, clients.network)
 	provider := clients.compute.ProviderClient
