@@ -57,7 +57,7 @@ func TestEvalFilterLiteralCoversScalarPythonLiterals(t *testing.T) {
 		"01":          {kind: literalText, text: "01"},
 		"2.0":         {kind: literalFloat, number: 2},
 		"1e1":         {kind: literalFloat, number: 10},
-		"[1]":         {kind: literalOther},
+		"[[1]]":       {kind: literalOther},
 	} {
 		assert.Equal(t, want, evalFilterLiteral(raw), raw)
 	}

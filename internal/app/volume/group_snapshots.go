@@ -28,7 +28,10 @@ type NewGroupSnapshot struct {
 }
 
 // CreateGroupSnapshot snapshots every volume of a group, in use or not. The
-// snapshots are available at once.
+// snapshots are available at once. Those of a consistency group stay in creating,
+// because Cinder does not catch the reference driver's NotImplementedError.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4207-L4262
 func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -63,10 +66,14 @@ func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSna
 	if err := s.checkGroupSnapshotQuotaLocked(request.ProjectID, volumes); err != nil {
 		return domain.GroupSnapshot{}, err
 	}
+	state := domain.StateAvailable
+	if s.consistencyTypeLocked(group.GroupTypeID) {
+		state = domain.StateCreating
+	}
 	created := domain.GroupSnapshot{
 		ID: s.newID(), ProjectID: request.ProjectID, UserID: request.UserID, GroupID: group.ID,
 		GroupTypeID: group.GroupTypeID, Name: request.Name, Description: request.Description,
-		State: domain.StateAvailable, CreatedAt: s.now().UTC(),
+		State: state, CreatedAt: s.now().UTC(),
 	}
 	s.groupSnapshots = append(s.groupSnapshots, created)
 	for _, volume := range volumes {
@@ -74,9 +81,9 @@ func (s *Service) CreateGroupSnapshot(request NewGroupSnapshot) (domain.GroupSna
 			ID: s.newID(), ProjectID: request.ProjectID, UserID: request.UserID, VolumeID: volume.ID,
 			GroupSnapshotID: created.ID, Name: request.Name, Description: request.Description,
 			Size: volume.Size, CreatedAt: created.CreatedAt, UpdatedAt: created.CreatedAt,
-			State: domain.StateAvailable, Metadata: map[string]string{},
+			State: state, Metadata: map[string]string{},
 		}
-		if volume.Bootable {
+		if volume.Bootable && state == domain.StateAvailable {
 			snapshot.ImageMetadata = maps.Clone(volume.ImageMetadata)
 		}
 		s.snapshots[snapshot.ID] = snapshot
@@ -140,7 +147,11 @@ func (s *Service) GroupSnapshots(projectID string, allProjects bool) []domain.Gr
 	return snapshots
 }
 
-// DeleteGroupSnapshot removes a group snapshot and its snapshots.
+// DeleteGroupSnapshot removes a group snapshot and its snapshots. Those of a
+// consistency group stay in deleting, because Cinder does not catch the
+// reference driver's NotImplementedError.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4377-L4434
 func (s *Service) DeleteGroupSnapshot(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -159,10 +170,22 @@ func (s *Service) DeleteGroupSnapshot(id string) error {
 		return GroupRefusalError{Message: "Invalid GroupSnapshot: GroupSnapshot status must be available or " +
 			"error, and no Group can be currently using it as source for its creation."}
 	}
+	stuck := s.consistencyTypeLocked(target.GroupTypeID)
+	if stuck {
+		s.groupSnapshots[index].State = domain.StateDeleting
+	}
 	for snapshotID, snapshot := range s.snapshots {
-		if snapshot.GroupSnapshotID == id {
+		switch {
+		case snapshot.GroupSnapshotID != id:
+		case stuck:
+			snapshot.State, snapshot.UpdatedAt = domain.StateDeleting, s.now().UTC()
+			s.snapshots[snapshotID] = snapshot
+		default:
 			s.forgetSnapshotLocked(snapshotID)
 		}
+	}
+	if stuck {
+		return nil
 	}
 	s.groupSnapshots = slices.Delete(s.groupSnapshots, index, index+1)
 	return nil

@@ -138,8 +138,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.As(err, &refusal):
 		writePolicyRefusal(w, refusal.Action)
-	case errors.Is(err, app.ErrGroupNotProceedable), errors.Is(err, app.ErrGroupVolumeUnsupported),
-		errors.As(err, &groupRefusal):
+	case errors.Is(err, app.ErrGroupNotProceedable), errors.As(err, &groupRefusal):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrGroupNotFound):
 		writeGroupNotFound(w, *params.groupID)

@@ -142,6 +142,11 @@ and type for each member of the source. The group and its volumes are
 | The new volumes exceed a quota | `400` | the quota message |
 | A member's type is limited to other [availability zones](volume-discovery.md#limit-a-type-to-availability-zones) | `400` | the zone message |
 
+Every refusal after `No valid host` removes the new group and its volumes,
+but still adds one to the project's `groups` usage. Cinder commits that
+quota first and does not return it, so repeated failures can use the quota
+up. See the [Cinder group copy quota] and [Cinder group copy cleanup].
+
 A copy from a group snapshot checks only the per-volume size limit and the
 `volumes` and `volumes_<type>` quotas. As in Cinder, it reserves no
 gigabytes, so it succeeds although `gigabytes` is used up
@@ -283,24 +288,35 @@ Delete requires a JSON body: `null`, `{}`, or
 `{"consistencygroup": {"force": <boolean>}}`. Without one it returns `500`
 `computeFault`, as Cinder does. Delete removes a group that was never
 placed. A placed group stays, with `status` `error`, because the driver
-cannot delete it.
+cannot delete it. A group with volumes needs `"force": true`; the volumes
+stay too, in `error`. The group and its volumes keep counting against their
+quotas. See the [Cinder group deletion].
 
 An update that changes only `name` or `description` also sets `status`
 `available`. `add_volumes` then accepts an eligible volume, fails in the
-driver, and leaves both the group and that volume in `error`.
-`remove_volumes` returns `400` because no group holds a volume. From 3.6,
+driver, and leaves both the group and that volume in `error`, without
+adding the volume. `remove_volumes` fails the same way: the named volumes
+end in `error` and stay in the group. From 3.6,
 `PUT /consistencygroups/{id}` accepts empty strings; `/{id}/update` does
 not.
 
 `/cgsnapshots` serves the group snapshots of every group type, and names
 the group as `consistencygroup_id`. Create follows the group snapshot
-checks above, so a consistency group, which holds no volume, returns
-`400`. The list reads only `limit` and `offset`.
+checks above. The list reads only `limit` and `offset`.
+
+A cgsnapshot of a consistency group and its member snapshots stay in
+`creating`: the driver raises `NotImplementedError`, and Cinder's group
+snapshot code handles only its own exceptions. While it exists, the group
+cannot be deleted. Deleting it returns `400` until an administrator resets
+its status with `POST /group_snapshots/{id}/action`; it and its snapshots
+then stay in `deleting`. See the [Cinder group snapshot creation] and
+[Cinder group snapshot deletion].
 
 `create_from_src` takes a `cgsnapshot_id` or a `source_cgid` of any group
 type, looks it up, and follows the [group copy](#group-copies) table. It
-answers `202` `{"consistencygroup": {"id", "name"}}`. A consistency group
-holds no volume, so copying one returns `400`.
+answers `202` `{"consistencygroup": {"id", "name"}}`. The copy of a
+consistency group and its volumes end in `error`, because the driver cannot
+copy it.
 
 ## List queries
 
@@ -340,6 +356,15 @@ migrated on its own; each request returns `400`. From 3.13 volume details report
 `group_id` list filter matches it. See the [Cinder volume create] and
 [Cinder volume create schema].
 
+At every version `consistencygroup_id` names a group of any type in the same
+way; a `group_id` wins over it. The volume of a consistency group reaches
+`available`, and volume details report the group as `consistencygroup_id`
+too. A new consistency group is in `error`, so rename it first to make it
+`available`. A group that was never placed returns `400` `Invalid volume:
+volume is not assigned to a host`, also for `add_volumes`. The refused create
+leaves a volume in `creating` in the group, which uses no quota. See the
+[Cinder volume cast], [Cinder volume entry], and [Cinder volume view].
+
 From 3.13 the schema requires `group_id` to be `null` or a string of at
 most 255 characters. Below 3.13 the schema ignores it, so a longer string,
 a number, or a boolean is looked up as it is and returns `404`, for
@@ -355,18 +380,13 @@ See the [Cinder group lookup].
 - A group snapshot reaches its final status at once, and its snapshots
   skip `creating`.
 - The volume type refusal of `POST /volumes` names the type ID, where
-  Cinder prints the whole type object. That text includes the type's
-  creation and update times, which SandStack does not record.
+  Cinder prints the whole type object in the notation of its object library,
+  including the projects that can use a private type.
 - A generic group reaches its final status at once.
 - No group replicates data; see the
   [replication actions](#replication-actions).
-- SandStack puts no volume in a consistency group: creating a volume in an
-  `available` or `creating` one returns `400` `SandStack does not support
-  volumes in a consistency group.`
 - A consistency group reaches its final status at once, without passing
   through `creating` or `deleting`.
-- Cinder keeps the group quota it reserved for a copy that fails on an
-  empty source or a member; SandStack counts only the groups that exist.
 - Group and consistency group list filters compare modeled columns; a
   filter on another column returns nothing.
 - SandStack reports a group type ID that stays the same across runs.
@@ -408,11 +428,23 @@ snapshot and cgsnapshot creation and deletion, a group that
 is never placed, adding a volume, the generic group routes, the
 administrator reset, and the `groups` quota.
 
+Volumes in a consistency group, their cgsnapshots and copies, and the quota
+of a failed copy follow Cinder commit
+`b6b0b13f4b7d62ca15f0464160c85976522270b8`. Raw HTTP tests cover them.
+
 The description pattern, the `group_id` checks of volume create, and the
 [routes without a method](#routes-without-a-method) follow Cinder commit
 `b6b0b13f4b7d62ca15f0464160c85976522270b8`. Raw HTTP tests cover them. The
 pattern is compared with a digest computed by CPython 3.14.10.
 
+[Cinder group copy quota]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/group/api.py#L250-L251
+[Cinder group copy cleanup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/group/api.py#L330-L348
+[Cinder group deletion]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3873-L3883
+[Cinder group snapshot creation]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4207-L4262
+[Cinder group snapshot deletion]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4377-L4434
+[Cinder volume cast]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L824-L829
+[Cinder volume entry]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L629-L642
+[Cinder volume view]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/views/volumes.py#L168-L176
 [description pattern]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/parameter_types.py#L28-L117
 [Cinder API router]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/router.py#L211-L289
 [Cinder method lookup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L852-L1010

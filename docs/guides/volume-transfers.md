@@ -175,10 +175,11 @@ volume](volume-administration.md#encrypted-volumes). From 3.70,
 not supported` with `no_snapshots`. See the [Cinder transfer resource] and
 [Cinder encrypted transfer].
 
-## Omissions
+A volume in a [consistency group](volume-groups.md#consistency-groups) can be
+transferred. Cinder's check reads the volume's `consistencygroup_id` column,
+which its groups leave unset. See the [Cinder consistency group check].
 
-- SandStack puts no volume in a consistency group, so consistency group
-  checks do not apply.
+[Cinder consistency group check]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/transfer/api.py#L251-L254
 
 ## Verification
 

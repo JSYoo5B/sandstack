@@ -76,9 +76,16 @@ selects the volumes that hold it: `starting`, `success`, or `error` after a
 [migration](volume-administration.md#migration), or any value that `os-reset_status`
 set. A project member can use the filter although only an administrator's
 view shows the field. See the [Cinder status reset] and the [Cinder volume
-filters]. List, tuple, and set literals are not supported
-and select no volumes.
+filters].
 
+A list, tuple, or set literal of strings, numbers, booleans, or `None`
+selects the volumes whose value it contains, as in
+`availability_zone=['nova','other']`. `None` inside it and an empty one match
+no volume. The admin column filters below accept the same literals, except
+`host` and `cluster_name`, where they select nothing. Dictionaries and nested
+literals also select nothing. See the [Cinder filter values].
+
+[Cinder filter values]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3147-L3150
 [Cinder status reset]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/contrib/admin_actions.py#L70-L85
 [Cinder volume filters]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3038-L3158
 

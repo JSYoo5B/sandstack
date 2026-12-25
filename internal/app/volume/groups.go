@@ -144,7 +144,8 @@ func (s *Service) groupVolumesLocked(groupID string) []domain.Volume {
 }
 
 // DeleteGroup removes a group, and its volumes when deleteVolumes is set. The
-// reference driver cannot delete a scheduled consistency group, which is left in error.
+// reference driver cannot delete a scheduled consistency group, which is left in
+// error with its volumes.
 func (s *Service) DeleteGroup(id string, deleteVolumes bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -193,8 +194,11 @@ func (s *Service) DeleteGroup(id string, deleteVolumes bool) error {
 		return GroupRefusalError{Message: "Invalid Group: Cannot delete group " + id + ". " + reason +
 			", and it cannot be the source for an ongoing group or group snapshot creation."}
 	}
-	if group.GroupTypeID == s.cgsnapshotTypeIDLocked() {
+	if s.consistencyTypeLocked(group.GroupTypeID) {
 		group.State = domain.StateError
+		for _, volume := range volumes {
+			s.updateState(volume, domain.StateError)
+		}
 		return nil
 	}
 	for _, volume := range volumes {
@@ -215,8 +219,8 @@ func (s *Service) removeVolumeLocked(volume domain.Volume) {
 }
 
 // UpdateGroup renames a group and moves volumes in and out of it. A change of
-// names alone also makes the group available. The reference driver cannot add
-// volumes to a consistency group, which leaves both in error.
+// names alone also makes the group available. The reference driver cannot change
+// the volumes of a consistency group, which leaves it and every named volume in error.
 func (s *Service) UpdateGroup(id string, update GroupUpdate) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -263,16 +267,15 @@ func (s *Service) UpdateGroup(id string, update GroupUpdate) error {
 		group.Description = domain.NullableText{Value: *description, Valid: true}
 	}
 	group.State = domain.StateAvailable
-	groupID := id
-	if len(add) > 0 && group.GroupTypeID == s.cgsnapshotTypeIDLocked() {
-		group.State, groupID = domain.StateError, ""
+	if changesVolumes && s.consistencyTypeLocked(group.GroupTypeID) {
+		group.State = domain.StateError
+		s.failGroupVolumesLocked(add)
+		s.failGroupVolumesLocked(remove)
+		return nil
 	}
 	for _, volumeID := range add {
 		volume := s.volumes[volumeID]
-		volume.GroupID = groupID
-		if groupID == "" {
-			volume.State = domain.StateError
-		}
+		volume.GroupID = id
 		s.volumes[volumeID] = volume
 	}
 	for _, volumeID := range remove {
@@ -325,8 +328,8 @@ func (s *Service) checkAddedVolumeLocked(group domain.Group, volumeID string, ad
 		return refuse("because volume is in an invalid state: " + string(volume.State) +
 			". Valid states are: ('available', 'in-use').")
 	}
-	if !group.Scheduled {
-		return GroupVolumeHostError{}
+	if !group.Scheduled || volume.Unscheduled {
+		return errGroupWithoutHost
 	}
 	return nil
 }

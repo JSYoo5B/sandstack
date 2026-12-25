@@ -29,6 +29,11 @@ func (options *detailListOptions) selectColumnFilter(param queryParam, resource 
 			match.Value = literal.text
 		case literalInteger:
 			match.Value = strconv.Itoa(literal.integer)
+		case literalSequence:
+			if like {
+				return true
+			}
+			match.Any = literal.texts()
 		case literalNone:
 			if like {
 				return true

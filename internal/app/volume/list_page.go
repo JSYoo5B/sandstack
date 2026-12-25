@@ -9,6 +9,7 @@ import (
 type ListFilter struct {
 	Name             *string
 	Status           *domain.State
+	Statuses         []domain.State
 	Bootable         *bool
 	Metadata         map[string]string
 	ImageMetadata    map[string]string
@@ -16,6 +17,7 @@ type ListFilter struct {
 	MigrationStatus  *FieldMatch
 	GroupID          *FieldMatch
 	Size             *int
+	Sizes            []int
 	CreatedAt        TimeFilter
 	UpdatedAt        TimeFilter
 	ConsumesQuota    *bool

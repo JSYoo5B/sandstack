@@ -16,6 +16,7 @@ const (
 	literalBool
 	literalInteger
 	literalFloat
+	literalSequence
 	literalOther
 )
 
@@ -24,6 +25,7 @@ type filterLiteral struct {
 	text    string
 	integer int
 	number  float64
+	items   []filterLiteral
 }
 
 var (
@@ -32,6 +34,16 @@ var (
 )
 
 func evalFilterLiteral(raw string) filterLiteral {
+	if scalar := evalScalarLiteral(raw); scalar.kind != literalText || scalar.text != raw {
+		return scalar
+	}
+	if sequence, ok := evalSequence(strings.TrimRight(strings.TrimLeft(raw, " \t"), " \t\r\n\f")); ok {
+		return sequence
+	}
+	return filterLiteral{kind: literalText, text: raw}
+}
+
+func evalScalarLiteral(raw string) filterLiteral {
 	source := strings.TrimRight(strings.TrimLeft(raw, " \t"), " \t\r\n\f")
 	switch source {
 	case "None":
@@ -62,10 +74,92 @@ func evalFilterLiteral(raw string) filterLiteral {
 			}
 		}
 	}
-	if source != "" && strings.ContainsRune("{[(", rune(source[0])) {
-		return filterLiteral{kind: literalOther}
-	}
 	return filterLiteral{kind: literalText, text: raw}
+}
+
+// evalSequence reads a list, a set, or a tuple with or without parentheses.
+// Cinder turns all of them into an IN operator. A dictionary, a nested
+// container, and an element outside the scalar grammar match no column.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3147-L3150
+func evalSequence(source string) (filterLiteral, bool) {
+	p := metadataLiteral{text: source}
+	closing := byte(0)
+	if source != "" {
+		closing = map[byte]byte{'[': ']', '(': ')', '{': '}'}[source[0]]
+	}
+	unsupported := filterLiteral{kind: literalOther}
+	if closing != 0 {
+		p.pos++
+	}
+	sequence := filterLiteral{kind: literalSequence}
+	commas := 0
+	for {
+		if closing != 0 && p.take(closing) {
+			break
+		}
+		if p.space(); closing == 0 && p.pos == len(p.text) {
+			break
+		}
+		item, ok := p.element()
+		if !ok {
+			return unsupported, closing != 0
+		}
+		sequence.items = append(sequence.items, item)
+		if p.take(',') {
+			commas++
+			continue
+		}
+		if closing != 0 && p.take(closing) {
+			break
+		}
+		if p.space(); closing == 0 && p.pos == len(p.text) {
+			break
+		}
+		return unsupported, closing != 0
+	}
+	p.space()
+	switch {
+	case p.pos != len(p.text), closing == '}' && len(sequence.items) == 0:
+		return unsupported, closing != 0
+	case commas == 0 && closing == 0:
+		return filterLiteral{}, false
+	case commas == 0 && closing == ')' && len(sequence.items) == 1:
+		return sequence.items[0], true
+	}
+	return sequence, true
+}
+
+func (p *metadataLiteral) element() (filterLiteral, bool) {
+	p.space()
+	if p.pos < len(p.text) && (p.text[p.pos] == '\'' || p.text[p.pos] == '"') {
+		text, ok := p.quoted()
+		return filterLiteral{kind: literalText, text: text}, ok
+	}
+	end := len(p.text)
+	if offset := strings.IndexAny(p.text[p.pos:], ",:[](){}"); offset >= 0 {
+		end = p.pos + offset
+	}
+	text := strings.TrimRight(p.text[p.pos:end], " \t\r\n\f")
+	if text == "" {
+		return filterLiteral{}, false
+	}
+	literal := evalScalarLiteral(text)
+	p.pos = end
+	return literal, literal.kind != literalText && literal.kind != literalOther
+}
+
+func (l filterLiteral) texts() []string {
+	texts := []string{}
+	for _, item := range l.items {
+		switch item.kind {
+		case literalText:
+			texts = append(texts, item.text)
+		case literalInteger:
+			texts = append(texts, strconv.Itoa(item.integer))
+		}
+	}
+	return texts
 }
 
 func (l filterLiteral) wholeNumber() (int, bool) {

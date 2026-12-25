@@ -505,7 +505,9 @@ project replaces a `project_id` filter. A false `all_tenants` stays behind as
 an unknown column, so the volume list is empty, as is the `with_count` of all
 three lists. An admin's filters
 skip the per-resource allowlist: `project_id` selects one project, and a
-key that SandStack does not model, such as `launched_at`, matches nothing. Below
+key that SandStack does not model, such as `launched_at`, matches nothing.
+Cinder compares that column, which no response shows, with the text of the
+filter, and the result depends on the database driver. Below
 API 3.31, filters introduced by later microversions are still dropped.
 From 3.31, a non-ASCII key returns `400` `Filter keys can only contain
 ASCII characters.` A member's `all_tenants` is ignored, as described in

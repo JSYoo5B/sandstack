@@ -1,6 +1,7 @@
 package volume
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -8,10 +9,12 @@ import (
 )
 
 // ColumnMatch is an administrator filter on one Cinder database column. Like
-// selects a substring match and Null selects an unset column.
+// selects a substring match, Null selects an unset column, and Any replaces
+// Value with a list of accepted values.
 type ColumnMatch struct {
 	Column string
 	Value  string
+	Any    []string
 	Like   bool
 	Null   bool
 	Host   bool
@@ -29,6 +32,10 @@ func (columns columnText[T]) matches(item T, filters []ColumnMatch) bool {
 			}
 		case !set:
 			return false
+		case filter.Any != nil:
+			if !slices.Contains(filter.Any, value) {
+				return false
+			}
 		case filter.Host:
 			if !matchesHost(value, filter.Value) {
 				return false

@@ -530,6 +530,10 @@ func attachmentColumnTime(record domain.Attachment, key string) time.Time {
 		if record.Stored() {
 			return record.UpdatedAt
 		}
+		// Nova saves the connection and completes the attachment after creating it.
+		if record.Compute() {
+			return record.AttachedAt
+		}
 	case "attach_time":
 		return record.AttachedAt
 	}

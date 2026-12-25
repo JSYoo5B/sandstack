@@ -270,9 +270,10 @@ direction. The sort keys are attachment columns: `id`, `volume_id`,
 `instance_uuid`, `attached_host`, `mountpoint`, `attach_status`,
 `attach_mode`, `connection_info`, `connector`, `created_at`,
 `updated_at`, `attach_time`, `detach_time`, `deleted_at`, and `deleted`.
-SandStack does not store connectors, deletion times, or the update time
-of Nova and `os-attach` attachments, and sorts them as unset. The
-creation time of those attachments is their attach time.
+Listed attachments have no deletion time. SandStack stores neither
+connectors nor the update time of `os-attach` attachments and sorts them as
+unset; Cinder sorts `connector` by its stored JSON text. The creation and
+update times of a Nova attachment are its attach time.
 
 SandStack checks the query in Cinder's order and returns the first
 error:

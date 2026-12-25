@@ -160,10 +160,16 @@ func applyVolumeFilters(values map[string]string, version Version) (app.ListFilt
 		filter.Invalid = true
 	}
 	if value, ok := values["status"]; ok {
-		if literal := evalFilterLiteral(value); literal.kind == literalText {
+		switch literal := evalFilterLiteral(value); literal.kind {
+		case literalText:
 			status := domain.State(literal.text)
 			filter.Status = &status
-		} else {
+		case literalSequence:
+			filter.Statuses = []domain.State{}
+			for _, text := range literal.texts() {
+				filter.Statuses = append(filter.Statuses, domain.State(text))
+			}
+		default:
 			filter.MatchNothing = true
 		}
 	}
@@ -179,6 +185,8 @@ func applyVolumeFilters(values map[string]string, version Version) (app.ListFilt
 		switch literal := evalFilterLiteral(value); literal.kind {
 		case literalText:
 			*target = &app.FieldMatch{Value: literal.text}
+		case literalSequence:
+			*target = &app.FieldMatch{Any: literal.texts()}
 		case literalNone:
 			*target = &app.FieldMatch{Null: true}
 		default:
@@ -186,8 +194,16 @@ func applyVolumeFilters(values map[string]string, version Version) (app.ListFilt
 		}
 	}
 	if value, ok := values["size"]; ok {
-		if size, whole := evalFilterLiteral(value).wholeNumber(); whole {
+		literal := evalFilterLiteral(value)
+		if size, whole := literal.wholeNumber(); whole {
 			filter.Size = &size
+		} else if literal.kind == literalSequence {
+			filter.Sizes = []int{}
+			for _, item := range literal.items {
+				if size, whole := item.wholeNumber(); whole {
+					filter.Sizes = append(filter.Sizes, size)
+				}
+			}
 		} else {
 			filter.MatchNothing = true
 		}

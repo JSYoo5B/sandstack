@@ -18,9 +18,10 @@ const (
 )
 
 var (
-	ErrGroupVolumeUnsupported = errors.New("SandStack does not support volumes in a consistency group.")
-	ErrGroupNotProceedable    = errors.New(
+	ErrGroupNotProceedable = errors.New(
 		"Invalid Group: Originating group status must be one of 'available, creating' values")
+
+	errGroupWithoutHost = GroupRefusalError{Message: "Invalid volume: volume is not assigned to a host"}
 )
 
 // GroupRefusalError is a request Cinder rejects with a 400 and this message.
@@ -29,12 +30,6 @@ type GroupRefusalError struct {
 }
 
 func (e GroupRefusalError) Error() string { return e.Message }
-
-// GroupVolumeHostError stands for Cinder failing to read the host of an
-// unscheduled group.
-type GroupVolumeHostError struct{}
-
-func (e GroupVolumeHostError) Error() string { return "group has no host" }
 
 // NewConsistencyGroup is a consistency group create request.
 type NewConsistencyGroup struct {
@@ -73,6 +68,35 @@ func (s *Service) CreateConsistencyGroup(request NewConsistencyGroup) (domain.Gr
 	}
 	s.groups = append(s.groups, group)
 	return cloneGroup(group), nil
+}
+
+// ConsistencyGroupID returns the group's ID when it is a consistency group. A
+// volume view shows it, because Cinder keeps every group in one table.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/views/volumes.py#L168-L176
+func (s *Service) ConsistencyGroupID(groupID string) string {
+	if groupID == "" {
+		return ""
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	index := s.groupIndexLocked(groupID)
+	if index < 0 || !s.consistencyTypeLocked(s.groups[index].GroupTypeID) {
+		return ""
+	}
+	return groupID
+}
+
+func (s *Service) consistencyTypeLocked(groupTypeID string) bool {
+	return groupTypeID == s.cgsnapshotTypeIDLocked()
+}
+
+// failGroupVolumesLocked leaves volumes as Cinder does when the driver
+// implements no consistency group operation.
+func (s *Service) failGroupVolumesLocked(volumeIDs []string) {
+	for _, id := range volumeIDs {
+		s.updateState(s.volumes[id], domain.StateError)
+	}
 }
 
 func groupQuotaError(limit int) error {

@@ -94,7 +94,9 @@ func TestVolumeGroupReplicationStateRefusalWire(t *testing.T) {
 
 	disable := refused(`{"disable_replication":{}}`)
 	failover := refused(`{"failover_replication":{}}`)
-	volume := wire.volume(t, fmt.Sprintf(`{"volume":{"size":1,"group_id":%q,"volume_type":"mirrored"}}`, group))
+	wire.member(t, http.MethodPost, "/volumes",
+		fmt.Sprintf(`{"volume":{"size":1,"group_id":%q,"volume_type":"mirrored"}}`, group), http.StatusBadRequest)
+	volume := listedGroupVolume(t, wire, group)
 	wire.admin(t, http.MethodPost, "/volumes/"+volume+"/action", `{"os-reset_status":{"status":"available"}}`,
 		http.StatusAccepted)
 	enable := refused(`{"enable_replication":{}}`)

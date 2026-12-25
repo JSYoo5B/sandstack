@@ -1,14 +1,17 @@
 package volume
 
 import (
+	"slices"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
-// FieldMatch selects an exact value, or an unset field when Null is true.
+// FieldMatch selects an exact value, one of the values when Any is set, or an
+// unset field when Null is true.
 type FieldMatch struct {
 	Value string
+	Any   []string
 	Null  bool
 }
 
@@ -18,6 +21,9 @@ func (m *FieldMatch) matches(value string, set bool) bool {
 	}
 	if m.Null {
 		return !set
+	}
+	if m.Any != nil {
+		return set && slices.Contains(m.Any, value)
 	}
 	return set && value == m.Value
 }
@@ -94,6 +100,8 @@ func (f ListFilter) matchesVolume(volume domain.Volume) bool {
 		f.MigrationStatus.matches(volume.MigrationStatus, volume.MigrationStatus != "") &&
 		f.GroupID.matches(volume.GroupID, volume.GroupID != "") &&
 		(f.Size == nil || volume.Size == *f.Size) &&
+		(f.Sizes == nil || slices.Contains(f.Sizes, volume.Size)) &&
+		(f.Statuses == nil || slices.Contains(f.Statuses, volume.State)) &&
 		f.CreatedAt.matches(volume.CreatedAt) &&
 		f.UpdatedAt.matches(volume.UpdatedAt) &&
 		(f.ConsumesQuota == nil || *f.ConsumesQuota)

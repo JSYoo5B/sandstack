@@ -83,7 +83,7 @@ func (p *metadataLiteral) scalar() bool {
 		return ok
 	}
 	end := p.pos + strings.IndexAny(p.text[p.pos:]+"}", ",}")
-	literal := evalFilterLiteral(p.text[p.pos:end])
+	literal := evalScalarLiteral(p.text[p.pos:end])
 	p.pos = end
 	return literal.kind != literalText && literal.kind != literalOther
 }

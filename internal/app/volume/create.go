@@ -184,6 +184,9 @@ func (s *Service) createVolume(
 		Bootable:             source.bootable,
 		BootableOnProvision:  source.volumeID != "" && source.bootable || len(source.imageMetadata) > 0,
 	}
+	if index := s.groupIndexLocked(creator.groupID); index >= 0 && !s.groups[index].Scheduled {
+		return domain.Volume{}, s.abandonVolumeLocked(volume)
+	}
 	detail := s.scheduleFailureLocked(source.typeID, size)
 	s.volumes[id] = volume
 	if creator.fromGroupSnapshot {
@@ -200,6 +203,23 @@ func (s *Service) createVolume(
 			messageScheduleAction, detail)
 	}
 	return accepted, nil
+}
+
+// abandonVolumeLocked keeps a volume whose group has no host. Cinder finds that
+// out after committing the quota, so it returns the quota but leaves the volume
+// in creating.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L629-L642
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L759-L782
+func (s *Service) abandonVolumeLocked(volume domain.Volume) error {
+	volume.Unscheduled = true
+	s.volumes[volume.ID] = volume
+	typeName := s.VolumeTypeName(volume.TypeID)
+	s.offsetQuotaUsageLocked(volume.ProjectID, map[string]int{
+		"volumes": -1, "volumes_" + typeName: -1,
+		"gigabytes": -volume.Size, "gigabytes_" + typeName: -volume.Size,
+	})
+	return errGroupWithoutHost
 }
 
 type CreateRequest struct {
@@ -442,10 +462,7 @@ func (s *Service) checkGroupVolumeType(groupID, typeID string) (refusal, err err
 		return nil, ErrGroupNotFound
 	}
 	group := s.groups[index]
-	reserved := group.GroupTypeID == s.cgsnapshotTypeIDLocked()
 	switch {
-	case reserved:
-		refusal = ErrGroupVolumeUnsupported
 	case typeID == "":
 		return nil, GroupRefusalError{Message: "Invalid input received: volume_type must be provided when " +
 			"creating a volume in a group."}

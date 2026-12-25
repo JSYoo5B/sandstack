@@ -29,7 +29,14 @@ type groupMemberSource struct {
 
 // CopyGroup creates a group and one volume for each member of its source, all
 // available at once. When no backend can host the copy, Cinder leaves it behind
-// in creating. A source volume that is in use leaves the copy in error.
+// in creating. A source volume that is in use leaves the copy in error, and so
+// does a consistency group, which the reference driver cannot copy.
+//
+// Cinder commits the quota of the copy first and does not return it when a
+// later step fails.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/group/api.py#L250-L251
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/group/api.py#L332-L341
 func (s *Service) CopyGroup(request NewGroupCopy) (domain.Group, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -62,6 +69,7 @@ func (s *Service) CopyGroup(request NewGroupCopy) (domain.Group, error) {
 		if request.GroupSnapshotID != "" {
 			empty = "Group snapshot is empty."
 		}
+		s.offsetQuotaUsageLocked(request.ProjectID, map[string]int{"groups": 1})
 		return domain.Group{}, GroupRefusalError{Message: "Invalid Group: " + empty + " No group will be created."}
 	}
 	volumeIDs, err := s.createGroupMembersLocked(group, request, members)
@@ -69,12 +77,14 @@ func (s *Service) CopyGroup(request NewGroupCopy) (domain.Group, error) {
 		for _, id := range volumeIDs {
 			s.removeVolumeLocked(s.volumes[id])
 		}
+		s.offsetQuotaUsageLocked(request.ProjectID, map[string]int{"groups": 1})
 		return domain.Group{}, copyRefusal(err)
 	}
 	group.State = domain.StateAvailable
-	if request.GroupSnapshotID == "" && slices.ContainsFunc(members, func(member groupMemberSource) bool {
+	inUse := request.GroupSnapshotID == "" && slices.ContainsFunc(members, func(member groupMemberSource) bool {
 		return member.volume.State != domain.StateAvailable
-	}) {
+	})
+	if inUse || s.consistencyTypeLocked(group.GroupTypeID) {
 		group.State = domain.StateError
 	}
 	for i, id := range volumeIDs {

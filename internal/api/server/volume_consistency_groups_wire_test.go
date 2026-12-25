@@ -13,7 +13,7 @@ import (
 
 const (
 	standardTypeGroup = `{"consistencygroup":{"name":" cg ","volume_types":"__DEFAULT__,"}}`
-	groupedVolume     = `{"volume":{"size":1,"consistencygroup_id":%q}}`
+	groupedVolume     = `{"volume":{"size":1,"volume_type":"standard","consistencygroup_id":%q}}`
 )
 
 func createdConsistencyGroup(t *testing.T, wire groupWire, body string) string {
@@ -188,9 +188,8 @@ func TestVolumeConsistencyGroupVolumesWire(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, refused)
 	assert.Contains(t, string(body), "Originating group status must be one of")
 	wire.call(http.MethodPut, "/consistencygroups/"+id, "", `{"consistencygroup":{"name":"ready"}}`)
-	unsupported, _, body := wire.call(http.MethodPost, "/volumes", "", join)
-	assert.Equal(t, http.StatusBadRequest, unsupported)
-	assert.Contains(t, string(body), "SandStack does not support volumes in a consistency group.")
+	joined, _, body := wire.call(http.MethodPost, "/volumes", "", join)
+	assert.Equal(t, http.StatusAccepted, joined, "%s", body)
 
 	added, _, _ := wire.call(http.MethodPut, "/consistencygroups/"+id, "",
 		`{"consistencygroup":{"add_volumes":"`+created.Volume.ID+`"}}`)
