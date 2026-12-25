@@ -342,25 +342,25 @@ func sameText(a, b *string) bool {
 	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
+// fixtureFlavors lists the flavors that DevStack creates.
+//
+// https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/nova
 func fixtureFlavors() []domain.Flavor {
-	return []domain.Flavor{
-		{
-			ID:         FixtureFlavorID,
-			Name:       "m1.tiny",
-			RAMMiB:     512,
-			DiskGiB:    1,
-			VCPUs:      1,
-			Public:     true,
-			RxTxFactor: 1,
-		},
-		{
-			ID:         FixtureSmallFlavorID,
-			Name:       "m1.small",
-			RAMMiB:     2048,
-			DiskGiB:    20,
-			VCPUs:      1,
-			Public:     true,
-			RxTxFactor: 1,
-		},
+	flavors := []domain.Flavor{
+		{ID: FixtureFlavorID, Name: "m1.tiny", RAMMiB: 512, DiskGiB: 1, VCPUs: 1},
+		{ID: FixtureSmallFlavorID, Name: "m1.small", RAMMiB: 2048, DiskGiB: 20, VCPUs: 1},
+		{ID: "3", Name: "m1.medium", RAMMiB: 4096, DiskGiB: 40, VCPUs: 2},
+		{ID: "4", Name: "m1.large", RAMMiB: 8192, DiskGiB: 80, VCPUs: 4},
+		{ID: "5", Name: "m1.xlarge", RAMMiB: 16384, DiskGiB: 160, VCPUs: 8},
+		{ID: "c1", Name: "cirros256", RAMMiB: 256, DiskGiB: 1, VCPUs: 1},
+		{ID: "d1", Name: "ds512M", RAMMiB: 512, DiskGiB: 5, VCPUs: 1},
+		{ID: "d2", Name: "ds1G", RAMMiB: 1024, DiskGiB: 10, VCPUs: 1},
+		{ID: "d3", Name: "ds2G", RAMMiB: 2048, DiskGiB: 10, VCPUs: 2},
+		{ID: "d4", Name: "ds4G", RAMMiB: 4096, DiskGiB: 20, VCPUs: 4},
 	}
+	for i := range flavors {
+		flavors[i].Public = true
+		flavors[i].RxTxFactor = 1
+	}
+	return flavors
 }

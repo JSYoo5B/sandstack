@@ -1,6 +1,7 @@
 package compute_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -45,6 +46,8 @@ func TestCreateFlavorGeneratesIDsAndRefusesDuplicates(t *testing.T) {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L277-L289
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/flavor.py#L600-L635
+var seeded = []string{"1", "2", "3", "4", "5", "c1", "d1", "d2", "d3", "d4"}
+
 func TestPrivateFlavorsFollowProjectAccess(t *testing.T) {
 	service := newFlavorService()
 	admin := app.FlavorAccess{ProjectID: "admin", Admin: true}
@@ -61,26 +64,26 @@ func TestPrivateFlavorsFollowProjectAccess(t *testing.T) {
 
 	assert.Equal(t, []string{"granted"}, projects)
 	assert.EqualError(t, repeated,
-		"Flavor access already exists for flavor 3 and project granted combination.")
+		"Flavor access already exists for flavor 11 and project granted combination.")
 	assert.EqualError(t, publicGrant, "Can not add access to a public flavor.")
 	_, err = service.FindFlavor(granted, "private")
 	assert.NoError(t, err)
 	_, err = service.FindFlavor(stranger, "private")
 	assert.EqualError(t, err, "Flavor private could not be found.")
-	assert.Equal(t, []string{"1", "2", "private"},
+	assert.Equal(t, append(slices.Clone(seeded), "private"),
 		flavorIDs(service.ListFlavors(granted, app.FlavorFilter{Public: &public, EnabledOnly: true})))
-	assert.Equal(t, []string{"1", "2"},
+	assert.Equal(t, seeded,
 		flavorIDs(service.ListFlavors(stranger, app.FlavorFilter{Public: &public, EnabledOnly: true})))
-	assert.Equal(t, []string{"1", "2"}, flavorIDs(service.ListFlavors(admin, app.FlavorFilter{Public: &public})))
+	assert.Equal(t, seeded, flavorIDs(service.ListFlavors(admin, app.FlavorFilter{Public: &public})))
 	assert.Equal(t, []string{"private"}, flavorIDs(service.ListFlavors(admin, app.FlavorFilter{Public: &private})))
-	assert.Equal(t, []string{"1", "2", "private"}, flavorIDs(service.ListFlavors(admin, app.FlavorFilter{})))
+	assert.Equal(t, append(slices.Clone(seeded), "private"), flavorIDs(service.ListFlavors(admin, app.FlavorFilter{})))
 
 	projects, err = service.RemoveFlavorAccess(admin, "private", "granted")
 	require.NoError(t, err)
 	_, missing := service.RemoveFlavorAccess(admin, "private", "granted")
 
 	assert.Empty(t, projects)
-	assert.EqualError(t, missing, "Flavor access not found for 3 / granted combination.")
+	assert.EqualError(t, missing, "Flavor access not found for 11 / granted combination.")
 	_, err = service.FindFlavor(granted, "private")
 	assert.ErrorIs(t, err, app.ErrFlavorNotFound)
 }
@@ -96,7 +99,7 @@ func TestResetRemovesCreatedFlavorsAndRestoresSeeds(t *testing.T) {
 
 	service.Reset()
 
-	assert.Equal(t, []string{"1", "2"}, flavorIDs(service.ListFlavors(admin, app.FlavorFilter{})))
+	assert.Equal(t, seeded, flavorIDs(service.ListFlavors(admin, app.FlavorFilter{})))
 	specs, err := service.FlavorExtraSpecs(admin, "1")
 	require.NoError(t, err)
 	assert.Empty(t, specs)
@@ -105,7 +108,7 @@ func TestResetRemovesCreatedFlavorsAndRestoresSeeds(t *testing.T) {
 	_, err = service.AddFlavorAccess(admin, created.ID, "project", true)
 	require.NoError(t, err)
 	_, repeated := service.AddFlavorAccess(admin, created.ID, "project", true)
-	assert.EqualError(t, repeated, "Flavor access already exists for flavor 3 and project project combination.")
+	assert.EqualError(t, repeated, "Flavor access already exists for flavor 11 and project project combination.")
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/flavor_manage.py

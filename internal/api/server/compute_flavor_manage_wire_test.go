@@ -215,14 +215,14 @@ func TestComputeFlavorAccessWire(t *testing.T) {
 		kind, message             string
 	}{
 		{"repeated grant", "", action, `{"addTenantAccess":{"tenant":"` + projectID + `"}}`, http.StatusConflict,
-			"conflictingRequest", "Flavor access already exists for flavor 3 and project " + projectID +
+			"conflictingRequest", "Flavor access already exists for flavor 11 and project " + projectID +
 				" combination."},
 		{"unknown project", "", action, `{"addTenantAccess":{"tenant":"missing"}}`, http.StatusBadRequest,
 			"badRequest", "Project ID missing is not a valid project."},
 		{"public grant", "2.7", "/flavors/1/action", `{"addTenantAccess":{"tenant":"` + projectID + `"}}`,
 			http.StatusConflict, "conflictingRequest", "Can not add access to a public flavor."},
 		{"missing revoke", "", action, `{"removeTenantAccess":{"tenant":"missing"}}`, http.StatusNotFound,
-			"itemNotFound", "Flavor access not found for 3 / missing combination."},
+			"itemNotFound", "Flavor access not found for 11 / missing combination."},
 		{"unknown action", "", action, `{"grant":{}}`, http.StatusBadRequest, "badRequest",
 			"There is no such action: grant"},
 		{"two actions", "", action, `{"addTenantAccess":{},"removeTenantAccess":{}}`, http.StatusBadRequest,

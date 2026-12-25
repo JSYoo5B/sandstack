@@ -98,7 +98,7 @@ func TestNovaFlavorCleanupWire(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, sortStatus, "%s", sorted)
 	assert.Equal(t, http.StatusOK, olderSortStatus)
 	assert.Equal(t, http.StatusBadRequest, olderNameStatus, "%s", olderName)
-	assert.Equal(t, []string{"custom.large"}, names("name=lar"))
+	assert.Equal(t, []string{"custom.large"}, names("name=m.lar"))
 	assert.Empty(t, names("name=%5B"))
 	assert.Contains(t, string(paged), "name=.")
 }

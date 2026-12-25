@@ -15,6 +15,7 @@ import (
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/flavor.py#L640-L653
 func TestNovaFlavorsSortByUpdateTimeWire(t *testing.T) {
 	instance := startServer(t, "")
+	keepTwoFlavors(t, instance)
 	admin := issueAdminToken(t, instance, "").ID
 	first := func() string {
 		t.Helper()

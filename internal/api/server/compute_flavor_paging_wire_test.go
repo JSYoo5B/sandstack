@@ -14,6 +14,7 @@ import (
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors.py#L117-L139
 func TestComputeFlavorPagingWire(t *testing.T) {
 	instance := startServer(t, "")
+	keepTwoFlavors(t, instance)
 	member, projectID := primaryComputeToken(t, instance)
 	list := func(version, path string) ([]string, []map[string]string) {
 		t.Helper()
@@ -76,6 +77,7 @@ func TestComputeFlavorPagingWire(t *testing.T) {
 // https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/flavors/requests.go#L18-L60
 func TestGophercloudPagesFlavors(t *testing.T) {
 	instance := startServer(t, "")
+	keepTwoFlavors(t, instance)
 	clients := newBootClients(t, instance)
 
 	pages, err := flavors.ListDetail(clients.compute, flavors.ListOpts{

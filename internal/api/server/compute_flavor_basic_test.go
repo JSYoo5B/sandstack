@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 
 func TestGophercloudSelectsBasicNovaFlavorForServerCreation(t *testing.T) {
 	instance := startServer(t, "")
+	keepTwoFlavors(t, instance)
 	clients := newBootClients(t, instance)
 	ctx := t.Context()
 	var listed struct {
@@ -61,6 +63,7 @@ func TestGophercloudSelectsBasicNovaFlavorForServerCreation(t *testing.T) {
 func TestNovaBasicFlavorListWire(t *testing.T) {
 	const publicOrigin = "https://compute.example.test"
 	instance := startServer(t, publicOrigin)
+	keepTwoFlavors(t, instance)
 	provider := authenticate(t, instance)
 	projectID := tokenProjectID(t, provider)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}
@@ -123,6 +126,7 @@ func TestNovaBasicFlavorListWire(t *testing.T) {
 // https://github.com/openstack/nova/blob/1163791aba29c321054c0e08f053d2e0fb6d763b/nova/context.py#L342-L358
 func TestUnscopedNovaFlavorListAndDetailPermissions(t *testing.T) {
 	instance := startServer(t, "")
+	keepTwoFlavors(t, instance)
 	scoped := authenticate(t, instance)
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 	auth := map[string]string{"X-Auth-Token": unscoped.Token()}
@@ -156,6 +160,38 @@ func TestUnscopedNovaFlavorListAndDetailPermissions(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 		assertBasicFlavorFault(t, body, "badRequest", http.StatusBadRequest)
 	}
+}
+
+// keepTwoFlavors deletes every flavor that the sandbox starts with except
+// m1.tiny and m1.small.
+func keepTwoFlavors(t *testing.T, instance *httptest.Server) {
+	t.Helper()
+	admin := issueAdminToken(t, instance, "").ID
+	for _, id := range []string{"3", "4", "5", "c1", "d1", "d2", "d3", "d4"} {
+		status, _, body := computeVersionCall(t, instance, admin, "2.1", http.MethodDelete, "/flavors/"+id, "")
+		require.Equal(t, http.StatusAccepted, status, "%s", body)
+	}
+}
+
+// https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/nova
+func TestSandboxStartsWithTheFlavorsOfDevStack(t *testing.T) {
+	compute := newBootClients(t, startServer(t, "")).compute
+
+	pages, err := flavors.ListDetail(compute, flavors.ListOpts{}).AllPages(t.Context())
+	require.NoError(t, err)
+	listed, err := flavors.ExtractFlavors(pages)
+	require.NoError(t, err)
+
+	var got []string
+	for _, flavor := range listed {
+		assert.True(t, flavor.IsPublic, flavor.Name)
+		got = append(got, fmt.Sprintf("%s %s %d/%d/%d", flavor.ID, flavor.Name, flavor.RAM, flavor.Disk, flavor.VCPUs))
+	}
+	assert.Equal(t, []string{
+		"1 m1.tiny 512/1/1", "2 m1.small 2048/20/1", "3 m1.medium 4096/40/2", "4 m1.large 8192/80/4",
+		"5 m1.xlarge 16384/160/8", "c1 cirros256 256/1/1", "d1 ds512M 512/5/1", "d2 ds1G 1024/10/1",
+		"d3 ds2G 2048/10/2", "d4 ds4G 4096/20/4",
+	}, got)
 }
 
 func assertBasicFlavorFault(t *testing.T, body []byte, kind string, status int) {

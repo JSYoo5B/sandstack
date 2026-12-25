@@ -181,8 +181,23 @@ using the same authenticated Compute client. Nova v2.1 answers
 `GET /flavors/{flavor_id}` with `200` and a `flavor` object. Fixture
 flavor `1` is the public, enabled `m1.tiny` with one vCPU, 512 MiB RAM,
 and 1 GiB root disk. Flavor `2` is `m1.small` with one vCPU, 2048 MiB
-RAM, and 20 GiB root disk, as in Nova's API samples. Use it as a
-[resize](compute-resize.md) target. Neither has ephemeral disk or swap.
+RAM, and 20 GiB root disk. Use it as a [resize](compute-resize.md) target.
+The sandbox starts with the ten public flavors that [DevStack
+creates][DevStack flavors], none with ephemeral disk or swap:
+
+| ID | Name | vCPUs | RAM (MiB) | Root disk (GiB) |
+| --- | --- | --- | --- | --- |
+| `1` | `m1.tiny` | 1 | 512 | 1 |
+| `2` | `m1.small` | 1 | 2048 | 20 |
+| `3` | `m1.medium` | 2 | 4096 | 40 |
+| `4` | `m1.large` | 4 | 8192 | 80 |
+| `5` | `m1.xlarge` | 8 | 16384 | 160 |
+| `c1` | `cirros256` | 1 | 256 | 1 |
+| `d1` | `ds512M` | 1 | 512 | 5 |
+| `d2` | `ds1G` | 1 | 1024 | 10 |
+| `d3` | `ds2G` | 2 | 2048 | 10 |
+| `d4` | `ds4G` | 4 | 4096 | 20 |
+
 Nova v2.1 serializes zero swap as an empty string, which Gophercloud
 decodes as zero. Unknown flavors return `404`. See the [Nova flavor
 reference], [Nova flavor response], [Nova flavor samples], and
@@ -195,7 +210,7 @@ to select flavors through `GET /flavors/detail`. RAM is measured in MiB
 and disk in GiB. Each supplied minimum is inclusive. A flavor must meet
 both when they are supplied together. The list uses the same fields as
 the detail response and orders flavors by ID, as Nova's default sort
-does. `minRam=513` returns only `m1.small`. When every flavor falls below
+does. `minRam=8193` returns only `m1.xlarge`. When every flavor falls below
 a minimum, the response is `200` with an empty `flavors` array. See the
 [Nova flavor list sort].
 
@@ -968,6 +983,7 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova flavor reference]: https://docs.openstack.org/api-ref/compute/#show-flavor-details
 [Nova flavor response]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/views/flavors.py#L43-L75
 [Nova flavor samples]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/doc/api_samples/flavors/flavors-detail-resp.json#L1-L46
+[DevStack flavors]: https://github.com/openstack/devstack/blob/42fbe37595cf9f2a2f8d16b4ec02cd44e54c1f61/lib/nova
 [Nova flavor list sort]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/compute/flavors.py#L215-L216
 [Nova instance lookup]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/api/openstack/common.py#L463-L471
 [Nova instance query]: https://github.com/openstack/nova/blob/6c8054c4143b4f4821295d74c90f23cc473142a7/nova/db/main/api.py#L1405-L1442

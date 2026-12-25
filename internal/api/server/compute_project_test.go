@@ -79,7 +79,7 @@ func TestGophercloudBootsServerInAnotherProject(t *testing.T) {
 
 	require.NoError(t, err)
 	waitForServer(t, second.compute, created.ID, "ACTIVE")
-	require.Len(t, listedFlavors, 2)
+	require.Len(t, listedFlavors, 10)
 	assert.True(t, gophercloud.ResponseCodeIs(fixtureServerErr, http.StatusNotFound), "%v", fixtureServerErr)
 	booted, err := servers.Get(ctx, second.compute, created.ID).Extract()
 	require.NoError(t, err)

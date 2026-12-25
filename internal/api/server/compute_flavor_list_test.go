@@ -15,6 +15,7 @@ import (
 
 func TestGophercloudListsNovaFlavorDetailsByMinimumResources(t *testing.T) {
 	instance := startServer(t, "")
+	keepTwoFlavors(t, instance)
 	provider := authenticate(t, instance)
 	compute, err := openstack.NewComputeV2(provider, gophercloud.EndpointOpts{
 		Region:       "RegionOne",
@@ -64,6 +65,7 @@ func TestGophercloudListsNovaFlavorDetailsByMinimumResources(t *testing.T) {
 
 func TestNovaFlavorListDetailWire(t *testing.T) {
 	instance := startServer(t, "")
+	keepTwoFlavors(t, instance)
 	provider := authenticate(t, instance)
 	project := routerProjectID(t, provider)
 	auth := map[string]string{"X-Auth-Token": provider.Token()}

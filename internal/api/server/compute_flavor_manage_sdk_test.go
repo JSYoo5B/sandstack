@@ -42,6 +42,7 @@ func extractFlavorIDs(t *testing.T, client *gophercloud.ServiceClient, opts flav
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/flavors_extraspecs.py#L71-L149
 func TestGophercloudAdministratorManagesPrivateFlavor(t *testing.T) {
 	instance := startServerWithSecondFixture(t, "")
+	keepTwoFlavors(t, instance)
 	ctx := t.Context()
 	admin := adminComputeClient(t, instance, "2.55")
 	provider := authenticate(t, instance)
