@@ -144,6 +144,11 @@ var scenarios = []scenario{
 	{name: "flow-identity-life", run: flowIdentityLife},
 	{name: "flow-wait-and-repeat", run: flowWaitAndRepeat},
 	{name: "flow-held-actions", run: flowHeldActions},
+	{name: "load-balancer-lifecycle", run: loadBalancerLifecycle},
+	{name: "dns-lifecycle", run: dnsLifecycle},
+	{name: "key-manager-secrets", run: keyManagerSecrets},
+	{name: "placement-providers", run: placementProviders},
+	{name: "bare-metal-nodes", run: bareMetalNodes},
 }
 
 func TestConformance(t *testing.T) {

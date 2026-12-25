@@ -3,6 +3,7 @@ package conformance
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -61,6 +62,7 @@ func newEnv(t *testing.T, scenario string, target *target) *Env {
 		run:        "cf" + hex.EncodeToString(randomBytes(4)),
 	}
 	env.normalizer.Scrub(env.run, "run")
+	env.normalizer.Scrub(strings.ToUpper(env.run), "RUN")
 	for _, value := range target.config.Scrub {
 		env.normalizer.Scrub(value, "scrubbed")
 	}
@@ -342,6 +344,21 @@ func (e *Env) Complete(operation Operation, id string) {
 	require.NoError(e.t, e.target.complete(e.Ctx(), operation, id), "complete %s for %s", operation, id)
 }
 
+type serviceClientBuilder func(
+	*gophercloud.ProviderClient, gophercloud.EndpointOpts,
+) (*gophercloud.ServiceClient, error)
+
+func (e *Env) RequireService(service string, build serviceClientBuilder) {
+	e.t.Helper()
+	_, err := build(e.primary.provider, e.primary.credentials.Endpoint)
+	var missing *gophercloud.ErrEndpointNotFound
+	var missingValue gophercloud.ErrEndpointNotFound
+	if !e.target.config.InProcess() && (errors.As(err, &missing) || errors.As(err, &missingValue)) {
+		e.t.Skipf("%s has no %s service in its catalog", e.target.config.Label(), service)
+	}
+	require.NoError(e.t, err, "find the %s endpoint", service)
+}
+
 func (e *Env) RequireControl() {
 	e.t.Helper()
 	if e.target.control == nil {
@@ -466,6 +483,30 @@ func (e *Env) aliasDefaultVolumeType(client *gophercloud.ServiceClient) {
 	}
 	e.normalizer.Alias(body.VolumeType.ID, "default-volume-type-id")
 	e.normalizer.Alias(body.VolumeType.Name, "default-volume-type")
+}
+
+func (s *Session) LoadBalancer() *gophercloud.ServiceClient {
+	return s.client("load-balancer", openstack.NewLoadBalancerV2)
+}
+
+func (s *Session) DNS() *gophercloud.ServiceClient {
+	return s.client("dns", openstack.NewDNSV2)
+}
+
+func (s *Session) KeyManager() *gophercloud.ServiceClient {
+	return s.client("key-manager", openstack.NewKeyManagerV1)
+}
+
+func (s *Session) Placement(microversion string) *gophercloud.ServiceClient {
+	client := s.client("placement", openstack.NewPlacementV1)
+	client.Microversion = microversion
+	return client
+}
+
+func (s *Session) BareMetal(microversion string) *gophercloud.ServiceClient {
+	client := s.client("baremetal", openstack.NewBareMetalV1)
+	client.Microversion = microversion
+	return client
 }
 
 func (s *Session) client(

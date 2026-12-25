@@ -389,5 +389,40 @@
     "field": "response.body",
     "kind": "type",
     "reason": "Unhandled Keystone exception: the WSGI server renders its own HTML 500 page without Keystone headers; SandStack returns Keystone's JSON error body"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*catalog[type=load-balancer]",
+    "kind": "extra-field",
+    "reason": "Deployment catalog: the in-process SandStack serves this optional service, which the reference does not deploy"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*catalog[type=dns]",
+    "kind": "extra-field",
+    "reason": "Deployment catalog: the in-process SandStack serves this optional service, which the reference does not deploy"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*catalog[type=key-manager]",
+    "kind": "extra-field",
+    "reason": "Deployment catalog: the in-process SandStack serves this optional service, which the reference does not deploy"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*catalog[type=placement]",
+    "kind": "extra-field",
+    "reason": "Deployment catalog: the in-process SandStack serves this optional service, which the reference does not deploy"
+  },
+  {
+    "scenario": "*",
+    "exchange": "* identity *",
+    "field": "*catalog[type=baremetal]",
+    "kind": "extra-field",
+    "reason": "Deployment catalog: the in-process SandStack serves this optional service, which the reference does not deploy"
   }
 ]

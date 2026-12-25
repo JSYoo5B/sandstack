@@ -64,7 +64,8 @@ variables.
 A target is either SandStack or another OpenStack cloud:
 
 - In-process SandStack starts a server with generated credentials and
-  administrator token for the whole run.
+  administrator token for the whole run, with the optional Load Balancer, DNS,
+  Key Manager, Placement, and Bare Metal services enabled.
 - A running SandStack uses `<SIDE>_CLOUD` and `<SIDE>_ADMIN_TOKEN`. The
   control endpoint is the origin of the `clouds.yaml` auth URL.
 - Another cloud needs `<SIDE>_CLOUD` and `<SIDE>_ALT_CLOUD`.
@@ -127,6 +128,12 @@ Some scenarios depend on optional services of a reference cloud:
 - `network-trunks`, `network-port-forwarding`, and `network-admin-qos` skip on
   both sides when a cloud without the SandStack controls does not load the
   `trunk`, `floating-ip-port-forwarding`, or `qos` extension.
+- `load-balancer-lifecycle`, `dns-lifecycle`, `key-manager-secrets`,
+  `placement-providers`, and `bare-metal-nodes` skip on both sides when the
+  catalog of a cloud that is not in-process SandStack lacks the service. The
+  Placement and Bare Metal scenarios need an administrator and act only on
+  providers, traits, classes, nodes, and ports that they create. The Bare
+  Metal scenario also needs the `fake-hardware` driver.
 - `volume-backups` needs a running `cinder-backup` service, and
   `compute-remote-console` needs the noVNC proxy enabled in Nova. Without them
   the scenario fails.
@@ -193,6 +200,9 @@ deployment:
   and ID become `{default-volume-type}` and `{default-volume-type-id}`,
   because the name is deployment configuration, such as DevStack's
   `lvmdriver-1`. Other volume types keep their names.
+- A numeric `serial` becomes `0`, because Designate derives a zone's serial
+  from the clock. An uppercased run ID, as in custom resource class names,
+  becomes `{RUN}`.
 - The `catalog`, `endpoints`, `projects`, and `roles` arrays are compared
   as sets keyed by type, interface, or name, so an entry present on one side
   is reported as `catalog[type=placement]` or `roles[name=reader]`.
@@ -266,9 +276,10 @@ configuration that the harness can read, such as catalog endpoints or the
 default volume type. Use an entry when the difference is content that only
 one deployment has. The current entries cover DevStack's `placement` and
 `compute_legacy` catalog services, its `anotherrole` role, and its
-`invisible_to_admin` project. They match only `missing-field` differences,
+`invisible_to_admin` project. These match only `missing-field` differences,
 so a catalog entry, role, or project that SandStack adds or changes is still
-reported. A missing standard role, such as `reader`, is emulated behavior
+reported. The entries for the optional services match only `extra-field`,
+for a reference that does not deploy them. A missing standard role, such as `reader`, is emulated behavior
 and has no entry.
 
 ## Record a reference run
@@ -311,6 +322,8 @@ Write one function per scenario in the matching
   recording stops, ignores `404`, and runs when the scenario fails.
 - `env.Poll` and `env.PollUntilGone` wrap Gophercloud waiters.
 - `env.Complete` finishes an operation that SandStack holds.
+- `env.RequireService` skips the scenario when a cloud's catalog lacks a
+  service.
 - `env.RequireNetworkExtension` skips the scenario when a cloud without the
   SandStack controls does not load a Neutron extension.
 - `env.Quietly` runs setup without recording it.

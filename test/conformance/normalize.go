@@ -460,6 +460,12 @@ func isJSON(mediaType string) bool {
 
 func (n *Normalizer) value(value any, key string) any {
 	switch typed := value.(type) {
+	case json.Number:
+		// Designate derives a zone serial from the clock.
+		if key == "serial" {
+			return json.Number("0")
+		}
+		return typed
 	case map[string]any:
 		keys := make([]string, 0, len(typed))
 		for child := range typed {

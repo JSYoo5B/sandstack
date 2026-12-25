@@ -280,3 +280,11 @@ func TestTargetConfigurationFromEnvironment(t *testing.T) {
 	assert.Equal(t, []string{"node-1", "node-1.internal"}, reference.Scrub)
 	assert.Error(t, subjectErr)
 }
+
+func TestNormalizationReplacesZoneSerials(t *testing.T) {
+	normalizer := NewNormalizer()
+
+	normalized := normalizer.value(map[string]any{"serial": json.Number("1700000000"), "ttl": json.Number("60")}, "")
+
+	assert.Equal(t, map[string]any{"serial": json.Number("0"), "ttl": json.Number("60")}, normalized)
+}

@@ -86,6 +86,12 @@ func startInProcess(t *testing.T, config TargetConfig) *target {
 		Password:    password,
 		ProjectName: "conformance-project",
 		AdminToken:  adminToken,
+
+		LoadBalancer: true,
+		DNS:          true,
+		KeyManager:   true,
+		Placement:    true,
+		BareMetal:    true,
 	})
 	require.NoError(t, err)
 	instance := httptest.NewServer(handler)
