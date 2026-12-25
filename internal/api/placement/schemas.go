@@ -31,8 +31,8 @@ var (
 	text         = schema{typed("string")}
 	bodyUUID     = schema{typed("string"), uuidFormat}
 	whole        = schema{typed("integer")}
-	wholeOrNull  = schema{typed("integer", "null")}
-	ownerID      = schema{typed("string"), notEmpty, maxLength(255)}
+	wholeOrNull  = schema{typed("integer", "null"), {name: "additionalProperties", value: false}}
+	ownerID      = schema{typed("string"), atLeast("minLength", 1), maxLength(255)}
 	providerName = schema{typed("string"), maxLength(200)}
 )
 
@@ -80,7 +80,7 @@ func providersQuery(at version) schema {
 
 func inventoryEntries() []property {
 	amount := func(least int) schema {
-		return schema{typed("integer"), maximum(domain.MaxInt, "2147483647"), minimum(least)}
+		return schema{typed("integer"), maximum(domain.MaxInt, domain.MaxInt, "2147483647"), minimum(least)}
 	}
 	return []property{
 		{"resource_provider_generation", whole},
@@ -89,7 +89,7 @@ func inventoryEntries() []property {
 		{"min_unit", amount(1)},
 		{"max_unit", amount(1)},
 		{"step_size", amount(1)},
-		{"allocation_ratio", schema{typed("number"), maximum(3.40282e+38, "3.40282e+38")}},
+		{"allocation_ratio", schema{typed("number"), maximum(3.40282e+38, 3.40282e+38, "3.40282e+38")}},
 	}
 }
 
@@ -108,7 +108,7 @@ var (
 		{"aggregates", aggregateList}, {"resource_provider_generation", whole},
 	}, "aggregates", "resource_provider_generation")
 
-	traitName       = schema{typed("string"), notEmpty, maxLength(255)}
+	traitName       = schema{typed("string"), atLeast("minLength", 1), maxLength(255)}
 	customTrait     = append(slices.Clone(traitName), matches(customName))
 	setTraitsSchema = record([]property{
 		{"traits", schema{typed("array"), items(traitName)}}, {"resource_provider_generation", whole},
@@ -124,14 +124,14 @@ func usagesQuery(at version) schema {
 	entries := []property{{"project_id", ownerID}, {"user_id", ownerID}}
 	if at >= 38 {
 		entries = append(entries, property{
-			"consumer_type", schema{typed("string"), matches(consumerTypeFilter), notEmpty, maxLength(255)},
+			"consumer_type", schema{typed("string"), matches(consumerTypeFilter), atLeast("minLength", 1), maxLength(255)},
 		})
 	}
 	return record(entries, "project_id")
 }
 
 var requestedResources = schema{
-	typed("object"), notEmpty,
+	typed("object"), atLeast("minProperties", 1),
 	patterned(upperName, schema{typed("integer"), minimum(1)}),
 	closed(nil, upperName),
 }
@@ -139,7 +139,7 @@ var requestedResources = schema{
 // consumerSchema describes what one consumer is to hold.
 func consumerSchema(at version, mayBeEmpty bool) schema {
 	if at < 12 {
-		entries := []property{{"allocations", schema{typed("array"), notEmpty, items(schema{
+		entries := []property{{"allocations", schema{typed("array"), atLeast("minItems", 1), items(schema{
 			typed("object"),
 			properties(
 				property{"resource_provider", schema{
@@ -158,12 +158,12 @@ func consumerSchema(at version, mayBeEmpty bool) schema {
 		return record(entries, needed...)
 	}
 	allocations := schema{
-		typed("object"), notEmpty,
+		typed("object"), atLeast("minProperties", 1),
 		patterned(uuidKey, record([]property{{"generation", whole}, {"resources", requestedResources}}, "resources")),
 		closed(nil, uuidKey),
 	}
 	if mayBeEmpty {
-		allocations = slices.Delete(slices.Clone(allocations), 1, 2)
+		allocations[1] = atLeast("minProperties", 0)
 	}
 	entries := []property{{"allocations", allocations}, {"project_id", ownerID}, {"user_id", ownerID}}
 	needed := []string{"allocations", "project_id", "user_id"}
@@ -173,13 +173,13 @@ func consumerSchema(at version, mayBeEmpty bool) schema {
 	}
 	if at >= 34 {
 		entries = append(entries, property{"mappings", schema{
-			typed("object"), notEmpty,
-			patterned(mappingSuffix, schema{typed("array"), notEmpty, items(bodyUUID)}),
+			typed("object"), atLeast("minProperties", 1),
+			patterned(mappingSuffix, schema{typed("array"), atLeast("minItems", 1), items(bodyUUID)}),
 		}})
 	}
 	if at >= 38 {
 		entries = append(entries, property{
-			"consumer_type", schema{typed("string"), matches(upperName), notEmpty, maxLength(255)},
+			"consumer_type", schema{typed("string"), matches(upperName), atLeast("minLength", 1), maxLength(255)},
 		})
 		needed = append(needed, "consumer_type")
 	}
@@ -190,15 +190,16 @@ func setAllocationsSchema(at version) schema { return consumerSchema(at, at >= 2
 
 func manageAllocationsSchema(at version) schema {
 	return schema{
-		typed("object"), notEmpty, closed(nil, uuidKey), patterned(uuidKey, consumerSchema(at, true)),
+		typed("object"), atLeast("minProperties", 1), closed(nil, uuidKey), patterned(uuidKey, consumerSchema(at, true)),
 	}
 }
 
 func reshapeSchema(at version) schema {
-	allocations := slices.Delete(manageAllocationsSchema(at), 1, 2)
+	allocations := manageAllocationsSchema(at)
+	allocations[1] = atLeast("minProperties", 0)
 	return record([]property{
 		{"inventories", schema{
-			typed("object"), patterned(uuidKey, setInventoriesSchema), notEmpty, closed(nil, uuidKey),
+			typed("object"), patterned(uuidKey, setInventoriesSchema), atLeast("minProperties", 1), closed(nil, uuidKey),
 		}},
 		{"allocations", allocations},
 	}, "inventories", "allocations")
@@ -206,26 +207,26 @@ func reshapeSchema(at version) schema {
 
 // candidatesQuery describes the parameters of GET /allocation_candidates.
 func candidatesQuery(at version) schema {
-	limit := property{"limit", schema{typed("integer", "string"), matches(limitPattern), notEmpty}}
+	limit := property{"limit", schema{typed("integer", "string"), matches(limitPattern), minimum(1), atLeast("minLength", 1)}}
 	if at < 25 {
 		entries := []property{{"resources", text}}
 		if at >= 16 {
 			entries = append(entries, limit)
 		}
 		if at >= 17 {
-			entries = append(entries, property{"required", text})
+			entries = append(entries, property{"required", schema{typedList("string")}})
 		}
 		if at >= 21 {
-			entries = append(entries, property{"member_of", text})
+			entries = append(entries, property{"member_of", schema{typedList("string")}})
 		}
 		return record(entries, "resources")
 	}
 	entries := []property{limit, {"group_policy", schema{typed("string"), oneOf("none", "isolate")}}}
 	if at >= 35 {
-		entries = append(entries, property{"root_required", text})
+		entries = append(entries, property{"root_required", schema{typedList("string")}})
 	}
 	if at >= 36 {
-		entries = append(entries, property{"same_subtree", text})
+		entries = append(entries, property{"same_subtree", schema{typedList("string")}})
 	}
 	keys, suffix := []string{"resources", "required", "member_of"}, numericSuffix
 	if at >= 31 {
@@ -238,5 +239,7 @@ func candidatesQuery(at version) schema {
 	for i, key := range keys {
 		patterns[i] = regexp.MustCompile("^" + key + "(" + suffix + ")?$")
 	}
-	return schema{typed("object"), properties(entries...), closed(namesOf(entries), patterns...)}
+	return schema{
+		typed("object"), properties(entries...), closed(namesOf(entries), patterns...), patternedText(patterns),
+	}
 }

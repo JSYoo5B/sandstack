@@ -222,7 +222,10 @@ func TestPlacementManagesProviderTreesWire(t *testing.T) {
 	assert.Contains(t, parent, "It has child resource providers.")
 	assert.Equal(t, "placement.resource_provider.cannot_delete_parent", parentCode)
 	assert.Equal(t, placementBadRequest+"JSON does not validate: Additional properties are not allowed "+
-		"('parent_provider_uuid' was unexpected)  ", extra)
+		"('parent_provider_uuid' was unexpected)  Failed validating 'additionalProperties' in schema:     "+
+		"{'type': 'object',      'properties': {'name': {'type': 'string', 'maxLength': 200},                     "+
+		"'uuid': {'type': 'string', 'format': 'uuid'}},      'required': ['name'],      "+
+		"'additionalProperties': False}  On instance:     {'name': 'new', 'parent_provider_uuid': None}  ", extra)
 
 	caller.must(http.StatusOK, http.MethodPut, "1.37", "/resource_providers/"+placementChild,
 		`{"name":"child","parent_provider_uuid":null}`)
@@ -359,7 +362,14 @@ func TestPlacementListsCandidatesByMicroversionWire(t *testing.T) {
 		`"parent_provider_uuid":null,"root_provider_uuid":"`+placementRoot+`"}}}`, string(newest))
 
 	for query, want := range map[string]struct{ version, detail, code string }{
-		"": {"1.24", "Invalid query string parameters: 'resources' is a required property", "placement.undefined_code"},
+		"": {"1.24", "Invalid query string parameters: 'resources' is a required property  " +
+			"Failed validating 'required' in schema:     {'type': 'object',      " +
+			"'properties': {'resources': {'type': 'string'},                     " +
+			"'limit': {'type': ['integer', 'string'],                               " +
+			"'pattern': '^[1-9][0-9]*$',                               'minimum': 1,                               " +
+			"'minLength': 1},                     'required': {'type': ['string']},                     " +
+			"'member_of': {'type': ['string']}},      'required': ['resources'],      " +
+			"'additionalProperties': False}  On instance:     {}", "placement.undefined_code"},
 		"?resources=VCPU:0": {
 			"1.39", "Requested resource VCPU requires amount >= 1. Got: 0.", "placement.undefined_code",
 		},
@@ -369,7 +379,10 @@ func TestPlacementListsCandidatesByMicroversionWire(t *testing.T) {
 		},
 		"?resources=VCPU:1&required=NOPE": {"1.39", "No such trait(s): NOPE.", "placement.undefined_code"},
 		"?resources=VCPU:1&limit=0": {
-			"1.39", "Invalid query string parameters: '0' does not match '^[1-9][0-9]*$'", "placement.undefined_code",
+			"1.39", "Invalid query string parameters: '0' does not match '^[1-9][0-9]*$'  " +
+				"Failed validating 'pattern' in schema['properties']['limit']:     {'type': ['integer', 'string'],      " +
+				"'pattern': '^[1-9][0-9]*$',      'minimum': 1,      'minLength': 1}  On instance['limit']:     '0'",
+			"placement.undefined_code",
 		},
 		"?resources1=VCPU:1&resources2=VCPU:1": {
 			"1.39", `The "group_policy" parameter is required when specifying more than one "resources{N}" parameter.`,

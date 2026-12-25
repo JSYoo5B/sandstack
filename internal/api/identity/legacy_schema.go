@@ -1,17 +1,13 @@
 package identity
 
 import (
-	"fmt"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
-
-const pformatWidth = 72
 
 type pyItem struct {
 	key   string
@@ -126,164 +122,30 @@ func pformatIndented(value any) string {
 	return strings.ReplaceAll(pformat(value), "\n", "\n    ")
 }
 
-func pformat(value any) string {
-	var builder strings.Builder
-	printer := pyPrinter{out: &builder}
-	printer.format(value, 0, 0, 0)
-	return builder.String()
-}
+func pformat(value any) string { return pyPrint.Format(shared(value)) }
 
-type pyPrinter struct {
-	out *strings.Builder
-}
+var pyPrint = pythontext.Printer{Leaf: pythonRepr}
 
-func (p pyPrinter) format(value any, indent, allowance, level int) {
-	rep := pyRepr(value)
-	if utf8.RuneCountInString(rep) > pformatWidth-indent-allowance {
-		switch typed := value.(type) {
-		case pyDict:
-			p.out.WriteString("{")
-			if len(typed) > 0 {
-				p.dictItems(typed, indent, allowance+1, level+1)
-			}
-			p.out.WriteString("}")
-			return
-		case map[string]any:
-			p.format(sortedDict(typed), indent, allowance, level)
-			return
-		case []any:
-			p.out.WriteString("[")
-			p.listItems(typed, indent, allowance+1, level+1)
-			p.out.WriteString("]")
-			return
-		case string:
-			p.str(typed, indent, allowance, level+1)
-			return
-		}
-	}
-	p.out.WriteString(rep)
-}
+func pyRepr(value any) string { return pyPrint.Repr(shared(value)) }
 
-func (p pyPrinter) dictItems(items pyDict, indent, allowance, level int) {
-	indent++
-	for i, item := range items {
-		last := i == len(items)-1
-		key := pythonRepr(item.key)
-		p.out.WriteString(key + ": ")
-		itemAllowance := 1
-		if last {
-			itemAllowance = allowance
-		}
-		p.format(item.value, indent+utf8.RuneCountInString(key)+2, itemAllowance, level)
-		if !last {
-			p.out.WriteString(",\n" + strings.Repeat(" ", indent))
-		}
-	}
-}
-
-func (p pyPrinter) listItems(items []any, indent, allowance, level int) {
-	indent++
-	for i, item := range items {
-		if i > 0 {
-			p.out.WriteString(",\n" + strings.Repeat(" ", indent))
-		}
-		itemAllowance := 1
-		if i == len(items)-1 {
-			itemAllowance = allowance
-		}
-		p.format(item, indent, itemAllowance, level)
-	}
-}
-
-var pyChunks = regexp.MustCompile(`\S*\s*`)
-
-func (p pyPrinter) str(text string, indent, allowance, level int) {
-	if text == "" {
-		p.out.WriteString(pythonRepr(text))
-		return
-	}
-	lines := strings.SplitAfter(text, "\n")
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	if level == 1 {
-		indent++
-		allowance++
-	}
-	maxWidth := pformatWidth - indent
-	firstWidth := maxWidth
-	var chunks []string
-	var rep string
-	for i, line := range lines {
-		rep = pythonRepr(line)
-		if i == len(lines)-1 {
-			firstWidth -= allowance
-		}
-		if utf8.RuneCountInString(rep) <= firstWidth {
-			chunks = append(chunks, rep)
-			continue
-		}
-		parts := pyChunks.FindAllString(line, -1)
-		secondWidth := maxWidth
-		current := ""
-		for j, part := range parts {
-			candidate := current + part
-			if j == len(parts)-1 && i == len(lines)-1 {
-				secondWidth -= allowance
-			}
-			if utf8.RuneCountInString(pythonRepr(candidate)) > secondWidth {
-				if current != "" {
-					chunks = append(chunks, pythonRepr(current))
-				}
-				current = part
-			} else {
-				current = candidate
-			}
-		}
-		if current != "" {
-			chunks = append(chunks, pythonRepr(current))
-		}
-	}
-	if len(chunks) == 1 {
-		p.out.WriteString(rep)
-		return
-	}
-	if level == 1 {
-		p.out.WriteString("(")
-	}
-	for i, chunk := range chunks {
-		if i > 0 {
-			p.out.WriteString("\n" + strings.Repeat(" ", indent))
-		}
-		p.out.WriteString(chunk)
-	}
-	if level == 1 {
-		p.out.WriteString(")")
-	}
-}
-
-func pyRepr(value any) string {
+func shared(value any) any {
 	switch typed := value.(type) {
 	case pyDict:
-		members := make([]string, len(typed))
+		dict := make(pythontext.Dict, len(typed))
 		for i, item := range typed {
-			members[i] = pythonRepr(item.key) + ": " + pyRepr(item.value)
+			dict[i] = pythontext.Entry{Key: item.key, Value: shared(item.value)}
 		}
-		return "{" + strings.Join(members, ", ") + "}"
-	case map[string]any:
-		return pyRepr(sortedDict(typed))
+		return dict
 	case []any:
-		items := make([]string, len(typed))
+		items := make([]any, len(typed))
 		for i, item := range typed {
-			items[i] = pyRepr(item)
+			items[i] = shared(item)
 		}
-		return "[" + strings.Join(items, ", ") + "]"
-	case int64:
-		return strconv.FormatInt(typed, 10)
-	case float64:
-		return fmt.Sprint(typed)
+		return items
+	case map[string]any:
+		return shared(sortedDict(typed))
 	}
-	return pythonRepr(value)
+	return value
 }
 
 func sortedDict(values map[string]any) pyDict {

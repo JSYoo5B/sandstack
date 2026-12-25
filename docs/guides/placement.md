@@ -132,9 +132,7 @@ resources change.
 
 ## Differences from Placement
 
-- A schema error shows the first line of the `jsonschema` message without the
-  schema and the instance below it. Malformed JSON is described in the words of
-  Go's decoder.
+- Malformed JSON is described in the words of Go's decoder.
 - Adding an inventory that exists returns `409` without the text of the
   database error.
 - Lists and allocation candidates are in creation order. Placement uses the
