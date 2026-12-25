@@ -64,6 +64,7 @@ func TestGophercloudUpdatesNeutronPortSecurityGroups(t *testing.T) {
 		groupIDs []string
 		status   int
 		kind     string
+		message  string
 	}{
 		{
 			name: "unknown group", groupIDs: []string{"00000000-0000-0000-0000-000000000000"},
@@ -72,6 +73,8 @@ func TestGophercloudUpdatesNeutronPortSecurityGroups(t *testing.T) {
 		{
 			name: "mixed group modes", groupIDs: []string{custom.ID, stateless.ID},
 			status: http.StatusConflict, kind: "SecurityGroupConflict",
+			message: "Error Cannot apply both stateful and stateless security groups on the same port " +
+				"at the same time while attempting the operation.",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -82,6 +85,7 @@ func TestGophercloudUpdatesNeutronPortSecurityGroups(t *testing.T) {
 			require.ErrorAs(t, err, &failure)
 			assert.Equal(t, tc.status, failure.Actual, "%s", failure.Body)
 			assertPortNeutronError(t, failure.Body, tc.kind)
+			assert.Contains(t, string(failure.Body), tc.message)
 			assert.Equal(t, retained, read())
 		})
 	}

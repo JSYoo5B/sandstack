@@ -6,7 +6,8 @@ import (
 )
 
 var ErrSecurityGroupConflict = errors.New(
-	"cannot apply both stateful and stateless security groups on the same port")
+	"Error Cannot apply both stateful and stateless security groups on the same port " +
+		"at the same time while attempting the operation.")
 
 type SecurityGroup struct {
 	StandardAttributes
