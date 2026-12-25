@@ -157,5 +157,9 @@ func refuseNetworkData(value any) string {
 	if value == nil || isObject && len(document) == 0 || networkDataSchema.refusal(value) == "" {
 		return ""
 	}
-	return Repr(value) + " is not valid under any of the given schemas"
+	message := Repr(value) + " is not valid under any of the given schemas"
+	if !isObject {
+		message += ". Possible root cause: " + Repr(value) + " is not of type 'null'"
+	}
+	return message
 }

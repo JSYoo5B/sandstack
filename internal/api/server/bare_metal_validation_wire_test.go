@@ -40,6 +40,10 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 			"POST", "/ports", `{` + port + `,"local_link_connection":{"port_id":"1"}}`, 400,
 			"Possible root cause: 'switch_id' is a required property",
 		},
+		"network data that is no object": {
+			"POST", "/nodes", `{"driver":"fake-hardware","network_data":1}`, 400,
+			"Possible root cause: 1 is not of type 'null'",
+		},
 		"two node names before a bad value": {
 			"POST", "/ports", `{` + port + `,"node_ident":1}`, 400,
 			"is valid under each of {'required': ['node_uuid']}",
