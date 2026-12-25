@@ -44,6 +44,10 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 			"POST", "/nodes", `{"driver":"fake-hardware","network_data":1}`, 400,
 			"Possible root cause: 1 is not of type 'null'",
 		},
+		"network data with an unknown member": {
+			"POST", "/nodes", `{"driver":"fake-hardware","network_data":{"a":1}}`, 400,
+			"Possible root cause: {'a': 1} is not of type 'null'",
+		},
 		"two node names before a bad value": {
 			"POST", "/ports", `{` + port + `,"node_ident":1}`, 400,
 			"is valid under each of {'required': ['node_uuid']}",
