@@ -24,7 +24,7 @@ type backupDetailBody struct {
 	ObjectCount         int                `json:"object_count"`
 	AvailabilityZone    string             `json:"availability_zone"`
 	Container           *string            `json:"container"`
-	CreatedAt           string             `json:"created_at"`
+	CreatedAt           *string            `json:"created_at"`
 	UpdatedAt           *string            `json:"updated_at"`
 	Name                *string            `json:"name"`
 	Description         *string            `json:"description"`
@@ -34,7 +34,7 @@ type backupDetailBody struct {
 	IsIncremental       bool               `json:"is_incremental"`
 	HasDependentBackups bool               `json:"has_dependent_backups"`
 	SnapshotID          *string            `json:"snapshot_id"`
-	DataTimestamp       string             `json:"data_timestamp"`
+	DataTimestamp       *string            `json:"data_timestamp"`
 	Metadata            *map[string]string `json:"metadata,omitempty"`
 	ProjectID           *string            `json:"os-backup-project-attr:project_id,omitempty"`
 	UserID              *string            `json:"user_id,omitempty"`
@@ -72,9 +72,10 @@ func (h handler) describeBackupDetail(r *http.Request, backup domain.Backup) bac
 		ID:                  backup.ID,
 		Status:              string(backup.State),
 		Size:                backup.Size,
+		ObjectCount:         backup.ObjectCount,
 		AvailabilityZone:    cmp.Or(backup.AvailabilityZone, app.StandardAvailabilityZone),
 		Container:           describeNullableText(backup.Container),
-		CreatedAt:           backup.CreatedAt.UTC().Format(timestampLayout),
+		CreatedAt:           optionalTimestamp(backup.CreatedAt),
 		UpdatedAt:           optionalTimestamp(backup.UpdatedAt),
 		Name:                describeNullableText(backup.Name),
 		Description:         describeNullableText(backup.Description),
@@ -84,7 +85,7 @@ func (h handler) describeBackupDetail(r *http.Request, backup domain.Backup) bac
 		IsIncremental:       backup.ParentID != "",
 		HasDependentBackups: backup.DependentBackups > 0,
 		SnapshotID:          optionalText(backup.SnapshotID),
-		DataTimestamp:       backup.DataTimestamp.UTC().Format(timestampLayout),
+		DataTimestamp:       optionalTimestamp(backup.DataTimestamp),
 		Metadata:            backupMetadataView(r, backup),
 		volumeKeyFields:     describeVolumeKey(volumeVersion(r), backup.Source.EncryptionKeyID),
 	}

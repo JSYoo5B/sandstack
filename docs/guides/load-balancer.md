@@ -215,6 +215,10 @@ Lists accept `limit`, `marker`, `page_reverse`, `sort` or `sort_key` with
 `not-tags`, and `not-tags-any`, and the resource's own attributes. Other
 parameters return `400`. A page holds at most 1000 entries.
 
+A deleted load balancer still works as a `marker` for seven days, so a client can
+delete one page of load balancers and then ask for the next. The marker of any
+other deleted resource returns `400`.
+
 ## Access
 
 A project's `reader` can read its resources and its `member` can change them.

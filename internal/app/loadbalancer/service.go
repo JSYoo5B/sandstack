@@ -29,7 +29,9 @@ type Service struct {
 	now          func() time.Time
 	newID        func() string
 
-	balancers  map[string]*domain.LoadBalancer
+	balancers map[string]*domain.LoadBalancer
+	// deleted load balancers still serve as list markers.
+	deleted    map[string]deletedBalancer
 	listeners  map[string]*domain.Listener
 	l7Policies map[string]*domain.L7Policy
 	l7Rules    map[string]*domain.L7Rule
@@ -80,6 +82,7 @@ func (s *Service) Reset() {
 
 func (s *Service) clear() {
 	s.balancers = make(map[string]*domain.LoadBalancer)
+	s.deleted = make(map[string]deletedBalancer)
 	s.listeners = make(map[string]*domain.Listener)
 	s.l7Policies = make(map[string]*domain.L7Policy)
 	s.l7Rules = make(map[string]*domain.L7Rule)
@@ -279,6 +282,7 @@ func (s *Service) finishDeletion(balancer *domain.LoadBalancer) {
 		balancer.ProvisioningStatus, balancer.UpdatedAt = domain.ProvisioningError, s.now().UTC()
 		return
 	}
+	s.keepDeleted(balancer)
 	s.forget(balancer.ID)
 	delete(s.balancers, balancer.ID)
 }

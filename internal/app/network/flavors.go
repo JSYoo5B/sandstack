@@ -180,13 +180,18 @@ func (s *Service) GetFlavor(id string) (domain.Flavor, error) {
 	return s.flavorLocked(id)
 }
 
-func (s *Service) UpdateFlavor(id string, changes FlavorUpdate) (domain.Flavor, error) {
+func (s *Service) UpdateFlavor(id string, changes FlavorUpdate, ifMatch ...*RevisionMatch) (domain.Flavor, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	flavor, err := s.flavorLocked(id)
 	if err != nil {
 		return domain.Flavor{}, err
+	}
+	if changes != (FlavorUpdate{}) {
+		if err := refuseRevision(ifMatch); err != nil {
+			return domain.Flavor{}, err
+		}
 	}
 	if changes.Name != nil {
 		flavor.Name = *changes.Name
@@ -201,11 +206,17 @@ func (s *Service) UpdateFlavor(id string, changes FlavorUpdate) (domain.Flavor, 
 	return cloneFlavor(flavor), nil
 }
 
-func (s *Service) DeleteFlavor(id string) error {
+func (s *Service) DeleteFlavor(id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if _, err := s.flavorLocked(id); err != nil {
+		return err
+	}
+	// Neutron learns from the database that a router uses the flavor, which is
+	// after it refuses the constraint.
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/flavors_db.py#L120-L131
+	if err := refuseRevision(ifMatch); err != nil {
 		return err
 	}
 	for _, router := range s.routers {
@@ -292,7 +303,9 @@ func (s *Service) profileInUseLocked(id string) error {
 	return nil
 }
 
-func (s *Service) UpdateServiceProfile(id string, changes ServiceProfileUpdate) (domain.ServiceProfile, error) {
+func (s *Service) UpdateServiceProfile(
+	id string, changes ServiceProfileUpdate, ifMatch ...*RevisionMatch,
+) (domain.ServiceProfile, error) {
 	if changes.Driver != nil && *changes.Driver != "" {
 		if err := validateDriver(*changes.Driver); err != nil {
 			return domain.ServiceProfile{}, err
@@ -312,6 +325,11 @@ func (s *Service) UpdateServiceProfile(id string, changes ServiceProfileUpdate) 
 	if changes.Unstorable {
 		return domain.ServiceProfile{}, ErrFlavorValueUnstorable
 	}
+	if changes != (ServiceProfileUpdate{}) {
+		if err := refuseRevision(ifMatch); err != nil {
+			return domain.ServiceProfile{}, err
+		}
+	}
 	if changes.Description != nil {
 		profile.Description = *changes.Description
 	}
@@ -328,7 +346,7 @@ func (s *Service) UpdateServiceProfile(id string, changes ServiceProfileUpdate) 
 	return profile, nil
 }
 
-func (s *Service) DeleteServiceProfile(id string) error {
+func (s *Service) DeleteServiceProfile(id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -336,6 +354,9 @@ func (s *Service) DeleteServiceProfile(id string) error {
 		return err
 	}
 	if _, err := s.profileLocked(id); err != nil {
+		return err
+	}
+	if err := refuseRevision(ifMatch); err != nil {
 		return err
 	}
 	delete(s.flavorState.profiles, id)
@@ -393,7 +414,7 @@ func (s *Service) FlavorBinding(flavorID, profileID string) error {
 	return &FlavorError{Kind: ErrFlavorBindingNotFound, FlavorID: flavorID, ProfileID: profileID}
 }
 
-func (s *Service) UnbindServiceProfile(flavorID, profileID string) error {
+func (s *Service) UnbindServiceProfile(flavorID, profileID string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -401,6 +422,9 @@ func (s *Service) UnbindServiceProfile(flavorID, profileID string) error {
 	index := slices.Index(flavor.ProfileIDs, profileID)
 	if index < 0 {
 		return &FlavorError{Kind: ErrFlavorBindingNotFound, FlavorID: flavorID, ProfileID: profileID}
+	}
+	if err := refuseRevision(ifMatch); err != nil {
+		return err
 	}
 	flavor.ProfileIDs = slices.Delete(slices.Clone(flavor.ProfileIDs), index, index+1)
 	s.flavorState.flavors[flavorID] = flavor

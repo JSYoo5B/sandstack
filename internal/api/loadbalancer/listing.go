@@ -55,8 +55,10 @@ type sortKey struct {
 }
 
 type page struct {
-	limit   int
-	marker  string
+	limit  int
+	marker string
+	// gone is the marker's resource when it is no longer listed.
+	gone    body
 	reverse bool
 	sort    []sortKey
 	filters url.Values
@@ -192,10 +194,12 @@ func (c collection) paginate(
 	slices.SortStableFunc(kept, order)
 	if read.marker != "" {
 		index := slices.IndexFunc(items, func(item body) bool { return item["id"] == read.marker })
-		if index < 0 {
+		marker := read.gone
+		if index >= 0 {
+			marker = items[index]
+		} else if marker == nil {
 			return nil, nil, &clientError{message: "Supplied pagination marker '" + read.marker + "' is not valid."}
 		}
-		marker := items[index]
 		kept = slices.DeleteFunc(kept, func(item body) bool {
 			if read.reverse {
 				return order(item, marker) >= 0

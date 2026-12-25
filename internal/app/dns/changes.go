@@ -83,6 +83,7 @@ func (s *Service) settle(zone *domain.Zone, succeeded bool) {
 }
 
 func (s *Service) removeZone(zoneID string) {
+	s.keepDeletedZone(zoneID)
 	delete(s.zones, zoneID)
 	s.removeShares(zoneID)
 	for _, set := range s.zoneRecordSets(zoneID) {

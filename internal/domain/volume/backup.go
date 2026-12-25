@@ -14,6 +14,7 @@ type Backup struct {
 	Container        NullableText
 	Metadata         map[string]string
 	Size             int
+	ObjectCount      int
 	State            State
 	FailReason       string
 	DependentBackups int

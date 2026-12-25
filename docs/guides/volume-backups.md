@@ -277,7 +277,7 @@ backup [quotas](volume-limits.md#quota-sets).
 | --- | --- |
 | `backup_url` with wrong base64 padding | `500`, as in Cinder |
 | No enabled backup service | `503` |
-| Undecodable record, or no `id` or `size` | `400` |
+| Undecodable record, no `id` or `size`, or a `size` that is not a number | `400` |
 | The `id` still exists | `400`; delete the backup first |
 | Over quota | `413` |
 
@@ -289,7 +289,16 @@ is accepted. Otherwise the backup is `available` with the record's volume ID,
 names, metadata, incremental parent, and creation time. A record time takes
 any ISO 8601 form that oslo.utils reads and is UTC without an offset. As in
 Cinder, a `created_at`, `updated_at`, or `data_timestamp` that cannot be read
-leaves the backup `creating`.
+leaves the backup `creating`. `created_at` and `data_timestamp` are `null` when
+the record has none.
+
+Other fields are read as Cinder's backup object reads them, and a value it
+cannot take leaves the backup `creating` too. Text fields and identifiers take
+strings, numbers, and booleans as text. `object_count` and
+`num_dependent_backups` also take numeric strings and drop fractions. `metadata`
+takes an object without `null` values. A record that sets `is_incremental` or
+`has_dependent_backups` stays `creating`, because Cinder derives both. The
+project, user, status, host, and availability zone of the record are ignored.
 
 ## Omissions
 

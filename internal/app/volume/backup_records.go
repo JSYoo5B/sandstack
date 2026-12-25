@@ -4,13 +4,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
-	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 )
 
 const (
@@ -127,6 +125,11 @@ func (s *Service) ExportBackupRecord(projectID, backupID string) (string, string
 	if zone == "" {
 		zone = StandardAvailabilityZone
 	}
+	metadata := backup.Metadata
+	if metadata == nil {
+		// Cinder always exports an object, and refuses to import null.
+		metadata = map[string]string{}
+	}
 	encoded, err := json.Marshal(backupRecord{
 		DriverInfo:          map[string]any{},
 		ID:                  backup.ID,
@@ -140,6 +143,7 @@ func (s *Service) ExportBackupRecord(projectID, backupID string) (string, string
 		Status:              string(backup.State),
 		FailReason:          emptyAsNil(backup.FailReason),
 		Size:                backup.Size,
+		ObjectCount:         backup.ObjectCount,
 		DisplayName:         nullableString(backup.Name),
 		DisplayDescription:  nullableString(backup.Description),
 		ServiceMetadata:     &serviceMetadata,
@@ -148,7 +152,7 @@ func (s *Service) ExportBackupRecord(projectID, backupID string) (string, string
 		SnapshotID:          emptyAsNil(backup.SnapshotID),
 		DataTimestamp:       recordTime(backup.DataTimestamp),
 		RestoreVolumeID:     emptyAsNil(backup.RestoreVolumeID),
-		Metadata:            backup.Metadata,
+		Metadata:            metadata,
 		EncryptionKeyID:     emptyAsNil(backup.Source.EncryptionKeyID),
 		CreatedAt:           recordTime(backup.CreatedAt),
 		UpdatedAt:           recordTime(backup.UpdatedAt),
@@ -164,7 +168,8 @@ type BackupImport struct {
 	ID      string
 	Size    int
 	Service string
-	Fields  map[string]json.RawMessage
+	// Fields holds the decoded record, with its numbers as json.Number.
+	Fields map[string]any
 }
 
 // ImportBackupRecord reserves the backup under the record's ID and applies
@@ -220,51 +225,18 @@ func completeImport(backup domain.Backup, request BackupImport) domain.Backup {
 		return failImport(backup, "Driver successfully decoded imported backup data, but there are missing fields ("+
 			strings.Join(missing, ", ")+").")
 	}
-	encoded, err := json.Marshal(request.Fields)
+	imported, err := readBackupRecord(backup, request.Fields)
 	if err != nil {
 		return backup
 	}
-	var record backupRecord
-	if err := json.Unmarshal(encoded, &record); err != nil {
-		return backup
-	}
-
-	dataTimestamp, err := parseRecordTime(record.DataTimestamp, backup.DataTimestamp)
-	if err != nil {
-		return backup
-	}
-	createdAt, err := parseRecordTime(record.CreatedAt, backup.CreatedAt)
-	if err != nil {
-		return backup
-	}
-	// The final status change replaces this time, but it must be readable.
-	if _, err := parseRecordTime(record.UpdatedAt, backup.UpdatedAt); err != nil {
-		return backup
-	}
-
-	imported := backup
-	if record.VolumeID != "" {
-		imported.VolumeID = record.VolumeID
-	}
-	imported.SnapshotID = stringValue(record.SnapshotID)
-	imported.ParentID = stringValue(record.ParentID)
-	imported.Name = optionalText(record.DisplayName)
-	imported.Description = optionalText(record.DisplayDescription)
-	imported.Container = optionalText(record.Container)
-	imported.Metadata = maps.Clone(record.Metadata)
-	imported.DependentBackups = record.NumDependentBackups
-	imported.DataTimestamp = dataTimestamp
-	imported.CreatedAt = createdAt
-	imported.RestoreVolumeID = stringValue(record.RestoreVolumeID)
 	imported.AvailabilityZone = StandardAvailabilityZone
-	imported.Source = importedSource(record.ServiceMetadata)
 	imported.State = domain.StateAvailable
 	return imported
 }
 
-func importedSource(serviceMetadata *string) domain.BackupSource {
+func importedSource(serviceMetadata domain.NullableText) domain.BackupSource {
 	var source backupSourceRecord
-	if serviceMetadata == nil || json.Unmarshal([]byte(*serviceMetadata), &source) != nil {
+	if json.Unmarshal([]byte(serviceMetadata.Value), &source) != nil {
 		return domain.BackupSource{}
 	}
 	return domain.BackupSource{
@@ -299,26 +271,10 @@ func emptyAsNil(value string) *string {
 	return &value
 }
 
-func stringValue(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
 func recordTime(value time.Time) *string {
 	if value.IsZero() {
 		return nil
 	}
 	text := value.UTC().Format(recordTimeLayout)
 	return &text
-}
-
-// parseRecordTime reads a time as the backup object's DateTime field does.
-// https://github.com/openstack/oslo.versionedobjects/blob/903ba23765c8024caa81766fe6965263c90bd09a/oslo_versionedobjects/fields.py#L573-L579
-func parseRecordTime(value *string, fallback time.Time) (time.Time, error) {
-	if value == nil {
-		return fallback, nil
-	}
-	return isotime.Parse(*value)
 }

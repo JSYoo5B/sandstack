@@ -50,6 +50,9 @@ func (h handler) listBalancers(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if deleted, found := h.service.DeletedLoadBalancer(c.page.marker); found {
+		c.page.gone = balancerBody(deleted)
+	}
 	return h.list(c, balancers, "loadbalancers", bodies(found, balancerBody))
 }
 

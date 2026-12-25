@@ -35,13 +35,15 @@ type Service struct {
 
 	holdChanges bool
 	zones       map[string]*domain.Zone
-	recordSets  map[string]*domain.RecordSet
-	requests    map[string]*domain.TransferRequest
-	accepts     map[string]*domain.TransferAccept
-	quotas      map[string]domain.Quotas
-	shares      map[string]*domain.Share
-	imports     map[string]*domain.Task
-	exports     map[string]*domain.Task
+	// deletedZones still serve as list markers.
+	deletedZones map[string]*deletedZone
+	recordSets   map[string]*domain.RecordSet
+	requests     map[string]*domain.TransferRequest
+	accepts      map[string]*domain.TransferAccept
+	quotas       map[string]domain.Quotas
+	shares       map[string]*domain.Share
+	imports      map[string]*domain.Task
+	exports      map[string]*domain.Task
 	// jobs holds the work of imports and exports that are still pending.
 	jobs       map[string]func()
 	tlds       map[string]*domain.TLD
@@ -66,6 +68,7 @@ func (s *Service) Reset() {
 	defer s.mu.Unlock()
 	s.holdChanges = false
 	s.zones = make(map[string]*domain.Zone)
+	s.deletedZones = make(map[string]*deletedZone)
 	s.recordSets = make(map[string]*domain.RecordSet)
 	s.requests = make(map[string]*domain.TransferRequest)
 	s.accepts = make(map[string]*domain.TransferAccept)

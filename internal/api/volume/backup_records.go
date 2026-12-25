@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -116,35 +115,58 @@ func (h handler) importBackupRecord(w http.ResponseWriter, r *http.Request, proj
 }
 
 func parseBackupRecord(w http.ResponseWriter, record []byte) (app.BackupImport, bool) {
-	invalid := func(reason string) (app.BackupImport, bool) {
+	refuse := func(reason string) (app.BackupImport, bool) {
 		writeInvalidInput(w, reason)
 		return app.BackupImport{}, false
 	}
-	if !utf8.Valid(record) || !json.Valid(record) {
-		return invalid("Can't parse backup record.")
+	decoder := json.NewDecoder(bytes.NewReader(record))
+	decoder.UseNumber()
+	var decoded any
+	if !utf8.Valid(record) || !json.Valid(record) || decoder.Decode(&decoded) != nil {
+		return refuse("Can't parse backup record.")
 	}
-	var fields map[string]json.RawMessage
-	if trimmed := bytes.TrimSpace(record); trimmed[0] == '[' {
-		return invalid("Provided backup record is missing an id")
+	for _, required := range []struct{ name, missing string }{
+		{"id", "Provided backup record is missing an id"},
+		{"size", "Provided backup record is missing size attribute"},
+	} {
+		if found, searchable := recordHolds(decoded, required.name); searchable && !found {
+			return refuse(required.missing)
+		}
 	}
-	if err := json.Unmarshal(record, &fields); err != nil || fields == nil {
+	// Cinder answers 400 when it indexes a record that is no object, or when its
+	// quota check compares a size that is no number.
+	// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L1702-L1706
+	// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L606-L608
+	fields, _ := decoded.(map[string]any)
+	switch fields["size"].(type) {
+	case bool, json.Number:
+	default:
+		writeFault(w, http.StatusBadRequest, "badRequest", malformedRequestMessage)
+		return app.BackupImport{}, false
+	}
+	id, _ := fields["id"].(string)
+	size, sized := app.RecordInteger(fields["size"])
+	if id == "" || !sized {
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 		return app.BackupImport{}, false
 	}
-	if _, present := fields["id"]; !present {
-		return invalid("Provided backup record is missing an id")
+	return app.BackupImport{ID: id, Size: size, Fields: fields}, true
+}
+
+// recordHolds is Python's "in" for a decoded record. Only objects, arrays and
+// strings can be searched.
+func recordHolds(record any, name string) (found, searchable bool) {
+	switch given := record.(type) {
+	case map[string]any:
+		_, found = given[name]
+		return found, true
+	case []any:
+		return slices.Contains(given, any(name)), true
+	case string:
+		return strings.Contains(given, name), true
+	default:
+		return false, false
 	}
-	if _, present := fields["size"]; !present {
-		return invalid("Provided backup record is missing size attribute")
-	}
-	imported := app.BackupImport{Fields: fields}
-	size, err := strconv.Atoi(string(fields["size"]))
-	if json.Unmarshal(fields["id"], &imported.ID) != nil || imported.ID == "" || err != nil {
-		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
-		return app.BackupImport{}, false
-	}
-	imported.Size = size
-	return imported, true
 }
 
 var errBase64Padding = errors.New("incorrect base64 padding")

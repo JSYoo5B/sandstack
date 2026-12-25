@@ -130,12 +130,15 @@ func (s *Service) GetDefaultSecurityGroupRule(id string) (domain.SecurityGroupDe
 	return domain.SecurityGroupDefaultRule{}, ErrDefaultSecurityGroupRuleNotFound
 }
 
-func (s *Service) DeleteDefaultSecurityGroupRule(id string) error {
+func (s *Service) DeleteDefaultSecurityGroupRule(id string, ifMatch ...*RevisionMatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	index := slices.IndexFunc(s.defaultRules, func(t domain.SecurityGroupDefaultRule) bool { return t.Rule.ID == id })
 	if index < 0 {
 		return ErrDefaultSecurityGroupRuleNotFound
+	}
+	if err := checkRevision(ifMatch, s.defaultRules[index].Rule.StandardAttributes); err != nil {
+		return err
 	}
 	s.defaultRules = slices.Delete(s.defaultRules, index, index+1)
 	return nil

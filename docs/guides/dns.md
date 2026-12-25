@@ -33,6 +33,9 @@ zone's records can be read only through this API.
 Validation, errors, policy, filters, sorting, and paging follow Designate's
 default configuration. A `type` filter on `/v2/zones` therefore has no effect
 without the `admin` role. Another path returns `404` with the type `not_found`.
+A deleted zone still works as a list `marker` for seven days, so a client can
+delete one page of zones and then ask for the next. The marker of any other
+deleted resource returns `400` `marker_not_found`.
 
 ## Zone and record set states
 

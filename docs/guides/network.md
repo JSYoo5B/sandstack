@@ -177,7 +177,9 @@ Send `If-Match: revision_number=N` to apply an update or delete only while the
 resource is at revision `N`. Gophercloud sets the header from the
 `RevisionNumber` field of its update options. The constraint covers networks,
 subnets, ports, routers, floating IPs, security groups and their rules, subnet
-pools, address groups, QoS policies, and trunks. It also covers the router
+pools, address groups, QoS policies, and trunks. Default security group rules
+are compared too and stay at revision `0`, which their documents do not show.
+It also covers the router
 interface and route actions, subnet pool prefix actions, address group member
 actions, and subport actions, which compare the revision of the router, pool,
 group, or trunk.
@@ -193,12 +195,15 @@ wildcard, and unrelated tags impose no constraint. A malformed value or more
 than one revision tag returns `400 BadRequest`. See the [Neutron revision
 parsing].
 
-Address scopes, agents, QoS rules, RBAC policies, and port forwardings cannot
-be matched by revision. A write that would change one of them returns `400
+Address scopes, agents, QoS rules, RBAC policies, port forwardings, flavors,
+service profiles, and the profiles bound to a flavor cannot be matched by
+revision. A write that would change one of them returns `400
 BadRequest` with `Bad {collection} request: Revision matching not supported for
 this resource.` and changes nothing; `{collection}` is `address_scopes`,
 `agents`, `bandwidth_limit_rules` or another rule collection, `rbac_policies`,
-or `port_forwardings`. Not-found, validation, and in-use errors come first. A
+`port_forwardings`, `flavors`, or `service_profiles`. Not-found, validation,
+and in-use errors come first, except that a constrained delete of a flavor used
+by a router returns this `400`. A
 write that changes no record ignores the constraint: an update naming no
 attribute, or an address group member action with an empty address list.
 

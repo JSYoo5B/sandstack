@@ -243,7 +243,7 @@ func (s *Service) ListZones(caller Caller, query ListQuery) (Page[domain.Zone], 
 			visible = append(visible, zone)
 		}
 	}
-	zones, err := paginate(s.zones, visible, query, zoneColumn)
+	zones, err := paginate(s.zoneMarkers(query), visible, query, zoneColumn)
 	for _, zone := range zones {
 		page.Items = append(page.Items, s.present(zone))
 	}

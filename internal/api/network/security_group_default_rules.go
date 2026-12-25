@@ -246,7 +246,11 @@ func (h handler) deleteDefaultRule(w http.ResponseWriter, r *http.Request, _ str
 		"get_default_security_group_rule", nil, policy.Target{}) {
 		return
 	}
-	if err := h.service.DeleteDefaultSecurityGroupRule(id); err != nil {
+	w, ifMatch, ok := constrainRevision(w, r)
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteDefaultSecurityGroupRule(id, ifMatch); err != nil {
 		writeDefaultRuleNotFound(w, id)
 		return
 	}

@@ -313,7 +313,11 @@ func (h handler) updateFlavor(w http.ResponseWriter, r *http.Request, _ string) 
 		writeFlavorError(w, err)
 		return
 	}
-	flavor, err := h.service.UpdateFlavor(id, changes)
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "flavors")
+	if !ok {
+		return
+	}
+	flavor, err := h.service.UpdateFlavor(id, changes, ifMatch)
 	if err != nil {
 		writeFlavorError(w, err)
 		return
@@ -333,7 +337,11 @@ func (h handler) deleteFlavor(w http.ResponseWriter, r *http.Request, _ string) 
 	if !h.policyCaller(r).authorizeChange(w, "delete_flavor", "get_flavor", nil, app.FlavorTarget()) {
 		return
 	}
-	if err := h.service.DeleteFlavor(id); err != nil {
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "flavors")
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteFlavor(id, ifMatch); err != nil {
 		writeFlavorError(w, err)
 		return
 	}
@@ -468,7 +476,11 @@ func (h handler) updateServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 	if changes.Enabled, err = flavorEnabled(fields); err != nil {
 		changes.Unstorable = true
 	}
-	profile, err := h.service.UpdateServiceProfile(id, changes)
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "service_profiles")
+	if !ok {
+		return
+	}
+	profile, err := h.service.UpdateServiceProfile(id, changes, ifMatch)
 	if err != nil {
 		writeFlavorError(w, err)
 		return
@@ -490,7 +502,11 @@ func (h handler) deleteServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 	) {
 		return
 	}
-	if err := h.service.DeleteServiceProfile(id); err != nil {
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "service_profiles")
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteServiceProfile(id, ifMatch); err != nil {
 		writeFlavorError(w, err)
 		return
 	}
@@ -587,7 +603,11 @@ func (h handler) unbindServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 	) {
 		return
 	}
-	if err := h.service.UnbindServiceProfile(flavorID, profileID); err != nil {
+	w, ifMatch, ok := refuseRevisionMatch(w, r, "service_profiles")
+	if !ok {
+		return
+	}
+	if err := h.service.UnbindServiceProfile(flavorID, profileID, ifMatch); err != nil {
 		writeFlavorError(w, err)
 		return
 	}
