@@ -12,6 +12,8 @@ type devicePortLookup interface {
 	DevicePorts(projectID, deviceID string) []networkdomain.Port
 }
 
+const unexpectedUnboundVIF = "Unexpected vif_type=" + networkdomain.VIFTypeUnbound
+
 // failUnboundPowerOn fails an action that creates the guest of a placed server
 // again without binding its ports first. A refused offload leaves the ports
 // unbound, and libvirt refuses such a port.
@@ -23,7 +25,7 @@ func (s *Service) failUnboundPowerOn(record *serverRecord, request ActionRequest
 		return false
 	}
 	s.failAction(record, request, action, domain.Fault{
-		Code: http.StatusInternalServerError, Message: "Unexpected vif_type=" + networkdomain.VIFTypeUnbound,
+		Code: http.StatusInternalServerError, Message: unexpectedUnboundVIF,
 		Exception: "InternalError",
 	})
 	return true
@@ -32,4 +34,15 @@ func (s *Service) failUnboundPowerOn(record *serverRecord, request ActionRequest
 func (s *Service) hasUnboundPort(server domain.Server) bool {
 	return s.ports != nil && slices.ContainsFunc(s.ports.DevicePorts(server.ProjectID, server.ID),
 		func(port networkdomain.Port) bool { return port.Binding.VIFType() == networkdomain.VIFTypeUnbound })
+}
+
+// unboundRescue is the fault of a rescue, which also creates the guest again.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4919-L4933
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L2521-L2536
+func unboundRescue(serverID string) domain.Fault {
+	return domain.Fault{
+		Code:    http.StatusBadRequest,
+		Message: "Instance " + serverID + " cannot be rescued: Driver Error: " + unexpectedUnboundVIF,
+	}
 }

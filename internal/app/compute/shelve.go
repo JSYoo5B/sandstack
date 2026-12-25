@@ -57,6 +57,10 @@ func (s *Servers) Shelve(request ActionRequest, serverID string) error {
 		imageID, containerFormat = image.ID, imageMeta.ContainerFormat
 	}
 	return s.compute.perform(record, request, domain.ActionShelve, taskShelving, func() error {
+		if imageID != "" && record.guestGone {
+			s.compute.failAction(record, request, domain.ActionShelve, guestNotRunning(*server))
+			return nil
+		}
 		if imageID != "" {
 			if _, err := s.images.AdminGet(imageID); err != nil {
 				s.compute.failAction(record, request, domain.ActionShelve, shelvedImageGone(imageID))

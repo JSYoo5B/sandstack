@@ -81,7 +81,11 @@ func (s *Servers) Backup(request ActionRequest, serverID string, spec BackupSpec
 		record.actions[len(record.actions)-1].Events = nil
 		return image.ID, nil
 	}
-	s.completeImage(server, image.ID, imageMeta.ContainerFormat)
+	if record.guestGone {
+		s.loseImage(record, image.ID)
+	} else {
+		s.completeImage(server, image.ID, imageMeta.ContainerFormat)
+	}
 	s.rotateBackups(record, image.ID)
 	return image.ID, nil
 }

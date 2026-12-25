@@ -96,7 +96,7 @@ without binding its ports. The accepted action fails with
 which an administrator resets before the next `shelve`. The other two keep the
 state, but the restore has cleared the deletion time, so the server is
 [reclaimed next](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L11444-L11448).
-Other accepted actions fail because [libvirt no longer finds the
+Other actions fail, unless noted, because [libvirt no longer finds the
 guest](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/host.py#L767-L779):
 
 - `pause` and `unpause` keep the state.
@@ -104,12 +104,29 @@ guest](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce
 - `resume` leaves it in `ERROR` with `Unexpected vif_type=unbound`.
 - `resize` leaves it in `ERROR` with `Unplug VIF failed because of unexpected
   vif_type=unbound`.
+- `rescue` leaves it in `ERROR` with `Instance {id} cannot be rescued: Driver
+  Error: Unexpected vif_type=unbound`.
+- Attaching a volume, also to a `SHELVED` server, answers as usual, and the
+  volume becomes `available` again. Detaching one works.
+- Attaching an interface returns `500` `Failed to attach network adapter device
+  to {id}`. A port that Nova created is deleted, and a given one is released.
+  Detaching one is accepted and leaves the port.
+- `changePassword` returns `409` `Failed to set admin password on {id} because
+  instance {id} is not running`.
+
+An image-backed server allows most of these only after an administrator resets
+it to `active`. Its next `shelve` then fails with `Instance {id} is not running.`
+and leaves a `queued` image. `createImage` and `createBackup` succeed, but Nova
+takes the server for a deleted one: it [deletes the
+image](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4642-L4704)
+and leaves the task state `image_snapshot` or `image_backup` until another reset.
 
 A missing guest [records no
 fault](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L192-L216),
-so the server shows the one of the refused shelve. A server without ports has
-nothing unbound: its `resize` also fails for the missing guest, and its
-`os-start`, hard `reboot` and `resume` create the guest again.
+so after a failed `pause`, `suspend`, soft `reboot` or volume attachment the
+server shows the one of the refused shelve. A server without ports has nothing
+unbound: its `resize` also fails for the missing guest, and its `os-start`, hard
+`reboot`, `resume` and `rescue` create the guest again.
 
 ## Offload a shelved server
 

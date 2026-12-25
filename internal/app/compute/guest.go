@@ -46,7 +46,12 @@ func (s *Service) ChangeAdminPassword(request ActionRequest, serverID string) er
 	if server.LaunchedAt.IsZero() {
 		return &UnqualifiedStateError{ServerID: serverID}
 	}
+	var refusal error
 	effect := func() error {
+		if record.guestGone {
+			refusal = s.failPasswordWithoutGuest(record, request)
+			return nil
+		}
 		server.UpdatedAt = s.now().UTC()
 		s.recordAction(record, request, domain.ActionChangePassword)
 		return nil
@@ -56,7 +61,10 @@ func (s *Service) ChangeAdminPassword(request ActionRequest, serverID string) er
 		server.TaskState = taskUpdatingPassword
 		return ErrServerWithoutHost
 	}
-	return s.perform(record, request, domain.ActionChangePassword, taskUpdatingPassword, effect, nil)
+	if err := s.perform(record, request, domain.ActionChangePassword, taskUpdatingPassword, effect, nil); err != nil {
+		return err
+	}
+	return refusal
 }
 
 // CheckDiagnostics reports whether Nova can read the server's diagnostics. The

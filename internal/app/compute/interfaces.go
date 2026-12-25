@@ -19,6 +19,7 @@ var (
 	ErrPortBindingFailed       = errors.New("port binding failed")
 	ErrInterfaceNetworkUnknown = errors.New("the requested network does not exist")
 	ErrInterfaceFixedIPInvalid = errors.New("the requested address is not usable on the network")
+	ErrInterfaceAttachFailed   = errors.New("the host could not attach the interface")
 )
 
 type InterfaceError struct {
@@ -122,6 +123,10 @@ func (s *Servers) portTags(projectID, serverID string) (map[string]*string, erro
 	return tags, nil
 }
 
+// AttachInterface allocates the port before the host looks the guest up, and
+// releases it when the guest is gone.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L8655-L8695
 func (s *Servers) AttachInterface(
 	request ActionRequest, serverID string, spec InterfaceAttach,
 ) (_ ServerInterface, attachErr error) {
@@ -175,7 +180,15 @@ func (s *Servers) AttachInterface(
 		}
 		return ServerInterface{}, err
 	}
-	server.Ports = append(server.Ports, domain.ServerPort{ID: port.ID, Preserve: spec.PortID != "", Tag: spec.Tag})
+	attached := domain.ServerPort{ID: port.ID, Preserve: spec.PortID != "", Tag: spec.Tag}
+	if record.guestGone {
+		_, _ = s.deallocatePorts(request, serverID, []domain.ServerPort{attached})
+		return ServerInterface{}, &InterfaceError{
+			Kind: ErrInterfaceAttachFailed, exception: "InterfaceAttachFailed",
+			Message: "Failed to attach network adapter device to " + serverID,
+		}
+	}
+	server.Ports = append(server.Ports, attached)
 	described := describeInterface(port)
 	described.Tag = spec.Tag
 	return described, nil
@@ -337,6 +350,12 @@ func (s *Servers) DetachInterface(request ActionRequest, serverID, portID string
 		failure := fmt.Sprintf("Port %s is not attached", portID)
 		setEvents(record, failure, eventDetachInterface)
 		s.compute.recordFault(record, domain.Fault{Code: http.StatusNotFound, Message: failure})
+		return nil
+	}
+	if record.guestGone {
+		failure := "Failed to detach network adapter device from " + serverID
+		setEvents(record, failure, eventDetachInterface)
+		s.compute.recordFault(record, domain.Fault{Code: http.StatusBadRequest, Message: failure})
 		return nil
 	}
 	if _, err := s.deallocatePorts(request, serverID, server.Ports[index:index+1]); err != nil {

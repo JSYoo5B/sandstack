@@ -18,7 +18,7 @@ var ErrServerAttachmentState = errors.New(
 
 var attachStates = []computedomain.Status{
 	computedomain.StatusActive, computedomain.StatusPaused, computedomain.StatusShutoff, computedomain.StatusResized,
-	computedomain.StatusSoftDeleted,
+	computedomain.StatusSoftDeleted, computedomain.StatusShelved,
 }
 
 var detachStates = append(slices.Clone(attachStates), computedomain.StatusShelvedOffloaded)
@@ -168,6 +168,10 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 	if record.server.Status() == computedomain.StatusShelvedOffloaded {
 		record.retained = append(slices.Clone(record.retained), attachment)
 	}
+	if record.guestGone {
+		a.failAttachWithoutGuest(record, request, spec.VolumeID)
+		return ServerVolume{Attachment: attachment, Tag: spec.Tag, DeleteOnTermination: spec.DeleteOnTermination}, nil
+	}
 	mapping := computedomain.AttachedVolume{
 		VolumeID: attachment.VolumeID, Tag: spec.Tag, DeleteOnTermination: spec.DeleteOnTermination,
 	}
@@ -175,6 +179,17 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 		func(existing computedomain.AttachedVolume) bool { return existing.VolumeID == mapping.VolumeID }), mapping)
 	a.compute.recordAction(record, request, computedomain.ActionAttachVolume)
 	return ServerVolume{Attachment: attachment, Tag: spec.Tag, DeleteOnTermination: spec.DeleteOnTermination}, nil
+}
+
+// failAttachWithoutGuest gives the volume back after the request was accepted.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L7867-L7920
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L2360-L2362
+func (a *Attachments) failAttachWithoutGuest(record *serverRecord, request ActionRequest, volumeID string) {
+	_ = a.volumes.ReleaseAttachment(record.server.ID, volumeID)
+	a.compute.recordAction(record, request, computedomain.ActionAttachVolume)
+	setEvents(record, guestNotFound(record.server),
+		actionEventNames[computedomain.ActionAttachVolume]...)
 }
 
 // reservationFailure reports the refusals Nova meets after it has accepted an

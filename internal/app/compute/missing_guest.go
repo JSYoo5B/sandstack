@@ -1,6 +1,7 @@
 package compute
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 
@@ -62,4 +63,39 @@ func (s *Servers) failResizeWithoutGuest(
 	}
 	s.failMigratingResize(record, request, flavor, guestNotFound(record.server))
 	record.server.State = domain.StatusError
+}
+
+// loseImage ends the snapshot of a server without its guest. Nova takes the
+// server for one deleted meanwhile: it deletes the image, records no failure and
+// leaves the task state.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4642-L4700
+func (s *Servers) loseImage(record *serverRecord, imageID string) {
+	server := &record.server
+	s.dropImage(server.ProjectID, imageID)
+	server.PendingImageID = ""
+	server.PowerState = domain.PowerNoState
+	if server.TaskState == domain.TaskImageSnapshotPending {
+		server.TaskState = domain.TaskImageSnapshot
+	}
+	server.UpdatedAt = s.compute.now().UTC()
+}
+
+// guestNotRunning is the fault of a shelve that finds no guest to snapshot.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L3213-L3216
+func guestNotRunning(server domain.Server) domain.Fault {
+	return domain.Fault{Code: http.StatusBadRequest, Message: "Instance " + server.ID + " is not running."}
+}
+
+// failPasswordWithoutGuest returns the refusal that the API passes on.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4808-L4817
+func (s *Service) failPasswordWithoutGuest(record *serverRecord, request ActionRequest) error {
+	failure := fmt.Sprintf(
+		"Failed to set admin password on %[1]s because instance %[1]s is not running", record.server.ID)
+	s.failAction(record, request, domain.ActionChangePassword, domain.Fault{
+		Code: http.StatusInternalServerError, Message: failure, Exception: "InstancePasswordSetFailed",
+	})
+	return &InvalidStateError{Message: failure}
 }

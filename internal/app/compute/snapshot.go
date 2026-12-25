@@ -121,6 +121,10 @@ func (s *Servers) createImage(
 		record.actions[len(record.actions)-1].Events = nil
 		return image.ID, nil
 	}
+	if record.guestGone {
+		s.loseImage(record, image.ID)
+		return image.ID, nil
+	}
 	s.completeImage(server, image.ID, imageMeta.ContainerFormat)
 	return image.ID, nil
 }
@@ -208,7 +212,11 @@ func (s *Servers) FinishImage(serverID string, failed bool) error {
 		server.UpdatedAt = s.compute.now().UTC()
 		return nil
 	}
-	s.completeImage(server, imageID, s.snapshotImageMeta(server.ProjectID, *server).ContainerFormat)
+	if record.guestGone {
+		s.loseImage(record, imageID)
+	} else {
+		s.completeImage(server, imageID, s.snapshotImageMeta(server.ProjectID, *server).ContainerFormat)
+	}
 	s.rotateBackups(record, imageID)
 	return nil
 }

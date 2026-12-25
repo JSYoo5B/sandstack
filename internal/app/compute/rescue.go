@@ -107,6 +107,10 @@ func (s *Servers) rescue(request ActionRequest, serverID string, spec ServerResc
 			s.compute.recordFault(record, domain.Fault{Code: http.StatusNotFound, Message: failure})
 			return nil
 		}
+		if server.Placed && s.compute.hasUnboundPort(*server) {
+			s.compute.failAction(record, request, domain.ActionRescue, unboundRescue(server.ID))
+			return nil
+		}
 		previousPower := server.PowerState
 		record.guestGone = false
 		server.SetGuestState(domain.StatusRescued)

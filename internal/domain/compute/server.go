@@ -21,6 +21,7 @@ const (
 
 const (
 	TaskImageSnapshotPending = "image_snapshot_pending"
+	TaskImageSnapshot        = "image_snapshot"
 	TaskImageBackup          = "image_backup"
 )
 
