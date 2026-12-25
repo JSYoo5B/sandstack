@@ -66,7 +66,7 @@ func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope req
 	case request.keyType == domaincompute.KeyPairTypeX509 && request.publicKey != nil:
 		pair, err = h.keyPairs.ImportX509(userID, request.name, *request.publicKey, quota)
 	case request.keyType == domaincompute.KeyPairTypeX509:
-		err = appcompute.ErrX509Generation
+		pair, privateKey, err = h.keyPairs.GenerateX509(userID, request.name, quota)
 	case request.publicKey != nil:
 		pair, err = h.keyPairs.Import(userID, request.name, *request.publicKey, quota)
 	default:
@@ -238,8 +238,7 @@ func writeKeyPairError(w http.ResponseWriter, userID, name string, err error) {
 			"Key pair '"+name+"' already exists.")
 	case errors.Is(err, appcompute.ErrKeyPairQuota):
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
-	case errors.Is(err, appcompute.ErrInvalidPublicKey), errors.Is(err, appcompute.ErrInvalidCertificate),
-		errors.Is(err, appcompute.ErrX509Generation):
+	case errors.Is(err, appcompute.ErrInvalidPublicKey), errors.Is(err, appcompute.ErrInvalidCertificate):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to process the key pair request.")

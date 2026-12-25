@@ -28,7 +28,6 @@ var (
 	ErrInvalidPublicKey   = errors.New("Keypair data is invalid: failed to generate fingerprint")
 	ErrKeyPairGeneration  = errors.New("key pair generation failed")
 	ErrInvalidCertificate = errors.New("Keypair data is invalid: failed to generate X509 fingerprint")
-	ErrX509Generation     = errors.New("Keypair data is invalid: x509 key pair generation is not supported")
 )
 
 type KeyPairs struct {
@@ -124,21 +123,30 @@ func x509Fingerprint(certificate string) (string, error) {
 }
 
 func (k *KeyPairs) Generate(userID, name string, quota int) (domain.KeyPair, string, error) {
+	return k.generate(userID, name, "", quota, func() (privateKey, publicKey, fingerprint string, err error) {
+		privateKey, publicKey, err = sshkey.Generate(k.random)
+		if err != nil {
+			return "", "", "", err
+		}
+		fingerprint, err = sshkey.Fingerprint(publicKey)
+		return privateKey, publicKey, fingerprint, err
+	})
+}
+
+func (k *KeyPairs) generate(
+	userID, name, keyType string, quota int, create func() (privateKey, publicKey, fingerprint string, err error),
+) (domain.KeyPair, string, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
 	if !quotaAllows(quota, len(k.pairs[userID])+1) {
 		return domain.KeyPair{}, "", ErrKeyPairQuota
 	}
-	privateKey, publicKey, err := sshkey.Generate(k.random)
+	privateKey, publicKey, fingerprint, err := create()
 	if err != nil {
 		return domain.KeyPair{}, "", errors.Join(ErrKeyPairGeneration, err)
 	}
-	fingerprint, err := sshkey.Fingerprint(publicKey)
-	if err != nil {
-		return domain.KeyPair{}, "", errors.Join(ErrKeyPairGeneration, err)
-	}
-	pair, err := k.save(userID, name, "", publicKey, fingerprint)
+	pair, err := k.save(userID, name, keyType, publicKey, fingerprint)
 	if err != nil {
 		return domain.KeyPair{}, "", err
 	}

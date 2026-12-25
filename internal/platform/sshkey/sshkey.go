@@ -136,16 +136,27 @@ func (r *wireReader) mpint() (*big.Int, bool) {
 }
 
 func Generate(random io.Reader) (privateKey, publicKey string, err error) {
+	key, err := GenerateRSA(random)
+	if err != nil {
+		return "", "", err
+	}
+	block := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	return string(block), authorizedKey(key.PublicKey), nil
+}
+
+// GenerateRSA returns the same 2048-bit key for the same random source, which
+// crypto/rsa does not.
+func GenerateRSA(random io.Reader) (*rsa.PrivateKey, error) {
 	e := big.NewInt(publicExponent)
 	one := big.NewInt(1)
 	for {
 		p, err := prime(random, keyBits/2)
 		if err != nil {
-			return "", "", err
+			return nil, err
 		}
 		q, err := prime(random, keyBits/2)
 		if err != nil {
-			return "", "", err
+			return nil, err
 		}
 		if p.Cmp(q) == 0 {
 			continue
@@ -167,10 +178,9 @@ func Generate(random io.Reader) (privateKey, publicKey string, err error) {
 		}
 		key.Precompute()
 		if err := key.Validate(); err != nil {
-			return "", "", fmt.Errorf("generated RSA key is invalid: %w", err)
+			return nil, fmt.Errorf("generated RSA key is invalid: %w", err)
 		}
-		block := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
-		return string(block), authorizedKey(key.PublicKey), nil
+		return key, nil
 	}
 }
 

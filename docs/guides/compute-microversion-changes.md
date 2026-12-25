@@ -140,9 +140,15 @@ message:` and the text of the `cryptography` library Nova runs with.
 SandStack sends that library's text for input without a PEM block and for
 PEM blocks of another kind. For a block it cannot decode, the text stops at
 `for more details.`, and for one that is not a certificate it is
-`error parsing asn1 value`. Nova generates an `x509` certificate and a PKCS #12 private key
-when `public_key` is absent; SandStack does not generate them and returns
-`400`. See [Nova x509 fingerprint].
+`error parsing asn1 value`. See [Nova x509 fingerprint].
+
+Without `public_key`, SandStack generates a self-signed client certificate for
+passwordless WinRM, as Nova does: a 2048-bit RSA key, the user ID as common
+name, `{user_id}@localhost` as user principal name, and 3650 days of validity.
+`public_key` holds the PEM certificate and `private_key`, only in the create
+response, a base64 PKCS #12 bundle of both with an empty password. To read it,
+run `base64 -d | openssl pkcs12 -nodes -passin pass:`. See [Nova x509
+generation].
 
 In Gophercloud, set `keypairs.CreateOpts.Type`. `keypairs.KeyPair.Type`
 holds the returned type.
@@ -1159,6 +1165,7 @@ run against SandStack without a reference OpenStack deployment.
 [Nova key pair controller]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/keypairs.py#L35-L224
 [Nova key pair schemas]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/keypairs.py#L44-L86
 [Nova key pair views]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/keypairs.py#L19-L74
+[Nova x509 generation]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/crypto.py#L126-L168
 [Nova x509 fingerprint]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/crypto.py#L84-L97
 [Nova server view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L355-L434
 [Nova attached volumes view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L767-L781

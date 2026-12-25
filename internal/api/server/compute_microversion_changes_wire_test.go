@@ -134,9 +134,6 @@ func TestComputeKeyPairMicroversionChangesWire(t *testing.T) {
 	status, headers, body := computeVersionCall(t, instance, member, "2.2", http.MethodPost, "/os-keypairs",
 		`{"keypair":{"name":"bad-cert","type":"x509","public_key":"`+novaImportedKey+`"}}`)
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
-	status, headers, body = computeVersionCall(t, instance, member, "2.2", http.MethodPost, "/os-keypairs",
-		`{"keypair":{"name":"generated-cert","type":"x509"}}`)
-	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 
 	status, _, body = computeVersionCall(t, instance, admin, "2.10", http.MethodPost, "/os-keypairs",
 		`{"keypair":{"name":"delegated","user_id":"other-user","public_key":"`+novaImportedKey+`"}}`)
