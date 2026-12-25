@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 )
@@ -144,6 +145,13 @@ func (h handler) allowed(r *http.Request, projectID, action string) bool {
 
 func (h handler) isAdmin(r *http.Request) bool {
 	return h.policy.IsAdmin(credentialsOf(r))
+}
+
+func requestSource(r *http.Request) app.RequestSource {
+	if len(authtoken.ServiceRoles(r)) > 0 {
+		return app.ServiceRequest
+	}
+	return app.UserRequest
 }
 
 func (h handler) typeViewer(r *http.Request, projectID string) app.TypeViewer {

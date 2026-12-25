@@ -145,6 +145,15 @@ and attachment`. A Nova reservation without a connection, such as that of a
 is detached. See the [Cinder attachment deletion check], [Cinder
 conflict error], and [Cinder fault wrapper].
 
+With a [service token](identity-tokens.md#requests-with-a-service-token),
+`os-detach`, `os-terminate_connection`, and `os-force_detach` skip this check.
+`os-detach` then removes the Nova attachment, and an `attachment_id` that does
+not exist returns `202` and changes no attachment. A volume with several
+attachments and no `attachment_id` returns `400` `Error detaching volume -
+InvalidVolume: Invalid volume: Detach volume failed: More than one attachment,
+but no attachment_id provided.` SandStack still refuses the attachment of
+another volume with the `400` above.
+
 ## Initialize and terminate a connection
 
 `os-initialize_connection` returns `200` with the fake driver connection

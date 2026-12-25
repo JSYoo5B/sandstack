@@ -53,5 +53,5 @@ func (h handler) terminateConnection(w http.ResponseWriter, r *http.Request, pro
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeTerminatePolicy, volumeUnreservePolicy) {
 		return
 	}
-	h.writeAttachResult(w, volumeID, h.service.TerminateConnection(projectID, volumeID))
+	h.writeAttachResult(w, volumeID, h.service.TerminateConnection(projectID, volumeID, requestSource(r)))
 }

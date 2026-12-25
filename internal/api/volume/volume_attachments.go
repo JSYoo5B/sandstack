@@ -174,7 +174,7 @@ func (h handler) deleteAttachment(w http.ResponseWriter, r *http.Request, projec
 	if !h.guardAttachment(w, r, projectID, attachmentDeletePolicy) {
 		return
 	}
-	remaining, err := h.service.DeleteAttachment(projectID, pathParam(r, "attachmentID"))
+	remaining, err := h.service.DeleteAttachmentFrom(requestSource(r), projectID, pathParam(r, "attachmentID"))
 	if err != nil {
 		writeAttachmentError(w, err)
 		return

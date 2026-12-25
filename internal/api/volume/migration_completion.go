@@ -43,7 +43,8 @@ func (h handler) completeVolumeMigration(
 		!h.authorize(w, r, source.ProjectID, volumeDetachPolicy, volumeAttachPolicy) {
 		return
 	}
-	keptID, err := h.service.CompleteMigration(projectID, volumeID, newProjectID, params.NewVolume, failed)
+	keptID, err := h.service.CompleteMigration(
+		projectID, volumeID, newProjectID, params.NewVolume, failed, requestSource(r))
 	if err != nil {
 		h.writeAttachResult(w, volumeID, err)
 		return

@@ -354,7 +354,8 @@ backup is not refused and the incremental backups remain.
    be detached in maintenance mode.`
 5. The attachment, if any, is removed and the volume becomes `available`.
 
-The connector is validated and otherwise ignored.
+The connector is validated and otherwise ignored. A service token skips the
+`409` refusals, as for [`os-detach`](volume-attach-actions.md#detach-a-volume).
 
 ### Gophercloud
 

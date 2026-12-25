@@ -37,6 +37,8 @@ type Credentials struct {
 	DomainID        string
 	System          bool
 	Roles           []string
+	// ServiceRoles are the roles of the request's service token.
+	ServiceRoles []string
 }
 
 // PolicyAttribute is a submitted attribute that has a policy of its own. Keys
@@ -66,7 +68,9 @@ func (c Credentials) values(target policy.Target) map[string]any {
 		ProjectDomainID: c.ProjectDomainID,
 		DomainID:        c.DomainID,
 		Roles:           c.Roles,
-		Extra:           map[string]any{fieldCheckKind: fieldFacts(target)},
+		Extra: map[string]any{
+			fieldCheckKind: fieldFacts(target), "service_roles": append([]string{}, c.ServiceRoles...),
+		},
 	}
 	if c.System {
 		credentials.SystemScope = "all"

@@ -289,7 +289,7 @@ func (h handler) forceDetachVolume(
 	if fields["attachment_id"] != nil {
 		attachmentID = *fields["attachment_id"]
 	}
-	h.writeAttachResult(w, volumeID, h.service.ForceDetachVolume(projectID, volumeID, attachmentID))
+	h.writeAttachResult(w, volumeID, h.service.ForceDetachVolume(projectID, volumeID, attachmentID, requestSource(r)))
 }
 
 func (h handler) snapshotAction(w http.ResponseWriter, r *http.Request, projectID string) {

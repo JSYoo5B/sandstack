@@ -11,9 +11,9 @@ import (
 
 func TestMiddlewareAuthorizesTheReceivedPathAsWebObQuotesIt(t *testing.T) {
 	var paths []string
-	handler := Middleware(func(request appidentity.ServiceRequest) (string, error) {
+	handler := Middleware(func(request appidentity.ServiceRequest) (appidentity.ServiceAuthorization, error) {
 		paths = append(paths, request.Path)
-		return request.Token, nil
+		return appidentity.ServiceAuthorization{Token: request.Token}, nil
 	}, Service{Type: "image", Mount: "/image", VersionsAreAnonymous: true})(http.NotFoundHandler())
 	request := httptest.NewRequest(http.MethodGet, "/image/v2/images/a%20b%2Fc:d%3F.json?x=1", nil)
 	request.URL.Path = "/image/v2/rewritten"

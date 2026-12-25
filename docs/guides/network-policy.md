@@ -23,7 +23,7 @@ with other roles.
 | --- | --- | --- |
 | Networks | `reader` of the owner, or any project for shared and external networks | `member` of the owner |
 | Subnets | `reader` of the owner, or any project on shared and external networks | `member` of the network owner; update and delete also `member` of the owner |
-| Ports | `reader` of the owner or network owner | create: `member` of the network owner, or anyone on a shared network; update: `member` of the owner; delete: `member` of the owner or network owner unless the device owner starts with `compute:`, `baremetal:`, or `manila:` or is `network:distributed` |
+| Ports | `reader` of the owner or network owner | create: `member` of the network owner, or anyone on a shared network; update: `member` of the owner; delete: `member` of the owner or network owner unless the device owner starts with `compute:`, `baremetal:`, or `manila:` or is `network:distributed`, or the request carries a [service token](identity-tokens.md#requests-with-a-service-token) |
 | Routers, interfaces, extra routes | `reader` of the owner | `member` of the owner |
 | Floating IPs | `reader` of the owner | `member` of the owner |
 | Security groups | `reader` of the owner, or any project the group is shared with | `member` of the owner |

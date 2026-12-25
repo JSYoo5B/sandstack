@@ -70,12 +70,13 @@ func (h handler) detachVolume(
 	if !h.guardVolume(w, r, projectID, volumeID, volumeGetPolicy, volumeDetachPolicy) {
 		return
 	}
-	h.writeAttachResult(w, volumeID, h.service.LegacyDetach(projectID, volumeID, attachmentID))
+	h.writeAttachResult(w, volumeID, h.service.LegacyDetach(projectID, volumeID, attachmentID, requestSource(r)))
 }
 
 func (h handler) writeAttachResult(w http.ResponseWriter, volumeID string, err error) {
 	var modeErr app.AttachModeError
 	var computeErr app.ComputeAttachmentError
+	var ambiguous app.AmbiguousDetachError
 	switch {
 	case err == nil:
 		writeEmptyJSON(w, http.StatusAccepted)
@@ -85,6 +86,8 @@ func (h handler) writeAttachResult(w http.ResponseWriter, volumeID string, err e
 		writeFault(w, http.StatusBadRequest, "badRequest", modeErr.Error())
 	case errors.As(err, &computeErr):
 		writeFault(w, http.StatusConflict, "conflictingRequest", "ConflictNovaUsingAttachment: "+computeErr.Error())
+	case errors.As(err, &ambiguous):
+		writeFault(w, http.StatusBadRequest, "badRequest", ambiguous.Error())
 	case errors.Is(err, app.ErrMismatchedAttachment):
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: "+err.Error())
 	case errors.Is(err, app.ErrVolumeStateConflict):

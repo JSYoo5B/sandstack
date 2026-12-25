@@ -178,11 +178,12 @@ strings of at most 255 characters and default to empty. Other values return
 `400 HTTPBadRequest`. In Gophercloud v2.15.0, set them through
 `ports.CreateOpts` and `ports.UpdateOpts`.
 
-As with Neutron's default policy, the admin and `service` roles may set them.
-Neutron also allows a member or network owner whose request carries a service
-token; SandStack's policy does not read a service token's roles, so other
-callers receive `403 PolicyNotAuthorized`. An empty value in a create request is the default
-and needs no extra role.
+As with Neutron's default policy, the admin and `service` roles may set them,
+and so may a `member` of the port's project or the network's owner whose
+request carries a
+[service token](identity-tokens.md#requests-with-a-service-token). Other
+callers receive `403 PolicyNotAuthorized`. An empty value in a create request
+is the default and needs no extra role.
 
 - Unless the caller is an admin, giving a port a router-interface
   `device_owner` with the ID of another project's router returns

@@ -22,24 +22,43 @@ type ServiceRequest struct {
 	Path         string
 }
 
+// ServiceAuthorization holds the user token that the service validates and the
+// roles of a valid service token.
+type ServiceAuthorization struct {
+	Token        string
+	ServiceRoles []string
+}
+
 // AuthorizeServiceRequest applies what auth_token decides before a service sees
-// a request and returns the user token the service validates. A missing or
-// invalid user token is refused here unless the service decides for itself.
+// a request. A missing or invalid user token is refused here unless the service
+// decides for itself.
 // https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py#L836-L884
-func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (string, error) {
+func (s *Service) AuthorizeServiceRequest(request ServiceRequest) (ServiceAuthorization, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	serviceTokenValid := false
+	var serviceRoles []string
 	// Keystone's own middleware names no service token roles.
 	if request.ServiceToken != "" && request.ServiceType != "identity" {
 		caller, err := s.session(strings.TrimSpace(request.ServiceToken))
-		serviceTokenValid = err == nil && caller.hasRole(serviceTokenRole)
+		if err == nil && caller.hasRole(serviceTokenRole) {
+			for _, role := range caller.roles {
+				serviceRoles = append(serviceRoles, role.Name)
+			}
+		}
 		// Glance delays the decision and reads only the user token's status.
-		if !serviceTokenValid && request.ServiceType != "image" {
-			return "", ErrInvalidToken
+		if len(serviceRoles) == 0 && request.ServiceType != "image" {
+			return ServiceAuthorization{}, ErrInvalidToken
 		}
 	}
+	token, err := s.authorizeUserToken(request, len(serviceRoles) > 0)
+	if err != nil {
+		return ServiceAuthorization{}, err
+	}
+	return ServiceAuthorization{Token: token, ServiceRoles: serviceRoles}, nil
+}
+
+func (s *Service) authorizeUserToken(request ServiceRequest, serviceTokenValid bool) (string, error) {
 	userToken := request.Token
 	current, err := s.session(userToken)
 	if err != nil && serviceTokenValid && userToken != "" {

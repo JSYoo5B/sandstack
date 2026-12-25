@@ -242,6 +242,12 @@ func (s *Service) CompleteAttachment(projectID, attachmentID string) error {
 }
 
 func (s *Service) DeleteAttachment(projectID, attachmentID string) ([]domain.Attachment, error) {
+	return s.DeleteAttachmentFrom(UserRequest, projectID, attachmentID)
+}
+
+func (s *Service) DeleteAttachmentFrom(
+	source RequestSource, projectID, attachmentID string,
+) ([]domain.Attachment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -249,10 +255,11 @@ func (s *Service) DeleteAttachment(projectID, attachmentID string) ([]domain.Att
 	if !ok {
 		return nil, AttachmentNotFoundError{ID: attachmentID}
 	}
-	if attachment, _ := volume.FindAttachment(attachmentID); connectedToServer(attachment) {
+	if attachment, _ := volume.FindAttachment(attachmentID); connectedToServer(attachment) &&
+		source != ServiceRequest {
 		return nil, ComputeAttachmentError{ServerID: attachment.ServerID}
 	}
-	s.removeAttachment(volume, attachmentID)
+	s.removeUsedAttachmentLocked(volume, attachmentID)
 	remaining := []domain.Attachment{}
 	for _, attachment := range s.volumes[volume.ID].Attachments {
 		remaining = append(remaining, s.attachmentRecord(s.volumes[volume.ID], attachment))

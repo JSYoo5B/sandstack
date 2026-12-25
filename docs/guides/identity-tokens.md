@@ -63,7 +63,7 @@ credential invalidates its tokens for introspection too. See the
 
 ## Expired user tokens with a service token
 
-Compute, Networking, Image, and Block Storage accept an expired
+Every service except Identity accepts an expired
 `X-Auth-Token` when `X-Service-Token` holds a live token with the `service`
 role, so that one service can finish work for a user. This matches the
 keystonemiddleware defaults `service_token_roles = service` and
@@ -74,6 +74,24 @@ expired token without such a service token returns `401`. Identity APIs
 accept no expired `X-Auth-Token`. See the
 [keystonemiddleware service token check], [its options], and
 [Keystone's expiry window setting].
+
+## Requests with a service token
+
+A service sends its own token as `X-Service-Token` beside the user's
+`X-Auth-Token`. The user's token still decides the project and the user's
+roles. An `X-Service-Token` that is invalid, expired, or without the `service`
+role returns `401`, also when the user token is valid. Image ignores such a
+token instead, and Identity ignores the header. A valid service token changes
+these results, as it does with the services' default configuration:
+
+- An expired user token is accepted, as described above.
+- The access rules of an application credential do not restrict the request,
+  except that the service must be in the token's catalog.
+- Networking lets a `member` set a port's
+  [`device_id` and `device_owner`](network-ports.md#bind-a-port-to-a-device)
+  and delete the port of a server.
+- Block Storage removes an
+  [attachment that Nova still uses](volume-attachments.md#nova-and-os-attach-attachments).
 
 [keystonemiddleware service token check]: https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/__init__.py#L521-L573
 [its options]: https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/_opts.py#L222-L243

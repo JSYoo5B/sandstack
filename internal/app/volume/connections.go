@@ -37,14 +37,14 @@ func (s *Service) InitializeConnection(projectID, volumeID string, enforceMultip
 	}, nil
 }
 
-func (s *Service) TerminateConnection(projectID, volumeID string) error {
+func (s *Service) TerminateConnection(projectID, volumeID string, sources ...RequestSource) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	volume, ok := s.ownedVolume(projectID, volumeID)
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	if err := attachmentDeletionRefusal(volume); err != nil {
+	if err := attachmentDeletionRefusal(volume, sources); err != nil {
 		return err
 	}
 	if volume.State != domain.StateAttaching {
@@ -54,8 +54,10 @@ func (s *Service) TerminateConnection(projectID, volumeID string) error {
 	return nil
 }
 
-func attachmentDeletionRefusal(volume domain.Volume) error {
+func attachmentDeletionRefusal(volume domain.Volume, sources []RequestSource) error {
 	switch {
+	case fromService(sources):
+		return nil
 	case len(volume.Attachments) > 1:
 		return ComputeAttachmentError{}
 	case volume.Attached() && connectedToServer(volume.Attachments[0]):

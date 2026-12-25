@@ -10,7 +10,7 @@ const (
 // swap and returns the ID of the volume to keep. No migration here creates a
 // destination volume, so a volume with a migration status is refused.
 func (s *Service) CompleteMigration(
-	projectID, volumeID, newProjectID, newVolumeID string, failed bool,
+	projectID, volumeID, newProjectID, newVolumeID string, failed bool, sources ...RequestSource,
 ) (string, error) {
 	source, err := s.Lookup(projectID, volumeID)
 	if err != nil {
@@ -34,7 +34,7 @@ func (s *Service) CompleteMigration(
 		return destination.ID, nil
 	}
 	for _, attachment := range source.Attachments {
-		if attachment.Compute() {
+		if attachment.Compute() && !fromService(sources) {
 			return "", ComputeAttachmentError{ServerID: attachment.ServerID}
 		}
 	}
@@ -42,7 +42,7 @@ func (s *Service) CompleteMigration(
 		return "", ErrDetachInMaintenance
 	}
 	for _, attachment := range source.Attachments {
-		if err := s.LegacyDetach(projectID, volumeID, attachment.ID); err != nil {
+		if err := s.LegacyDetach(projectID, volumeID, attachment.ID, sources...); err != nil {
 			return "", err
 		}
 		if destination.State == stateMaintenance {

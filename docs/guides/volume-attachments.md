@@ -211,6 +211,11 @@ Cinder does because both create attachment records:
   `ConflictNovaUsingAttachment: Detach volume from instance <server_id>
   using the Compute API`, as Cinder does when Nova reports the
   attachment. Deleting an `os-attach` attachment detaches it.
+- A request with a
+  [service token](identity-tokens.md#requests-with-a-service-token) is not
+  refused, because Cinder takes it for one of Nova's own. SandStack's Compute
+  is not told, so the server keeps listing the volume, as after an
+  `os-reset_status` below.
 - A Nova attachment without connection info can be deleted: the boot
   reservation of a building server, and every attachment of a
   [shelved offloaded server](compute-shelve.md). One made while the server

@@ -222,13 +222,22 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 	return attachment, nil
 }
 
-func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string) error {
+func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string, sources ...RequestSource) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	volume, ok := s.ownedVolume(projectID, volumeID)
 	if !ok {
 		return ErrVolumeNotFound
+	}
+	if fromService(sources) {
+		switch {
+		case volume.State == domain.StateMaintenance:
+			return ErrDetachInMaintenance
+		case pendingCompletion(volume.State):
+			return ActionStateError{Action: "detach", Expected: "in-use or detaching", State: volume.State}
+		}
+		return s.detachForServiceLocked(volume, attachmentID, false)
 	}
 	var attachment domain.Attachment
 	switch {

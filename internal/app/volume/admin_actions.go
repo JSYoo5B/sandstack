@@ -109,7 +109,9 @@ func (s *Service) OrphanedAttachments(serverID string) []domain.Attachment {
 
 // ForceDetachVolume terminates the connection and detaches the volume as
 // Cinder's os-force_detach does for an administrator.
-func (s *Service) ForceDetachVolume(projectID, volumeID, attachmentID string) error {
+func (s *Service) ForceDetachVolume(
+	projectID, volumeID, attachmentID string, sources ...RequestSource,
+) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -117,12 +119,18 @@ func (s *Service) ForceDetachVolume(projectID, volumeID, attachmentID string) er
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	if err := attachmentDeletionRefusal(volume); err != nil {
+	if err := attachmentDeletionRefusal(volume, sources); err != nil {
 		return err
 	}
 	if volume.State == domain.StateAttaching {
 		s.updateState(volume, settledState(volume))
 		volume = s.volumes[volumeID]
+	}
+	if fromService(sources) {
+		if volume.State == stateMaintenance {
+			return ErrDetachInMaintenance
+		}
+		return s.detachForServiceLocked(volume, attachmentID, true)
 	}
 	if attachmentID != "" {
 		owner, found := s.volumes[s.attachmentVolumes[attachmentID]]

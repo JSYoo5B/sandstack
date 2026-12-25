@@ -37,7 +37,7 @@ func (s Service) guards(path string) bool {
 }
 
 func Middleware(
-	authorize func(appidentity.ServiceRequest) (string, error), services ...Service,
+	authorize func(appidentity.ServiceRequest) (appidentity.ServiceAuthorization, error), services ...Service,
 ) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +50,7 @@ func Middleware(
 					path = strings.TrimRight(path, "/")
 				}
 				r = withStorageToken(joinRepeated(r, "X-Auth-Token", "X-Storage-Token", "X-Service-Token"))
-				token, err := authorize(appidentity.ServiceRequest{
+				authorized, err := authorize(appidentity.ServiceRequest{
 					Token:        r.Header.Get("X-Auth-Token"),
 					ServiceToken: r.Header.Get("X-Service-Token"),
 					ServiceType:  service.Type,
@@ -61,8 +61,11 @@ func Middleware(
 					service.Refuse(w, r)
 					return
 				}
-				if token != r.Header.Get("X-Auth-Token") {
-					r = withToken(r, token)
+				if authorized.Token != r.Header.Get("X-Auth-Token") {
+					r = withToken(r, authorized.Token)
+				}
+				if len(authorized.ServiceRoles) > 0 {
+					r = withServiceRoles(r, authorized.ServiceRoles)
 				}
 				break
 			}

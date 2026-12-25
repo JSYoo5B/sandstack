@@ -3,6 +3,7 @@ package network
 import (
 	"net/http"
 
+	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 )
@@ -27,6 +28,7 @@ func (h handler) policyCaller(r *http.Request) policyCaller {
 		DomainID:        context.DomainID,
 		System:          context.System,
 		Roles:           make([]string, len(context.Roles)),
+		ServiceRoles:    authtoken.ServiceRoles(r),
 	}
 	for i, role := range context.Roles {
 		credentials.Roles[i] = role.Name
