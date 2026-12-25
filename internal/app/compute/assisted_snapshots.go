@@ -31,7 +31,8 @@ func (a *Attachments) CheckAssistedSnapshot(volumeID, method string, merge bool)
 
 	var holder *serverRecord
 	for _, record := range a.compute.servers {
-		attached := record.attachments(a.volumes.ListAttachments(record.server.ID))
+		attached := record.attachments(
+			a.volumes.ListAttachments(record.server.ID), a.volumes.OrphanedAttachments(record.server.ID)...)
 		if !slices.ContainsFunc(attached, func(item volumedomain.Attachment) bool {
 			return item.VolumeID == volumeID
 		}) {

@@ -241,7 +241,9 @@ attachment. A [sandbox reset](reset.md) removes all attachments.
 
 `os-reset_status` with `attach_status` `detached` removes a Nova
 attachment behind Nova's back. The server keeps listing the volume, also
-after it is force-deleted or unmanaged. A Nova detach then returns `400`
+after it is force-deleted or unmanaged, and its device name stays taken.
+A resize, or an unshelve of an offloaded server, creates the attachment
+again. A Nova detach then returns `400`
 for the remaining volume and `404` for a removed one, and deleting the
 server clears the reference. If the volume is `in-use` through another
 attachment, the detach returns `202` and clears the reference, but Nova

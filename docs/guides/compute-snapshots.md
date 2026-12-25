@@ -49,7 +49,9 @@ lock for snapshots, so a locked server can be snapshotted. A rejected
 request creates no image and records no action. See the [Nova metadata
 quota check], [Nova snapshot state check], and [Nova state conflict].
 
-A volume-backed server takes one Cinder snapshot per attached volume. When
+A volume-backed server takes one Cinder snapshot per attached volume, also of
+one whose Cinder attachment was [removed behind Nova's
+back](volume-attachments.md). When
 the snapshot quota cannot hold them all, the request returns `403`
 `Quota exceeded for resources: snapshots` and takes none. A `gigabytes` quota
 reached partway returns the same fault and keeps the snapshots already taken.

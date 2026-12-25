@@ -263,7 +263,7 @@ The guest device attributes are accepted as follows:
 | --- | --- |
 | `device_name` | Ignored for naming, as Nova's libvirt driver does. Beside `imageRef`, `vda` or `/dev/vda` on another device is refused unless the image sets `root_device_name` |
 | `disk_bus` | Empty or a Nova disk bus. Selects the [device name](#device-names) and is kept for [`createImage`](compute-snapshots.md) |
-| `device_type`, `guest_format` | Kept for `createImage` without validation of their values |
+| `device_type`, `guest_format` | Kept for `createImage` without validation of their values; a volume's unknown `device_type` becomes `disk` |
 | `no_device` | A true value attaches nothing |
 
 An invalid `disk_bus` returns `Block Device Mapping is Invalid.`. With an
@@ -302,6 +302,11 @@ architectures `aarch64`, `ppc*` and `s390*`, `sata` for a `hw_machine_type` with
 `disk_bus` uses the same bus. A config drive is also a CD-ROM and holds the
 first name that the other disks leave free. See the [Nova CD-ROM bus].
 
+A volume with `device_type` `floppy` and no `disk_bus` uses the image's
+`hw_floppy_bus`, or `fdc`. One with `lun` has no default bus, so the server goes
+to `ERROR` with `Build of instance {server_id} aborted: Failure prepping block
+device.` See the [Nova device bus].
+
 A volume attached while the server is [shelved and
 offloaded](compute-shelve.md) has no name until the server is unshelved. Nova then maps every
 unnamed volume, [the one to name included][Nova missing names], before it looks
@@ -315,6 +320,9 @@ after it. An added ephemeral disk gives way to a volume with its name, and an
 added swap disk shares it. A rebuild or an unshelve of an offloaded server gives
 the swap disk [a name of its own][Nova missing names], usually `/dev/vdc`, which
 leaves `/dev/vdb` free.
+
+A volume whose Cinder attachment was [removed behind Nova's
+back](volume-attachments.md) keeps its name, and no later attachment receives it.
 
 An `ide` bus takes [four disks][Nova disk limit], and the config drive counts. A
 server with more goes to `ERROR` with `Build of instance {server_id} aborted:
@@ -1402,6 +1410,7 @@ OpenStack deployment.
 [Nova disk limit]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
 [Nova missing names]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2204-L2213
 [Nova resized swap]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5316-L5358
+[Nova device bus]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L219-L285
 [Nova CD-ROM bus]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L219-L286
 [Nova disk mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/blockinfo.py#L567-L706
 [Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992

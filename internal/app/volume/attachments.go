@@ -87,7 +87,8 @@ func (s *Service) NameDevices(serverID string) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	unnamed := slices.DeleteFunc(s.serverAttachmentsLocked(serverID),
+	mapped := append(s.serverAttachmentsLocked(serverID), s.lostAttachmentsLocked(serverID)...)
+	unnamed := slices.DeleteFunc(mapped,
 		func(attachment domain.Attachment) bool { return attachment.Device != "" })
 	slices.SortFunc(unnamed, func(a, b domain.Attachment) int {
 		return cmp.Or(a.AttachedAt.Compare(b.AttachedAt), strings.Compare(a.VolumeID, b.VolumeID))
@@ -111,12 +112,22 @@ func (s *Service) NameDevices(serverID string) ([]string, error) {
 		if err != nil {
 			return slices.Clone(local), err
 		}
-		volume := s.volumes[attachment.VolumeID]
-		attachment.Device = device
-		volume.PutAttachment(attachment)
-		s.volumes[volume.ID] = volume
+		s.nameDeviceLocked(attachment, device)
 	}
 	return slices.Clone(local), nil
+}
+
+func (s *Service) nameDeviceLocked(attachment domain.Attachment, device string) {
+	for i := range s.orphaned {
+		if s.orphaned[i].ID == attachment.ID {
+			s.orphaned[i].Device = device
+			return
+		}
+	}
+	volume := s.volumes[attachment.VolumeID]
+	attachment.Device = device
+	volume.PutAttachment(attachment)
+	s.volumes[volume.ID] = volume
 }
 
 func (s *Service) SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error {
@@ -549,10 +560,9 @@ func (s *Service) deviceAfterUnnamed(serverID string, unnamed int) (string, erro
 		layout = GuestDevices{Prefix: devicePrefix, Held: []string{rootDevice}}
 	}
 	attached := make(map[string]bool)
-	for _, volumeID := range s.attachmentVolumes {
-		if attachment, ok := s.volumes[volumeID].ServerAttachment(serverID); ok {
-			attached[guestView(attachment).Device] = true
-		}
+	// Nova keeps the mapping, and so the name, of a volume whose attachment Cinder lost.
+	for _, attachment := range append(s.serverAttachmentsLocked(serverID), s.lostAttachmentsLocked(serverID)...) {
+		attached[attachment.Device] = true
 	}
 	used := make(map[string]bool)
 	if layout.Ephemeral {

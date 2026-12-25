@@ -440,7 +440,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		case !held || build.failure != "":
 			// Nova creates the volumes before it meets a network failure.
 			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2906-L2998
-			failure := diskLimitFailure(disks, build.mappings)
+			failure := namingFailure(disks, build.mappings)
 			unnamed := failure != ""
 			if !unnamed {
 				failure = s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings)

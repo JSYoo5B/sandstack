@@ -98,13 +98,17 @@ func (s *Service) OrphanedAttachments(serverID string) []domain.Attachment {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	var orphaned []domain.Attachment
+	return s.lostAttachmentsLocked(serverID)
+}
+
+func (s *Service) lostAttachmentsLocked(serverID string) []domain.Attachment {
+	var lost []domain.Attachment
 	for _, attachment := range s.orphaned {
 		if attachment.ServerID == serverID {
-			orphaned = append(orphaned, attachment)
+			lost = append(lost, attachment)
 		}
 	}
-	return orphaned
+	return lost
 }
 
 // ForceDetachVolume terminates the connection and detaches the volume as

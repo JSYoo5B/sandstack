@@ -271,7 +271,7 @@ func (s *Servers) snapshotVolumeBacked(
 	}
 	properties["root_device_name"] = server.RootDevice()
 
-	attachments := s.rootFirstAttachments(server)
+	attachments := s.rootFirstAttachments(record)
 	if len(attachments) > 0 && !s.volumes.SnapshotsWithinQuota(request.actorProject(), len(attachments)) {
 		return "", ErrSnapshotQuota
 	}
@@ -327,8 +327,14 @@ func (s *Servers) snapshotVolumeBacked(
 	return image.ID, nil
 }
 
-func (s *Servers) rootFirstAttachments(server domain.Server) []volumedomain.Attachment {
-	attachments := s.volumes.ListAttachments(server.ID)
+// rootFirstAttachments also lists the volumes whose attachment Cinder lost,
+// which Nova still maps and thus snapshots.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3663-L3745
+func (s *Servers) rootFirstAttachments(record *serverRecord) []volumedomain.Attachment {
+	server := record.server
+	attachments := record.attachments(
+		s.volumes.ListAttachments(server.ID), s.volumes.OrphanedAttachments(server.ID)...)
 	slices.SortStableFunc(attachments, func(a, b volumedomain.Attachment) int {
 		aRoot := a.VolumeID == server.BootVolume.VolumeID
 		bRoot := b.VolumeID == server.BootVolume.VolumeID

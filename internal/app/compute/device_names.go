@@ -12,6 +12,8 @@ import (
 
 const (
 	cdromDevice       = "cdrom"
+	floppyDevice      = "floppy"
+	lunDevice         = "lun"
 	defaultDiskBus    = "virtio"
 	imageDiskBusField = "hw_disk_bus"
 )
@@ -65,15 +67,46 @@ func cdromBus(meta *domain.ImageMeta) string {
 var scsiCDROMArchitectures = []string{"ppc", "ppc64", "ppcle", "ppc64le", "s390", "s390x", "aarch64"}
 
 // volumeBus is the bus of a data volume. Only a volume that names no bus
-// follows its device type.
+// follows its device type. Nova finds no bus for a lun.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L364-L396
 func volumeBus(meta *domain.ImageMeta, hints domain.DeviceHints) string {
 	fallback := serverDiskBus(meta)
-	if hints.DeviceType == cdromDevice {
+	switch hints.DeviceType {
+	case cdromDevice:
 		fallback = cdromBus(meta)
+	case floppyDevice:
+		fallback = "fdc"
+		if meta != nil {
+			fallback = effectiveDiskBus(meta.Properties["hw_floppy_bus"], fallback)
+		}
+	case lunDevice:
+		if diskBusPrefixes[hints.DiskBus] == "" {
+			return ""
+		}
 	}
 	return effectiveDiskBus(hints.DiskBus, fallback)
+}
+
+// savedDeviceType is the type that Nova records for a volume. It takes an
+// unknown type for a disk.
+func savedDeviceType(requested string) string {
+	switch requested {
+	case "", cdromDevice, floppyDevice, lunDevice:
+		return requested
+	}
+	return snapshotDeviceType
+}
+
+// nameVolume gives a data volume its bus, type and name. A volume without a bus
+// stays unnamed.
+func (n *deviceNames) nameVolume(meta *domain.ImageMeta, hints *domain.DeviceHints, device *string) {
+	bus := volumeBus(meta, *hints)
+	hints.DeviceType = savedDeviceType(hints.DeviceType)
+	if bus == "" {
+		return
+	}
+	hints.DiskBus, *device = bus, n.next(bus)
 }
 
 // guestDevices describes the disks that volumes attached later share the names
@@ -107,7 +140,6 @@ func swapDisk(disk domain.LocalDisk) bool { return disk.Hints.GuestFormat == "sw
 // an added swap disk without a name, and it never maps an added ephemeral disk.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5316-L5358
-// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L615-L648
 func (s *Service) resizeLocalDisks(server *domain.Server, old domain.Flavor) {
 	swap := server.Flavor.SwapMiB
 	switch {
@@ -130,6 +162,28 @@ func (s *Service) resizeLocalDisks(server *domain.Server, old domain.Flavor) {
 	if s.attachments != nil {
 		s.attachments.HoldDevices(server.ID, serverGuestDevices(*server))
 	}
+}
+
+// namingFailure is the reason that aborts a build whose disks Nova cannot name.
+// Its lookup of the bus of a lun fails with an error that the build hides.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L235-L240
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2927-L2966
+func namingFailure(devices appvolume.GuestDevices, mappings volumeMappings) string {
+	withoutBus := func(hints domain.DeviceHints) bool {
+		return hints.DeviceType == lunDevice && diskBusPrefixes[hints.DiskBus] == ""
+	}
+	for _, attached := range mappings.attached {
+		if withoutBus(attached.Hints) {
+			return "Failure prepping block device."
+		}
+	}
+	for _, pending := range mappings.pending {
+		if withoutBus(pending.Hints) {
+			return "Failure prepping block device."
+		}
+	}
+	return diskLimitFailure(devices, mappings)
 }
 
 // nameDevices names the disks that have no name yet, as Nova does before it
@@ -232,19 +286,18 @@ func assignDeviceNames(
 	}
 	if mappings.root != nil {
 		mappings.root.Hints.DiskBus, mappings.root.Device = rootBus, root
+		mappings.root.Hints.DeviceType = savedDeviceType(mappings.root.Hints.DeviceType)
 		if optical {
 			mappings.root.Hints.DeviceType = cdromDevice
 		}
 	}
 	for i := range mappings.attached {
 		attached := &mappings.attached[i]
-		bus := volumeBus(imageMeta, attached.Hints)
-		attached.Hints.DiskBus, attached.Device = bus, names.next(bus)
+		names.nameVolume(imageMeta, &attached.Hints, &attached.Device)
 	}
 	for i := range mappings.pending {
 		pending := &mappings.pending[i]
-		bus := volumeBus(imageMeta, pending.Hints)
-		pending.Hints.DiskBus, pending.Device = bus, names.next(bus)
+		names.nameVolume(imageMeta, &pending.Hints, &pending.Device)
 	}
 	return root
 }
