@@ -195,7 +195,7 @@ func listTasks[V any](
 	links := c.links("/zones/tasks/"+name, len(views), query.Limit,
 		func() string { return id(views[len(views)-1]) })
 	response := page(name, views, links)
-	response["metadata"] = listMetadata{TotalCount: found.Total}
+	response.metadata = &listMetadata{TotalCount: found.Total}
 	writeJSON(c, http.StatusOK, response)
 	return nil
 }

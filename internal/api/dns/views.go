@@ -1,6 +1,8 @@
 package dns
 
 import (
+	"bytes"
+	"encoding/json"
 	"time"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/dns"
@@ -27,9 +29,38 @@ type listMetadata struct {
 	TotalCount int `json:"total_count"`
 }
 
-// page is the response of a list. Its items have a name of their own.
-func page[V any](name string, items []V, links listLinks) map[string]any {
-	return map[string]any{name: items, "links": links}
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/objects/adapters/api_v2/base.py#L32-L50
+type collection[V any] struct {
+	name     string
+	items    []V
+	links    listLinks
+	metadata *listMetadata
+}
+
+func page[V any](name string, items []V, links listLinks) collection[V] {
+	return collection[V]{name: name, items: items, links: links}
+}
+
+func (c collection[V]) MarshalJSON() ([]byte, error) {
+	var body bytes.Buffer
+	encoder := json.NewEncoder(&body)
+	encoder.SetEscapeHTML(false)
+	body.WriteString(`{"` + c.name + `":`)
+	if err := encoder.Encode(c.items); err != nil {
+		return nil, err
+	}
+	body.WriteString(`,"links":`)
+	if err := encoder.Encode(c.links); err != nil {
+		return nil, err
+	}
+	if c.metadata != nil {
+		body.WriteString(`,"metadata":`)
+		if err := encoder.Encode(c.metadata); err != nil {
+			return nil, err
+		}
+	}
+	body.WriteByte('}')
+	return body.Bytes(), nil
 }
 
 type zoneView struct {
