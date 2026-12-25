@@ -141,7 +141,7 @@ func invalidAvailabilityZoneFilters(rawQuery string) []string {
 func pythonStringList(values []string) string {
 	quoted := make([]string, len(values))
 	for i, value := range values {
-		quoted[i] = pythontext.Quote(value)
+		quoted[i] = pythontext.Repr(value)
 	}
 	return "[" + strings.Join(quoted, ", ") + "]"
 }

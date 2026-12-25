@@ -48,6 +48,6 @@ func listPatternSize(pattern *syntax.Regexp) int {
 
 func invalidListPattern(field, value string) string {
 	return fmt.Sprintf(
-		"Invalid input for query parameters %s. Value: %s. '%s' is not a 'regex'", field, value, value,
+		"Invalid input for query parameters %s. Value: %s. %s is not a 'regex'", field, value, pythonRepr(value),
 	)
 }

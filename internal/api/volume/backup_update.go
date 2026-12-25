@@ -169,7 +169,7 @@ func parseBackupMetadata(raw json.RawMessage, allowNull bool) (map[string]string
 			verb = " do"
 		}
 		return nil, invalidActionInput(backupMetadataField, raw,
-			quotedList(extras)+verb+" not match any of the regexes: "+pythontext.Quote(metadataKeyPattern.text))
+			quotedList(extras)+verb+" not match any of the regexes: "+pythontext.Repr(metadataKeyPattern.text))
 	}
 	return metadata, ""
 }

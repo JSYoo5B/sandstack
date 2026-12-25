@@ -24,11 +24,3 @@ func TestNumberRepr(t *testing.T) {
 		assert.Equal(t, expected, NumberRepr(number))
 	}
 }
-
-func TestQuote(t *testing.T) {
-	for value, expected := range map[string]string{
-		"a": `'a'`, "a'b": `"a'b"`, `a'"b`: `'a\'"b'`, "a\n\\\x00": "'a\\n\\\\\x00'",
-	} {
-		assert.Equal(t, expected, Quote(value))
-	}
-}

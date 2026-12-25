@@ -198,7 +198,7 @@ func matchesPattern(source string, pattern *regexp.Regexp) schemaKeyword {
 		if node.value.kind != kindString || pattern.MatchString(node.value.text) {
 			return nil
 		}
-		return node.fault(node.repr() + " does not match " + pythontext.Quote(source))
+		return node.fault(node.repr() + " does not match " + pythontext.Repr(source))
 	}
 }
 
@@ -213,7 +213,7 @@ func formatIs(name string, check formatCheck) schemaKeyword {
 		if valid {
 			return nil
 		}
-		return node.fault(node.repr() + " is not a " + pythontext.Quote(name))
+		return node.fault(node.repr() + " is not a " + pythontext.Repr(name))
 	}
 }
 
@@ -312,7 +312,7 @@ func required(names ...string) schemaKeyword {
 		}
 		for _, name := range names {
 			if _, present := node.value.fields[name]; !present {
-				return node.fault(pythontext.Quote(name) + " is a required property")
+				return node.fault(pythontext.Repr(name) + " is a required property")
 			}
 		}
 		return nil
@@ -346,7 +346,7 @@ func noAdditionalProperties(names []string, patterns ...schemaPattern) schemaKey
 		}
 		texts := make([]string, len(patterns))
 		for i, pattern := range patterns {
-			texts[i] = pythontext.Quote(pattern.text)
+			texts[i] = pythontext.Repr(pattern.text)
 		}
 		slices.Sort(texts)
 		return node.fault(quotedList(extras) + " " + verb + " not match any of the regexes: " +
@@ -368,7 +368,7 @@ func additionalPropertiesMessage(extras []string) string {
 func quotedList(values []string) string {
 	quoted := make([]string, len(values))
 	for i, value := range values {
-		quoted[i] = pythontext.Quote(value)
+		quoted[i] = pythontext.Repr(value)
 	}
 	return strings.Join(quoted, ", ")
 }
@@ -453,7 +453,7 @@ func oneOfRequired(alternatives ...string) schemaKeyword {
 		}
 		reprs := make([]string, 0, len(matched))
 		for _, name := range append(matched[1:], matched[0]) {
-			reprs = append(reprs, "{'required': ["+pythontext.Quote(name)+"]}")
+			reprs = append(reprs, "{'required': ["+pythontext.Repr(name)+"]}")
 		}
 		return node.fault(node.repr() + " is valid under each of " + strings.Join(reprs, ", "))
 	}

@@ -20,7 +20,7 @@ func parseServerChangesSince(value string) (time.Time, string) {
 func parseServerCheckpoint(field, value string) (time.Time, string) {
 	invalid := func() (time.Time, string) {
 		return time.Time{}, fmt.Sprintf(
-			"Invalid input for query parameters %s. Value: %s. '%s' is not a 'date-time'", field, value, value,
+			"Invalid input for query parameters %s. Value: %s. %s is not a 'date-time'", field, value, pythonRepr(value),
 		)
 	}
 	checkpoint, err := isotime.Parse(value)

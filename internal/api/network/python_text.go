@@ -47,7 +47,7 @@ func writePythonValue(builder *strings.Builder, decoder *json.Decoder) error {
 				if err != nil {
 					return err
 				}
-				builder.WriteString(pythontext.Quote(key.(string)))
+				builder.WriteString(pythontext.Repr(key.(string)))
 				builder.WriteString(": ")
 			}
 			if err := writePythonValue(builder, decoder); err != nil {
@@ -59,7 +59,7 @@ func writePythonValue(builder *strings.Builder, decoder *json.Decoder) error {
 		}
 		builder.WriteString(closing)
 	case string:
-		builder.WriteString(pythontext.Quote(value))
+		builder.WriteString(pythontext.Repr(value))
 	case json.Number:
 		builder.WriteString(pythontext.NumberRepr(value))
 	case bool:

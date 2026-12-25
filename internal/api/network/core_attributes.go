@@ -292,7 +292,7 @@ func checkDictKeys(value json.RawMessage, first, second string) (map[string]json
 	if len(fields) != 2 || !hasFirst || !hasSecond {
 		provided := make([]string, 0, len(fields))
 		for key := range fields {
-			provided = append(provided, pythontext.Quote(key))
+			provided = append(provided, pythontext.Repr(key))
 		}
 		slices.Sort(provided)
 		return nil, fmt.Sprintf("Validation of dictionary's keys failed. Expected keys: {'%s', '%s'} "+

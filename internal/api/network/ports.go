@@ -237,12 +237,12 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 			duplicateMAC.NetworkID, duplicateMAC.MACAddress))
 	case errors.As(err, &missingOption):
 		message := fmt.Sprintf("Object ExtraDhcpOpt(opt_name=%s, ip_version=%d) not found.",
-			pythontext.Quote(missingOption.Name), missingOption.IPVersion)
+			pythontext.Repr(missingOption.Name), missingOption.IPVersion)
 		writeError(w, http.StatusNotFound, "ObjectNotFound", message)
 	case errors.As(err, &duplicateOption):
 		message := fmt.Sprintf(
 			"Failed to create a duplicate ExtraDhcpOpt: for attribute(s) ['opt_name', 'ip_version'] with value(s) [%s, %d]",
-			pythontext.Quote(duplicateOption.Name), duplicateOption.IPVersion,
+			pythontext.Repr(duplicateOption.Name), duplicateOption.IPVersion,
 		)
 		writeError(w, http.StatusConflict, "NeutronDbObjectDuplicateEntry", message)
 	case errors.As(err, &missingGroup):

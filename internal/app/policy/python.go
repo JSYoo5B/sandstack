@@ -30,7 +30,7 @@ func pythonRepr(value any) string {
 	case nil, bool:
 		return pythonStr(v)
 	case string:
-		return pythontext.Quote(v)
+		return pythontext.Repr(v)
 	}
 	rv := reflect.ValueOf(value)
 	switch rv.Kind() {
@@ -41,7 +41,7 @@ func pythonRepr(value any) string {
 	case reflect.Float32, reflect.Float64:
 		return pythontext.FloatRepr(rv.Float())
 	case reflect.String:
-		return pythontext.Quote(rv.String())
+		return pythontext.Repr(rv.String())
 	case reflect.Slice, reflect.Array:
 		parts := make([]string, rv.Len())
 		for i := range parts {
