@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
@@ -27,10 +28,13 @@ func TestRetargetingAPolicyOnAForeignObjectIsRefusedWire(t *testing.T) {
 	provider, err := openstack.AuthenticatedClient(t.Context(), options)
 	require.NoError(t, err)
 
-	for _, object := range []struct{ kind, path, body, noun string }{
-		{"network", networksPath, `{"network":{}}`, "networks"},
-		{"security_group", securityGroupsPath, `{"security_group":{"name":"peers"}}`, "objects"},
-		{"address_scope", addressScopesPath, `{"address_scope":{"ip_version":4}}`, "objects"},
+	const notOwned = "Only admins can manipulate policies on objects they do not own"
+	for _, object := range []struct{ kind, path, body, detail string }{
+		// Neutron reads the network with the caller's rights before it compares owners.
+		// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L279-L289
+		{"network", networksPath, `{"network":{}}`, "Network %s could not be found."},
+		{"security_group", securityGroupsPath, `{"security_group":{"name":"peers"}}`, notOwned},
+		{"address_scope", addressScopesPath, `{"address_scope":{"ip_version":4}}`, notOwned},
 	} {
 		id := createPolicyNetworkResource(t, instance, object.path, object.body, owner)
 		shared := createPolicyNetworkResource(t, instance, rbacPoliciesPath,
@@ -42,7 +46,7 @@ func TestRetargetingAPolicyOnAForeignObjectIsRefusedWire(t *testing.T) {
 
 		assert.Equal(t, http.StatusConflict, status, object.kind)
 		assert.JSONEq(t, neutronError("RbacPolicyInUse", "RBAC policy on object "+id+
-			" cannot be removed because other objects depend on it.\nDetails: Only admins can manipulate policies on "+
-			object.noun+" they do not own"), string(body), object.kind)
+			" cannot be removed because other objects depend on it.\nDetails: "+
+			strings.ReplaceAll(object.detail, "%s", id)), string(body), object.kind)
 	}
 }
