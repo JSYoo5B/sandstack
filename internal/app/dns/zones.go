@@ -178,8 +178,8 @@ func (s *Service) storeZone(zone *domain.Zone, projectID string) {
 
 func (s *Service) storeManagedRecordSet(zone domain.Zone, projectID, kind string, data ...string) {
 	set := &domain.RecordSet{
-		ID: s.newID(), ZoneID: zone.ID, ProjectID: projectID, Name: zone.Name, Type: kind,
-		Version: 1, CreatedAt: zone.CreatedAt,
+		ID: s.newID(), ZoneID: zone.ID, ZoneName: zone.Name, ProjectID: projectID,
+		Name: zone.Name, Type: kind, Version: 1, CreatedAt: zone.CreatedAt,
 	}
 	for _, value := range data {
 		set.Records = append(set.Records, domain.Record{Data: value, Managed: true})

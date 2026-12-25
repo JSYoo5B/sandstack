@@ -103,3 +103,26 @@ func TestDNSRecordSetOfACallerWithoutAProjectWire(t *testing.T) {
 	require.Contains(t, shown, "project_id")
 	assert.Nil(t, shown["project_id"])
 }
+
+// Designate gives every record set the name of its zone, the SOA and NS sets it
+// makes by itself among them.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/base.py#L455-L463
+func TestDNSManagedRecordSetsNameTheirZoneWire(t *testing.T) {
+	w := newDNSWire(t)
+	zone := "/zones/" + w.createZone("example.com.")
+
+	ofZone, _ := w.send(http.MethodGet, zone+"/recordsets", "", http.StatusOK)
+	everywhere, _ := w.send(http.MethodGet, "/recordsets", "", http.StatusOK)
+
+	for _, listed := range []map[string]any{ofZone, everywhere} {
+		sets := listed["recordsets"].([]any)
+		require.Len(t, sets, 2)
+		for _, item := range sets {
+			set := item.(map[string]any)
+			shown, _ := w.send(http.MethodGet, zone+"/recordsets/"+set["id"].(string), "", http.StatusOK)
+			assert.Equal(t, "example.com.", set["zone_name"], "%s", set["type"])
+			assert.Equal(t, "example.com.", shown["zone_name"], "%s", set["type"])
+		}
+	}
+}
