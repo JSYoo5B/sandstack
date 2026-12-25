@@ -64,7 +64,7 @@ func readTokenRequest(w http.ResponseWriter, r *http.Request) (tokenGrant, error
 	}
 	auth, present := body.get("auth")
 	if present && auth != nil {
-		if err := validateTokenIssue(orderedInstance(auth)); err != nil {
+		if err := validateDraft(tokenIssueSchema, orderedInstance(auth)); err != nil {
 			return tokenGrant{}, err
 		}
 		if err := checkAuthSelectors(auth.(*object)); err != nil {

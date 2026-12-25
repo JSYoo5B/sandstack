@@ -8,31 +8,32 @@ import (
 
 const federationAuthPath = identityPath + "/auth/OS-FEDERATION"
 
-// Keystone f6ee80e153b7309b04bca598846431fe9c4a7249, keystone/federation/schema.py.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/federation/schema.py#L32-L53
 var (
-	samlIdentifierSchema = schema{
-		types:      []string{"object"},
-		properties: []property{{name: "id", schema: schema{types: []string{"string"}}}},
-		required:   []string{"id"}, additionalProperties: &closed,
+	samlIdentifierSchema = pyDict{
+		{"type", "object"},
+		{"properties", pyDict{{"id", stringSchema}}},
+		{"required", []any{"id"}},
+		{"additionalProperties", false},
 	}
-	samlAssertionSchema = schema{
-		types: []string{"object"},
-		properties: []property{
-			{name: "identity", schema: schema{
-				types: []string{"object"},
-				properties: []property{
-					{name: "token", schema: samlIdentifierSchema},
-					{name: "methods", schema: schema{types: []string{"array"}}},
-				},
-				required: []string{"token"}, additionalProperties: &closed,
+	samlAssertionSchema = pyDict{
+		{"type", "object"},
+		{"properties", pyDict{
+			{"identity", pyDict{
+				{"type", "object"},
+				{"properties", pyDict{{"token", samlIdentifierSchema}, {"methods", pyDict{{"type", "array"}}}}},
+				{"required", []any{"token"}},
+				{"additionalProperties", false},
 			}},
-			{name: "scope", schema: schema{
-				types:      []string{"object"},
-				properties: []property{{name: "service_provider", schema: samlIdentifierSchema}},
-				required:   []string{"service_provider"}, additionalProperties: &closed,
+			{"scope", pyDict{
+				{"type", "object"},
+				{"properties", pyDict{{"service_provider", samlIdentifierSchema}}},
+				{"required", []any{"service_provider"}},
+				{"additionalProperties", false},
 			}},
-		},
-		required: []string{"identity", "scope"}, additionalProperties: &closed,
+		}},
+		{"required", []any{"identity", "scope"}},
+		{"additionalProperties", false},
 	}
 )
 
@@ -56,8 +57,8 @@ func (h handler) createSAMLAssertion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	auth, _ := body.get("auth")
-	if detail, valid := samlAssertionSchema.validate(auth); !valid {
-		h.writeError(w, r, http.StatusBadRequest, detail)
+	if err := validateDraft(samlAssertionSchema, orderedInstance(auth)); err != nil {
+		h.writeError(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	values := plain(auth).(map[string]any)

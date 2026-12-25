@@ -1,7 +1,6 @@
 package identity
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -59,7 +58,7 @@ var (
 					{"OS-TRUST:trust", pyDict{{"type", "object"}, {"properties", pyDict{{"id", stringSchema}}}}},
 					{"system", pyDict{
 						{"type", "object"},
-						{"properties", pyDict{{"all", pyDict{{"type", "boolean"}, {"enum", []any{true, false}}}}}},
+						{"properties", pyDict{{"all", pyDict{{"type", "boolean"}, {"enum", []any{true, false, nil}}}}}},
 					}},
 				}},
 			}},
@@ -73,53 +72,27 @@ type draftError struct {
 	keyword, message string
 	schema           pyDict
 	instance         any
-	offType          bool
 }
 
-// validateTokenIssue reports the error jsonschema's best_match would pick:
-// the shallowest instance path, then the greatest path among siblings, then an
-// error whose instance does not already match the declared type.
-func validateTokenIssue(auth any) error {
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/validation/validators.py#L103-L127
+func validateDraft(definition pyDict, instance any) error {
 	var found []draftError
-	collectDraftErrors(tokenIssueSchema, auth, nil, nil, &found)
+	collectDraftErrors(definition, instance, nil, nil, &found)
 	if len(found) == 0 {
 		return nil
 	}
-	best := found[0]
-	for _, candidate := range found[1:] {
-		if compareRelevance(candidate, best) > 0 {
-			best = candidate
-		}
-	}
-	message := best.message + "\n\nFailed validating " + pythonRepr(best.keyword) + " in schema" +
-		formatIndexes(best.schemaPath) + ":\n    " + pformatIndented(best.schema) +
-		"\n\nOn instance" + formatIndexes(best.path) + ":\n    " + pformatIndented(best.instance)
-	if len(best.path) > 0 {
-		parts := make([]string, len(best.path))
-		for i, part := range best.path {
+	first := found[0]
+	message := first.message + "\n\nFailed validating " + pythonRepr(first.keyword) + " in schema" +
+		formatIndexes(first.schemaPath) + ":\n    " + pformatIndented(first.schema) +
+		"\n\nOn instance" + formatIndexes(first.path) + ":\n    " + pformatIndented(first.instance)
+	if len(first.path) > 0 {
+		parts := make([]string, len(first.path))
+		for i, part := range first.path {
 			parts[i] = fmt.Sprint(part)
 		}
 		message = "Invalid input for field '" + strings.Join(parts, "/") + "': " + message
 	}
 	return appidentity.ValidationError{Message: message}
-}
-
-func compareRelevance(left, right draftError) int {
-	if order := cmp.Compare(len(right.path), len(left.path)); order != 0 {
-		return order
-	}
-	for i := range left.path {
-		if order := cmp.Compare(fmt.Sprint(left.path[i]), fmt.Sprint(right.path[i])); order != 0 {
-			return order
-		}
-	}
-	switch {
-	case left.offType == right.offType:
-		return 0
-	case left.offType:
-		return 1
-	}
-	return -1
 }
 
 func formatIndexes(path []any) string {
@@ -151,17 +124,16 @@ func collectDraftErrors(definition pyDict, instance any, path, schemaPath []any,
 		}
 		return isType(instance, kind)
 	}
-	offType := !slices.ContainsFunc(kinds, isOfType)
 	fail := func(keyword, message string) {
 		*found = append(*found, draftError{
 			path: path, schemaPath: schemaPath, keyword: keyword, message: message,
-			schema: definition, instance: instance, offType: offType,
+			schema: definition, instance: instance,
 		})
 	}
 	for _, keyword := range definition {
 		switch keyword.key {
 		case "type":
-			if offType {
+			if !slices.ContainsFunc(kinds, isOfType) {
 				quoted := make([]string, len(kinds))
 				for i, kind := range kinds {
 					quoted[i] = pythonRepr(kind)
@@ -171,7 +143,7 @@ func collectDraftErrors(definition pyDict, instance any, path, schemaPath []any,
 		case "enum":
 			if allowed := keyword.value.([]any); !slices.ContainsFunc(allowed, func(value any) bool {
 				flag, ok := instance.(bool)
-				return ok && flag == value
+				return ok && flag == value || instance == nil && value == nil
 			}) {
 				fail("enum", pyRepr(instance)+" is not one of "+pyRepr(allowed))
 			}
@@ -193,6 +165,29 @@ func collectDraftErrors(definition pyDict, instance any, path, schemaPath []any,
 					}
 				}
 			}
+		case "additionalProperties":
+			members, ok := instance.(pyDict)
+			if !ok || keyword.value != false {
+				continue
+			}
+			declared, _ := definition.get("properties")
+			properties, _ := declared.(pyDict)
+			var extra []string
+			for _, member := range members {
+				if _, known := properties.get(member.key); !known {
+					extra = append(extra, pythonRepr(member.key))
+				}
+			}
+			if len(extra) == 0 {
+				continue
+			}
+			slices.Sort(extra)
+			verb := " was"
+			if len(extra) > 1 {
+				verb = " were"
+			}
+			fail("additionalProperties",
+				"Additional properties are not allowed ("+strings.Join(extra, ", ")+verb+" unexpected)")
 		case "required":
 			if members, ok := instance.(pyDict); ok {
 				for _, name := range keyword.value.([]any) {
