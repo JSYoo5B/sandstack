@@ -40,6 +40,14 @@ func except(attributes []attribute, names ...string) []attribute {
 	})
 }
 
+func replaced(attributes []attribute, changes ...attribute) []attribute {
+	kept := slices.Clone(attributes)
+	for _, change := range changes {
+		kept[slices.IndexFunc(kept, func(known attribute) bool { return known.name == change.name })] = change
+	}
+	return kept
+}
+
 func relaxed(attributes []attribute) []attribute {
 	kept := slices.Clone(attributes)
 	for i := range kept {
@@ -89,7 +97,8 @@ var (
 	listenerSingleCreate = join(common, []attribute{
 		required("protocol", oneOf(domain.ListenerProtocols...)),
 		required("protocol_port", port),
-	}, listenerUpdate[len(common):], []attribute{
+	}, replaced(listenerUpdate[len(common):],
+		optional("hsts_max_age", integer(-noMaximum, noMaximum))), []attribute{
 		optional("default_pool", nested(poolSingleCreate)),
 		optional("l7policies", listOf(nested(l7PolicySingleCreate))),
 	})
@@ -103,8 +112,9 @@ var (
 		optional("invert", boolean),
 		optional("admin_state_up", boolean),
 	}, owner, []attribute{optional("tags", tags)})
-	l7RuleSingleCreate = except(l7RuleCreate, "project_id", "tenant_id")
-	l7RuleUpdate       = relaxed(l7RuleSingleCreate)
+	l7RuleSingleCreate = replaced(except(l7RuleCreate, "project_id", "tenant_id"),
+		optional("key", text(longText)), required("value", text(longText)))
+	l7RuleUpdate = relaxed(except(l7RuleCreate, "project_id", "tenant_id"))
 
 	l7Redirect = []attribute{
 		optional("redirect_url", redirectURL),
@@ -188,11 +198,11 @@ var (
 		required("max_retries", integer(1, 10)),
 		optional("http_method", oneOf(domain.MonitorHTTPMethod...)),
 		optional("url_path", urlPath),
-		optional("expected_codes", matching(longText, expectedCodesPattern, expectedCodes.MatchString)),
+		optional("expected_codes", matching(0, expectedCodesPattern, expectedCodes.MatchString)),
 		optional("admin_state_up", boolean),
 		optional("tags", tags),
 		optional("http_version", httpVersion),
-		optional("domain_name", matching(longText, domainNamePattern, isDomainName)),
+		optional("domain_name", domainName),
 	}
 	monitorCreate = join(monitorSingleCreate, owner, []attribute{required("pool_id", identifier)})
 	monitorUpdate = relaxed(except(monitorSingleCreate, "type"))
@@ -264,4 +274,11 @@ func quotaAttributes(names ...string) []attribute {
 func alpnProtocol(value any, path string) (any, string, error) {
 	return checked(func(given string) bool { return slices.Contains(domain.ALPNProtocols, given) },
 		"Value should be a valid ALPN protocol ID")(value, path)
+}
+
+func domainName(value any, path string) (any, string, error) {
+	if value == "" {
+		return nil, "Value should have a minimum character requirement of 1", nil
+	}
+	return matching(longText, domainNamePattern, isDomainName)(value, path)
 }
