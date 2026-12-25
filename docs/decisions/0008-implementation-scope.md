@@ -28,6 +28,22 @@ enough control of its own state to make the same failure repeatable.
   evidence requirements in [ADR 0009](0009-verification-policy.md) to each
   advertised operation.
 
+### Excluded services
+
+SandStack does not implement these services:
+
+- Object Storage (Swift). Other object stores already serve tests that need
+  one, and its API is large for the value it would add here. Other services
+  use it mainly as a store, such as for Image data and Block Storage backups,
+  which a fake can stand in for.
+- Orchestration (Heat) and other managed services built on top of the core
+  ones. Few client tests need them, and each would widen what a later
+  lightweight driver for Compute and the other core services has to support.
+
+Judge another service by the same questions: whether a client test needs it,
+whether a fake can replace its links to other services, and how much it adds
+to later lightweight drivers.
+
 ## Consequences
 
 Service coverage grows with exercised scenarios. Each addition has a
