@@ -40,7 +40,8 @@ creates, with fixed IDs:
 - the `admin` project and the `admin` user in the `default` domain, with
   `admin` on that project and on the system;
 - `RegionOne` and a catalog entry with public endpoints for Identity,
-  Compute, Networking, Image, and Block Storage.
+  Compute, Networking, Image, and Block Storage, and an internal endpoint for
+  Identity.
 
 The bootstrap then creates the primary fixture from the configuration as
 ordinary resources: a project and a user in the `default` domain and a

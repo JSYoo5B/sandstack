@@ -15,13 +15,18 @@ const identityPath = "/identity/v3"
 
 type CatalogEntry = domainidentity.CatalogEntry
 
+// KeystoneCatalogEntry has an internal endpoint too, because auth_token looks
+// for Identity at that interface unless it is configured otherwise.
+//
+// https://github.com/openstack/keystonemiddleware/blob/284b2e41f076bba1c776de4cc86d79d223bca824/keystonemiddleware/auth_token/_opts.py#L42-L47
 func KeystoneCatalogEntry() CatalogEntry {
 	return CatalogEntry{
-		ServiceID:  "f67f532d68cc4616bc5b81a6eb84ab7f",
-		EndpointID: "9a077ab4b7f0463b95f1baccde36b964",
-		Type:       "identity",
-		Name:       "keystone",
-		Path:       identityPath,
+		ServiceID:          "f67f532d68cc4616bc5b81a6eb84ab7f",
+		EndpointID:         "9a077ab4b7f0463b95f1baccde36b964",
+		InternalEndpointID: "5c1e8d5f3b9a4f0e8d27c64a1b7e90f3",
+		Type:               "identity",
+		Name:               "keystone",
+		Path:               identityPath,
 	}
 }
 

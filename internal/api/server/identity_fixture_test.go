@@ -117,7 +117,7 @@ func assertGophercloudCatalogProject(
 	t.Helper()
 	urls := make(map[string]string, len(entries))
 	for _, entry := range entries {
-		require.Len(t, entry.Endpoints, 1)
+		require.NotEmpty(t, entry.Endpoints)
 		urls[entry.Type] = strings.TrimSuffix(entry.Endpoints[0].URL, "/")
 	}
 	assert.Equal(t, origin+computePath+"/"+projectID, urls["compute"])

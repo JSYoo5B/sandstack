@@ -110,6 +110,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		Metadata:         params.metadata,
 		GroupID:          params.groupID,
 		GroupIDList:      params.groupIDList,
+		ConsistencyID:    params.consistencyID,
 		BackupIDList:     params.backupIDList,
 		Admin:            h.isAdmin(r),
 		ImageSnapshots:   volumeVersion(r).AtLeast(3, 46),
@@ -128,6 +129,7 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 	var hiddenType app.HiddenVolumeTypeError
 	var imageType app.ImageVolumeTypeNotFoundError
 	var groupRefusal app.GroupRefusalError
+	var missingGroup app.MissingGroupError
 	var ambiguousImage app.AmbiguousImageNameError
 	var virtualSize app.ReimageImageError
 	var unknownZone app.UnknownVolumeZoneError
@@ -144,8 +146,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 	case errors.Is(err, app.ErrResourceIDList):
 		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
-	case errors.Is(err, app.ErrGroupNotFound):
-		writeGroupNotFound(w, *params.groupID)
+	case errors.As(err, &missingGroup):
+		writeGroupNotFound(w, missingGroup.ID)
 	case errors.As(err, &hiddenType):
 		writeVolumeTypeIDNotFound(w, hiddenType.ID)
 	case errors.As(err, &imageType):

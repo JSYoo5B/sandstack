@@ -239,6 +239,8 @@ type CreateRequest struct {
 	BackupID         string
 	RequestID        string
 	GroupID          *string
+	// ConsistencyID names a group too. It is looked up first, and GroupID wins over it.
+	ConsistencyID *string
 	// GroupIDList and BackupIDList mark a list of IDs, which no database compares with an ID.
 	GroupIDList          bool
 	BackupIDList         bool
@@ -257,6 +259,15 @@ var (
 		"multiattach enabled volume types. Contact your administrator to create a multiattach enabled volume " +
 		"type and use it to create multiattach volumes.")
 )
+
+// MissingGroupError names the group that a create request does not find.
+type MissingGroupError struct {
+	ID string
+}
+
+func (e MissingGroupError) Error() string { return "Group " + e.ID + " could not be found." }
+
+func (e MissingGroupError) Unwrap() error { return ErrGroupNotFound }
 
 type UnknownVolumeZoneError struct {
 	Zone string
@@ -402,17 +413,25 @@ func (s *Service) resolveSources(projectID string, request CreateRequest) (Creat
 	_, snapshotFound := s.readableSnapshot(projectID, request.Admin, request.SnapshotID)
 	_, volumeFound := s.readableVolume(projectID, request.Admin, request.SourceVolumeID)
 	_, backupFound := s.readableBackup(projectID, request.Admin, request.BackupID)
-	groupFound := request.GroupID != nil && s.groupReadableLocked(projectID, request.Admin, *request.GroupID)
+	missingGroup := func(id *string) bool {
+		return id != nil && !s.groupReadableLocked(projectID, request.Admin, *id)
+	}
+	consistencyMissing, groupMissing := missingGroup(request.ConsistencyID), missingGroup(request.GroupID)
 	s.mu.RUnlock()
 	switch {
 	case request.SnapshotID != "" && !snapshotFound:
 		return CreateRequest{}, ErrSnapshotNotFound
 	case request.SourceVolumeID != "" && !volumeFound:
 		return CreateRequest{}, ErrVolumeSourceNotFound
-	case request.GroupID != nil && !groupFound:
-		return CreateRequest{}, ErrGroupNotFound
+	case consistencyMissing:
+		return CreateRequest{}, MissingGroupError{ID: *request.ConsistencyID}
+	case groupMissing:
+		return CreateRequest{}, MissingGroupError{ID: *request.GroupID}
 	case request.GroupIDList:
 		return CreateRequest{}, ErrResourceIDList
+	}
+	if request.GroupID == nil {
+		request.GroupID = request.ConsistencyID
 	}
 	if request.EmptyImageID {
 		return CreateRequest{}, ErrVolumeSourceImageUnavailable
@@ -468,7 +487,7 @@ func (s *Service) checkGroupVolumeType(groupID, typeID string) (refusal, err err
 	defer s.mu.RUnlock()
 	index := s.groupIndexLocked(groupID)
 	if index < 0 {
-		return nil, ErrGroupNotFound
+		return nil, MissingGroupError{ID: groupID}
 	}
 	group := s.groups[index]
 	switch {

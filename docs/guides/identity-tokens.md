@@ -79,6 +79,30 @@ accept no expired `X-Auth-Token`. See the
 [its options]: https://github.com/openstack/keystonemiddleware/blob/eb759f0972cd82615e28f65370a339b364096461/keystonemiddleware/auth_token/_opts.py#L222-L243
 [Keystone's expiry window setting]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/conf/token.py#L135-L145
 
+## Services that validate tokens
+
+An OpenStack service outside SandStack can validate SandStack's tokens with
+keystonemiddleware's `auth_token`. Create a user for the service and grant it
+the `service` role, which `identity:validate_token` accepts, on a project.
+Then set `auth_url` and `www_authenticate_uri` to
+`http://127.0.0.1:8080/identity` in its `[keystone_authtoken]` section, with the
+user's name, password, project, and domains. The [default interface] is
+`internal`, and the catalog has an internal Identity endpoint for it. The
+middleware sends `OpenStack-Identity-Access-Rules: 1`, so tokens with access
+rules validate too, and `allow_expired=1` for an expired user token that comes
+with a service token. It keeps a validated token for `token_cache_time`, 300
+seconds by default, so a revoked token can stay usable in that service until
+then. Its `oauth2_token` filter works with the same endpoint.
+`oauth2_mtls_token` needs a certificate thumbprint in the token, which
+[SandStack does not issue](identity-oauth2.md).
+
+The EC2 and S3 filters have been [removed from keystonemiddleware]. The gateways
+that replaced them call the [EC2](identity-ec2-token-exchange.md) and
+[S3](identity-s3-token-exchange.md) exchanges with a service user's token.
+
+[default interface]: https://github.com/openstack/keystonemiddleware/blob/284b2e41f076bba1c776de4cc86d79d223bca824/keystonemiddleware/auth_token/_opts.py#L42-L47
+[removed from keystonemiddleware]: https://github.com/openstack/keystonemiddleware/blob/284b2e41f076bba1c776de4cc86d79d223bca824/releasenotes/notes/remove-ec2-s3-token-middleware-e0b9b63428224600.yaml
+
 ## Revoke one token
 
 Use a live caller token to revoke a live subject belonging to the same user.

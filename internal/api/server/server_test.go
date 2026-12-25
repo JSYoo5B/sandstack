@@ -321,12 +321,17 @@ func assertCatalog(t *testing.T, entries []catalogService, origin, projectID str
 	for _, entry := range entries {
 		require.Contains(t, expectedEndpoints, entry.Type)
 		assert.NotEmpty(t, entry.ID)
-		require.Len(t, entry.Endpoints, 1)
-		endpoint := entry.Endpoints[0]
-		assert.NotEmpty(t, endpoint.ID)
-		assert.Equal(t, "public", endpoint.Interface)
-		assert.Equal(t, "RegionOne", endpoint.RegionID)
-		assert.Equal(t, expectedEndpoints[entry.Type], strings.TrimSuffix(endpoint.URL, "/"))
+		interfaces := []string{"public"}
+		if entry.Type == "identity" {
+			interfaces = append(interfaces, "internal")
+		}
+		require.Len(t, entry.Endpoints, len(interfaces))
+		for i, endpoint := range entry.Endpoints {
+			assert.NotEmpty(t, endpoint.ID)
+			assert.Equal(t, interfaces[i], endpoint.Interface)
+			assert.Equal(t, "RegionOne", endpoint.RegionID)
+			assert.Equal(t, expectedEndpoints[entry.Type], strings.TrimSuffix(endpoint.URL, "/"))
+		}
 		delete(expectedEndpoints, entry.Type)
 	}
 }
@@ -386,7 +391,7 @@ func checkClientCatalog(t *testing.T, client *gophercloud.ServiceClient, origin 
 	require.NoError(t, err)
 	for _, entry := range entries {
 		if entry.Type == "identity" {
-			require.Len(t, entry.Endpoints, 1)
+			require.Len(t, entry.Endpoints, 2)
 			assert.Equal(t, origin+identityPath, strings.TrimSuffix(entry.Endpoints[0].URL, "/"))
 			return
 		}

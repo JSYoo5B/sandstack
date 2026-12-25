@@ -37,6 +37,7 @@ type createVolumeParams struct {
 	size           int
 	metadata       map[string]string
 	groupID        *string
+	consistencyID  *string
 	groupIDList    bool
 	backupIDList   bool
 	zone           string
@@ -168,10 +169,7 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 	}
 	params.name = pythontext.TrimSpace(params.name)
 	params.description = pythontext.TrimSpace(params.description)
-	params.groupID = consistencyGroupID
-	if params.groupID == nil {
-		params.groupID = groupID
-	}
+	params.groupID, params.consistencyID = groupID, consistencyGroupID
 	return params, nil
 }
 

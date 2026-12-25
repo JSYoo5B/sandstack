@@ -359,7 +359,8 @@ migrated on its own; each request returns `400`. From 3.13 volume details report
 [Cinder volume create schema].
 
 At every version `consistencygroup_id` names a group of any type in the same
-way; a `group_id` wins over it. The volume of a consistency group reaches
+way; a `group_id` wins over it. Cinder [looks up both][Cinder group lookups],
+`consistencygroup_id` first, so either one can return the `404`. The volume of a consistency group reaches
 `available`, and volume details report the group as `consistencygroup_id`
 too. A new consistency group is in `error`, so rename it first to make it
 `available`. A group that was never placed returns `400` `Invalid volume:
@@ -495,3 +496,4 @@ pattern is compared with a digest computed by CPython 3.14.10.
 [Cinder group service]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/group/api.py
 [Cinder volume manager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py
 [oslo object text]: https://github.com/openstack/oslo.versionedobjects/blob/903ba23765c8024caa81766fe6965263c90bd09a/oslo_versionedobjects/base.py#L490-L509
+[Cinder group lookups]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L421-L434

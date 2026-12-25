@@ -97,10 +97,16 @@ func (s *Service) bootstrapCatalog() error {
 		}
 		created := s.resources.CreateService(domain.Service{
 			ID: entry.ServiceID, Type: entry.Type, Enabled: true, Extra: domain.Attributes{"name": entry.Name},
-		}) && s.resources.CreateEndpoint(domain.Endpoint{
+		})
+		endpoint := domain.Endpoint{
 			ID: entry.EndpointID, Interface: "public", RegionID: &region, ServiceID: entry.ServiceID, URL: url,
 			Enabled: true, Extra: domain.Attributes{}, HostRelative: true,
-		})
+		}
+		created = created && s.resources.CreateEndpoint(endpoint)
+		if entry.InternalEndpointID != "" {
+			endpoint.ID, endpoint.Interface = entry.InternalEndpointID, "internal"
+			created = created && s.resources.CreateEndpoint(endpoint)
+		}
 		if !created {
 			return fmt.Errorf("%w: catalog entry %s", ErrBootstrap, entry.Type)
 		}

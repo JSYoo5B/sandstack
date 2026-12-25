@@ -37,7 +37,9 @@ routes], [Keystone service policy], and [Keystone endpoint policy].
 
 The [bootstrap](identity.md#bootstrap) stores a service and one `public`
 endpoint in `RegionOne` for Identity, Compute, Networking, Image, and Block
-Storage, with fixed IDs. Their URLs are kept as paths and joined to
+Storage, with fixed IDs. Identity also has an `internal` endpoint with the
+same path, because [auth_token looks there by
+default](identity-tokens.md#services-that-validate-tokens). Their URLs are kept as paths and joined to
 `SANDSTACK_PUBLIC_URL` or the request's scheme and host whenever they are
 returned, so they follow the address a client uses. The Compute and Block
 Storage endpoints keep Keystone's `$(project_id)s` template:

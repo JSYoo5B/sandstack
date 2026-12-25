@@ -56,13 +56,15 @@ func (e Endpoint) Clone() Endpoint {
 }
 
 type CatalogEntry struct {
-	ServiceID     string
-	EndpointID    string
-	Type          string
-	Name          string
-	Path          string
-	RegionID      string
-	ProjectScoped bool
+	ServiceID  string
+	EndpointID string
+	// InternalEndpointID adds an internal endpoint with the same path.
+	InternalEndpointID string
+	Type               string
+	Name               string
+	Path               string
+	RegionID           string
+	ProjectScoped      bool
 }
 
 type CatalogService struct {
