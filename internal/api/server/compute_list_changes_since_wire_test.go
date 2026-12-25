@@ -71,6 +71,8 @@ func TestNovaChangesSinceWireInclusiveMicrosecondsOffsetsAndPageQueries(t *testi
 		for _, checkpoint := range []string{
 			lastSecond.Format(time.RFC3339Nano),
 			lastSecond.In(time.FixedZone("offset", 9*60*60)).Format(time.RFC3339Nano),
+			lastSecond.UTC().Format("2006-01-02T15:04:05"),
+			lastSecond.UTC().Format("2006-01-02 15:04:05"),
 		} {
 			query.Set("changes-since", checkpoint)
 			assert.Equal(t, []string{b}, ids(read(query)), checkpoint)
@@ -111,7 +113,7 @@ func TestNovaChangesSinceWireInclusiveMicrosecondsOffsetsAndPageQueries(t *testi
 			require.NoError(t, json.Unmarshal(body, &fault))
 			assert.Equal(t, test.want, fault.BadRequest.Message)
 		}
-		for _, unsupported := range []string{"2026-01-02", "2026-01-02T03:04:05", "2026-01-02T03:04:05,1Z", "0000-01-01T00:00:00Z", "2026-01-02T03:04:05+24:00"} {
+		for _, unsupported := range []string{"202601", "2026-01-02t03:04:05Z", "0000-01-01T00:00:00Z", "2026-01-02T03:04:05+24:00"} {
 			query = url.Values{"changes-since": {unsupported}}
 			status, headers, body := request(t, instance, http.MethodGet, path+"?"+query.Encode(), "", auth)
 			requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)

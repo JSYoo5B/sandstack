@@ -104,7 +104,7 @@ func TestComputeMigrationPagingWire(t *testing.T) {
 
 	status, _, page := computeVersionCall(t, instance, admin, "2.59", http.MethodGet, "/os-migrations?limit=1", "")
 	after := migrationFields(t, instance, admin, "2.59", "/os-migrations?marker="+uuid)
-	since := migrationFields(t, instance, admin, "2.59", "/os-migrations?changes-since=2000-01-01T00:00:00Z")
+	since := migrationFields(t, instance, admin, "2.59", "/os-migrations?changes-since=2000-01-01T00:00:00")
 	future := migrationFields(t, instance, admin, "2.66", "/os-migrations?changes-before=2000-01-01T00:00:00Z")
 	ignored := migrationFields(t, instance, admin, "2.58", "/os-migrations?changes-since=x&limit=x")
 

@@ -30,28 +30,28 @@ retain the original checkpoint string, including its timezone offset.
 
 ## Checkpoint grammar and precision
 
-The supported form has a four-digit year, uppercase `T`, hours, minutes
-and seconds, and either uppercase `Z` or an explicit `+HH:MM`/`-HH:MM`
-offset. An optional dot fraction contains one through nine digits.
-For example, `2026-01-02T03:04:05.123456789Z` and
+Nova accepts every form that `oslo_utils.timeutils.parse_isotime` reads,
+and so does SandStack. A four-digit year is required. A missing month or
+day is `1`, a missing time is midnight, and a missing offset means UTC, so
+`datetime.isoformat()` output such as `2026-01-02T03:04:05` is a valid
+checkpoint. `T` or a space separates the date from the time, the `-` and `:`
+separators are optional, and a dot or a comma starts the fraction. The
+offset is `Z`, `+HH:MM`, `+HHMM`, or `+HH`, and must be shorter than 24
+hours. For example, `2026-01-02T03:04:05.123456789Z` and
 `2026-01-02T12:04:05.123456789+09:00` represent the same checkpoint.
 
 The parser normalizes to UTC and truncates fractional seconds to
-microseconds, matching the pinned native parser. Digits beyond the sixth
-are dropped rather than rounded, so the examples compare at
-`03:04:05.123456Z`. A nanosecond timestamp returned by a server GET is a
-valid input. Years must be within `0001` through `9999` after UTC
-normalization; offset hours range from `00` through `23` and minutes from
-`00` through `59`.
+microseconds, as Nova does. Digits beyond the sixth are dropped rather than
+rounded, so the examples compare at `03:04:05.123456Z`. A nanosecond
+timestamp returned by a server GET is a valid input. Years must be within
+`0001` through `9999` after UTC normalization.
 
 An empty or malformed value returns `400`. The ordinary empty error is
 `Invalid input for query parameters changes-since. Value: . '' is not a 'date-time'`;
 `bad` produces
 `Invalid input for query parameters changes-since. Value: bad. 'bad' is not a 'date-time'`.
-Date-only values, timezone-free timestamps, lowercase separators, comma
-fractions and wider native ISO8601 forms remain outside this initial
-subset. The last of repeated
-checkpoints applies. Full schema
+A lowercase `t` or `z` and a year with an undivided month (`202601`) are
+malformed. The last of repeated checkpoints applies. Full schema
 diagnostic rendering and extreme calendar/runtime limits are not claimed.
 
 ## Live changes and independent reads
@@ -93,7 +93,8 @@ Gophercloud tests check inclusive checkpoints, paginated projections,
 rename-driven membership, equivalent offsets, future empty results,
 creation-based ordering, full metadata and an untouched server detail
 failure. Raw HTTP tests check microsecond truncation, raw checkpoint
-retention through pages, exact ordinary errors and unsupported forms.
+retention through pages, timestamps without an offset, and the exact errors
+of malformed forms.
 Application tests inject a controlled clock to check inclusive boundaries,
 missing timestamps without fallback, conjunctions and live versus
 stale/fault reads. Run `go test ./...` to execute these source-backed

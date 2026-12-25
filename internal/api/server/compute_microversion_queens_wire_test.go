@@ -296,6 +296,7 @@ func TestComputeInstanceActionPagingWire(t *testing.T) {
 		{"marker without limit", "2.58", "?marker=" + newest, requestIDs(all.Actions[1:]), ""},
 		{"zero limit", "2.58", "?limit=0", []string{}, ""},
 		{"changes since the past", "2.58", "?changes-since=2000-01-01T00:00:00Z", requestIDs(all.Actions), ""},
+		{"changes since a time without an offset", "2.58", "?changes-since=2000-01-01T00:00:00", requestIDs(all.Actions), ""},
 		{"changes since the future", "2.58", "?changes-since=2999-01-01T00:00:00Z", []string{}, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
