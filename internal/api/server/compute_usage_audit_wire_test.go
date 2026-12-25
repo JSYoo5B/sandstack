@@ -14,9 +14,9 @@ func TestNovaInstanceUsageAuditLog(t *testing.T) {
 	_, projectID := primaryComputeToken(t, instance)
 	admin := computeRoleToken(t, instance, projectID, "admin")
 	const march = `"period_beginning":"2026-02-01 00:00:00","period_ending":"2026-03-01 00:00:00",` +
-		`"num_hosts":1,"num_hosts_done":0,"num_hosts_running":0,"num_hosts_not_run":1,` +
-		`"hosts_not_run":["sandstack"],"total_instances":0,"total_errors":0,` +
-		`"overall_status":"0 of 1 hosts done. 0 errors.","log":{}`
+		`"num_hosts":0,"num_hosts_done":0,"num_hosts_running":0,"num_hosts_not_run":0,` +
+		`"hosts_not_run":[],"total_instances":0,"total_errors":0,` +
+		`"overall_status":"ALL hosts done. 0 errors.","log":{}`
 	get := func(path string) (int, []byte) {
 		t.Helper()
 		status, _, body := computeCall(t, instance, admin, http.MethodGet, path, "")

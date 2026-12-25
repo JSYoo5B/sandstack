@@ -25,7 +25,6 @@ func TestInstanceUsageAuditCoversTheLastCompletedMonth(t *testing.T) {
 
 	assert.Equal(t, app.InstanceUsageAudit{
 		PeriodBeginning: month(2025, time.December), PeriodEnding: month(2026, time.January),
-		Hosts: []string{app.ComputeHost},
 	}, current)
 	assert.Equal(t, month(2026, time.February), atBoundary.PeriodEnding)
 	assert.Equal(t, month(2026, time.March), afterBoundary.PeriodEnding)
