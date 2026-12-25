@@ -31,7 +31,9 @@ cloud-init: modules:final finished
 fixture-server login: 
 ```
 
-The last line ends with a space after the colon. The project member role
+The last line ends with a space after the colon. No guest runs in the sandbox,
+so every other server starts with an empty log until the
+[control](#replace-the-console-log) sets one. The project member role
 of the fixture user may read the log. See the [Nova console output policy].
 
 ## Select the last lines
