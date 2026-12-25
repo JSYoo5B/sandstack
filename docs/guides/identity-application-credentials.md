@@ -302,8 +302,6 @@ another user's rule ID, filters, policy, rules in use, user disabling,
 trust-token refusal, and the access-rules header; a Gophercloud test
 creates a credential with a rule and lists, reads, and deletes the rule.
 The `identity-access-rules` scenario in the
-
-[credential name lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/core.py#L247-L270
 [conformance harness](../contributing/conformance.md) creates a run-named
 domain and has run only with SandStack on both sides.
 Encoded-path SDK tests exercise creation, listing, reading, authentication,
@@ -352,3 +350,4 @@ was run for this scenario.
 [Keystone auth context]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/server/flask/request_processing/middleware/auth_context.py
 [application credential driver]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/application_credential/backends/sql.py#L242-L250
 [plugin's user lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/core.py#L150-L177
+[credential name lookup]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/core.py#L247-L270
