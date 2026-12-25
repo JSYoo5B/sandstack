@@ -74,6 +74,8 @@ type serverRecord struct {
 	forced bool
 	// building tells that a held build has not finished. It outlives a state reset.
 	building bool
+	// unplaceable tells that the group had no room for the whole create request.
+	unplaceable bool
 }
 
 func (r *serverRecord) attachments(

@@ -149,3 +149,24 @@ func (s *Servers) portHeadroomCount(projectID string, spec ServerCreate, maxCoun
 	}
 	return min((limit-used)/needed, maxCount), nil
 }
+
+// scheduleBatch rejects every held server of the record's create request when
+// the group has no room for all of them, because Nova schedules them together.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1701-L1712
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/manager.py#L449-L500
+func (s *Service) scheduleBatch(record *serverRecord, groupID string) {
+	var pending []*serverRecord
+	for _, other := range s.servers {
+		if other.server.ReservationID == record.server.ReservationID &&
+			(other == record || other.awaitsBuild()) {
+			pending = append(pending, other)
+		}
+	}
+	if !s.groupHostExceeded(groupID, "", len(pending)) {
+		return
+	}
+	for _, other := range pending {
+		other.unplaceable = true
+	}
+}

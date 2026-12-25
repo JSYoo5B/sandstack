@@ -60,15 +60,15 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 	}
 	record.building = false
 	now := s.compute.now().UTC()
+	groupID, grouped := s.compute.memberGroupID(serverID)
+	if grouped && !record.forced {
+		s.compute.scheduleBatch(record, groupID)
+	}
 	server.State = domain.StatusActive
 	server.UpdatedAt = now
 	rejection := s.compute.computeHost.buildRejection(record.forced)
-	groupID, grouped := s.compute.memberGroupID(serverID)
-	taken := grouped && s.compute.groupHostTaken(groupID, serverID)
-	if taken && !record.forced && rejection == "" {
-		rejection = buildFailureMessage
-	}
-	if failed && rejection == "" {
+	taken := grouped && record.forced && s.compute.groupHostTaken(groupID, serverID)
+	if (failed || record.unplaceable) && rejection == "" {
 		rejection = buildFailureMessage
 	}
 	if rejection != "" {

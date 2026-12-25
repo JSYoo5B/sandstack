@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -56,11 +57,12 @@ func (s *Service) RemoteConsole(projectID, serverID, protocol, consoleType strin
 	if record.server.TaskState == taskDeleting {
 		return "", ErrConsoleWhileDeleting
 	}
-	if protocol != "vnc" {
-		return "", &ConsoleUnavailableError{Type: consoleType}
+	if refusal := consoleRefusal(protocol, consoleType); refusal != nil {
+		s.recordFault(record, domain.Fault{Code: http.StatusBadRequest, Message: refusal.Error()})
+		return "", refusal
 	}
-	if consoleType != "novnc" {
-		return "", &ConsoleTypeError{Type: consoleType}
+	if record.guestGone {
+		return "", ErrServerNotFound
 	}
 
 	now := s.now()
@@ -79,6 +81,20 @@ func (s *Service) RemoteConsole(projectID, serverID, protocol, consoleType strin
 		ExpiresAt:          now.Add(consoleTokenTTL),
 	}
 	return noVNCBaseURL + "?path=%3Ftoken%3D" + token, nil
+}
+
+// consoleRefusal is the failure that the compute host meets before it looks the
+// guest up. Nova records it as a fault of the server.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L192-L216
+func consoleRefusal(protocol, consoleType string) error {
+	switch {
+	case protocol != "vnc":
+		return &ConsoleUnavailableError{Type: consoleType}
+	case consoleType != "novnc":
+		return &ConsoleTypeError{Type: consoleType}
+	}
+	return nil
 }
 
 func (s *Service) ConsoleConnection(token string) (domain.ConsoleConnection, bool) {

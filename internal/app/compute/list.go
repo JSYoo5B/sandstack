@@ -190,15 +190,27 @@ func (f ListFilter) matches(projectID string, server domain.Server) bool {
 		f.matchesTags(server.Tags) && f.Attributes.matches(server)
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L140
+// matchesStatus collects the vm_states and the task states of all statuses and
+// checks them apart, as Nova does. One status without a task state accepts any.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/common.py#L128-L144
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/servers.py#L216-L231
 func (f ListFilter) matchesStatus(server domain.Server) bool {
 	if f.Status == nil {
 		return true
 	}
-	wanted := func(status domain.Status) bool {
-		return status == *f.Status || slices.Contains(f.OrStatuses, status)
+	var inState, inTask bool
+	for _, status := range append([]domain.Status{*f.Status}, f.OrStatuses...) {
+		index := slices.IndexFunc(taskStatuses, func(derived taskStatus) bool { return derived.name == status })
+		if index < 0 {
+			inState, inTask = inState || server.Status() == status, true
+			continue
+		}
+		derived := taskStatuses[index]
+		inState = inState || slices.Contains(derived.states, server.Status())
+		inTask = inTask || server.TaskState == derived.task
 	}
-	return wanted(server.Status()) || wanted(NovaStatus(server))
+	return inState && inTask
 }
 
 func (f ListFilter) matchesTags(tags []string) bool {

@@ -72,6 +72,8 @@ without lock or state checks and returns `409`
 host, such as one still building or whose build failed before placement, or a
 shelved offloaded one. The fixture server has a host, so its log is readable
 while it is stopped, paused, suspended, locked, or in an injected `ERROR`.
+A server whose guest a refused [shelve offload](compute-shelve.md) destroyed
+returns `404` `Instance {server_id} could not be found.`
 SandStack does not model `404` for a missing log or `501` for a driver
 without console support. Reading the log records no
 [server action](compute-actions.md). See the [Nova console host check] and the
@@ -129,7 +131,11 @@ The project member or admin may open a console, as in the
 [Nova remote console policy]. The actions check the policy before looking up
 the server, and `remote-consoles` checks it after. A server with no compute
 host, such as a shelved offloaded one, returns `409`. A stopped or locked
-server still returns a URL.
+server still returns a URL. A server without its guest returns `404` for the
+`novnc` type and `400` for the disabled ones, whose check comes first. The
+compute host records a refused type as a fault, which `GET
+/servers/{server_id}` shows while the server is in `ERROR`. See the [Nova fault
+wrapper].
 
 A server left in task state `deleting`, as when its ports cannot be deleted
 while the compute service is down, refuses a console. `os-getVNCConsole`
@@ -203,3 +209,4 @@ metadata unchanged. These checks exercise SandStack's own control API.
 [Nova console token policy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/console_auth_tokens.py#L23-L35
 [Nova console token lifetime]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conf/consoleauth.py#L18-L32
 [Nova fake console driver]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/fake.py#L482-L486
+[Nova fault wrapper]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L192-L216

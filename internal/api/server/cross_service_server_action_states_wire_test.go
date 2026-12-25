@@ -218,7 +218,7 @@ func (s *crossServiceSuite) TestActionsFollowTheVMState() {
 				"lock", "unlock", "remove security group",
 			}},
 		{name: "soft deleted", vmState: "soft-delete", enter: []string{"DELETE"}},
-		{name: "shelved", vmState: "shelved", covered: []string{"unshelve"}},
+		{name: "shelved", vmState: "shelved", covered: []string{"unshelve", "console"}},
 		{name: "offloaded", vmState: "shelved_offloaded", enter: []string{`{"shelve":null}`}, unplaced: true,
 			covered: []string{"shelve", "resize", "restore"}},
 		{name: "error", vmState: "error", enter: []string{`{"os-resetState":{"state":"error"}}`}},

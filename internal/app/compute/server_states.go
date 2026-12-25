@@ -3,6 +3,7 @@ package compute
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -42,25 +43,32 @@ func ServerStates(server domain.Server) (string, int, *string) {
 	return vmState, powerState, taskState
 }
 
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L43-L114
+type taskStatus struct {
+	name   domain.Status
+	states []domain.Status
+	task   string
+}
+
+// taskStatuses are the statuses that Nova derives from a task state. Every
+// other status follows from the vm_state alone.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/common.py#L43-L114
+var taskStatuses = []taskStatus{
+	{"reboot", []domain.Status{domain.StatusActive}, taskRebooting},
+	{"hard_reboot", []domain.Status{domain.StatusActive}, taskRebootingHard},
+	{"password", []domain.Status{domain.StatusActive}, taskUpdatingPassword},
+	{"rebuild", []domain.Status{domain.StatusActive, domain.StatusShutoff, domain.StatusError}, taskRebuilding},
+	{"migrating", []domain.Status{domain.StatusActive, domain.StatusPaused}, "migrating"},
+	{"resize", []domain.Status{domain.StatusActive, domain.StatusShutoff}, taskResizePrep},
+	{"revert_resize", []domain.Status{domain.StatusResized}, taskResizeReverting},
+}
+
 func NovaStatus(server domain.Server) domain.Status {
 	status := server.Status()
-	resizing := status == domain.StatusActive || status == domain.StatusShutoff
-	switch task := server.TaskState; {
-	case task == taskRebuilding && (resizing || status == domain.StatusError):
-		return "rebuild"
-	case task == taskResizePrep && resizing:
-		return "resize"
-	case task == taskResizeReverting && status == domain.StatusResized:
-		return "revert_resize"
-	case status != domain.StatusActive:
-		return status
-	case task == taskRebooting:
-		return "reboot"
-	case task == taskRebootingHard:
-		return "hard_reboot"
-	case task == taskUpdatingPassword:
-		return "password"
+	for _, derived := range taskStatuses {
+		if server.TaskState == derived.task && slices.Contains(derived.states, status) {
+			return derived.name
+		}
 	}
 	return status
 }
