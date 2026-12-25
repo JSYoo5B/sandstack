@@ -140,16 +140,11 @@ func (s objectSchema) objectRefusal(value any) string {
 		var unexpected []string
 		for _, name := range names {
 			if _, known := s.properties[name]; !known {
-				unexpected = append(unexpected, pythontext.Repr(name))
+				unexpected = append(unexpected, name)
 			}
 		}
 		if len(unexpected) > 0 {
-			verb := "was"
-			if len(unexpected) > 1 {
-				verb = "were"
-			}
-			return fmt.Sprintf("Additional properties are not allowed (%s %s unexpected)",
-				strings.Join(unexpected, ", "), verb)
+			return unexpectedProperties(unexpected)
 		}
 	}
 	if s.between != nil {
@@ -158,6 +153,18 @@ func (s objectSchema) objectRefusal(value any) string {
 		}
 	}
 	return ""
+}
+
+func unexpectedProperties(names []string) string {
+	quoted := make([]string, len(names))
+	for i, name := range names {
+		quoted[i] = pythontext.Repr(name)
+	}
+	verb := "was"
+	if len(names) > 1 {
+		verb = "were"
+	}
+	return fmt.Sprintf("Additional properties are not allowed (%s %s unexpected)", strings.Join(quoted, ", "), verb)
 }
 
 // check refuses a body as args.schema does.

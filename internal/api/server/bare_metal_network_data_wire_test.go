@@ -31,19 +31,20 @@ func TestBareMetalNetworkDataFollowsItsSchema(t *testing.T) {
 	patch := func(data string) string { return `[{"op":"add","path":"/network_data","value":` + data + `}]` }
 	wire.send(http.MethodPatch, path, patch(nodeNetworkData), http.StatusOK)
 
-	for name, change := range map[string][2]string{
-		"link without a type":        {`"id":"nic0","type":"phy",`, `"id":"nic0",`},
-		"unknown link type":          {`"type":"phy"`, `"type":"wifi"`},
-		"link address":               {`"a0:36:9f:2c:e8:80","mtu"`, `"a0:36","mtu"`},
-		"MTU":                        {`9000`, `65536`},
-		"bond mode":                  {`"802.3ad"`, `"bonded"`},
-		"bond link":                  {`["nic0","nic1"]`, `["nic0",1]`},
-		"VLAN number as text":        {`101`, `"101"`},
-		"network without a link":     {`"type":"ipv4","link":"nic0",`, `"type":"ipv4",`},
-		"IPv6 address in IPv4":       {`"10.184.0.244"`, `"fd00::1"`},
-		"route without a gateway":    {`,"gateway":"fd00::1:1"`, ``},
-		"service of an IPv4 network": {`"8.8.8.8"`, `"fd00::1"`},
-		"unknown service":            {`"type":"dns","address":"8.8.4.4"`, `"type":"ntp","address":"8.8.4.4"`},
+	for name, change := range map[string][3]string{
+		"link without a type":        {`"id":"nic0","type":"phy",`, `"id":"nic0",`, "{'ethernet_mac_address': 'a0:36:9f:2c:e8:80', 'id': 'nic0', 'mtu': 9000} is not valid"},
+		"unknown link type":          {`"type":"phy"`, `"type":"wifi"`, "'type': 'wifi'} is not valid under any of the given schemas"},
+		"link address":               {`"a0:36:9f:2c:e8:80","mtu"`, `"a0:36","mtu"`, "{'ethernet_mac_address': 'a0:36', "},
+		"MTU":                        {`9000`, `65536`, "'mtu': 65536, 'type': 'phy'} is not valid under any of the given schemas"},
+		"bond mode":                  {`"802.3ad"`, `"bonded"`, "'bonded' is not one of ['802.3ad', "},
+		"bond mode that is no text":  {`"802.3ad"`, `1`, "'bond_mode': 1, "},
+		"bond link":                  {`["nic0","nic1"]`, `["nic0",1]`, "1 is not of type 'string'"},
+		"VLAN number as text":        {`101`, `"101"`, "'vlan_id': '101', "},
+		"network without a link":     {`"type":"ipv4","link":"nic0",`, `"type":"ipv4",`, "'8.8.8.8' does not match '^("},
+		"IPv6 address in IPv4":       {`"10.184.0.244"`, `"fd00::1"`, "'8.8.8.8' does not match '^("},
+		"route without a gateway":    {`,"gateway":"fd00::1:1"`, ``, "'ffff:ffff:ffff::' does not match '^("},
+		"service of an IPv4 network": {`"8.8.8.8"`, `"fd00::1"`, "'fd00::1' does not match '^("},
+		"unknown service":            {`"type":"dns","address":"8.8.4.4"`, `"type":"ntp","address":"8.8.4.4"`, "'8.8.4.4' does not match '^("},
 	} {
 		t.Run(name, func(t *testing.T) {
 			scoped := wire
@@ -56,7 +57,9 @@ func TestBareMetalNetworkDataFollowsItsSchema(t *testing.T) {
 				`{"driver":"fake-hardware","network_data":`+data+`}`, http.StatusBadRequest)
 
 			assert.Contains(t, patched, "Invalid network_data: ")
-			assert.Contains(t, enrolled, "is not valid under any of the given schemas")
+			assert.Contains(t, patched, change[2])
+			assert.Contains(t, enrolled, "Schema error for node: ")
+			assert.Contains(t, enrolled, change[2])
 		})
 	}
 }
