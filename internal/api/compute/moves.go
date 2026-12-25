@@ -155,6 +155,12 @@ func (h handler) liveMigrateServer(w http.ResponseWriter, r *http.Request, scope
 	}
 	spec.Forced = spec.Host != "" && (force || !scope.version.atLeast(liveForceMicroversion))
 	failure, err := h.servers.LiveMigrate(scope.actionRequest(), pathParam(r, "serverID"), spec)
+	var stopped *appcompute.GuestNotRunningError
+	if errors.As(failure, &stopped) && !scope.version.atLeast(liveAsyncMicroversion) {
+		writeFault(w, http.StatusConflict, "conflictingRequest", "Cannot 'os-migrateLive' instance "+
+			stopped.ServerID+" while it is in power_state "+stopped.State)
+		return
+	}
 	if err == nil && failure != nil && !scope.version.atLeast(liveAsyncMicroversion) {
 		writeFault(w, http.StatusBadRequest, "badRequest", failure.Error())
 		return

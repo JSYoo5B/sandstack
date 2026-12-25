@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -125,6 +126,9 @@ func (s *Servers) createImage(
 		s.loseImage(record, image.ID)
 		return image.ID, nil
 	}
+	if s.failUnquiesced(record, image.ID, imageMeta) {
+		return image.ID, nil
+	}
 	s.completeImage(server, image.ID, imageMeta.ContainerFormat)
 	return image.ID, nil
 }
@@ -204,21 +208,34 @@ func (s *Servers) FinishImage(serverID string, failed bool) error {
 	if imageID == "" {
 		return ErrSnapshotNotPending
 	}
-	s.compute.finishHeldImage(record, failed)
 	if failed {
-		s.dropImage(server.ProjectID, imageID)
-		endImageTask(server)
-		server.PendingImageID = ""
-		server.UpdatedAt = s.compute.now().UTC()
+		s.compute.finishImageAction(record, &domain.Fault{
+			Code: http.StatusInternalServerError, Message: heldActionFailure, Exception: "NovaException",
+		})
+		s.discardImage(record, imageID)
 		return nil
 	}
-	if record.guestGone {
+	imageMeta := s.snapshotImageMeta(server.ProjectID, *server)
+	switch {
+	case record.guestGone:
+		s.compute.finishImageAction(record, nil)
 		s.loseImage(record, imageID)
-	} else {
-		s.completeImage(server, imageID, s.snapshotImageMeta(server.ProjectID, *server).ContainerFormat)
+	case s.failUnquiesced(record, imageID, imageMeta):
+		return nil
+	default:
+		s.compute.finishImageAction(record, nil)
+		s.completeImage(server, imageID, imageMeta.ContainerFormat)
 	}
 	s.rotateBackups(record, imageID)
 	return nil
+}
+
+func (s *Servers) discardImage(record *serverRecord, imageID string) {
+	server := &record.server
+	s.dropImage(server.ProjectID, imageID)
+	endImageTask(server)
+	server.PendingImageID = ""
+	server.UpdatedAt = s.compute.now().UTC()
 }
 
 func (s *Servers) completeImage(server *domain.Server, imageID, containerFormat string) {
@@ -258,6 +275,10 @@ func (s *Servers) snapshotVolumeBacked(
 	attachments := s.rootFirstAttachments(server)
 	if len(attachments) > 0 && !s.volumes.SnapshotsWithinQuota(request.actorProject(), len(attachments)) {
 		return "", ErrSnapshotQuota
+	}
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3697-L3713
+	if server.Status() == domain.StatusActive && needsMissingAgent(imageMeta) {
+		return "", ErrGuestAgentDisabled
 	}
 	s.compute.recordAction(record, request, domain.ActionCreateImage)
 	var mappings []string

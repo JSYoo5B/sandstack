@@ -62,6 +62,24 @@ nor `in-use` returns `400` `Invalid input received: Invalid volume: Volume
 check](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L998-L1011)
 that Nova relays.
 
+### Images that require a quiet guest
+
+The boot image property `os_require_quiesce` asks Nova to freeze the guest's
+filesystems for a snapshot, and libvirt does so only with
+`hw_qemu_guest_agent`. Without that property:
+
+- `createImage` of an `ACTIVE` volume-backed server returns `400` `QEMU guest
+  agent is not enabled`, takes no snapshot and records no action.
+- `createImage` and `createBackup` of an image-backed server that is not shut
+  down return `202`. The image is then deleted and the server's fault has the
+  same text. Only the event of `createBackup` fails, and no backup is rotated.
+
+Other servers are copied without a freeze, and shelving powers the guest off
+first. See the [Nova volume quiesce] and [Nova live snapshot].
+
+[Nova volume quiesce]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3697-L3713
+[Nova live snapshot]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L3558-L3568
+
 ### Images that Glance refuses
 
 Glance applies its [create checks](image-properties.md) to the image that Nova

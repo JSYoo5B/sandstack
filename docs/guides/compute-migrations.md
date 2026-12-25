@@ -51,6 +51,13 @@ the request forces `sandstack` (any host below 2.30, or `force`), and
 is forced down. Below 2.34 the request returns that text with `400`. See the
 [Nova live migration task].
 
+The conductor first requires power state `1` or `3`. A server without them, for
+example one that an administrator reset to `active` after a stop, fails with
+`Instance {server_id} in power_state shutdown. Cannot live migrate while the
+instance is in this state.`, or with `pending` for power state `0`. Below 2.34
+the request returns `409` `Cannot 'os-migrateLive' instance {server_id} while it
+is in power_state shutdown`. See the [Nova power state check].
+
 When Cinder does not report an attached volume `in-use`, `os-migrateLive`
 returns `500` naming `nova.exception.InvalidVolume`, or
 `nova.exception.VolumeNotFound` for a deleted volume, and records nothing. Nova's
@@ -81,6 +88,7 @@ No live migration is ever in progress, so `force_complete` (from 2.22) and
 [Nova server destroy]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L1345-L1365
 [Nova migrate actions]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/migrate_server.py
 [Nova cold migration failure]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/manager.py#L408-L431
+[Nova power state check]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/tasks/live_migrate.py#L174-L181
 [Nova live migration checks]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5732-L5748
 [Nova live migration task]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/conductor/tasks/live_migrate.py#L81-L115
 [Nova evacuate action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/evacuate.py

@@ -168,23 +168,21 @@ func settleHeldImage(action *domain.Action, failure string, finished time.Time) 
 	}
 }
 
-// finishHeldImage records the outcome of the image upload. Only a backup's
+// finishImageAction records the outcome of the image upload. Only a backup's
 // event fails with it, because Nova ends a snapshot's event once the upload
 // starts in the background. Both record a fault.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4570-L4643
-func (s *Service) finishHeldImage(record *serverRecord, failed bool) {
+func (s *Service) finishImageAction(record *serverRecord, fault *domain.Fault) {
 	action := heldImageAction(record)
 	if action == nil {
 		return
 	}
 	failure := ""
-	if failed {
-		s.recordFault(record, domain.Fault{
-			Code: http.StatusInternalServerError, Message: heldActionFailure, Exception: "NovaException",
-		})
+	if fault != nil {
+		s.recordFault(record, *fault)
 		if action.Name == domain.ActionCreateBackup {
-			failure = heldActionFailure
+			failure = fault.Message
 		}
 	}
 	settleHeldImage(action, failure, s.now().UTC())

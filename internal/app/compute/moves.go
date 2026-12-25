@@ -37,6 +37,19 @@ func (e *MigrateToSelfError) Error() string {
 	return fmt.Sprintf("Unable to migrate instance (%s) to current host (%s).", e.ServerID, ComputeHost)
 }
 
+// GuestNotRunningError refuses to migrate a server whose guest does not run.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/tasks/live_migrate.py#L174-L181
+type GuestNotRunningError struct {
+	ServerID string
+	State    string
+}
+
+func (e *GuestNotRunningError) Error() string {
+	return fmt.Sprintf("Instance %s in power_state %s. Cannot live migrate while the instance is in this state.",
+		e.ServerID, e.State)
+}
+
 // ColdMigrate accepts Nova's migrate action. The scheduler has no other host,
 // so the migration record ends in error and the server does not move.
 //
@@ -138,9 +151,13 @@ func (s *Servers) LiveMigrate(request ActionRequest, serverID string, spec LiveM
 		migration.DestCompute = spec.Host
 		failure = &MigrateToSelfError{ServerID: serverID}
 	}
-	if s.compute.computeHost.down() {
+	_, power, _ := ServerStates(server)
+	switch {
+	case power != domain.PowerRunning && power != domain.PowerPaused:
+		failure = &GuestNotRunningError{ServerID: serverID, State: powerStateNames[power]}
+	case s.compute.computeHost.down():
 		failure = ErrComputeServiceUnavailable
-	} else {
+	default:
 		record.claim.returned()
 	}
 	s.compute.recordFailedMove(record, request, domain.ActionLiveMigrate, migration)

@@ -10,6 +10,7 @@ var crashDumpStates = []domain.Status{
 // the server state.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2901-L2911
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L4486-L4503
 func (s *Service) TriggerCrashDump(request ActionRequest, serverID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -28,5 +29,15 @@ func (s *Service) TriggerCrashDump(request ActionRequest, serverID string) error
 		return err
 	}
 	s.recordAction(record, request, domain.ActionTriggerCrashDump)
+	event := actionEventNames[domain.ActionTriggerCrashDump]
+	if record.guestGone {
+		setEvents(record, guestNotFound(record.server), event...)
+		return nil
+	}
+	if _, power, _ := ServerStates(record.server); power == domain.PowerShutdown {
+		fault := guestNotRunning(record.server)
+		setEvents(record, fault.Message, event...)
+		s.recordFault(record, fault)
+	}
 	return nil
 }

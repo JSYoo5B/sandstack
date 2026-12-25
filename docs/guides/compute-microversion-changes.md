@@ -235,8 +235,11 @@ locked`, a server without a host returns `409` `Instance {id} is not
 ready`, and a server outside `ACTIVE`, `PAUSED`, `RESCUE`,
 `VERIFY_RESIZE`, and `ERROR` returns `409` with the `vm_state` message.
 Another value than `null` returns `400`, and below 2.17 the action returns
-`404`. See the [Nova crash dump action], [Nova crash
-dump checks], and [Nova crash dump states].
+`404`. The host cannot inject the interrupt into a guest that is [shut
+down](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L4486-L4503),
+which an `ERROR` server may be. The accepted action's event then fails and the
+server's fault becomes `Instance {id} is not running.`. See the [Nova crash dump
+action], [Nova crash dump checks], and [Nova crash dump states].
 
 ## Server description
 

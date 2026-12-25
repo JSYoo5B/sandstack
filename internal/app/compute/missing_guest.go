@@ -81,7 +81,8 @@ func (s *Servers) loseImage(record *serverRecord, imageID string) {
 	server.UpdatedAt = s.compute.now().UTC()
 }
 
-// guestNotRunning is the fault of a shelve that finds no guest to snapshot.
+// guestNotRunning is the fault of a shelve that finds no guest to snapshot, and
+// of a crash dump of a guest that is shut down.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L3213-L3216
 func guestNotRunning(server domain.Server) domain.Fault {

@@ -112,7 +112,12 @@ guest](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce
   to {id}`. A port that Nova created is deleted, and a given one is released.
   Detaching one is accepted and leaves the port.
 - `changePassword` returns `409` `Failed to set admin password on {id} because
-  instance {id} is not running`.
+  instance {id} is not running`. While actions are held it returns `202` and
+  fails once it completes.
+- `trigger_crash_dump` is accepted and its event fails.
+- A [volume swap](compute-microversion-changes.md#update-a-volume-attachment)
+  returns `202`. The old volume then stays attached and the new one is
+  `available`.
 
 An image-backed server allows most of these only after an administrator resets
 it to `active`. Its next `shelve` then fails with `Instance {id} is not running.`
@@ -123,9 +128,9 @@ and leaves the task state `image_snapshot` or `image_backup` until another reset
 
 A missing guest [records no
 fault](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L192-L216),
-so after a failed `pause`, `suspend`, soft `reboot` or volume attachment the
-server shows the one of the refused shelve. A server without ports has nothing
-unbound: its `resize` also fails for the missing guest, and its `os-start`, hard
+so after a failed `pause`, `suspend`, soft `reboot`, crash dump, volume swap or
+attachment the server shows the one of the refused shelve. A server without ports
+has nothing unbound: its `resize` also fails for the missing guest, and its `os-start`, hard
 `reboot`, `resume` and `rescue` create the guest again. A port that only
 names the server in `device_id`, without a `compute:` owner, does not count,
 because [Nova uses the ports it attached](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L2071-L2075).
