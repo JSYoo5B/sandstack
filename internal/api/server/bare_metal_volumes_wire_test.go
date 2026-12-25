@@ -150,6 +150,7 @@ func TestBareMetalIndicators(t *testing.T) {
 	listed := wire.list(path, "indicators")
 	state, _ := wire.send(http.MethodGet, path+"/led@system", "", http.StatusOK)
 	set := wire.refused(http.MethodPut, path+"/led@system", `{"state":"off"}`, http.StatusBadRequest)
+	named := wire.refused(http.MethodPut, path+"/led@system/off", "", http.StatusBadRequest)
 	component := wire.refused(http.MethodGet, path+"/led@fan", "", http.StatusBadRequest)
 	malformed := wire.refused(http.MethodGet, path+"/led", "", http.StatusBadRequest)
 
@@ -158,6 +159,7 @@ func TestBareMetalIndicators(t *testing.T) {
 	assert.Equal(t, true, listed[0]["readonly"])
 	assert.Equal(t, map[string]any{"state": "on"}, state)
 	assert.Contains(t, set, "does not support set_indicator_state")
+	assert.Equal(t, set, named)
 	assert.Equal(t, "Invalid component fan specified.", component)
 	assert.Equal(t, `Malformed indicator name "led"`, malformed)
 }

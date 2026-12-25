@@ -89,3 +89,59 @@ func (s *placementMovesSuite) TestServersDoNotHoldWhatTheHostLacks() {
 	s.JSONEq(`{"allocations":{}}`, strings.TrimSpace(string(only)))
 	s.Equal("ACTIVE", s.compute.server(serverID).Status)
 }
+
+// Nova keeps flavor.vcpus out of a request that names PCPU, and falls back to
+// VCPU only for hw:cpu_policy.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/utils.py#L155-L199
+func (s *placementMovesSuite) TestRequestedPCPUsLeaveNoCPUAllocation() {
+	s.createFlavor("pinned", `{"resources:PCPU":"2"}`)
+	s.createFlavor("dedicated", `{"hw:cpu_policy":"dedicated"}`)
+	serverID := s.compute.boot(`"networks":"none","imageRef":"` + fixtureImageID + `"`)
+
+	s.compute.act(serverID, `{"resize":{"flavorRef":"pinned"}}`, http.StatusAccepted)
+	s.compute.act(serverID, `{"confirmResize":null}`, http.StatusNoContent)
+	pinned := s.placement.held(serverID)
+	s.compute.act(serverID, `{"resize":{"flavorRef":"dedicated"}}`, http.StatusAccepted)
+	s.compute.act(serverID, `{"confirmResize":null}`, http.StatusNoContent)
+	dedicated := s.placement.held(serverID)
+
+	s.Equal(map[string]int{"MEMORY_MB": 1024, "DISK_GB": 10}, pinned)
+	s.Equal(map[string]int{"VCPU": 2, "MEMORY_MB": 1024, "DISK_GB": 10}, dedicated)
+}
+
+// An inventory may shrink below what servers hold. They keep it, and give all
+// of it back.
+func (s *placementMovesSuite) TestServersReleaseWhatAShrunkInventoryNoLongerOffers() {
+	s.offer("CUSTOM_GPU")
+	s.createFlavor("gpus", `{"resources1:CUSTOM_GPU":"1","resources_b:CUSTOM_GPU":"2"}`)
+	s.createFlavor("none", `{"resources1:CUSTOM_GPU":"0"}`)
+	serverID := s.compute.boot(`"networks":"none","imageRef":"` + fixtureImageID + `"`)
+	gpus := map[string]int{"VCPU": 2, "MEMORY_MB": 1024, "DISK_GB": 10, "CUSTOM_GPU": 3}
+	s.compute.act(serverID, `{"resize":{"flavorRef":"gpus"}}`, http.StatusAccepted)
+	s.compute.act(serverID, `{"confirmResize":null}`, http.StatusNoContent)
+	host := "/resource_providers/" + hypervisorUUID
+	var shown struct {
+		Generation json.Number `json:"generation"`
+	}
+	s.Require().NoError(json.Unmarshal(s.placement.must(http.StatusOK, http.MethodGet, "1.39", host, ""), &shown))
+
+	s.placement.must(http.StatusOK, http.MethodPut, "1.39", host+"/inventories/CUSTOM_GPU",
+		`{"resource_provider_generation":`+shown.Generation.String()+`,"total":2,"reserved":1}`)
+	shrunk := s.placement.held(serverID)
+	s.compute.act(serverID, `{"resize":{"flavorRef":"none"}}`, http.StatusAccepted)
+	during := s.placement.held(serverID)
+	s.compute.act(serverID, `{"revertResize":null}`, http.StatusAccepted)
+	reverted := s.placement.hostConsumers()
+	s.compute.act(serverID, `{"shelve":null}`, http.StatusAccepted)
+	s.placement.must(http.StatusNoContent, http.MethodDelete, "1.39", host+"/inventories/CUSTOM_GPU", "")
+	s.compute.act(serverID, `{"unshelve":null}`, http.StatusAccepted)
+
+	s.Equal(gpus, shrunk)
+	s.Equal(map[string]int{"VCPU": 2, "MEMORY_MB": 1024, "DISK_GB": 10}, during)
+	s.Equal(map[string]map[string]int{serverID: gpus}, reverted)
+	s.Equal(map[string]int{"VCPU": 2, "MEMORY_MB": 1024, "DISK_GB": 10}, s.placement.held(serverID))
+	deleted, _ := s.compute.call("2.1", http.MethodDelete, "/servers/"+serverID, "")
+	s.Equal(http.StatusNoContent, deleted)
+	s.Empty(s.placement.hostConsumers())
+}

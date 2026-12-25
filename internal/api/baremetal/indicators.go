@@ -7,6 +7,9 @@ import "net/http"
 //
 // https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/node.py
 func (c call) routeIndicators(rest []string) error {
+	set := func(c call) error {
+		return c.empty(http.StatusNoContent, c.service.SetIndicatorState(c.caller, c.path[0], rest[0]))
+	}
 	switch len(rest) {
 	case 0:
 		return c.choose(methods{"GET": call.listIndicators, "PUT": func(call) error {
@@ -28,9 +31,15 @@ func (c call) routeIndicators(rest []string) error {
 				if arguments.err != nil {
 					return arguments.err
 				}
-				return c.empty(http.StatusNoContent, c.service.SetIndicatorState(c.caller, c.path[0], rest[0]))
+				return set(c)
 			},
 		})
+	case 2:
+		// Pecan passes the rest of the path as the state.
+		if c.request.Method == http.MethodPut {
+			return withoutArguments(set)(c)
+		}
+		return abort(http.StatusNotFound)
 	default:
 		return abort(http.StatusNotFound)
 	}

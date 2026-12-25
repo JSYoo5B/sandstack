@@ -130,6 +130,9 @@ nodes that the project then owns. Drivers, conductors, and chassis need a
 system-scoped token. Ironic answers a project token with `500` for drivers and
 chassis and `403` for conductors, and so does SandStack.
 
+The `service` role is limited to its own project, even in a project named
+`service`, as Ironic does unless `rbac_service_role_elevated_access` is set.
+
 A project administrator or manager can create runbooks that the project then
 owns. Only the owner and the whole system see such a runbook, but a public one is
 readable and usable by everyone. Only a system-scoped token makes a runbook
@@ -154,7 +157,7 @@ sensitive inspection rule hides its conditions and actions.
   credentials in them.
 - A `boot_index` outside 32 bits returns `400`.
 - Every error is JSON, whatever the `Accept` header asks for.
-- The calls of a ramdisk return `404`.
+- The calls of a ramdisk, and `/events`, which Neutron calls, return `404`.
 
 As in Ironic, the links of an inspection rule and of the next page of a list of
 them point below `/inspection`, which serves nothing, and the `phase` argument

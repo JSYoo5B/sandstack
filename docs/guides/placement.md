@@ -72,8 +72,9 @@ A server on the host holds the resources of its flavor under its own UUID:
   gibibyte. The root disk of a server that boots from a volume does not count.
 - Extra specs such as `resources:CUSTOM_GPU=1` add their class, and
   `resources:VCPU=2` replaces the amount that the flavor takes. Numbered groups
-  such as `resources1:` add up, a zero releases the class, and `resources:PCPU`
-  also replaces `VCPU`.
+  such as `resources1:` add up, and a zero releases the class.
+- `resources:PCPU` also replaces `VCPU`. The host has no `PCPU` inventory, so a
+  server of such a flavor holds no CPU at all unless you add one first.
 - A server holds only classes of which the host has an inventory when it claims
   them. To see a custom class, create it and add its inventory to the host
   first. Nova finds no host for a server that requests a missing class.

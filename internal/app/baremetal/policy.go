@@ -156,9 +156,11 @@ var systemOnly = map[string]bool{
 }
 
 func newPolicy() (*policy.Enforcer, error) {
-	rules := []policy.RuleDefault{{
-		Name: "service_role", Check: "role:service and project_name:service", Source: policySource,
-	}}
+	// The rule matches the service role in the project named "service" only when
+	// rbac_service_role_elevated_access is on, and that is off by default.
+	//
+	// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/context.py#L45-L53
+	rules := []policy.RuleDefault{{Name: "service_role", Check: "!", Source: policySource}}
 	for action, check := range policyChecks {
 		scopes := []string{"system", "project"}
 		if systemOnly[action] {

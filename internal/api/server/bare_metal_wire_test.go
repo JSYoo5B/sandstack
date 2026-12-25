@@ -658,11 +658,17 @@ func TestBareMetalLimitsRequestBodies(t *testing.T) {
 	deep := `{"driver":"fake-hardware","extra":` + strings.Repeat(`{"a":`, 25) + "1" + strings.Repeat("}", 26)
 	large := `{"driver":"fake-hardware","extra":{"a":"` + strings.Repeat("x", 1<<20) + `"}}`
 
-	nested := wire.refused(http.MethodPost, "/nodes", deep, http.StatusBadRequest)
-	size := wire.refused(http.MethodPost, "/nodes", large, http.StatusRequestEntityTooLarge)
+	nested, _ := wire.send(http.MethodPost, "/nodes", deep, http.StatusBadRequest)
+	size, _ := wire.send(http.MethodPost, "/nodes", large, http.StatusRequestEntityTooLarge)
 
-	assert.Equal(t, "Request body JSON is nested too deeply. Please contact the service administrator.", nested)
-	assert.Equal(t, "Request body is too large. Please contact the service administrator.", size)
+	assert.Equal(t, map[string]any{
+		"faultcode":   "Client",
+		"faultstring": "Request body JSON is nested too deeply. Please contact the service administrator.",
+	}, nested, "the middleware answers without the error_message member")
+	assert.Equal(t, map[string]any{
+		"faultcode":   "Client",
+		"faultstring": "Request body is too large. Please contact the service administrator.",
+	}, size)
 }
 
 func TestBareMetalConfidentialFieldsFollowTheRole(t *testing.T) {

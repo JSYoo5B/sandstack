@@ -18,6 +18,11 @@ type fault struct {
 	status int
 	detail string
 	pecan  bool
+	// bare marks a refusal of the middleware that reads the body. It stands
+	// outside the one that wraps the other errors.
+	//
+	// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/app.py
+	bare bool
 }
 
 func (f fault) Error() string { return f.detail }
@@ -59,6 +64,12 @@ func writeError(w http.ResponseWriter, err error) {
 		status = raised.status
 	case errors.As(err, &refusal):
 		status = kindStatus[refusal.Kind]
+	}
+	if raised.bare {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = fmt.Fprintf(w, `{"faultcode": "Client", "faultstring": %s}`, quote(message))
+		return
 	}
 	var content string
 	if raised.pecan {

@@ -37,6 +37,7 @@ func readBody(r *http.Request) ([]byte, error) {
 	tooLarge := fault{
 		status: http.StatusRequestEntityTooLarge,
 		detail: "Request body is too large. Please contact the service administrator.",
+		bare:   true,
 	}
 	if r.ContentLength > limit {
 		return nil, tooLarge
@@ -48,7 +49,11 @@ func readBody(r *http.Request) ([]byte, error) {
 	case int64(len(body)) > limit:
 		return nil, tooLarge
 	case strings.Contains(r.Header.Get("Content-Type"), "json") && !isShallow(body):
-		return nil, invalid("Request body JSON is nested too deeply. Please contact the service administrator.")
+		return nil, fault{
+			status: http.StatusBadRequest,
+			detail: "Request body JSON is nested too deeply. Please contact the service administrator.",
+			bare:   true,
+		}
 	}
 	return body, nil
 }
