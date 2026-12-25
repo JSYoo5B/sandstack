@@ -19,6 +19,11 @@ unknown request fields, and lists `v2.0` first. SandStack does not serve that
 endpoint and returns `404` for `/compute/v2`, so it does not list the version.
 See the [Nova version list] and [Nova legacy endpoint].
 
+The Compute root returns the `v2.1` version document instead of the list when
+the `Content-Type`, or otherwise the preferred JSON type of `Accept`, carries
+`version=2.1`. See [Nova URL map].
+
+[Nova URL map]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/urlmap.py
 [Nova version list]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/views/versions.py#L49-L64
 [Nova legacy endpoint]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/etc/nova/api-paste.ini#L18-L31
 [Nova extension list]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/extension_info.py

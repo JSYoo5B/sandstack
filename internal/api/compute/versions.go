@@ -1,7 +1,10 @@
 package compute
 
 import (
+	"mime"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -11,6 +14,8 @@ const (
 	versionUpdated     = "2013-07-23T11:33:21Z"
 	versionDescribedBy = "http://docs.openstack.org/"
 )
+
+var rootMediaTypes = []string{"*/*", "application/*", "application/json", "application/vnd.openstack.compute+json"}
 
 type versionLink struct {
 	Rel  string `json:"rel"`
@@ -57,6 +62,10 @@ func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
 	if !acceptRequestBody(w, r) {
 		return
 	}
+	if namedRootVersion(r.Header) == versionID {
+		h.writeVersionDocument(w, r)
+		return
+	}
 	writeJSON(w, http.StatusOK, struct {
 		Versions []versionSummary `json:"versions"`
 	}{Versions: []versionSummary{{
@@ -67,6 +76,29 @@ func (h handler) listVersions(w http.ResponseWriter, r *http.Request) {
 		Updated:    versionUpdated,
 		Links:      []versionLink{{Rel: "self", Href: h.endpointURL(r, Path+"/")}},
 	}}})
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/urlmap.py
+func namedRootVersion(header http.Header) string {
+	_, parameters, err := mime.ParseMediaType(header.Get("Content-Type"))
+	if err == nil && "v"+parameters["version"] == versionID {
+		return versionID
+	}
+	best, named := 0.0, ""
+	for _, element := range strings.Split(strings.Join(header.Values("Accept"), ","), ",") {
+		mediaType, parameters, err := mime.ParseMediaType(element)
+		if err != nil || !slices.Contains(rootMediaTypes, mediaType) {
+			continue
+		}
+		quality, err := strconv.ParseFloat(parameters["q"], 64)
+		if err != nil {
+			quality = 1
+		}
+		if quality > best {
+			best, named = quality, "v"+parameters["version"]
+		}
+	}
+	return named
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/etc/nova/api-paste.ini#L20-L31
