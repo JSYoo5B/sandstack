@@ -267,6 +267,38 @@ func (s *crossServiceSuite) TestAnImageOfAVolumeBackedServerCoversALostAttachmen
 	s.Equal([]any{"/dev/vda", "/dev/vdb"}, devices)
 }
 
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L6115-L6169
+func (s *crossServiceSuite) TestAnAssistedSnapshotFindsALostAttachment() {
+	serverID := s.boot(imageGuest)
+	lost := s.attachData(serverID, "lost")
+	s.loseAttachment(lost)
+
+	status, _, body := computeVersionCall(s.T(), s.instance, s.admin, "2.1", http.MethodPost,
+		"/os-assisted-volume-snapshots", `{"snapshot":{"volume_id":"`+lost+
+			`","create_info":{"snapshot_id":"s","type":"qcow2","new_file":"f"}}}`)
+
+	s.Equal(http.StatusOK, status, "%s", body)
+	s.JSONEq(`{"snapshot":{"id":null,"volumeId":"`+lost+`"}}`, string(body))
+}
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L364-L396
+func (s *crossServiceSuite) TestAnUnknownDeviceTypeIsSavedAsADisk() {
+	data := createDataVolume(s.T(), s.instance, s.clients.volume, "data")
+	serverID := s.boot(`"networks":"none","block_device_mapping_v2":[{"boot_index":0,"uuid":"` + fixtureImageID +
+		`","source_type":"image","destination_type":"volume","volume_size":1,"device_type":"tape"},{"uuid":"` + data +
+		`","source_type":"volume","destination_type":"volume","device_type":"tape"}]`)
+
+	s.act(serverID, `{"createImage":{"name":"typed"}}`, http.StatusAccepted)
+
+	images := imagesNamed(s.T(), newSnapshotImageClient(s.T(), s.clients.compute.ProviderClient), "typed")
+	s.Require().Len(images, 1)
+	var mappings []map[string]any
+	s.Require().NoError(json.Unmarshal([]byte(images[0].Properties["block_device_mapping"].(string)), &mappings))
+	s.Require().Len(mappings, 2)
+	s.Equal("disk", mappings[0]["device_type"])
+	s.Equal("disk", mappings[1]["device_type"])
+}
+
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L219-L285
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L364-L396
 func (s *crossServiceSuite) TestADeviceTypeChoosesTheBusOfAVolume() {
