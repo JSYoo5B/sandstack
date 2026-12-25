@@ -138,7 +138,7 @@ func (c policyCaller) resourceOwner(projectID string, ownership requestOwnership
 }
 
 func (c policyCaller) admin() bool {
-	return !c.unscoped && app.IsAdmin(c.credentials)
+	return app.IsAdmin(c.credentials)
 }
 
 func (c policyCaller) floatingIPAccess() app.FloatingIPAccess {

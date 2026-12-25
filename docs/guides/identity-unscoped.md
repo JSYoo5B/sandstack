@@ -110,12 +110,15 @@ discovered, err := networks.ExtractNetworks(networkPages)
 
 | Neutron read | Unscoped result |
 | --- | --- |
-| Network and subnet lists | `200`, containing external resources only. |
+| Network and subnet lists | `200`, containing external resources and those shared with all projects. |
 | External network or subnet detail | `200`. |
 | Private or missing network/subnet detail | `404`. |
 | External network/subnet tag list or confirmation | Normal tag responses. |
 | Private network/subnet tags | `403`. A missing resource follows the existing tag endpoint's `500` behavior. |
 | Extension list and known alias | `200`. An unknown alias returns `404`. |
+
+A domain-scoped or system-scoped token
+[reads no network or subnet](network-policy.md#tokens-without-a-project).
 
 Neutron writes and other read routes, including ports, require project scope
 and return `403` for the unscoped caller. The sandbox models an external

@@ -94,10 +94,20 @@ the same extra attributes as DHCP agents, with a number as
 A router is hosted when it receives an external gateway, at priority `32767`.
 These changes host it again at that priority, even after a `DELETE`:
 
-- A change of its gateways, including the address that a gateway takes when its
-  external network gains a subnet of an IP version it lacks.
+- A change of the number of its gateways.
+- A gateway address on another subnet, including one that a gateway takes when
+  its external network gains a subnet of an IP version it lacks.
+- A new IPv4 gateway address on the same subnet while SNAT is enabled and the
+  router has an interface on an IPv4 subnet.
+- Any router update while a gateway address is on a subnet
+  [without a default route] of the router. This applies to a subnet without a
+  `gateway_ip`, and to the subnet of an extra gateway unless
+  `enable_default_route_ecmp` is set or the first gateway uses that subnet.
+- Any router update while SNAT is active and the gateways hold more than one
+  IPv4 address.
 - A change of the zone hints or `enable_default_route_bfd` of a router with a
-  gateway. [Turning BFD off] matters only to a gateway with an address.
+  gateway. [Turning BFD off] matters only to a router with a default route, and
+  a router without one is hosted again on every update while BFD is on.
 
 Other router, interface, and floating IP changes leave the hosts alone. Removing the gateway
 keeps the hosts, so the router still lists its agent, but the agent no longer
@@ -132,11 +142,9 @@ router, and a revision in `If-Match` behave as for DHCP scheduling. See the
   binding reserves no port.
 - The host reaches every physical network, although its `bridge-mappings` name
   only `public`, so a gateway on any external network is hosted.
-- ML2/OVN keeps the hosts of a router when only a gateway address changes and
-  no SNAT rule uses it. SandStack hosts the router again.
-- ML2/OVN hosts a router again on every update while a gateway address is on a
-  subnet [without a default route], for example one without a `gateway_ip`.
-  SandStack hosts it again only on the changes above.
+- After `enable_default_route_ecmp` is turned off, ML2/OVN keeps the default
+  routes of the extra gateways until it builds the gateways again. SandStack
+  counts them as removed, so the next update hosts the router again.
 - The OVN Neutron agent is not modeled.
 - Networks and routers report their availability zone hints, as
   [ML2/OVN does](network-availability-zones.md#read-zone-fields), not the zones

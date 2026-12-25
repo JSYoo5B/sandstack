@@ -53,7 +53,7 @@ func (s *Service) CreateEndpoint(token string, body map[string]any) (domain.Endp
 		return domain.Endpoint{}, ErrUnexpected
 	}
 	url, _ := body["url"].(string)
-	if _, err := domain.FormatEndpointURL(url, endpointURLCheck, nil); err != nil {
+	if _, err := formatEndpointURL(url, endpointURLCheck, nil); err != nil {
 		return domain.Endpoint{}, ValidationError{
 			Message: "Cannot create an endpoint with an invalid URL: " + url + ".",
 		}
@@ -164,7 +164,7 @@ func (s *Service) requireEndpointReferences(body map[string]any) error {
 	return nil
 }
 
-var endpointURLCheck = map[string]string{
+var endpointURLCheck = map[string]any{
 	"tenant_id": "", "project_id": "", "user_id": "", "compute_host": "", "public_endpoint": "",
 }
 

@@ -12,7 +12,6 @@ const resourceNotFound = "The resource could not be found."
 type policyCaller struct {
 	credentials app.Credentials
 	global      bool
-	unscoped    bool
 }
 
 func (h handler) policyCaller(r *http.Request) policyCaller {
@@ -32,15 +31,7 @@ func (h handler) policyCaller(r *http.Request) policyCaller {
 	for i, role := range context.Roles {
 		credentials.Roles[i] = role.Name
 	}
-	return policyCaller{
-		credentials: credentials,
-		global:      context.ProjectID != "" && app.HasGlobalAccess(credentials),
-		unscoped:    context.ProjectID == "",
-	}
-}
-
-func (c policyCaller) seesNetworkProjects() bool {
-	return c.global || c.unscoped
+	return policyCaller{credentials: credentials, global: app.HasGlobalAccess(credentials)}
 }
 
 func (c policyCaller) actingOnNetworkResource(projectID string, target policy.Target, found bool) string {
@@ -72,13 +63,10 @@ func (c policyCaller) owner(projectID string, ownership requestOwnership) (strin
 }
 
 func (c policyCaller) allowed(action string, target policy.Target) bool {
-	return c.unscoped || app.Check(action, target, c.credentials)
+	return app.Check(action, target, c.credentials)
 }
 
 func (c policyCaller) enforce(action string, attributes []app.PolicyAttribute, target policy.Target) error {
-	if c.unscoped {
-		return nil
-	}
 	return app.Enforce(action, attributes, target, c.credentials)
 }
 

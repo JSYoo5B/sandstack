@@ -46,7 +46,7 @@ func (s *Service) Catalog(userID, projectID string) []domain.CatalogService {
 }
 
 func (s *Service) catalogFor(userID, projectID string) []domain.CatalogService {
-	values := map[string]string{"user_id": userID, "public_endpoint": "None"}
+	values := map[string]any{"user_id": userID, "public_endpoint": nil}
 	var optional []string
 	if projectID != "" {
 		values["tenant_id"], values["project_id"] = projectID, projectID
@@ -66,7 +66,7 @@ func (s *Service) catalogFor(userID, projectID string) []domain.CatalogService {
 			if endpoint.ServiceID != service.ID || !endpoint.Enabled {
 				continue
 			}
-			url, err := domain.FormatEndpointURL(endpoint.URL, values, optional)
+			url, err := formatEndpointURL(endpoint.URL, values, optional)
 			if err != nil || url == "" {
 				continue
 			}

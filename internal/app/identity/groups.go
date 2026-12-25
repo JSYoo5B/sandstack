@@ -300,9 +300,11 @@ func (s *Service) ListGroupUsers(
 		users, page = cutPage(users, limit)
 	}
 	users = slices.DeleteFunc(users, func(user domain.UserRecord) bool {
-		return !matchDeferredFilters(filter.Inexact, directoryAttributes(user.Name, user.DomainID)) ||
-			(current.domain != nil && user.DomainID != current.domain.ID)
+		return current.domain != nil && user.DomainID != current.domain.ID
 	})
+	if users, err = filterByController(users, deferredFilters(filter.Inexact), userListAttributes); err != nil {
+		return nil, ListPage{}, err
+	}
 	if deferred {
 		users, page = cutPage(users, limit)
 	}
@@ -469,7 +471,7 @@ func (f GroupUserFilter) matches(user domain.UserRecord, expiries []passwordExpi
 			return false
 		}
 	}
-	return matchStoredFilters(f.Inexact, directoryAttributes(user.Name, user.DomainID), directoryColumnLengths)
+	return matchStoredFilters(f.Inexact, userListAttributes(user), directoryColumnLengths)
 }
 
 type passwordExpiryFilter struct {

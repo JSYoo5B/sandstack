@@ -104,7 +104,9 @@ func queryObject(query map[string][]string) *object {
 }
 
 func domainFilter(query map[string][]string) appidentity.DomainFilter {
-	filter := appidentity.DomainFilter{Names: query["name"], Enabled: query["enabled"]}
+	filter := appidentity.DomainFilter{
+		Names: query["name"], Enabled: query["enabled"], Inexact: appidentity.InexactListFilters(query, "enabled"),
+	}
 	for key, values := range query {
 		comparator, inexact := strings.CutPrefix(key, "name__")
 		if !inexact {

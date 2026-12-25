@@ -74,7 +74,8 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 		}
 		return s.listUsersWithFederated(request, filters, branch, domainID)
 	}
-	var matchers, deferred []func(domain.UserRecord) bool
+	var matchers []func(domain.UserRecord) bool
+	var deferred []ListFilter
 	for _, filter := range filters {
 		switch filter.Name {
 		case "idp_id", "protocol_id", "unique_id":
@@ -89,7 +90,7 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 			if filter.storageSatisfies() {
 				matchers = append(matchers, userAttributeMatcher(filter))
 			} else {
-				deferred = append(deferred, userAttributeMatcher(filter))
+				deferred = append(deferred, filter)
 			}
 		}
 	}
@@ -126,14 +127,20 @@ func (s *Service) ListUsers(token string, request UserListRequest) (UserPage, er
 	// and the case-sensitive filters.
 	// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/users.py#L321-L337
 	users = slices.DeleteFunc(users, func(user domain.UserRecord) bool {
-		return (current.domain != nil && user.DomainID != current.domain.ID) ||
-			slices.ContainsFunc(deferred, func(matches func(domain.UserRecord) bool) bool { return !matches(user) })
+		return current.domain != nil && user.DomainID != current.domain.ID
 	})
+	if users, err = filterByController(users, deferred, userListAttributes); err != nil {
+		return UserPage{}, err
+	}
 	if users == nil {
 		users = []domain.UserRecord{}
 	}
 	page.Users = users
 	return page, nil
+}
+
+func userListAttributes(user domain.UserRecord) map[string]any {
+	return map[string]any{"name": user.Name, "domain_id": user.DomainID, "enabled": user.Enabled}
 }
 
 func userAttributeMatcher(filter ListFilter) func(domain.UserRecord) bool {
@@ -186,7 +193,7 @@ func userAttributeMatcher(filter ListFilter) func(domain.UserRecord) bool {
 	like := regexp.MustCompile("(?is)^" + pattern + "$")
 	return func(user domain.UserRecord) bool {
 		actual, ok := value(user)
-		return !ok || like.MatchString(actual)
+		return ok && like.MatchString(actual)
 	}
 }
 

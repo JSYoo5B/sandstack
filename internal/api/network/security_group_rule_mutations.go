@@ -106,7 +106,7 @@ func (h handler) authorizeSecurityGroupRuleCreate(
 	if !found {
 		// The owner check loads the parent group for a member, so a missing
 		// group is reported before the plugin checks the rule.
-		if caller.unscoped || app.IsAdmin(caller.credentials) {
+		if app.IsAdmin(caller.credentials) {
 			return projectID, true
 		}
 		owned := policy.Target{"project_id": projectID, "tenant_id": projectID, "security_group:project_id": projectID}

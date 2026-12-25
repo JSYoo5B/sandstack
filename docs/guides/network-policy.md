@@ -184,6 +184,18 @@ shared or external one. See the [Neutron attribute exclusion].
 
 [Neutron attribute exclusion]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/pecan_wsgi/hooks/policy_enforcement.py#L223-L250
 
+## Tokens without a project
+
+`get_network` and `get_subnet` accept [project scope] only. A domain-scoped or
+system-scoped token, including an administrator's, therefore lists no network
+or subnet, and a read of one returns `404`. An unscoped token passes the scope
+check and has no role, so it reads networks that are external or shared with
+all projects, and their subnets. Writes and reads of other resources return
+`403` for these tokens, except extensions and the [tags](network-tags.md) of
+networks and subnets.
+
+[project scope]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/policies/network.py#L196-L206
+
 ## Omissions
 
 - Tag routes keep their own role checks, described in [tags](network-tags.md).
@@ -191,8 +203,6 @@ shared or external one. See the [Neutron attribute exclusion].
   IPs, security group rules, and RBAC policies of the token's project;
   ports also on its networks; and networks, subnets, and security groups
   also shared with it.
-- Unscoped, domain-scoped, and system-scoped tokens keep their existing
-  network and subnet reads without a rule check.
 
 [Neutron's extension controller]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512
 [Neutron base rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/base.py

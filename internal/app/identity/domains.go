@@ -23,6 +23,7 @@ type DomainFilter struct {
 	Names       []string
 	Enabled     []string
 	NameMatches []DomainNameMatch
+	Inexact     []ListFilter
 }
 
 func (s *Service) ListDomains(
@@ -57,6 +58,9 @@ func (s *Service) ListDomains(
 	domains = slices.DeleteFunc(domains, func(record domain.DomainRecord) bool {
 		return !deferred.matches(record) || (current.domain != nil && record.ID != current.domain.ID)
 	})
+	if domains, err = filterByController(domains, deferredFilters(filter.Inexact), domainListAttributes); err != nil {
+		return nil, ListPage{}, err
+	}
 	if domains == nil {
 		domains = []domain.DomainRecord{}
 	}
@@ -346,7 +350,7 @@ func sortDomains(domains []domain.DomainRecord) {
 
 // SQL cannot satisfy case sensitive inexact filters, so they apply after the page.
 func (f DomainFilter) split() (stored, deferred DomainFilter) {
-	stored = DomainFilter{Names: f.Names, Enabled: f.Enabled}
+	stored = DomainFilter{Names: f.Names, Enabled: f.Enabled, Inexact: f.Inexact}
 	for _, match := range f.NameMatches {
 		if match.CaseSensitive {
 			deferred.NameMatches = append(deferred.NameMatches, match)
@@ -386,7 +390,11 @@ func (f DomainFilter) matches(record domain.DomainRecord) bool {
 			return false
 		}
 	}
-	return true
+	return matchStoredFilters(f.Inexact, domainListAttributes(record), nil)
+}
+
+func domainListAttributes(record domain.DomainRecord) map[string]any {
+	return map[string]any{"enabled": record.Enabled}
 }
 
 func (m DomainNameMatch) matches(name string) bool {

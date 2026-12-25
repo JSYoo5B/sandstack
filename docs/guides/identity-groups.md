@@ -118,7 +118,8 @@ both return `404`.
 `GET /identity/v3/groups/{group_id}/users` returns user bodies as the user
 read does. It accepts the `domain_id`, `enabled`, `name`, and
 `password_expires_at` filters. `enabled` treats `0`, `f`, `false`, `n`, `no`,
-and `off` as false and any other value as true. `password_expires_at`
+and `off` as false and any other value as true, and its inexact comparators
+behave as in the [user list](identity-users.md#list). `password_expires_at`
 takes `{operator}:{timestamp}`, or a bare timestamp for `eq`, with the
 operators `lt`, `lte`, `gt`, `gte`, `eq`, and `neq`; a user matches when one
 of its stored passwords has an expiry that satisfies the comparison, and a

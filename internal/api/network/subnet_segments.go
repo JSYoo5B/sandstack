@@ -34,7 +34,7 @@ func (h handler) presentSubnet(r *http.Request, subnet domain.Subnet) subnetBody
 	caller := h.policyCaller(r)
 	target, _ := h.service.SubnetTarget(caller.credentials.ProjectID, subnet.ID)
 	body.Tags = describeShownTags(subnet.Tags, caller.allowed(subnetTagsRule, target))
-	if !caller.unscoped && caller.allowed("get_subnet:segment_id", target) {
+	if caller.allowed("get_subnet:segment_id", target) {
 		body.SegmentID, _ = json.Marshal(optionalString(subnet.SegmentID))
 	}
 	return body

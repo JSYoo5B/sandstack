@@ -123,9 +123,10 @@ credential-role intersection is not added.
 
 [OAuth2 client credentials](identity-oauth2.md) accepts the receipt header in
 the same shared authentication pipeline. Insufficient methods there return
-flat `invalid_client` rather than issuing a new receipt. Native direct EC2/S3
-proof issuance uses a separate pipeline; SandStack's [EC2 credential support](identity-ec2-credentials.md)
-currently provides management without those exchange routes. The SandStack
+flat `invalid_client` rather than issuing a new receipt. The
+[EC2](identity-ec2-token-exchange.md) and [S3](identity-s3-token-exchange.md)
+exchange routes issue a token [without the shared pipeline][direct issuance], so
+MFA rules do not apply to them. The SandStack
 administrator-token control retains its separate issuance path.
 
 ## State and lifecycle
@@ -153,6 +154,7 @@ configured targets; two in-process SandStack targets do not establish a
 reference-cloud result.
 
 [shared authentication]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/api/_shared/authentication.py#L208-L278
+[direct issuance]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/api/_shared/EC2_S3_Resource.py#L296-L304
 [MFA rules]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/auth/core.py#L447-L604
 [receipt provider]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/receipt/provider.py
 [receipt response]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/receipt/handlers.py

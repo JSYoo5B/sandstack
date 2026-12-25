@@ -25,7 +25,7 @@ func (c policyCaller) rejectForeignProject(
 	switch {
 	case hasProject && hasTenant && !reflect.DeepEqual(owner, tenant):
 		writeResourceRequestError(w, badResourceRequest("'project_id' and 'tenant_id' do not match"))
-	case (hasProject || hasTenant) && owner != projectID && !c.global && !c.unscoped && !c.admin():
+	case (hasProject || hasTenant) && owner != projectID && !c.global && !c.admin():
 		writeResourceRequestError(w, badResourceRequest("Specifying 'project_id' other than the "+
 			"authenticated project in request is not allowed for the current user."))
 	default:

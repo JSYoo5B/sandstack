@@ -216,15 +216,16 @@ when supplied together. Conflicting aliases return an empty list.
 Owner filters narrow the existing visible set: another project's private
 subnets remain hidden, while its visible external subnet or a subnet on a
 network it [shares](network-rbac.md) with the token's project can match
-its owner. An unscoped token retains the sandbox's external-only view.
+its owner. An unscoped token sees subnets of external networks and of
+networks shared with all projects.
 Owner query values are literal strings and do not use body length
 validation. Empty owner values match no subnets, following the
 `empty-string-filtering` subset described above. See the [Neutron subnet
 collection filters], [Neutron subnet object conversion], [Neutron object
 field conversion], [Neutron owner column alias], [Neutron query filters],
 and [Neutron subnet visibility]. The [Neutron subnet read policy] permits
-shared and external subnet reads with project scope; the unscoped view
-described here is a SandStack behavior.
+these shared and external subnet reads. [Tokens without a
+project](network-policy.md#tokens-without-a-project) covers the other scopes.
 
 Use `subnets.ListOpts.IPVersion` to filter by IP version. SandStack
 `4` selects visible IPv4 subnets

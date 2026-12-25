@@ -214,7 +214,7 @@ func filterUserController(users []domain.UserRecord, filters []ListFilter) ([]do
 				// Native user dictionaries expand custom extras. A remaining
 				// federation hint can match an extra with the same name.
 				value, present := user.Extra[filter.Name]
-				matched, err := matchUserControllerExtra(filter, value, present)
+				matched, err := matchControllerValue(filter, value, present)
 				if err != nil {
 					return nil, err
 				}
@@ -228,7 +228,7 @@ func filterUserController(users []domain.UserRecord, filters []ListFilter) ([]do
 	return users, nil
 }
 
-func matchUserControllerExtra(filter ListFilter, value any, present bool) (bool, error) {
+func matchControllerValue(filter ListFilter, value any, present bool) (bool, error) {
 	if !present {
 		return false, nil
 	}

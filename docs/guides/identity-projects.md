@@ -70,7 +70,9 @@ strings. A failure returns `400` with `Invalid input for field/attribute
   sensitively. The `__icontains`, `__istartswith`, and `__iendswith` forms
   compare case insensitively as an SQL `LIKE`, so `%` and `_` in the value
   are wildcards, and a value longer than 64 characters matches nothing.
-  Unknown comparators are ignored.
+  Unknown comparators are ignored. On `enabled` and `is_domain`, `__contains`
+  returns `400` and `__startswith` and `__endswith` return `500` when any
+  project is left to compare.
 - `tags`, `tags-any`, `not-tags`, and `not-tags-any` take a comma-separated
   list. Only the first value of each is used, and they combine as in
   Keystone's SQL driver: `tags` keeps projects with every listed tag,

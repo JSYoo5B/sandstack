@@ -46,9 +46,11 @@ func (s *Service) ListUserProjects(
 	}); err != nil {
 		return nil, ListPage{}, err
 	}
-	return controllerLimitPage(slices.DeleteFunc(s.projectsForUser(userID), func(project domain.ProjectRecord) bool {
-		return !filters.matchAttributes(ProjectTarget(project))
-	}), limitText)
+	projects, err := filterByController(s.projectsForUser(userID), filters.Filters, ProjectTarget)
+	if err != nil {
+		return nil, ListPage{}, err
+	}
+	return controllerLimitPage(projects, limitText)
 }
 
 func (s *Service) projectsForUser(userID string) []domain.ProjectRecord {

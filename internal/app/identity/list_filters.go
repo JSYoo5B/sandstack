@@ -96,6 +96,39 @@ func matchDeferredFilters(filters []ListFilter, attributes map[string]any) bool 
 	return true
 }
 
+// The controller applies the filters that the driver left, one after another. A
+// comparison with a value that is not text fails, as Python's does.
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/common.py#L783-L854
+func filterByController[T any](
+	records []T, filters []ListFilter, attributes func(T) map[string]any,
+) ([]T, error) {
+	for _, filter := range filters {
+		kept := make([]T, 0, len(records))
+		for _, record := range records {
+			value, present := attributes(record)[filter.Name]
+			matched, err := matchControllerValue(filter, value, present)
+			if err != nil {
+				return nil, err
+			}
+			if matched {
+				kept = append(kept, record)
+			}
+		}
+		records = kept
+	}
+	return records, nil
+}
+
+func deferredFilters(filters []ListFilter) []ListFilter {
+	var deferred []ListFilter
+	for _, filter := range filters {
+		if !filter.storageSatisfies() {
+			deferred = append(deferred, filter)
+		}
+	}
+	return deferred
+}
+
 var (
 	directoryColumnLengths            = map[string]int{"name": maxColumnLength, "domain_id": maxColumnLength}
 	applicationCredentialColumnLength = map[string]int{"name": 255}

@@ -86,7 +86,7 @@ func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ stri
 func (h handler) showQoSRuleType(w http.ResponseWriter, r *http.Request, _ string) {
 	name := pathParam(r, "ruleType")
 	caller := h.policyCaller(r)
-	if !caller.unscoped && !caller.admin() {
+	if !caller.admin() {
 		writeError(w, http.StatusForbidden, "NotAuthorized", "Not authorized.")
 		return
 	}

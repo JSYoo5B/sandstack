@@ -35,7 +35,7 @@ func (h handler) qosRuleAliasTarget(
 		writeQoSError(w, policyID, ruleID, err)
 		return "", "", "", false
 	}
-	if !caller.unscoped && !caller.admin() {
+	if !caller.admin() {
 		writeError(w, http.StatusInternalServerError, "PolicyCheckError",
 			"Failed to check policy project_id:%(ext_parent:project_id)s because Unable to verify "+
 				"match:%(ext_parent:project_id)s as the parent resource: ext_parent was not found.")

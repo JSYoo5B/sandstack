@@ -64,9 +64,10 @@ func (s *Service) ListProjects(token string, query ProjectListQuery) ([]domain.P
 			return project.DomainID != current.domain.ID
 		})
 	}
-	return slices.DeleteFunc(projects, func(project domain.ProjectRecord) bool {
-		return !remaining.matchAttributes(ProjectTarget(project))
-	}), page, nil
+	if projects, err = filterByController(projects, remaining.Filters, ProjectTarget); err != nil {
+		return nil, ListPage{}, err
+	}
+	return projects, page, nil
 }
 
 func projectID(project domain.ProjectRecord) string { return project.ID }

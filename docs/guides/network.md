@@ -729,14 +729,14 @@ requires both to match. Conflicting aliases return an empty list.
 Owner filters narrow the existing visible set: another project's private
 networks stay hidden, while its visible external network or a network it
 shares with the token's project can match its owner. Unscoped tokens
-retain the sandbox's external-only view. Owner
+see external networks and networks shared with all projects. Owner
 query values are literal strings and do not use body length validation.
 Empty owner values match no networks, following the
 `empty-string-filtering` subset described above. See the [Neutron network
 collection filters], [Neutron owner column alias], [Neutron description
 filter], and [Neutron description query parsing]. The [Neutron network
-read policy] permits shared and external reads with project scope; the
-unscoped view described here is a SandStack behavior.
+read policy] permits these shared and external reads. [Tokens without a
+project](network-policy.md#tokens-without-a-project) covers the other scopes.
 
 Use `networks.ListOpts.ID` to select one visible network. Repeated raw
 `id` values match any of those IDs and combine with other selectors.
@@ -744,7 +744,7 @@ Unknown, inaccessible, and malformed IDs return `200` with an empty list.
 ID query values stay literal after normal URL query decoding and do not
 use body UUID validation. Empty IDs match no networks, following the
 `empty-string-filtering` subset described above. Owner and ID filters
-preserve the existing external-only view for unscoped tokens. Page links
+preserve that view for unscoped tokens. Page links
 retain repeated IDs. See the [Neutron network ID filter], [Neutron network
 collection filters], and [Neutron description query parsing].
 
@@ -937,7 +937,7 @@ extensions SandStack implements and to read one by alias.
 A valid [unscoped Identity token](identity-unscoped.md#resource-api-scope)
 can list and read external networks and subnets, read their tags, and
 discover extensions through a known Networking endpoint. Lists include
-external resources only. Private network/subnet details return `404`.
+external resources and those shared with all projects. Private network/subnet details return `404`.
 Writes and other read routes, including ports, require project scope.
 
 ### Attach and remove a router interface

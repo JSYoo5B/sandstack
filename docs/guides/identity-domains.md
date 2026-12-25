@@ -112,8 +112,9 @@ domain is enabled again or the sandbox is [reset](reset.md). See
 `enabled` accepts the Keystone boolean strings, and `0`, `f`, `false`, `n`,
 `no`, and `off` (any case) select disabled domains. `name__contains`,
 `name__startswith`, and `name__endswith` filter by substring, and an `i`
-before the comparator (`name__icontains`) ignores case. Other comparators are
-ignored. An `enabled` value outside the boolean strings or an empty `name`
+before the comparator (`name__icontains`) ignores case. The same comparators on
+`enabled` behave as in the [user list](identity-users.md#list). Other
+comparators are ignored. An `enabled` value outside the boolean strings or an empty `name`
 returns `400`, for example:
 
 ```json

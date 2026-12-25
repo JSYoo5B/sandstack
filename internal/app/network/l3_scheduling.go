@@ -2,6 +2,7 @@ package network
 
 import (
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -37,19 +38,16 @@ func routerGateways(router domain.Router) []domain.RouterGateway {
 	return append([]domain.RouterGateway{*router.Gateway}, router.ExtraGateways...)
 }
 
-// scheduleGatewaysLocked hosts a router on every gateway agent once its
-// gateways or, for a router with a gateway, its zone hints or default route BFD
-// change. The hosts outlive the gateway.
+// scheduleGatewaysLocked hosts a router on every gateway agent when an update
+// builds its gateways again or changes its zone hints. The hosts outlive the
+// gateway.
 //
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1692-L1803
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/commands.py#L1315-L1323
 func (s *Service) scheduleGatewaysLocked(before, after domain.Router) {
-	gateways := routerGateways(after)
-	unchanged := slices.EqualFunc(routerGateways(before), gateways, func(a, b domain.RouterGateway) bool {
-		return a.NetworkID == b.NetworkID && slices.Equal(a.FixedIPs(), b.FixedIPs())
-	}) && slices.Equal(before.AvailabilityZoneHints, after.AvailabilityZoneHints) &&
-		!changesGatewayBFD(before, after)
-	if len(gateways) == 0 || unchanged {
+	if len(routerGateways(after)) == 0 ||
+		slices.Equal(before.AvailabilityZoneHints, after.AvailabilityZoneHints) &&
+			!s.rebuildsGatewaysLocked(before, after) {
 		return
 	}
 	hosts := map[string]int{}
@@ -63,15 +61,81 @@ func (s *Service) scheduleGatewaysLocked(before, after domain.Router) {
 	}
 }
 
-// changesGatewayBFD reports whether a BFD change builds the gateways again. A
-// gateway without an address has no default route to stop monitoring.
+// rebuildsGatewaysLocked compares the updated gateways with the default routes
+// and SNAT rules that the router had before, as ML2/OVN does. An address on a
+// subnet without a default route therefore builds them again on every update,
+// and a new address on the same subnet only when an SNAT rule uses another one.
 //
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1525-L1577
-func changesGatewayBFD(before, after domain.Router) bool {
-	return before.DefaultRouteBFD != after.DefaultRouteBFD &&
-		(after.DefaultRouteBFD || slices.ContainsFunc(routerGateways(after), func(gateway domain.RouterGateway) bool {
-			return len(gateway.FixedIPs()) > 0
-		}))
+func (s *Service) rebuildsGatewaysLocked(before, after domain.Router) bool {
+	gateways := routerGateways(after)
+	if len(routerGateways(before)) != len(gateways) {
+		return true
+	}
+	routed := s.defaultRouteSubnetsLocked(before)
+	translated := s.snatAddressesLocked(before)
+	for _, gateway := range gateways {
+		for _, fixedIP := range gateway.FixedIPs() {
+			if !slices.Contains(routed, fixedIP.SubnetID) {
+				return true
+			}
+			if fixedIP.Address.Is4() && slices.ContainsFunc(translated, func(address netip.Addr) bool {
+				return address != fixedIP.Address
+			}) {
+				return true
+			}
+		}
+	}
+	// A router without a default route monitors none.
+	return after.DefaultRouteBFD != (before.DefaultRouteBFD && len(routed) > 0)
+}
+
+// defaultRouteSubnetsLocked lists the subnets whose gateway is a default route
+// of the router. Extra gateways contribute theirs only with ECMP.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1476-L1523
+func (s *Service) defaultRouteSubnetsLocked(router domain.Router) []string {
+	var routed []string
+	for i, gateway := range routerGateways(router) {
+		if i > 0 && !router.DefaultRouteECMP {
+			break
+		}
+		for _, fixedIP := range gateway.FixedIPs() {
+			if s.subnets[fixedIP.SubnetID].Gateway.IsValid() {
+				routed = append(routed, fixedIP.SubnetID)
+			}
+		}
+	}
+	return routed
+}
+
+// snatAddressesLocked lists the external addresses of the router's SNAT rules,
+// which exist only while an interface has an IPv4 subnet.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L2337-L2359
+func (s *Service) snatAddressesLocked(router domain.Router) []netip.Addr {
+	if router.Gateway == nil || !router.Gateway.EnableSNAT || !s.hasIPv4InterfaceLocked(router.ID) {
+		return nil
+	}
+	var addresses []netip.Addr
+	for _, gateway := range routerGateways(router) {
+		for _, fixedIP := range gateway.FixedIPs() {
+			if fixedIP.Address.Is4() {
+				addresses = append(addresses, fixedIP.Address)
+			}
+		}
+	}
+	return addresses
+}
+
+func (s *Service) hasIPv4InterfaceLocked(routerID string) bool {
+	for _, port := range s.ports {
+		if recordedRouterInterface(port, routerID) &&
+			slices.ContainsFunc(port.FixedIPs(), func(fixedIP domain.FixedIP) bool { return fixedIP.Address.Is4() }) {
+			return true
+		}
+	}
+	return false
 }
 
 // ListL3AgentRouters lists the routers whose gateway the agent hosts.

@@ -71,8 +71,10 @@ func (s *Service) changeRouterRoutes(
 	if !slices.Equal(router.Routes, updated) {
 		s.revise(&router.StandardAttributes)
 	}
+	original := router
 	router.Routes = updated
 	s.routers[routerID] = router
+	s.scheduleGatewaysLocked(original, router)
 	return cloneRouter(router), nil
 }
 

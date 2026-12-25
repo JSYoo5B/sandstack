@@ -205,7 +205,7 @@ func (h handler) planSubnetCreate(
 
 func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, plan subnetCreatePlan) bool {
 	caller := h.policyCaller(r)
-	if !caller.seesNetworkProjects() && h.service.ForeignUnsharedNetwork(plan.owner, plan.params.networkID) {
+	if !caller.global && h.service.ForeignUnsharedNetwork(plan.owner, plan.params.networkID) {
 		writeResourceNotFound(w)
 		return false
 	}

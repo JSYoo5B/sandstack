@@ -176,7 +176,7 @@ func (h handler) planPortCreate(
 func (h handler) authorizePortCreate(w http.ResponseWriter, r *http.Request, plan portCreatePlan) bool {
 	caller := h.policyCaller(r)
 	params := plan.params
-	if !caller.seesNetworkProjects() && h.service.ForeignUnsharedNetwork(plan.owner, params.networkID) {
+	if !caller.global && h.service.ForeignUnsharedNetwork(plan.owner, params.networkID) {
 		writeResourceNotFound(w)
 		return false
 	}
@@ -456,7 +456,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	params.changes.Admin = app.IsAdmin(h.policyCaller(r).credentials)
 	params.changes.AnyProject = h.policyCaller(r).global
-	if !h.policyCaller(r).seesNetworkProjects() {
+	if !h.policyCaller(r).global {
 		params.changes.FloatingIPProjectID = projectID
 	}
 	if !params.changes.AnyProject {
@@ -530,7 +530,7 @@ func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID st
 		return
 	}
 	floatingIPProjectID := projectID
-	if h.policyCaller(r).seesNetworkProjects() {
+	if h.policyCaller(r).global {
 		floatingIPProjectID = ""
 	}
 	if err := h.service.DeletePortSeeingFloatingIPs(floatingIPProjectID, acting, portID, ifMatch); err != nil {
