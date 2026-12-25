@@ -81,9 +81,6 @@ func parseCreateDefaultRule(data []byte) (domain.SecurityGroupDefaultRule, *neut
 		return template, ruleRequestError(requestFault)
 	}
 	ownership, requestFault := attributes.ownership()
-	if requestFault == nil {
-		requestFault = ownership.checkValue()
-	}
 	if requestFault != nil {
 		return template, ruleRequestError(requestFault)
 	}
@@ -91,6 +88,9 @@ func parseCreateDefaultRule(data []byte) (domain.SecurityGroupDefaultRule, *neut
 		return template, ruleRequestError(badResourceRequest("Attribute '%s' not allowed in POST", "id"))
 	}
 	if requestFault := attributes.require("direction", "used_in_default_sg", "used_in_non_default_sg"); requestFault != nil {
+		return template, ruleRequestError(requestFault)
+	}
+	if requestFault := ownership.checkValue(); requestFault != nil {
 		return template, ruleRequestError(requestFault)
 	}
 	rule := &template.Rule

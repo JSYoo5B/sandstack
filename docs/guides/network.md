@@ -1306,5 +1306,10 @@ in attribute order. These failures answer 400 `HTTPBadRequest`; a value that is
 not a boolean answers 400 `InvalidInput`. A security group may be created
 without a `name`.
 
+A port binding checks `project_id` as a string, as other resources do. A
+[default security group rule] reports a missing required attribute before a
+value of `tenant_id` that is not a string.
+
+[default security group rule]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/security_groups_default_rules.py#L60-L145
 [Neutron's user filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51
 [Neutron project attributes]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L25-L51

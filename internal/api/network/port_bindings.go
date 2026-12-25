@@ -24,7 +24,7 @@ var hostBindingAttributes = []attributeSpec{
 	{name: "vnic_type", post: true, put: true, check: checkBindingVNICType},
 	{name: "profile", post: true, put: true, check: checkBindingProfileType},
 	{name: "status"},
-	{name: "project_id", post: true},
+	{name: "project_id", post: true, check: checkStringAttribute},
 	{name: "tenant_id", post: true},
 }
 
