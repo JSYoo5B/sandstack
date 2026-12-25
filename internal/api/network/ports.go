@@ -176,13 +176,9 @@ func (h handler) planPortCreate(
 func (h handler) authorizePortCreate(w http.ResponseWriter, r *http.Request, plan portCreatePlan) bool {
 	caller := h.policyCaller(r)
 	params := plan.params
-	if !caller.global && h.service.ForeignUnsharedNetwork(plan.owner, params.networkID) {
-		writeResourceNotFound(w)
-		return false
-	}
 	target, found := h.service.NetworkParentTarget(plan.owner, params.networkID)
 	if found && h.service.WithinQuota("port", plan.owner) &&
-		(caller.global || target["network:project_id"] == plan.owner || target[app.NetworkSharedField] == true) {
+		(caller.global || h.service.NetworkVisible(plan.owner, params.networkID)) {
 		target["network_id"] = params.networkID
 		return caller.authorizeCreate(w, "create_port", params.policyAttributes, target)
 	}

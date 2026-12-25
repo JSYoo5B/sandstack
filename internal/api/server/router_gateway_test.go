@@ -163,7 +163,7 @@ func TestRouterExternalGatewayWire(t *testing.T) {
 	status, body = send(http.MethodDelete, networksPath+"/"+externalNetworkID, "")
 	assert.Equal(t, http.StatusForbidden, status, "%s", body)
 	status, body = send(http.MethodPost, portsPath, fmt.Sprintf(`{"port":{"network_id":%q}}`, externalNetworkID))
-	assert.Equal(t, http.StatusNotFound, status, "%s", body)
+	assert.Equal(t, http.StatusForbidden, status, "%s", body)
 
 	// https://docs.openstack.org/api-ref/network/v2/#create-router
 	status, body = send(http.MethodPost, routersPath,

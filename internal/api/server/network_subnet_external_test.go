@@ -37,7 +37,7 @@ func TestGophercloudReadsExternalSubnet(t *testing.T) {
 	_, err = ports.Create(ctx, client, ports.CreateOpts{
 		NetworkID: externalNetworkID, FixedIPs: []ports.IP{{SubnetID: externalSubnetID}},
 	}).Extract()
-	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusForbidden), "%v", err)
 	unchanged, err := subnets.Get(ctx, client, externalSubnetID).Extract()
 	require.NoError(t, err)
 	assert.Equal(t, detail, unchanged)

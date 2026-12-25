@@ -229,10 +229,10 @@ pointer to `true`, and decode `external.NetworkExternalExt` with
 administrative project. It has one subnet, `203.0.113.0/24`, with gateway
 `203.0.113.1` and allocation pool `203.0.113.2` through `203.0.113.254`.
 Every project can read the network. Updating or deleting it returns `403`
-with `PolicyNotAuthorized`, and creating a port on it returns `404`. See
+with `PolicyNotAuthorized`, and so does creating a port or subnet on it. See
 the [Neutron external network definition], [Neutron network read policy],
 [Neutron network write policy], [Neutron update and delete authorization],
-and [Neutron network ownership check].
+and [Neutron policy checks].
 
 Set `external_gateway_info` to `{"network_id": "<external network ID>"}`
 when you create or update a router. In Gophercloud, pass
@@ -649,7 +649,7 @@ listed above and run against SandStack without a reference deployment.
 [Neutron network read policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/network.py#L195-L216
 [Neutron network write policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/network.py#L283-L294
 [Neutron update and delete authorization]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/v2/base.py#L577-L598
-[Neutron network ownership check]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/v2/base.py#L777-L796
+[Neutron policy checks]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/policy.py#L331-L450
 [Neutron gateway response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_db.py#L237-L256
 [Neutron gateway mode response]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/db/l3_gwmode_db.py#L35-L76
 [Neutron SNAT default]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/db/l3_gwmode_db.py#L19-L23

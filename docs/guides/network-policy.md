@@ -91,11 +91,11 @@ definitions, for example:
 {"NeutronError":{"type":"PolicyNotAuthorized","message":"(rule:create_network and rule:create_network:shared) is disallowed by policy","detail":""}}
 ```
 
-A port or subnet create by a token without `admin` or `service` on a
-network it sees but neither owns nor has shared with it, such as an
-external one, answers that `404` before any rule. On a shared network the
-rules decide, so a subnet create is refused with `403`. See the
-[Neutron network ownership check].
+A subnet create on another project's network is refused with `403`,
+whether or not the caller sees that network. A port create is allowed on a
+shared network, refused with `403` on an external network that is not
+shared, and answers `404` for a network the caller does not see. See the
+[Neutron policy checks].
 
 A request without policy attributes names only the action, such as
 `rule:create_network is disallowed by policy`. See the [rule composition].
@@ -253,5 +253,5 @@ extensions.
 [Neutron subnet creation]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L953-L1010
 [Neutron floating IP association]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L1361-L1375
 [Neutron project population]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L244-L268
-[Neutron network ownership check]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L777-L796
+[Neutron policy checks]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/policy.py#L331-L450
 [Neutron port query hook]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/db_base_plugin_v2.py#L115-L141

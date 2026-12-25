@@ -127,11 +127,10 @@ func (h handler) createSubnet(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 type subnetCreatePlan struct {
-	params        createSubnetParams
-	owner         string
-	options       app.SubnetCreate
-	target        policy.Target
-	parentVisible bool
+	params  createSubnetParams
+	owner   string
+	options app.SubnetCreate
+	target  policy.Target
 }
 
 func parseSubnetCIDR(value string) (netip.Prefix, error) {
@@ -175,10 +174,11 @@ func (h handler) planSubnetCreate(
 	}
 
 	target, found := h.service.NetworkParentTarget(owner, params.networkID)
+	if !found {
+		target = policy.Target{"project_id": owner, "network:project_id": owner}
+	}
 	return subnetCreatePlan{
 		params: params, owner: owner, target: target,
-		parentVisible: found && (caller.global || target["network:project_id"] == owner ||
-			target[app.NetworkSharedField] == true),
 		options: app.SubnetCreate{
 			Name:            params.name,
 			Description:     params.description,
@@ -205,11 +205,7 @@ func (h handler) planSubnetCreate(
 
 func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, plan subnetCreatePlan) bool {
 	caller := h.policyCaller(r)
-	if !caller.global && h.service.ForeignUnsharedNetwork(plan.owner, plan.params.networkID) {
-		writeResourceNotFound(w)
-		return false
-	}
-	return !plan.parentVisible || !h.service.WithinQuota("subnet", plan.owner) ||
+	return !h.service.WithinQuota("subnet", plan.owner) ||
 		caller.authorizeCreate(w, "create_subnet", nil, plan.target)
 }
 
