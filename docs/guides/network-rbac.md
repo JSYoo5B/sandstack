@@ -186,6 +186,8 @@ policy] does.
 | Unknown, hidden, or foreign policy ID | `404 RbacPolicyNotFound`, `RBAC policy of type unknown with ID <id> not found`. |
 | Unknown or invisible network | `400 InvalidInput`, `Invalid input for operation: Network <id> could not be found.` |
 | Network visible through sharing but not owned | `400 InvalidInput`, `... Only admins can manipulate policies on networks they do not own.` |
+| `null`, missing, or non-string `object_type` | `500 HTTPInternalServerError`, as Neutron's [object type converter] fails on them. |
+| `project_id` or `tenant_id` of an administrator that is not a string of at most 255 characters | `400 HTTPBadRequest`, `Invalid input for tenant_id. Reason: ...`, after the object and target checks. |
 | Unsupported `object_type` | `400 InvalidInput`, `... '<value>' is not a valid RBAC object type.` |
 | Invalid `object_id` | `400 HTTPBadRequest`, `Invalid input for object_id. Reason: '<value>' is not a valid UUID.` |
 | Invalid `target_tenant` | `400 InvalidInput`, `... '<value>' is not a valid target project ID; expected a UUID or '*'.` |
@@ -199,12 +201,12 @@ The `403` messages spell out the composed rule, for example
 disallowed by policy`. See the [RBAC policy rules], [policy rule
 composition], and [policy refusal message].
 
+[object type converter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/rbac.py#L34-L39
+
 ## Omissions
 
 - Neutron wraps callback failures with the callback name and a
   process-specific hash. SandStack returns the inner message only.
-- A `null`, missing, or non-string `object_type` returns `400`. Upstream
-  behavior in those cases is not a stable contract.
 - A create body with both `rbac_policy` and `rbac_policies` returns `400`.
   Neutron validates the first, then takes the [second as the items][RBAC
   bulk dispatch] and fails.

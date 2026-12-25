@@ -347,6 +347,15 @@ func writeRBACPolicyNotFound(w http.ResponseWriter, policyID string) {
 }
 
 func writeRBACRequestError(w http.ResponseWriter, err error) {
+	var attribute *resourceRequestError
+	if errors.As(err, &attribute) {
+		writeResourceRequestError(w, attribute)
+		return
+	}
+	if errors.Is(err, errRBACObjectTypeFault) {
+		writeInternalError(w)
+		return
+	}
 	var invalid rbacRequestError
 	if errors.As(err, &invalid) {
 		writeError(w, http.StatusBadRequest, invalid.kind, invalid.message)

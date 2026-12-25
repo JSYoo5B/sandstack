@@ -3,7 +3,9 @@ package network
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -30,6 +32,8 @@ type rbacRequestError struct {
 func (e rbacRequestError) Error() string {
 	return e.message
 }
+
+var errRBACObjectTypeFault = errors.New("object_type is not a string")
 
 func rbacBadRequest(format string, args ...any) error {
 	return rbacRequestError{kind: "HTTPBadRequest", message: fmt.Sprintf(format, args...)}
@@ -84,13 +88,9 @@ func (c policyCaller) parseCreateRBACPolicy(data []byte, projectID string) (app.
 	if err != nil {
 		return app.RBACPolicyCreate{}, "", err
 	}
-	ownership, err := readRBACOwnership(fields)
+	owner, ownerValue, err := c.rbacOwner(fields, projectID)
 	if err != nil {
 		return app.RBACPolicyCreate{}, "", err
-	}
-	owner, fault := c.resourceOwner(projectID, ownership)
-	if fault != nil {
-		return app.RBACPolicyCreate{}, "", rbacRequestError{kind: fault.kind, message: fault.message}
 	}
 	if _, ok := fields["id"]; ok {
 		return app.RBACPolicyCreate{}, "", rbacBadRequest("Attribute 'id' not allowed in POST")
@@ -101,12 +101,15 @@ func (c policyCaller) parseCreateRBACPolicy(data []byte, projectID string) (app.
 				"Failed to parse request. Required attribute '%s' not specified", required)
 		}
 	}
-	raw, ok := fields["object_type"]
-	if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return app.RBACPolicyCreate{}, "", rbacBadRequest(
-			"Failed to parse request. Required attribute 'object_type' not specified")
+	// Neutron converts the default of null too, and its converter fails on
+	// anything but a string.
+	// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/rbac.py#L34-L39
+	raw := fields["object_type"]
+	var typeName string
+	if len(raw) == 0 || isNull(raw) || json.Unmarshal(raw, &typeName) != nil {
+		return app.RBACPolicyCreate{}, "", errRBACObjectTypeFault
 	}
-	objectType, err := convertRBACObjectType(raw)
+	objectType, err := convertRBACObjectTypeText(typeName)
 	if err != nil {
 		return app.RBACPolicyCreate{}, "", err
 	}
@@ -121,6 +124,11 @@ func (c policyCaller) parseCreateRBACPolicy(data []byte, projectID string) (app.
 	target, err := parseRBACTarget(fields["target_tenant"])
 	if err != nil {
 		return app.RBACPolicyCreate{}, "", err
+	}
+	if ownerValue != nil {
+		if err := checkStringAttribute("tenant_id", ownerValue); err != nil {
+			return app.RBACPolicyCreate{}, "", err
+		}
 	}
 	var action string
 	if !decodeCreateField(fields["action"], &action) {
@@ -154,32 +162,34 @@ func parseUpdateRBACPolicy(data []byte) (string, error) {
 	return parseRBACTarget(raw)
 }
 
-func readRBACOwnership(fields map[string]json.RawMessage) (requestOwnership, error) {
-	var ownership requestOwnership
-	for field, target := range map[string]**string{"project_id": &ownership.projectID, "tenant_id": &ownership.tenantID} {
-		raw, ok := fields[field]
-		if !ok {
-			continue
+// rbacOwner leaves the value of an administrator's project to be checked in
+// attribute order.
+func (c policyCaller) rbacOwner(
+	fields map[string]json.RawMessage, projectID string,
+) (string, json.RawMessage, error) {
+	raw, ok := fields["project_id"]
+	tenant, hasTenant := fields["tenant_id"]
+	switch {
+	case !ok && !hasTenant:
+		return projectID, nil, nil
+	case !ok:
+		raw = tenant
+	case hasTenant:
+		var first, second any
+		if json.Unmarshal(raw, &first) != nil || json.Unmarshal(tenant, &second) != nil ||
+			!reflect.DeepEqual(first, second) {
+			return "", nil, rbacBadRequest("'project_id' and 'tenant_id' do not match")
 		}
-		var value string
-		if !decodeCreateField(raw, &value) {
-			return ownership, rbacBadRequest("Specifying 'project_id' other than the authenticated project in request " +
-				"is not allowed for the current user.")
-		}
-		*target = &value
 	}
-	if ownership.projectID != nil && ownership.tenantID != nil && *ownership.projectID != *ownership.tenantID {
-		return ownership, rbacBadRequest("'project_id' and 'tenant_id' do not match")
+	var owner string
+	if decodeCreateField(raw, &owner) && owner == projectID {
+		return owner, nil, nil
 	}
-	return ownership, nil
-}
-
-func convertRBACObjectType(raw json.RawMessage) (string, error) {
-	var value string
-	if !decodeCreateField(raw, &value) {
-		return "", rbacInvalidInput("'%s' is not a valid RBAC object type", pythonText(raw))
+	if !c.admin() {
+		return "", nil, rbacBadRequest("Specifying 'project_id' other than the authenticated project in request " +
+			"is not allowed for the current user.")
 	}
-	return convertRBACObjectTypeText(value)
+	return owner, raw, nil
 }
 
 func convertRBACObjectTypeText(value string) (string, error) {
