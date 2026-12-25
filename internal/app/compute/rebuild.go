@@ -270,6 +270,10 @@ func (s *Servers) rebuildFault(
 			}
 		}
 	}
+	if err := s.nameDevices(&record.server); err != nil {
+		fault := connectionFault(err)
+		return &fault
+	}
 	if err := s.volumes.ConnectAttachments(renewed); err != nil {
 		fault := connectionFault(err)
 		return &fault

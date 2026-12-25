@@ -18,7 +18,6 @@ import (
 const (
 	snapshotImageType     = "snapshot"
 	snapshotDiskFormat    = imagedomain.DiskFormatQCOW2
-	snapshotDiskBus       = "virtio"
 	snapshotDeviceType    = "disk"
 	baseImageRefProperty  = "base_image_ref"
 	nonInheritableImageNS = "os_glance"
@@ -384,7 +383,6 @@ func localDiskMapping(disk domain.LocalDisk) string {
 	values := map[string]any{
 		"source_type":           "blank",
 		"destination_type":      "local",
-		"disk_bus":              snapshotDiskBus,
 		"device_type":           snapshotDeviceType,
 		"device_name":           disk.DeviceName,
 		"volume_size":           disk.Size,
@@ -393,7 +391,7 @@ func localDiskMapping(disk domain.LocalDisk) string {
 		"tag":                   disk.Tag,
 	}
 	if disk.DeviceName == "" {
-		values["device_name"], values["disk_bus"] = nil, nil
+		values["device_name"] = nil
 	}
 	applyDeviceHints(values, disk.Hints)
 	return encodeMapping(values)

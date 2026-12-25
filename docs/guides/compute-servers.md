@@ -310,8 +310,11 @@ becomes `/dev/vdc`. A server that runs out of names stays `SHELVED_OFFLOADED`.
 
 A resize to a flavor with swap or ephemeral space adds a disk, and one to a flavor
 without swap [removes the swap disk][Nova resized swap]. An added disk
-takes the first names after the root disk, also one that a volume has, so a
-later attachment gets the name after it.
+takes the first names after the root disk, so a later attachment gets the name
+after it. An added ephemeral disk gives way to a volume with its name, and an
+added swap disk shares it. A rebuild or an unshelve of an offloaded server gives
+the swap disk [a name of its own][Nova missing names], usually `/dev/vdc`, which
+leaves `/dev/vdb` free.
 
 An `ide` bus takes [four disks][Nova disk limit], and the config drive counts. A
 server with more goes to `ERROR` with `Build of instance {server_id} aborted:

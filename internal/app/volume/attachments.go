@@ -31,12 +31,14 @@ const (
 )
 
 // GuestDevices are the names that a server's boot disks hold and the prefix of
-// the disks attached later. ConfigDrive is the prefix of the config drive, or
-// empty without one.
+// the disks attached later. The root's name is first, and a swap disk that Nova
+// has not named is empty. ConfigDrive is the prefix of the config drive, or empty
+// without one. Ephemeral marks a disk that only the flavor names.
 type GuestDevices struct {
 	Prefix      string
 	ConfigDrive string
 	Held        []string
+	Ephemeral   bool
 }
 
 // Attach associates an available volume with a server validated by the caller.
@@ -74,13 +76,14 @@ func (s *Service) AttachUnnamed(projectID, serverID, volumeID string) (domain.At
 	return attachment, nil
 }
 
-// NameDevices names the volumes that a server got while it was offloaded. Nova
-// maps every unnamed volume, the one to name included, before it looks for a
+// NameDevices names the swap disk that a resize added and the volumes that a
+// server got while it was offloaded, and returns the names of the local disks.
+// Nova maps every unnamed volume, the one to name included, before it looks for a
 // free name, so the first volume of a virtio server becomes /dev/vdc.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2204-L2213
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L13569-L13587
-func (s *Service) NameDevices(serverID string) error {
+func (s *Service) NameDevices(serverID string) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -89,17 +92,31 @@ func (s *Service) NameDevices(serverID string) error {
 	slices.SortFunc(unnamed, func(a, b domain.Attachment) int {
 		return cmp.Or(a.AttachedAt.Compare(b.AttachedAt), strings.Compare(a.VolumeID, b.VolumeID))
 	})
+	var local []string
+	if held := s.guestDevices[serverID].Held; len(held) > 0 {
+		local = held[1:]
+	}
+	for i, name := range local {
+		if name != "" {
+			continue
+		}
+		device, err := s.deviceAfterUnnamed(serverID, len(unnamed))
+		if err != nil {
+			return slices.Clone(local), err
+		}
+		local[i] = device
+	}
 	for i, attachment := range unnamed {
 		device, err := s.deviceAfterUnnamed(serverID, len(unnamed)-i)
 		if err != nil {
-			return err
+			return slices.Clone(local), err
 		}
 		volume := s.volumes[attachment.VolumeID]
 		attachment.Device = device
 		volume.PutAttachment(attachment)
 		s.volumes[volume.ID] = volume
 	}
-	return nil
+	return slices.Clone(local), nil
 }
 
 func (s *Service) SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error {
@@ -544,20 +561,45 @@ func (s *Service) attachmentDevice(serverID string) (string, error) {
 	return s.deviceAfterUnnamed(serverID, 0)
 }
 
+// deviceAfterUnnamed maps the disks in Nova's order and returns the next name.
+// An unnamed local disk ignores the names of the volumes, and an ephemeral disk
+// that Nova has not mapped gives way to a volume that has its name.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L309-L320
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L615-L663
 func (s *Service) deviceAfterUnnamed(serverID string, unnamed int) (string, error) {
 	layout, ok := s.guestDevices[serverID]
 	if !ok {
 		layout = GuestDevices{Prefix: devicePrefix, Held: []string{rootDevice}}
 	}
+	attached := make(map[string]bool)
+	for _, volumeID := range s.attachmentVolumes {
+		if attachment, ok := s.volumes[volumeID].ServerAttachment(serverID); ok {
+			attached[guestView(attachment).Device] = true
+		}
+	}
 	used := make(map[string]bool)
+	if layout.Ephemeral {
+		name, err := nextDevice(layout.Prefix, map[string]bool{layout.Held[0]: true})
+		if err != nil {
+			return "", err
+		}
+		used[name] = !attached[name]
+	}
 	for _, name := range layout.Held {
 		used[name] = true
 	}
-	for _, volumeID := range s.attachmentVolumes {
-		if attachment, ok := s.volumes[volumeID].ServerAttachment(serverID); ok {
-			used[guestView(attachment).Device] = true
+	for _, name := range layout.Held {
+		if name != "" {
+			continue
 		}
+		name, err := nextDevice(layout.Prefix, used)
+		if err != nil {
+			return "", err
+		}
+		used[name] = true
 	}
+	maps.Copy(used, attached)
 	for range unnamed {
 		name, err := nextDevice(layout.Prefix, used)
 		if err != nil {

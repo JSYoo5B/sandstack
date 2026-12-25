@@ -111,7 +111,7 @@ type serverVolumes interface {
 	CompleteCreation(volumeID string) error
 	ReimageRoot(projectID, volumeID, imageID string, admin bool) error
 	ReplaceAttachments(serverID string, reserved bool) error
-	NameDevices(serverID string) error
+	NameDevices(serverID string) ([]string, error)
 	Detach(serverID, volumeID string) error
 	ReleaseAttachment(serverID, volumeID string) error
 	Delete(projectID, volumeID string) error

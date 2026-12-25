@@ -83,21 +83,12 @@ func volumeBus(meta *domain.ImageMeta, hints domain.DeviceHints) string {
 func guestDevices(
 	meta *domain.ImageMeta, configDrive bool, root string, local []domain.LocalDisk, ephemeralGiB int,
 ) appvolume.GuestDevices {
-	devices := appvolume.GuestDevices{Prefix: devicePrefix(serverDiskBus(meta)), Held: []string{root}}
-	names := deviceNames{defaultBus: serverDiskBus(meta), used: map[string]bool{root: true}}
-	hold := func(name string) {
-		if name == "" {
-			name = names.next(names.defaultBus)
-		}
-		names.used[name] = true
-		devices.Held = append(devices.Held, name)
-	}
 	mapped := slices.ContainsFunc(local, func(disk domain.LocalDisk) bool { return !swapDisk(disk) })
-	if ephemeralGiB > 0 && !mapped {
-		hold("")
+	devices := appvolume.GuestDevices{
+		Prefix: devicePrefix(serverDiskBus(meta)), Held: []string{root}, Ephemeral: ephemeralGiB > 0 && !mapped,
 	}
 	for _, disk := range local {
-		hold(disk.DeviceName)
+		devices.Held = append(devices.Held, disk.DeviceName)
 	}
 	if configDrive || meta != nil && meta.Properties["img_config_drive"] == "mandatory" {
 		devices.ConfigDrive = devicePrefix(cdromBus(meta))
@@ -114,8 +105,6 @@ func swapDisk(disk domain.LocalDisk) bool { return disk.Hints.GuestFormat == "sw
 
 // resizeLocalDisks gives the server the swap disk of its new flavor. Nova maps
 // an added swap disk without a name, and it never maps an added ephemeral disk.
-// Both take the first names after the root disk when a volume is attached, also
-// a name that a volume already has.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5316-L5358
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L615-L648
@@ -141,6 +130,20 @@ func (s *Service) resizeLocalDisks(server *domain.Server, old domain.Flavor) {
 	if s.attachments != nil {
 		s.attachments.HoldDevices(server.ID, serverGuestDevices(*server))
 	}
+}
+
+// nameDevices names the disks that have no name yet, as Nova does before it
+// connects the volumes of a guest that it spawns again.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2204-L2232
+func (s *Servers) nameDevices(server *domain.Server) error {
+	names, err := s.volumes.NameDevices(server.ID)
+	for i := range server.LocalDisks {
+		if i < len(names) {
+			server.LocalDisks[i].DeviceName = names[i]
+		}
+	}
+	return err
 }
 
 // diskLimitFailure is the reason that aborts a build with more disks than an

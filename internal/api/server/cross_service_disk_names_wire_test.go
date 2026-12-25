@@ -99,6 +99,50 @@ func (s *crossServiceSuite) TestAResizeChangesTheNamesHeldByLocalDisks() {
 	}
 }
 
+// The added swap disk takes /dev/vdb in Nova's mapping while Nova looks for its
+// name, so it is saved as /dev/vdc and /dev/vdb becomes free.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2204-L2232
+func (s *crossServiceSuite) TestSpawningAgainNamesTheSwapDiskAddedByAResize() {
+	for name, actions := range map[string][]string{
+		"unshelve": {`{"shelve":null}`, `{"unshelve":null}`},
+		"rebuild":  {`{"rebuild":{"imageRef":"` + fixtureImageID + `"}}`},
+	} {
+		s.Run(name, func() {
+			s.SetupTest()
+			s.createFlavor("to", `"disk":1,"swap":64`)
+			serverID := s.boot(imageGuest)
+			s.act(serverID, `{"resize":{"flavorRef":"to"}}`, http.StatusAccepted)
+			s.act(serverID, `{"confirmResize":null}`, http.StatusNoContent)
+
+			for _, action := range actions {
+				s.act(serverID, action, http.StatusAccepted)
+			}
+			first, second := s.attachData(serverID, "first"), s.attachData(serverID, "second")
+
+			s.Equal("ACTIVE", s.state(serverID).Status)
+			s.Equal(map[string]string{"/dev/vdb": first, "/dev/vdd": second},
+				serverDevices(s.T(), s.clients.compute, serverID))
+		})
+	}
+}
+
+// Nova leaves the added ephemeral disk out when a volume has its name.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L477-L486
+func (s *crossServiceSuite) TestAnAddedEphemeralDiskGivesWayToAVolume() {
+	s.createFlavor("to", `"disk":1,"swap":64,"OS-FLV-EXT-DATA:ephemeral":1`)
+	serverID := s.boot(imageGuest)
+	before := s.attachData(serverID, "before")
+	s.act(serverID, `{"resize":{"flavorRef":"to"}}`, http.StatusAccepted)
+	s.act(serverID, `{"confirmResize":null}`, http.StatusNoContent)
+
+	after := s.attachData(serverID, "after")
+
+	s.Equal(map[string]string{"/dev/vdb": before, "/dev/vdc": after},
+		serverDevices(s.T(), s.clients.compute, serverID))
+}
+
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L5344-L5353
 func (s *crossServiceSuite) TestASwapDiskAddedByAResizeIsMappedWithoutAName() {
 	s.createFlavor("from", `"disk":1`)
@@ -125,5 +169,15 @@ func (s *crossServiceSuite) TestASwapDiskAddedByAResizeIsMappedWithoutAName() {
 	s.Equal("disk", mappings[0]["device_type"])
 	s.Contains(mappings[0], "device_name")
 	s.Nil(mappings[0]["device_name"])
+	s.Nil(mappings[0]["disk_bus"])
+
+	s.act(serverID, `{"shelve":null}`, http.StatusAccepted)
+	s.act(serverID, `{"unshelve":null}`, http.StatusAccepted)
+	s.act(serverID, `{"createImage":{"name":"unshelved"}}`, http.StatusAccepted)
+
+	images = imagesNamed(s.T(), newSnapshotImageClient(s.T(), s.clients.compute.ProviderClient), "unshelved")
+	s.Require().Len(images, 1)
+	s.Require().NoError(json.Unmarshal([]byte(images[0].Properties["block_device_mapping"].(string)), &mappings))
+	s.Equal("/dev/vdc", mappings[0]["device_name"])
 	s.Nil(mappings[0]["disk_bus"])
 }

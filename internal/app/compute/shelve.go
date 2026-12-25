@@ -238,7 +238,7 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 			return nil
 		}
 		// Nova names and connects the volumes before the step that would release the claim.
-		err := s.volumes.NameDevices(serverID)
+		err := s.nameDevices(server)
 		if err == nil {
 			err = s.volumes.ConnectAttachments(s.compute.retainedVolumes(record))
 		}
