@@ -46,6 +46,9 @@ func (s *Service) ListUserProjects(
 	}); err != nil {
 		return nil, ListPage{}, err
 	}
+	if _, found := s.resources.GetUser(userID); !found {
+		return nil, ListPage{}, NotFoundError{Kind: "user", ID: userID}
+	}
 	projects, err := filterByController(s.projectsForUser(userID), filters.Filters, ProjectTarget)
 	if err != nil {
 		return nil, ListPage{}, err

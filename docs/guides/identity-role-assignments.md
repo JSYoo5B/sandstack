@@ -106,8 +106,9 @@ The query is checked in Keystone's order:
    an empty list.`, and `Combining effective, domain and inherited filters
    will always result in an empty list.`.
 5. In effective mode, `scope.project.id` naming an unknown project returns
-   `404` unless only direct assignments are requested. Outside effective
-   mode an unknown ID yields an empty list.
+   `404` unless only direct assignments are requested. `user.id` naming an
+   unknown user also returns `404`, as the [effective listing] reads the
+   user's groups. Outside effective mode an unknown ID yields an empty list.
 
 The policy admits administrators and system readers. A domain-scoped token
 with `reader` on a domain also lists, but the result keeps only
@@ -145,3 +146,5 @@ run for role assignments.
 [Keystone assignment manager]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/assignment/core.py
 [Keystone role assignment query schema]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/assignment/schema.py
 [Keystone role assignment policies]: https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/common/policies/role_assignment.py
+
+[effective listing]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/assignment/core.py#L961-L965

@@ -153,6 +153,11 @@ func (s *Service) roleAssignmentRefs(query RoleAssignmentQuery) ([]domain.Effect
 				return nil, NotFoundError{Kind: "project", ID: query.ProjectID}
 			}
 		}
+		if query.UserID != "" {
+			if _, found := s.resources.GetUser(query.UserID); !found {
+				return nil, NotFoundError{Kind: "user", ID: query.UserID}
+			}
+		}
 		return graph.Effective(query.filter()), nil
 	}
 	direct := graph.Direct(query.filter())

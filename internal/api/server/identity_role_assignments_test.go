@@ -222,3 +222,16 @@ func TestGophercloudListsRoleAssignments(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{memberRoleID, readerRoleID, readerRoleID}, roleIDs)
 }
+
+func TestEffectiveListingsRefuseAnUnknownUserOverTheWire(t *testing.T) {
+	f := newAssignmentFixture(t)
+
+	projectsStatus, projectsBody := keystoneRequest(t, f.instance, f.admin, http.MethodGet,
+		"/users/unknown-user/projects", "")
+	effectiveStatus, effectiveBody := f.list(t, f.admin, "?effective&user.id=unknown-user")
+	directStatus, directBody := f.list(t, f.admin, "?user.id=unknown-user")
+
+	assert.Equal(t, http.StatusNotFound, projectsStatus, string(projectsBody))
+	assert.Equal(t, http.StatusNotFound, effectiveStatus, effectiveBody)
+	assert.Equal(t, http.StatusOK, directStatus, directBody)
+}

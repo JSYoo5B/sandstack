@@ -48,6 +48,9 @@ admit an administrator, a system reader, a domain reader of the project's
 domain, and a token scoped to the project. Changes admit an administrator
 and a domain manager of the project's domain.
 
+`GET /users/{user_id}/projects` returns `404` with `Could not find user:
+{user_id}.` to an allowed caller when the user is unknown.
+
 `GET /projects` uses `identity:list_projects`, which admits an administrator,
 a system reader, and a domain reader. A domain-scoped token sees only the
 projects of its domain.
