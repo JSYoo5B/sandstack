@@ -291,9 +291,22 @@ The bus of a disk is its `disk_bus` when that is `virtio`, `scsi`, `sata`,
 It gives the prefix `vd`, `sd`, `hd`, or `fd`. The root disk takes the
 image's `root_device_name`, or the first name of its bus. Local disks and
 then data volumes take the next free name of their bus, and later
-attachments use the image's bus. `vdaa` follows `vdz`. An `ide` bus takes four
-disks, and [one more attachment][Nova disk limit] returns `403`. An attach request can name only
-`/dev/vdb` through `/dev/vdz`. See the [Nova disk mapping].
+attachments use the bus of the image, also after a rebuild with another one.
+`vdaa` follows `vdz`. An attach request can name only `/dev/vdb` through
+`/dev/vdz`. See the [Nova disk mapping].
+
+An image with `disk_format` `iso` boots from a CD-ROM drive. The bus of a CD-ROM
+is the image's `hw_cdrom_bus`. Without it the bus is `scsi` for the
+architectures `aarch64`, `ppc*` and `s390*`, `sata` for a `hw_machine_type` with
+`q35`, and `ide` otherwise. A data volume with `device_type` `cdrom` and no
+`disk_bus` uses the same bus. A config drive is also a CD-ROM and holds the
+first name that the other disks leave free. See the [Nova CD-ROM bus].
+
+An `ide` bus takes [four disks][Nova disk limit], and the config drive counts. A
+server with more goes to `ERROR` with `Build of instance {server_id} aborted:
+The maximum allowed number of disk devices (4) to attach to a single instance
+has been exceeded.` before any volume is attached or created. One more
+attachment to a running server returns `403` with the same limit.
 
 An item whose `destination_type` is neither `volume` nor a host disk (the
 `imageRef` entry or a blank disk with `local`) passes the source checks and
@@ -1365,6 +1378,7 @@ OpenStack deployment.
 [Nova legacy mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L305-L344
 [Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930
 [Nova disk limit]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
+[Nova CD-ROM bus]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L219-L286
 [Nova disk mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/blockinfo.py#L567-L706
 [Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
 [Nova local disk limits]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117

@@ -179,6 +179,8 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 	}
 	imageMeta.Properties[baseImageRefProperty] = image.ID
 	server.ImageMeta = &imageMeta
+	s.volumes.HoldDevices(server.ID,
+		guestDevices(&imageMeta, server.ConfigDrive, server.RootDevice(), server.LocalDisks))
 	if spec.AutoDiskConfig != nil {
 		server.AutoDiskConfig = *spec.AutoDiskConfig
 	} else {

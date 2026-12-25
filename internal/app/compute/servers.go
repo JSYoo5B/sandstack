@@ -106,7 +106,7 @@ type serverVolumes interface {
 	CreateAttachment(projectID string, request appvolume.AttachmentCreateRequest) (volumedomain.Attachment, error)
 	DeleteAttachment(projectID, attachmentID string) ([]volumedomain.Attachment, error)
 	AttachmentOwner(projectID, attachmentID string) string
-	HoldDevices(serverID, prefix string, held []string)
+	HoldDevices(serverID string, devices appvolume.GuestDevices)
 	ForgetServer(serverID string)
 	VisibleVolumeTypeName(projectID string, admin bool, idOrName string) (string, bool)
 	CompleteCreation(volumeID string) error
@@ -408,11 +408,11 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 			build.mappings.readAnyImage()
 		}
 		build.local = localDisks(flavor, spec.BlockDevices)
-		var names deviceNames
-		build.rootName, names = assignDeviceNames(imageMeta,
+		build.rootName = assignDeviceNames(imageMeta,
 			s.imageRootName(projectID, cmp.Or(spec.ImageID, source.metaImageID)), spec.BlockDevices,
 			&build.mappings, build.local)
-		s.volumes.HoldDevices(serverID, devicePrefix(names.defaultBus), names.held)
+		disks := guestDevices(imageMeta, spec.ConfigDrive, build.rootName, build.local)
+		s.volumes.HoldDevices(serverID, disks)
 		if err := s.reserveVolumes(request.Admin, projectID, serverID, &build.mappings); err != nil {
 			s.volumes.ForgetServer(serverID)
 			s.abandonBuilds(projectID, builds)
@@ -442,13 +442,21 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		case !held || build.failure != "":
 			// Nova creates the volumes before it meets a network failure.
 			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2906-L2998
-			if failure := s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings); failure != "" {
+			failure := diskLimitFailure(disks, build.mappings)
+			unnamed := failure != ""
+			if !unnamed {
+				failure = s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings)
+			}
+			if failure != "" {
 				build.failure, build.rescheduled = failure, false
 			}
 			if build.failure != "" {
 				s.releasePorts(projectID, serverID, build.ports)
 				build.ports = nil
 				build.retained = s.releaseVolumes(projectID, serverID, &build.mappings, build.rescheduled)
+				if unnamed {
+					forgetDataDevices(build.retained, build.rootName)
+				}
 			}
 		}
 		if build.failure == "" {

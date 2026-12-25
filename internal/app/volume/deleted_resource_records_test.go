@@ -35,7 +35,7 @@ func TestDeletingDuringAnOperationDropsWhatTheOperationKept(t *testing.T) {
 func TestForgettingAServerDropsItsDevicesAndLostAttachments(t *testing.T) {
 	seed := staleVolumeFixture()
 	service := New(seed, time.Now, func() string { return "00000000-0000-4000-8000-000000000001" })
-	service.HoldDevices("server", "/dev/vd", []string{"/dev/vda"})
+	service.HoldDevices("server", GuestDevices{Prefix: "/dev/vd", Held: []string{"/dev/vda"}})
 	_, err := service.Attach(seed.ProjectID, "server", seed.ID)
 	require.NoError(t, err)
 	require.NoError(t, service.ResetVolumeStatus(seed.ProjectID, seed.ID, VolumeStatusReset{

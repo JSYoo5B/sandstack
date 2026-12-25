@@ -40,9 +40,9 @@ type deviceRecordingVolumes struct {
 	held *[]string
 }
 
-func (v deviceRecordingVolumes) HoldDevices(serverID, prefix string, held []string) {
+func (v deviceRecordingVolumes) HoldDevices(serverID string, devices appvolume.GuestDevices) {
 	*v.held = append(*v.held, serverID)
-	v.Service.HoldDevices(serverID, prefix, held)
+	v.Service.HoldDevices(serverID, devices)
 }
 
 func (v deviceRecordingVolumes) ForgetServer(serverID string) {

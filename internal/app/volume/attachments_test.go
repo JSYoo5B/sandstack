@@ -120,7 +120,7 @@ func TestAttachmentsLimitTheDisksOfAnIDEBusOnly(t *testing.T) {
 				return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
 			})
 			require.NoError(t, service.UpdateQuotas(seed.ProjectID, []app.QuotaChange{{Resource: "volumes", Limit: -1}}))
-			service.HoldDevices("server", test.prefix, []string{test.prefix + "a"})
+			service.HoldDevices("server", app.GuestDevices{Prefix: test.prefix, Held: []string{test.prefix + "a"}})
 			var last domain.Attachment
 			for range test.attached {
 				volume, err := service.Create(seed.ProjectID, seed.UserID, "", "", 1)

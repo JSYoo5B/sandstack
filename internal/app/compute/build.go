@@ -76,9 +76,17 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		return nil
 	}
 	mappings := serverVolumeMappings(*server)
-	failure := s.prepareVolumes(server.ProjectID, server.UserID, serverID, &mappings)
+	failure := diskLimitFailure(
+		guestDevices(server.ImageMeta, server.ConfigDrive, server.RootDevice(), server.LocalDisks), mappings)
+	unnamed := failure != ""
+	if !unnamed {
+		failure = s.prepareVolumes(server.ProjectID, server.UserID, serverID, &mappings)
+	}
 	if failure != "" {
 		record.retained = s.releaseVolumes(server.ProjectID, serverID, &mappings, false)
+		if unnamed {
+			forgetDataDevices(record.retained, server.RootDevice())
+		}
 	}
 	server.AttachedVolumes, server.PendingVolumes = mappings.attached, mappings.pending
 	if failure != "" {

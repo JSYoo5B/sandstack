@@ -18,20 +18,25 @@ var (
 	//
 	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
 	ErrTooManyDiskDevices = fmt.Errorf("The maximum allowed number of disk devices (%d) to attach to a "+
-		"single instance has been exceeded.", ideDiskLimit)
+		"single instance has been exceeded.", IDEDiskLimit)
 )
 
 const (
 	devicePrefix = "/dev/vd"
 	rootDevice   = devicePrefix + "a"
 
-	idePrefix    = "/dev/hd"
-	ideDiskLimit = 4
+	idePrefix = "/dev/hd"
+	// IDEDiskLimit counts the disks of a server on an IDE bus.
+	IDEDiskLimit = 4
 )
 
-type guestDevices struct {
-	prefix string
-	held   []string
+// GuestDevices are the names that a server's boot disks hold and the prefix of
+// the disks attached later. ConfigDrive is the prefix of the config drive, or
+// empty without one.
+type GuestDevices struct {
+	Prefix      string
+	ConfigDrive string
+	Held        []string
 }
 
 // Attach associates an available volume with a server validated by the caller.
@@ -130,13 +135,13 @@ func (s *Service) ReserveRoot(projectID, serverID, volumeID, device string) (dom
 	return s.attach(volume, serverID, cmp.Or(device, rootDevice), domain.StateReserved)
 }
 
-// HoldDevices records a server's boot disk names and the prefix of the devices
-// attached later.
-func (s *Service) HoldDevices(serverID, prefix string, held []string) {
+// HoldDevices records the disks of a server that its volumes share the names with.
+func (s *Service) HoldDevices(serverID string, devices GuestDevices) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.guestDevices[serverID] = guestDevices{prefix: prefix, held: slices.Clone(held)}
+	devices.Held = slices.Clone(devices.Held)
+	s.guestDevices[serverID] = devices
 }
 
 // ForgetServer drops the device names and the lost attachments of a server that
@@ -524,14 +529,18 @@ func (s *Service) detachAllLocked(volume *domain.Volume) {
 	volume.Attachments = nil
 }
 
-// attachmentDevice runs with the service's write lock held.
+// attachmentDevice names the config drive after the disks that the server has,
+// and then the new one. It runs with the service's write lock held.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L13569-L13587
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L567-L663
 func (s *Service) attachmentDevice(serverID string) (string, error) {
 	layout, ok := s.guestDevices[serverID]
 	if !ok {
-		layout = guestDevices{prefix: devicePrefix, held: []string{rootDevice}}
+		layout = GuestDevices{Prefix: devicePrefix, Held: []string{rootDevice}}
 	}
 	used := make(map[string]bool)
-	for _, name := range layout.held {
+	for _, name := range layout.Held {
 		used[name] = true
 	}
 	for _, volumeID := range s.attachmentVolumes {
@@ -539,8 +548,19 @@ func (s *Service) attachmentDevice(serverID string) (string, error) {
 			used[guestView(attachment).Device] = true
 		}
 	}
-	for index := 0; layout.prefix != idePrefix || index < ideDiskLimit; index++ {
-		if candidate := domain.DeviceName(layout.prefix, index); !used[candidate] {
+	if layout.ConfigDrive != "" {
+		drive, err := nextDevice(layout.ConfigDrive, used)
+		if err != nil {
+			return "", err
+		}
+		used[drive] = true
+	}
+	return nextDevice(layout.Prefix, used)
+}
+
+func nextDevice(prefix string, used map[string]bool) (string, error) {
+	for index := 0; prefix != idePrefix || index < IDEDiskLimit; index++ {
+		if candidate := domain.DeviceName(prefix, index); !used[candidate] {
 			return candidate, nil
 		}
 	}

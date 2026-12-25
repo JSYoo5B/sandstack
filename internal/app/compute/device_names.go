@@ -2,12 +2,16 @@ package compute
 
 import (
 	"cmp"
+	"slices"
+	"strings"
 
+	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 const (
+	cdromDevice       = "cdrom"
 	defaultDiskBus    = "virtio"
 	imageDiskBusField = "hw_disk_bus"
 )
@@ -38,9 +42,99 @@ func devicePrefix(bus string) string {
 	return "/dev/" + diskBusPrefixes[bus]
 }
 
+// cdromBus is the bus of a CD-ROM drive on the x86_64 host.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L219-L286
+func cdromBus(meta *domain.ImageMeta) string {
+	const fallback = "ide"
+	if meta == nil {
+		return fallback
+	}
+	architecture := strings.ToLower(cmp.Or(meta.Properties["hw_architecture"], meta.Properties["architecture"]))
+	switch {
+	case diskBusPrefixes[meta.Properties["hw_cdrom_bus"]] != "":
+		return meta.Properties["hw_cdrom_bus"]
+	case slices.Contains(scsiCDROMArchitectures, architecture):
+		return "scsi"
+	case strings.Contains(meta.Properties["hw_machine_type"], "q35"):
+		return "sata"
+	}
+	return fallback
+}
+
+var scsiCDROMArchitectures = []string{"ppc", "ppc64", "ppcle", "ppc64le", "s390", "s390x", "aarch64"}
+
+// volumeBus is the bus of a data volume. Only a volume that names no bus
+// follows its device type.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L364-L396
+func volumeBus(meta *domain.ImageMeta, hints domain.DeviceHints) string {
+	fallback := serverDiskBus(meta)
+	if hints.DeviceType == cdromDevice {
+		fallback = cdromBus(meta)
+	}
+	return effectiveDiskBus(hints.DiskBus, fallback)
+}
+
+// guestDevices describes the disks that volumes attached later share the names
+// with. An ISO 9660 config drive, Nova's default, is a CD-ROM.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/configdrive.py#L156-L170
+func guestDevices(
+	meta *domain.ImageMeta, configDrive bool, root string, local []domain.LocalDisk,
+) appvolume.GuestDevices {
+	devices := appvolume.GuestDevices{Prefix: devicePrefix(serverDiskBus(meta)), Held: []string{root}}
+	for _, disk := range local {
+		devices.Held = append(devices.Held, disk.DeviceName)
+	}
+	if configDrive || meta != nil && meta.Properties["img_config_drive"] == "mandatory" {
+		devices.ConfigDrive = devicePrefix(cdromBus(meta))
+	}
+	return devices
+}
+
+// diskLimitFailure is the reason that aborts a build with more disks than an
+// IDE bus takes, counting the config drive. Nova names the disks before it
+// attaches or creates any volume.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2927-L2966
+func diskLimitFailure(devices appvolume.GuestDevices, mappings volumeMappings) string {
+	named := slices.Clone(devices.Held[1:])
+	for _, attached := range mappings.attached {
+		named = append(named, attached.Device)
+	}
+	for _, pending := range mappings.pending {
+		named = append(named, pending.Device)
+	}
+	var slots []string
+	ide := devicePrefix("ide")
+	for index := range appvolume.IDEDiskLimit {
+		slots = append(slots, volumedomain.DeviceName(ide, index))
+	}
+	beyond := func(name string) bool { return strings.HasPrefix(name, ide) && !slices.Contains(slots, name) }
+	taken := func(name string) bool { return name == devices.Held[0] || slices.Contains(named, name) }
+	free := slices.ContainsFunc(slots, func(name string) bool { return !taken(name) })
+	if slices.ContainsFunc(named, beyond) || devices.ConfigDrive == ide && !free {
+		return appvolume.ErrTooManyDiskDevices.Error()
+	}
+	return ""
+}
+
+// forgetDataDevices clears the names that Nova saves only once every disk has
+// one. It saves the root's name first.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2145-L2200
+func forgetDataDevices(attachments []volumedomain.Attachment, root string) {
+	for i := range attachments {
+		if attachments[i].Device != root {
+			attachments[i].Device = ""
+		}
+	}
+}
+
 type deviceNames struct {
 	defaultBus string
-	held       []string
 	used       map[string]bool
 }
 
@@ -54,14 +148,16 @@ func (n *deviceNames) next(bus string) string {
 }
 
 // assignDeviceNames names the boot devices as Nova's libvirt driver does: the
-// root keeps the image's name, and the other disks follow their bus.
+// root keeps the image's name, and the other disks follow their bus. An ISO
+// image boots from a CD-ROM drive.
 //
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L427-L460
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L2145-L2213
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/blockinfo.py#L567-L706
 func assignDeviceNames(
 	imageMeta *domain.ImageMeta, imageRootName string, devices []BlockDevice,
 	mappings *volumeMappings, local []domain.LocalDisk,
-) (string, deviceNames) {
+) string {
 	names := deviceNames{defaultBus: serverDiskBus(imageMeta), used: map[string]bool{}}
 	var boot BlockDevice
 	for _, device := range devices {
@@ -70,29 +166,34 @@ func assignDeviceNames(
 		}
 	}
 	rootBus := effectiveDiskBus(boot.Hints.DiskBus, names.defaultBus)
+	optical := imageMeta != nil && imageMeta.DiskFormat == "iso"
+	if optical {
+		rootBus = cdromBus(imageMeta)
+	}
 	root := cmp.Or(prependDev(imageRootName), devicePrefix(rootBus)+"a")
 	names.used[root] = true
-	names.held = []string{root}
 
 	for i := range local {
 		bus := effectiveDiskBus(local[i].Hints.DiskBus, names.defaultBus)
 		local[i].Hints.DiskBus, local[i].DeviceName = bus, names.next(bus)
-		names.held = append(names.held, local[i].DeviceName)
 	}
 	if mappings.root != nil {
 		mappings.root.Hints.DiskBus, mappings.root.Device = rootBus, root
+		if optical {
+			mappings.root.Hints.DeviceType = cdromDevice
+		}
 	}
 	for i := range mappings.attached {
 		attached := &mappings.attached[i]
-		bus := effectiveDiskBus(attached.Hints.DiskBus, names.defaultBus)
+		bus := volumeBus(imageMeta, attached.Hints)
 		attached.Hints.DiskBus, attached.Device = bus, names.next(bus)
 	}
 	for i := range mappings.pending {
 		pending := &mappings.pending[i]
-		bus := effectiveDiskBus(pending.Hints.DiskBus, names.defaultBus)
+		bus := volumeBus(imageMeta, pending.Hints)
 		pending.Hints.DiskBus, pending.Device = bus, names.next(bus)
 	}
-	return root, names
+	return root
 }
 
 func (s *Servers) imageRootName(projectID, imageID string) string {
