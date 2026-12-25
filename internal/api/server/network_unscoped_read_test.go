@@ -62,12 +62,11 @@ func TestGophercloudReadsExternalNeutronResourcesWithUnscopedToken(t *testing.T)
 		assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
 	}
 	for kind, id := range map[string]string{"networks": externalNetworkID, "subnets": externalSubnetID} {
-		tags, err := attributestags.List(ctx, client, kind, id).Extract()
-		require.NoError(t, err)
-		assert.Equal(t, []string{}, tags)
-		present, err := attributestags.Confirm(ctx, client, kind, id, "absent").Extract()
-		require.NoError(t, err)
-		assert.False(t, present)
+		_, listErr := attributestags.List(ctx, client, kind, id).Extract()
+		_, confirmErr := attributestags.Confirm(ctx, client, kind, id, "absent").Extract()
+
+		assert.True(t, gophercloud.ResponseCodeIs(listErr, http.StatusForbidden), "%v", listErr)
+		assert.True(t, gophercloud.ResponseCodeIs(confirmErr, http.StatusForbidden), "%v", confirmErr)
 	}
 	pages, err = extensions.List(client).AllPages(ctx)
 	require.NoError(t, err)

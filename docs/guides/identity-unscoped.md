@@ -113,8 +113,7 @@ discovered, err := networks.ExtractNetworks(networkPages)
 | Network and subnet lists | `200`, containing external resources and those shared with all projects. |
 | External network or subnet detail | `200`. |
 | Private or missing network/subnet detail | `404`. |
-| External network/subnet tag list or confirmation | Normal tag responses. |
-| Private network/subnet tags | `403`. A missing resource follows the existing tag endpoint's `500` behavior. |
+| Network/subnet tag list or confirmation | `403`, also for external resources. A missing resource follows the existing tag endpoint's `500` behavior. |
 | Extension list and known alias | `200`. An unknown alias returns `404`. |
 
 A domain-scoped or system-scoped token

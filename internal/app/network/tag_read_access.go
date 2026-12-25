@@ -24,7 +24,7 @@ func (e *TagScopeError) Error() string {
 }
 
 // The caller holds the service read lock. Existing parent visibility is checked
-// before the role gate; shared/external exceptions do not grant new visibility.
+// before the role gate; shared exceptions do not grant new visibility.
 func (s *Service) readableTagsWithAccess(
 	projectID string, kind TagResource, id string, access TagReadAccess,
 ) (taggedResource, error) {
@@ -46,10 +46,9 @@ func (s *Service) readableTagsWithAccess(
 	allowed := false
 	switch kind {
 	case TagNetwork:
-		allowed = access.Advsvc || s.networks[id].External || s.networkSharedWith(id, projectID)
+		allowed = access.Advsvc || s.networkSharedWith(id, projectID)
 	case TagSubnet:
-		networkID := s.subnets[id].NetworkID
-		allowed = s.networks[networkID].External || s.networkSharedWith(networkID, projectID)
+		allowed = s.networkSharedWith(s.subnets[id].NetworkID, projectID)
 	case TagPort:
 		allowed = access.Advsvc
 	case TagSecurityGroup:

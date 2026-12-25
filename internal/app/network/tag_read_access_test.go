@@ -118,7 +118,7 @@ func TestTagReadAccessSharedNetworkAndSubnetBypassWithoutRoles(t *testing.T) {
 	assert.Equal(t, beforeQuota.Used.Subnet, service.QuotaDetails("owner").Used.Subnet)
 }
 
-func TestTagReadAccessExternalNetworkAndSubnetRetainUnscopedBypass(t *testing.T) {
+func TestTagReadAccessExternalNetworkAndSubnetStillRequireReader(t *testing.T) {
 	_, external, subnet, service := newExternalNetworkFixture("203.0.113.0/29")
 	for _, resource := range []struct {
 		kind app.TagResource
@@ -126,11 +126,13 @@ func TestTagReadAccessExternalNetworkAndSubnetRetainUnscopedBypass(t *testing.T)
 	}{{app.TagNetwork, external.ID}, {app.TagSubnet, subnet.ID}} {
 		require.NoError(t, service.ReplaceResourceTags("admin", resource.kind, resource.id, []string{"external"}))
 		for _, project := range []string{"owner", "target", ""} {
-			tags, err := service.ResourceTagsWithAccess(project, resource.kind, resource.id, app.TagReadAccess{})
-			require.NoError(t, err)
-			assert.Equal(t, []string{"external"}, tags)
-			require.NoError(t, service.CheckResourceTagWithAccess(project, resource.kind, resource.id, "external", app.TagReadAccess{}))
-			assert.ErrorIs(t, service.CheckResourceTagWithAccess(project, resource.kind, resource.id, "missing", app.TagReadAccess{}), app.ErrTagNotFound)
+			_, listErr := service.ResourceTagsWithAccess(project, resource.kind, resource.id, app.TagReadAccess{})
+			checkErr := service.CheckResourceTagWithAccess(
+				project, resource.kind, resource.id, "external", app.TagReadAccess{},
+			)
+
+			assert.ErrorIs(t, listErr, app.ErrTagResourceForbidden)
+			assert.ErrorIs(t, checkErr, app.ErrTagResourceForbidden)
 		}
 	}
 }

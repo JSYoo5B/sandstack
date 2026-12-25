@@ -54,11 +54,11 @@ func TestTagReadValidationAndParentBeforeServicePolicyWire(t *testing.T) {
 	assert.JSONEq(t, string(baseline), string(f.send(t, http.MethodGet, path, "", f.owner, http.StatusOK)))
 }
 
-// External/shared predicates are alternatives to the reader-role policy.
+// Shared predicates are alternatives to the reader-role policy.
 // https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/network.py
 // https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/subnet.py
 // https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/security_group.py
-func TestTagReadSharedAndExternalRoleIndependentVisibilityWire(t *testing.T) {
+func TestTagReadSharingIsRoleIndependentAndExternalIsNotWire(t *testing.T) {
 	f := newPortMACWireFixture(t)
 	service := newTagCreateRoleClient(t, f.instance, f.targetProject, "service")
 	auth := map[string]string{"X-Auth-Token": service.TokenID}
@@ -89,8 +89,6 @@ func TestTagReadSharedAndExternalRoleIndependentVisibilityWire(t *testing.T) {
 		tagCreateRoleWireError(t, body, "TagNotFound", "Tag missing could not be found.")
 		assert.JSONEq(t, string(baseline), string(f.send(t, http.MethodGet, path, "", f.owner, http.StatusOK)))
 	}
-	// A truly unscoped token has no effective reader role. External visibility
-	// remains available without assigning it a project or new privileges.
 	scoped, ok := service.GetAuthResult().(tokens.CreateResult)
 	require.True(t, ok)
 	user, err := scoped.ExtractUser()
@@ -100,14 +98,17 @@ func TestTagReadSharedAndExternalRoleIndependentVisibilityWire(t *testing.T) {
 	})
 	unscoped, err := unscopedResult.ExtractToken()
 	require.NoError(t, err)
-	roles, err := unscopedResult.ExtractRoles()
-	require.NoError(t, err)
-	require.Empty(t, roles)
 	for _, caller := range []map[string]string{auth, {"X-Auth-Token": unscoped.ID}} {
-		for _, path := range []string{networksPath + "/" + externalNetworkID, subnetsPath + "/" + externalSubnetID} {
-			assert.JSONEq(t, `{"tags":[]}`, string(f.send(t, http.MethodGet, path+"/tags", "", caller, http.StatusOK)))
-			body := f.send(t, http.MethodGet, path+"/tags/missing", "", caller, http.StatusNotFound)
-			tagCreateRoleWireError(t, body, "TagNotFound", "Tag missing could not be found.")
+		for resource, path := range map[string]string{
+			"network": networksPath + "/" + externalNetworkID, "subnet": subnetsPath + "/" + externalSubnetID,
+		} {
+			for _, suffix := range []string{"/tags", "/tags/missing"} {
+				body := f.send(t, http.MethodGet, path+suffix, "", caller, http.StatusForbidden)
+
+				tagCreateRoleWireError(
+					t, body, "PolicyNotAuthorized", "rule:get_"+resource+":tags is disallowed by policy",
+				)
+			}
 		}
 	}
 }

@@ -169,16 +169,15 @@ Another project's private resource answers the same `403`, for reads and
 writes: Neutron [looks it up with an elevated context][tag lookup] and then
 applies the tag policy.
 
-Visible external networks and their subnets support tag reads with a valid
-unscoped token. A domain-scoped or system-scoped token, including an
-administrator's, receives `403 InvalidScope` for the tags of any network or
-subnet, because the rules accept only [project scope]. Use a known endpoint for
-[unscoped discovery](identity-unscoped.md#resource-api-scope). For a caller's
-project, networks shared with that project, their subnets, and security
-groups shared with the project support tag reads regardless of role.
-The same role-independent access applies to external networks and their
-subnets with a project-scoped token. Port, router, security group, and
-floating IP tag reads use the standard project-scope requirement.
+A domain-scoped or system-scoped token, including an administrator's,
+receives `403 InvalidScope` for the tags of any network or subnet, because the
+rules accept only [project scope]. For a caller's project, networks shared with
+that project, their subnets, and security groups shared with the project
+support tag reads regardless of role. External networks and their subnets get
+no such exception: the object Neutron [looks up for the tag policy][tag lookup]
+has no `router:external` field, so the rule that shows an external network and
+its `tags` attribute does not open its tag routes. Another project's external
+network answers `403` unless the network is also shared with the caller.
 The existing parent visibility checks still apply to `advsvc`. An `admin`
 token reads the tags of any project's resource, as the policy's admin rule
 allows. See the [Neutron tag reads] and [oslo.policy error].

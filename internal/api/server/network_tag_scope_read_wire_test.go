@@ -47,6 +47,7 @@ func TestNetworkTagReadsRequireProjectScopeWire(t *testing.T) {
 
 	unscoped := unscopedNetworkClient(t, f.instance.URL).Token()
 	status, data := f.send(t, http.MethodGet, networksPath+"/"+f.external+"/tags", "", unscoped)
-	require.Equal(t, http.StatusOK, status, data)
-	assert.JSONEq(t, `{"tags":["secret"]}`, data)
+	require.Equal(t, http.StatusForbidden, status, data)
+	assert.JSONEq(t, `{"NeutronError":{"type":"PolicyNotAuthorized",`+
+		`"message":"rule:get_network:tags is disallowed by policy","detail":""}}`, data)
 }
