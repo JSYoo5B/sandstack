@@ -276,14 +276,11 @@ func (s *Servers) unshelve(request ActionRequest, serverID string, destination S
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/vif.py#L595-L638
 func (s *Servers) startShelved(record *serverRecord, request ActionRequest) {
 	server := &record.server
-	unbound := slices.ContainsFunc(s.networks.DevicePorts(server.ProjectID, server.ID),
-		func(port networkdomain.Port) bool { return port.Binding.VIFType() == networkdomain.VIFTypeUnbound })
-	if unbound {
-		const failure = "Unexpected vif_type=" + networkdomain.VIFTypeUnbound
+	if s.compute.hasUnboundPort(*server) {
 		s.compute.recordFault(record, domain.Fault{
-			Code: http.StatusInternalServerError, Message: failure, Exception: "InternalError",
+			Code: http.StatusInternalServerError, Message: unexpectedUnboundVIF, Exception: "InternalError",
 		})
-		setEvents(record, failure, eventStart)
+		setEvents(record, unexpectedUnboundVIF, eventStart)
 		return
 	}
 	setEvents(record, "", eventStart)

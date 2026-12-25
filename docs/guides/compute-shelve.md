@@ -126,7 +126,9 @@ fault](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce
 so after a failed `pause`, `suspend`, soft `reboot` or volume attachment the
 server shows the one of the refused shelve. A server without ports has nothing
 unbound: its `resize` also fails for the missing guest, and its `os-start`, hard
-`reboot`, `resume` and `rescue` create the guest again.
+`reboot`, `resume` and `rescue` create the guest again. A port that only
+names the server in `device_id`, without a `compute:` owner, does not count,
+because [Nova uses the ports it attached](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L2071-L2075).
 
 ## Offload a shelved server
 

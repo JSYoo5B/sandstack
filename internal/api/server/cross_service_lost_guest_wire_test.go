@@ -20,12 +20,17 @@ func (s *crossServiceSuite) imageBackedWithoutGuest(networks string) (serverID, 
 func (s *crossServiceSuite) shelvedWithoutGuest(networks string) (serverID, volumeID string) {
 	s.T().Helper()
 	serverID = s.boot(`"networks":` + networks + `,"imageRef":"` + fixtureImageID + `"`)
+	return serverID, s.loseGuest(serverID)
+}
+
+func (s *crossServiceSuite) loseGuest(serverID string) (volumeID string) {
+	s.T().Helper()
 	volumeID = s.attachData(serverID, "data")
 	s.volumeAction(s.admin, volumeID, `{"os-reset_status":{"status":"error_extending"}}`)
 	s.act(serverID, `{"shelve":null}`, http.StatusAccepted)
 	s.volumeAction(s.admin, volumeID, `{"os-reset_status":{"status":"in-use"}}`)
 	s.Require().Equal("SHELVED", s.state(serverID).Status)
-	return serverID, volumeID
+	return volumeID
 }
 
 // recordedFault shows the newest fault, which Nova hides unless the server is

@@ -3,6 +3,7 @@ package compute
 import (
 	"net/http"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	networkdomain "github.com/JSYoo5B/sandstack/internal/domain/network"
@@ -31,9 +32,20 @@ func (s *Service) failUnboundPowerOn(record *serverRecord, request ActionRequest
 	return true
 }
 
+// hasUnboundPort looks at the ports in Nova's cache. A port that only names the
+// server as its device is not among them: Nova does not refresh the cache from
+// Neutron by itself, and Neutron reports changes of compute ports only.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/network/neutron.py#L2071-L2075
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/compute.py#L1132-L1133
 func (s *Service) hasUnboundPort(server domain.Server) bool {
 	return s.ports != nil && slices.ContainsFunc(s.ports.DevicePorts(server.ProjectID, server.ID),
-		func(port networkdomain.Port) bool { return port.Binding.VIFType() == networkdomain.VIFTypeUnbound })
+		func(port networkdomain.Port) bool {
+			attached := slices.ContainsFunc(server.Ports,
+				func(known domain.ServerPort) bool { return known.ID == port.ID })
+			return (attached || strings.HasPrefix(port.DeviceOwner, "compute:")) &&
+				port.Binding.VIFType() == networkdomain.VIFTypeUnbound
+		})
 }
 
 // unboundRescue is the fault of a rescue, which also creates the guest again.
