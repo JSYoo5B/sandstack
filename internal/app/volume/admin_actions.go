@@ -166,6 +166,9 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 			snapshotIDs = append(snapshotIDs, id)
 		}
 	}
+	if s.dropUnplacedLocked(volume, len(snapshotIDs)) {
+		return nil
+	}
 	attached := s.hasAttachedStatus(volume)
 	if attached || volume.GroupID != "" || !migrationSettled(volume) || (!cascade && len(snapshotIDs) > 0) {
 		return ErrForceDeleteVolumeConflict

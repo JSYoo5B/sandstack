@@ -61,12 +61,14 @@ the same address, and ends in `ERROR` when that address is taken. See Octavia's
   does on the status tree, counters, and single quotas. Lists and other views
   ignore it.
 - A body without its resource, such as `{}`, usually fails with `500`. A listener
-  update and a new L7 rule return `400`.
+  update and a new L7 rule return `400`. A member batch returns `409` while the
+  load balancer is changing.
 - A null `max_retries_down` in a new health monitor fails with `500`.
 - One more segment below a resource is taken for an argument. `GET` returns the
   resource without attributes, and `PUT` returns `400`.
   `DELETE /loadbalancers/{id}/true` deletes the load balancer with its children,
-  and any other last segment deletes one that has none.
+  as do `1`, `t`, `on`, `y`, and `yes` in any case. Any other last segment
+  deletes one that has none.
 - `/loadbalancers/{id}/failover` lists all load balancers for `GET` and creates
   one for `POST`.
 

@@ -107,11 +107,16 @@ func (s *Service) refuseEmptyUpdate(caller Credentials, given EmptyBody) error {
 	return given.missing(attribute)
 }
 
+// refuseEmptyBatch checks the statuses first, because Octavia locks the load
+// balancer before it reads the members.
 func (s *Service) refuseEmptyBatch(caller Credentials, given EmptyBody) error {
 	for _, action := range []string{actionPost, actionPut} {
 		if _, err := s.poolFor(caller, given.ParentID, memberPolicy+action); err != nil {
 			return err
 		}
+	}
+	if err := s.mutablePool(s.pools[given.ParentID]); err != nil {
+		return err
 	}
 	return refuse(KindInternal, "'%s' object is not iterable", given.pythonType())
 }

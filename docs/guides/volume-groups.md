@@ -351,7 +351,7 @@ sort key check].
 requires a `volume_type` the group supports and a group that is
 `available` or `creating`. An unknown group returns `404` `Group <id>
 could not be found.` The [check
-order](volume-sources.md#check-order) lists when each is reported. A volume in a group cannot be deleted, retyped, or
+order](volume-sources.md#check-order) lists when each is reported. A placed volume in a group cannot be deleted, retyped, or
 migrated on its own; each request returns `400`. From 3.13 volume details report `group_id`, and the
 `group_id` list filter matches it. See the [Cinder volume create] and
 [Cinder volume create schema].
@@ -362,8 +362,13 @@ way; a `group_id` wins over it. The volume of a consistency group reaches
 too. A new consistency group is in `error`, so rename it first to make it
 `available`. A group that was never placed returns `400` `Invalid volume:
 volume is not assigned to a host`, also for `add_volumes`. The refused create
-leaves a volume in `creating` in the group, which uses no quota. See the
-[Cinder volume cast], [Cinder volume entry], and [Cinder volume view].
+leaves a volume in `creating` in the group, which uses no quota.
+
+`DELETE /volumes/{id}` removes a volume that has no host at once, whatever its
+status, even while it is in a group or after that group is gone. It lowers the
+volume and gigabyte usage, although a refused create has already returned it.
+Usage never goes below zero. See the [Cinder volume cast],
+[Cinder volume entry], [Cinder volume view], and [Cinder unplaced deletion].
 
 From 3.13 the schema requires `group_id` to be `null` or a string of at
 most 255 characters. Below 3.13 the schema ignores it, so a longer string,
@@ -382,6 +387,8 @@ See the [Cinder group lookup].
 - The volume type refusal of `POST /volumes` names the type ID, where
   Cinder prints the whole type object in the notation of its object library,
   including the projects that can use a private type.
+- Deleting a volume without a host still returns `400` when it has snapshots or
+  attachments. Cinder deletes it and leaves its snapshots behind.
 - A generic group reaches its final status at once.
 - No group replicates data; see the
   [replication actions](#replication-actions).
@@ -443,6 +450,7 @@ pattern is compared with a digest computed by CPython 3.14.10.
 [Cinder group snapshot creation]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4207-L4262
 [Cinder group snapshot deletion]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L4377-L4434
 [Cinder volume cast]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L824-L829
+[Cinder unplaced deletion]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L429-L460
 [Cinder volume entry]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L629-L642
 [Cinder volume view]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/views/volumes.py#L168-L176
 [description pattern]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/parameter_types.py#L28-L117

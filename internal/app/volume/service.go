@@ -233,6 +233,9 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 		}
 		snapshotIDs = append(snapshotIDs, id)
 	}
+	if s.dropUnplacedLocked(volume, len(snapshotIDs)) {
+		return nil
+	}
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring ||
 		volume.State == domain.StateErrorManaging
@@ -252,6 +255,19 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 	}
 	s.forgetVolumeLocked(volumeID)
 	return nil
+}
+
+// dropUnplacedLocked deletes a volume that has no host, whatever its status or
+// group, because no backend has to release it. Snapshots and attachments still
+// need the volume, so it keeps one that has any.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L429-L460
+func (s *Service) dropUnplacedLocked(volume domain.Volume, snapshots int) bool {
+	if !volume.Unscheduled || snapshots > 0 || volume.Attached() {
+		return false
+	}
+	s.removeVolumeLocked(volume)
+	return true
 }
 
 // forgetVolumeLocked drops a volume and what is kept beside it, which a
