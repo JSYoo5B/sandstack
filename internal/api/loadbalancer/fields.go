@@ -229,7 +229,7 @@ func pythonInt(value any) (int, error) {
 		if number, err := strconv.Atoi(pythontext.TrimSpace(given)); err == nil {
 			return number, nil
 		}
-		return 0, &conversionError{message: "invalid literal for int() with base 10: " + pythontext.Repr(given)}
+		return 0, &conversionError{message: pythontext.InvalidIntLiteral(given)}
 	default:
 		return 0, &crash{message: "int() argument must be a string, a bytes-like object or a real number, not '" +
 			pythonType(value) + "'"}

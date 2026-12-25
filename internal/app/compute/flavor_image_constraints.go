@@ -189,7 +189,7 @@ func (c guestConstraints) imageNodes() ([]cpuSet, []int, error) {
 		size, valid := pythonInt(value)
 		if !valid {
 			return nil, nil, createError(ErrImageMetadata,
-				"Invalid image metadata. Error: invalid literal for int() with base 10: %s", pythontext.Repr(value))
+				"Invalid image metadata. Error: %s", pythontext.InvalidIntLiteral(value))
 		}
 		memory = append(memory, size)
 	}
@@ -763,7 +763,7 @@ func (c guestConstraints) flavorTopology(prefix string) (cpuTopology, error) {
 		}
 		if values[i], ok = pythonInt(text); !ok {
 			return cpuTopology{}, refuseConstraint(
-				"Invalid flavor extra spec. Error: invalid literal for int() with base 10: %s", pythontext.Repr(text))
+				"Invalid flavor extra spec. Error: %s", pythontext.InvalidIntLiteral(text))
 		}
 	}
 	return cpuTopology{values[0], values[1], values[2]}, nil

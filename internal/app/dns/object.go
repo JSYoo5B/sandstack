@@ -289,7 +289,7 @@ func pythonInt(value any) (int64, error) {
 	case string:
 		parsed, ok := integers.Parse(value)
 		if !ok {
-			return 0, valueError("invalid literal for int() with base 10: %s", pythontext.Repr(value))
+			return 0, valueError("%s", pythontext.InvalidIntLiteral(value))
 		}
 		digits = parsed
 	default:

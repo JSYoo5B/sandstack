@@ -40,3 +40,8 @@ func Repr(value string) string {
 	out.WriteRune(quote)
 	return out.String()
 }
+
+func InvalidIntLiteral(value string) string {
+	quoted := []rune(Repr(value))
+	return "invalid literal for int() with base 10: " + string(quoted[:min(len(quoted), 200)])
+}

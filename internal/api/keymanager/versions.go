@@ -77,7 +77,7 @@ func parseVersion(version string) (major, minor int, problem string) {
 	for i, part := range parts {
 		digits := pythontext.TrimSpace(part)
 		if !integerPattern.MatchString(digits) {
-			return 0, 0, "invalid literal for int() with base 10: " + pythontext.Repr(part)
+			return 0, 0, pythontext.InvalidIntLiteral(part)
 		}
 		number, err := strconv.Atoi(strings.ReplaceAll(digits, "_", ""))
 		if err != nil {

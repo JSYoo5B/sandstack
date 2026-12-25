@@ -52,7 +52,7 @@ func negotiate(header http.Header) (version, error) {
 	for i, part := range parts {
 		canonical, ok := integers.Parse(part)
 		if !ok {
-			return unknownVersion, malformed("invalid literal for int() with base 10: " + pythontext.Repr(part))
+			return unknownVersion, malformed(pythontext.InvalidIntLiteral(part))
 		}
 		numbers[i], _ = new(big.Int).SetString(canonical, 10)
 	}

@@ -164,7 +164,7 @@ func refuseInteger(value string) string {
 	if _, ok := pythonInt(value); ok {
 		return ""
 	}
-	return "invalid literal for int() with base 10: " + pythontext.Repr(value)
+	return pythontext.InvalidIntLiteral(value)
 }
 
 func refuseArchitecture(value string) string {
