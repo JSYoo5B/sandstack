@@ -323,7 +323,7 @@ func TestComputeInstanceActionPagingWire(t *testing.T) {
 		message string
 	}{
 		{"unknown parameter", "?other=1", "Additional properties are not allowed ('other' was unexpected)"},
-		{"unknown parameters", "?b=1&a=1", "Additional properties are not allowed ('b', 'a' were unexpected)"},
+		{"unknown parameters", "?b=1&a=1", "Additional properties are not allowed ('a', 'b' were unexpected)"},
 		{"repeated limit", "?limit=1&limit=2",
 			"Invalid input for query parameters limit. Value: ['1', '2']. ['1', '2'] is too long"},
 		{"negative limit", "?limit=-1",

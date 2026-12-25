@@ -41,8 +41,8 @@ var (
 			itemsRule(schema{
 				typeRule("object"),
 				propertiesRule(property{"id", schema{typeRule("string"), uuidFormatRule()}}),
-				requiredRule("id"),
 				closedRule("id"),
+				requiredRule("id"),
 			}),
 		}}),
 		requiredRule("cache"),

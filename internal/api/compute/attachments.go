@@ -131,6 +131,8 @@ func (h handler) showAttachment(w http.ResponseWriter, r *http.Request, scope re
 	writeJSON(w, http.StatusOK, attachmentResponse{Attachment: describeAttachment(attachment, scope.version)})
 }
 
+var limitQuery = schema{propertiesRule(property{"limit", multiParam(nonNegativeIntegerParameter)})}
+
 var attachmentListQuery = schema{propertiesRule(
 	property{"limit", multiParam(nonNegativeIntegerParameter)},
 	property{"offset", multiParam(nonNegativeIntegerParameter)},

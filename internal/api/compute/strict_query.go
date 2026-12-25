@@ -16,7 +16,7 @@ const (
 
 func unexpectedQueryFault(rawQuery string, allowed []string) string {
 	var unexpected []string
-	for _, key := range webob.QueryNames(rawQuery) {
+	for _, key := range slices.Sorted(slices.Values(webob.QueryNames(rawQuery))) {
 		if !slices.Contains(allowed, key) {
 			unexpected = append(unexpected, pythonRepr(key))
 		}
@@ -77,7 +77,13 @@ func emptyQuerySchema(
 func strictQuery(
 	next func(http.ResponseWriter, *http.Request, requestScope), allowed ...string,
 ) func(http.ResponseWriter, *http.Request, requestScope) {
-	return strictQueryFrom(apiCleanupVersion, next, allowed...)
+	return strictQueryFrom(apiCleanupVersion, nil, next, allowed...)
+}
+
+func checkedQuery(
+	next func(http.ResponseWriter, *http.Request, requestScope), rules schema, allowed ...string,
+) func(http.ResponseWriter, *http.Request, requestScope) {
+	return strictQueryFrom(apiCleanupVersion, rules, next, allowed...)
 }
 
 // closedQuery refuses every query parameter on the routes Nova leaves open
@@ -85,15 +91,18 @@ func strictQuery(
 func closedQuery(
 	next func(http.ResponseWriter, *http.Request, requestScope),
 ) func(http.ResponseWriter, *http.Request, requestScope) {
-	return strictQueryFrom(unknownQueryVersion, next)
+	return strictQueryFrom(unknownQueryVersion, nil, next)
 }
 
 func strictQueryFrom(
-	minimum int, next func(http.ResponseWriter, *http.Request, requestScope), allowed ...string,
+	minimum int, rules schema, next func(http.ResponseWriter, *http.Request, requestScope), allowed ...string,
 ) func(http.ResponseWriter, *http.Request, requestScope) {
 	return func(w http.ResponseWriter, r *http.Request, scope requestScope) {
 		if scope.version.atLeast(minimum) {
 			if fault := unexpectedQueryFault(r.URL.RawQuery, allowed); fault != "" {
+				if value := checkQuerySchema(r, rules); value != "" {
+					fault = value
+				}
 				writeFault(w, http.StatusBadRequest, "badRequest", fault)
 				return
 			}

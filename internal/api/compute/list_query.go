@@ -73,6 +73,9 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 	}
 	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: url.Values{}}
 	known := serverListParameters(version)
+	if fault := serverListValueFault(query, known, version); fault != "" {
+		return serverListOptions{}, fault
+	}
 	for _, field := range webob.QueryNames(raw) {
 		values := query[field]
 		if len(values) == 0 {
@@ -87,13 +90,6 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 		if private || slices.Contains(joinedTableParameters, field) {
 			options.invalidFields = append(options.invalidFields, field)
 			continue
-		}
-		if slices.Contains(regexListParameters, field) {
-			for _, value := range values {
-				if fault := checkListPattern(field, value); fault != "" {
-					return serverListOptions{}, fault
-				}
-			}
 		}
 		value := values[len(values)-1]
 		switch field {
@@ -206,6 +202,42 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 	options.page.Sort, options.adminSortKey, options.sortFault = serverSort(
 		query["sort_key"], query["sort_dir"], version)
 	return options, ""
+}
+
+// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L574-L719
+func serverListValueFault(query url.Values, known []string, version microversion) string {
+	regexes, tags := regexListParameters[:len(regexListParameters)-4], regexListParameters[len(regexListParameters)-4:]
+	split := slices.Index(regexes, "ip")
+	order := slices.Concat(regexes[:split], []string{"sort_key", "changes-since", "ip", "ip6", "created_at", "limit"},
+		tags, []string{"changes-before"})
+	for _, field := range order {
+		values := query[field]
+		if len(values) == 0 || !slices.Contains(known, field) {
+			continue
+		}
+		fault := ""
+		switch field {
+		case "sort_key":
+			fault = sortKeyFault(values, version)
+		case "limit":
+			_, fault = parseLimitMarkerPage(url.Values{field: values})
+		default:
+			for _, value := range values {
+				if field == "changes-since" || field == "changes-before" {
+					_, fault = parseServerCheckpoint(field, value)
+				} else {
+					fault = checkListPattern(field, value)
+				}
+				if fault != "" {
+					break
+				}
+			}
+		}
+		if fault != "" {
+			return fault
+		}
+	}
+	return ""
 }
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L684-L719

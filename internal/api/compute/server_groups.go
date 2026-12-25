@@ -194,7 +194,7 @@ func serverGroupRequestOf(body pyValue) serverGroupRequest {
 
 func limitedPage(query url.Values) (int, int, error) {
 	offset, limit := 0, maxServerGroupPage
-	for _, field := range []string{"offset", "limit"} {
+	for _, field := range []string{"limit", "offset"} {
 		values := query[field]
 		if fault := nonNegativeQueryFault(query, field); fault != "" {
 			return 0, 0, errors.New(fault)

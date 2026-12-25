@@ -217,9 +217,6 @@ func parseActionPage(r *http.Request, version microversion) (appcompute.ActionPa
 	if version.atLeast(changesBeforeMicroversion) {
 		parameters = actionPageParametersV266
 	}
-	if fault := unexpectedQueryFault(r.URL.RawQuery, parameters); fault != "" {
-		return appcompute.ActionPage{}, fault
-	}
 	page := appcompute.ActionPage{Limit: maxServerListLimit}
 	for _, key := range parameters {
 		values := query[key]
@@ -232,6 +229,9 @@ func parseActionPage(r *http.Request, version microversion) (appcompute.ActionPa
 			return appcompute.ActionPage{}, fmt.Sprintf(
 				"Invalid input for query parameters %s. Value: %s. %s is too long", key, pythonList(values), pythonList(values))
 		}
+	}
+	if fault := unexpectedQueryFault(r.URL.RawQuery, parameters); fault != "" {
+		return appcompute.ActionPage{}, fault
 	}
 	return page, ""
 }

@@ -53,14 +53,12 @@ func coldMigrateSchema() schema {
 }
 
 func liveMigrateSchema(version microversion) schema {
-	properties := []property{
-		{"block_migration", booleanSchema()},
-		{"host", schema{typeRule("string", "null"), fqdnParameter[1], fqdnParameter[2], fqdnParameter[3]}},
-	}
+	host := property{"host", schema{typeRule("string", "null"), fqdnParameter[1], fqdnParameter[2], fqdnParameter[3]}}
+	properties := []property{{"block_migration", booleanSchema()}, host}
 	required := []string{"block_migration", "host"}
 	switch {
 	case !version.atLeast(liveBlockAutoMicroversion):
-		properties = append(properties, property{"disk_over_commit", booleanSchema()})
+		properties = []property{properties[0], {"disk_over_commit", booleanSchema()}, host}
 		required = []string{"block_migration", "disk_over_commit", "host"}
 	default:
 		properties[0].schema = booleanSchema("auto")
@@ -79,12 +77,13 @@ func liveMigrateSchema(version microversion) schema {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/evacuate.py#L19-L55
 func evacuateSchema(version microversion) schema {
-	properties := []property{{"host", fqdnParameter}, {"adminPass", schema{typeRule("string")}}}
+	properties := []property{{"host", fqdnParameter}}
 	var required []string
 	if !version.atLeast(evacuateSharedStorageOption) {
 		properties = append(properties, property{"onSharedStorage", booleanSchema()})
 		required = []string{"onSharedStorage"}
 	}
+	properties = append(properties, property{"adminPass", schema{typeRule("string")}})
 	if version.atLeast(evacuateHostForceVersion) && !version.atLeast(forceRemovedMicroversion) {
 		properties = append(properties, property{"force", booleanSchema()})
 	}
