@@ -209,6 +209,14 @@ shared or external one. See the [Neutron attribute exclusion].
 
 [Neutron attribute exclusion]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/pecan_wsgi/hooks/policy_enforcement.py#L223-L250
 
+## Advanced service role
+
+Like `service`, an `advsvc` token [looks up resources of every project], so a
+rule it fails answers `403` where the resource is shown to it, and lists keep
+only what the read rules allow.
+
+[looks up resources of every project]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/utils.py#L172-L191
+
 ## Tokens without a project
 
 `get_network` and `get_subnet` accept [project scope] only. A domain-scoped or

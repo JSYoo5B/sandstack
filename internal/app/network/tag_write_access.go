@@ -17,7 +17,7 @@ type TagWriteAccess struct {
 func (s *Service) writableTagsWithAccess(
 	projectID string, kind TagResource, id string, access TagWriteAccess,
 ) (taggedResource, error) {
-	resource, err := s.writableTags(projectID, kind, id, access.Admin)
+	resource, err := s.writableTags(projectID, kind, id, access.Admin || access.Advsvc && kind == TagPort)
 	if access.Member && errors.Is(err, ErrTagResourceForbidden) {
 		if hidden, _ := s.taggedResource(projectID, kind, id); hidden.hidden {
 			err = &TagResourceHiddenError{ID: id}

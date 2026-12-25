@@ -11,6 +11,7 @@ import (
 const (
 	adminRule          = "context_is_admin"
 	serviceRule        = "service_api"
+	advsvcRule         = "context_is_advsvc"
 	defaultRule        = "default"
 	fieldCheckKind     = "field"
 	NetworkSharedField = "network:shared"
@@ -85,7 +86,8 @@ func IsAdmin(credentials Credentials) bool {
 func HasGlobalAccess(credentials Credentials) bool {
 	values := credentials.values(nil)
 	return enforcer.Allowed(adminRule, policy.Target{}, values) ||
-		enforcer.Allowed(serviceRule, policy.Target{}, values)
+		enforcer.Allowed(serviceRule, policy.Target{}, values) ||
+		enforcer.Allowed(advsvcRule, policy.Target{}, values)
 }
 
 func Check(action string, target policy.Target, credentials Credentials) bool {

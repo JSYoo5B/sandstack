@@ -157,8 +157,7 @@ limit of 50.`. The collection name uses underscores, such as
 Listing tags and confirming one tag on a private resource owned by the
 token's project require effective `reader` or `admin`. A `member` or
 `manager` qualifies through the [Identity role implication] to `reader`.
-The legacy `advsvc` role also qualifies for owned network and port tag
-reads. A token with only `service` or only an unrelated custom role
+The legacy `advsvc` role also qualifies for network and port tag reads. A token with only `service` or only an unrelated custom role
 receives `403 PolicyNotAuthorized` on these private resources. The
 message is `rule:get_<resource>:tags is disallowed by policy`, where
 `<resource>` is a singular name such as `security_group`. See the
@@ -178,9 +177,9 @@ no such exception: the object Neutron [looks up for the tag policy][tag lookup]
 has no `router:external` field, so the rule that shows an external network and
 its `tags` attribute does not open its tag routes. Another project's external
 network answers `403` unless the network is also shared with the caller.
-The existing parent visibility checks still apply to `advsvc`. An `admin`
-token reads the tags of any project's resource, as the policy's admin rule
-allows. See the [Neutron tag reads] and [oslo.policy error].
+An `advsvc` token also reads the tags of every network and port, and writes
+those of every port. An `admin` token reads the tags of any project's
+resource, as the policy's admin rule allows. See the [Neutron tag reads] and [oslo.policy error].
 
 Confirming one tag validates the path tag's length before parent lookup
 and authorization. For a visible parent, the role check precedes the
@@ -191,12 +190,12 @@ revision, and update timestamp.
 ### Write tags
 
 Additive `POST`, both `PUT` routes, and both `DELETE` routes require a token
-scoped to the owning project with effective `member` or `admin`. A `manager`
+scoped to the owning project with effective `member` or `admin`, apart from
+the cases below. A `manager`
 qualifies through the [Identity role implication] to `member`. The legacy
-`advsvc` role also qualifies for ports within the owning project. This
-ownership requirement covers `advsvc` callers and resources on shared
-networks. An `admin` token writes the tags of any project's resource. Other
-token scopes receive `403` with
+`advsvc` role also qualifies for ports of every project. The ownership
+requirement covers resources on shared networks. An `admin` token writes the
+tags of any project's resource. Other token scopes receive `403` with
 `A project-scoped token is required.` See the [network], [subnet], [port],
 [router], [security group], and [floating IP] tag creation policies, the
 [Neutron tag update and delete actions], and the [Neutron port tag delete policy].

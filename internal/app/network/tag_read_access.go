@@ -23,6 +23,8 @@ func (e *TagScopeError) Error() string {
 	return "tag reads do not accept a token with " + e.Scope + " scope"
 }
 
+func advsvcTagResource(kind TagResource) bool { return kind == TagNetwork || kind == TagPort }
+
 // The caller holds the service read lock. Existing parent visibility is checked
 // before the role gate; shared exceptions do not grant new visibility.
 func (s *Service) readableTagsWithAccess(
@@ -31,7 +33,7 @@ func (s *Service) readableTagsWithAccess(
 	if _, ok := s.taggedResource(projectID, kind, id); ok && access.ForeignScope != "" {
 		return taggedResource{}, &TagScopeError{Scope: access.ForeignScope}
 	}
-	resource, err := s.readableTags(projectID, kind, id, access.Admin)
+	resource, err := s.readableTags(projectID, kind, id, access.Admin || access.Advsvc && advsvcTagResource(kind))
 	if access.Reader && errors.Is(err, ErrTagResourceForbidden) {
 		if hidden, _ := s.taggedResource(projectID, kind, id); hidden.hidden {
 			err = &TagResourceHiddenError{ID: id}
