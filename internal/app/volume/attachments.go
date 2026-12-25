@@ -194,30 +194,6 @@ func (s *Service) ReserveData(projectID, serverID, volumeID, device string) (dom
 	return s.attach(volume, serverID, device, domain.StateReserved)
 }
 
-func (s *Service) CompleteReservation(serverID, volumeID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	volume, ok := s.volumes[volumeID]
-	if !ok {
-		return ErrVolumeNotFound
-	}
-	attachment, reserved := volume.ServerAttachment(serverID)
-	reserved = reserved && (attachment.Status == domain.AttachStatusReserved || attachment.Unconnected)
-	if reserved {
-		attachment.Status, attachment.Unconnected = domain.AttachStatusAttached, false
-		volume.PutAttachment(attachment)
-	}
-	switch {
-	case volume.State == domain.StateReserved, volume.State == domain.StateInUse && reserved:
-		s.updateState(volume, domain.StateInUse)
-	case volume.State == domain.StateInUse:
-	default:
-		return ErrVolumeStateConflict
-	}
-	return nil
-}
-
 func (s *Service) attachableVolume(projectID, serverID, volumeID string) (domain.Volume, error) {
 	volume, ok := s.volumes[volumeID]
 	if !ok || volume.ProjectID != projectID {

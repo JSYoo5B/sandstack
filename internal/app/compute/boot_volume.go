@@ -622,13 +622,13 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 			}
 			root.VolumeID = volumeID
 		}
-		if err := s.volumes.CompleteReservation(serverID, root.VolumeID); err != nil {
-			return blockDevicePrepareFailure
+		if failure := s.connectBuildVolume(serverID, root.VolumeID); failure != "" {
+			return failure
 		}
 	}
 	for _, attached := range mappings.attached {
-		if err := s.volumes.CompleteReservation(serverID, attached.VolumeID); err != nil {
-			return blockDevicePrepareFailure
+		if failure := s.connectBuildVolume(serverID, attached.VolumeID); failure != "" {
+			return failure
 		}
 	}
 	for _, mapping := range mappings.pending {
@@ -641,12 +641,34 @@ func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *v
 		}
 		mapping.VolumeID = volumeID
 		mappings.attached = append(mappings.attached, attachedVolume(mapping))
-		if err := s.volumes.CompleteReservation(serverID, volumeID); err != nil {
-			return blockDevicePrepareFailure
+		if failure := s.connectBuildVolume(serverID, volumeID); failure != "" {
+			return failure
 		}
 	}
 	mappings.pending = nil
 	return ""
+}
+
+// connectBuildVolume updates the attachment that the build reserved, also when
+// Cinder no longer has it. The failure is the reason to abort the build.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2215-L2240
+func (s *Servers) connectBuildVolume(serverID, volumeID string) string {
+	reserved := volumedomain.Attachment{VolumeID: volumeID}
+	for _, attachment := range s.buildAttachments(serverID) {
+		if attachment.VolumeID == volumeID {
+			reserved = attachment
+			break
+		}
+	}
+	if err := s.volumes.ConnectAttachments([]volumedomain.Attachment{reserved}); err != nil {
+		return connectionFault(err).Message
+	}
+	return ""
+}
+
+func (s *Servers) buildAttachments(serverID string) []volumedomain.Attachment {
+	return append(s.volumes.ListAttachments(serverID), s.volumes.OrphanedAttachments(serverID)...)
 }
 
 func (s *Servers) createMappedVolume(
@@ -706,23 +728,30 @@ func volumeCreationFailure(snapshotID string, err error) string {
 
 // releaseVolumes detaches what a failed build holds and deletes the volumes
 // marked delete_on_termination, unless the build was rescheduled. It returns
-// the attachments whose mappings Nova keeps after the failure.
+// the attachments whose mappings Nova keeps after the failure. It ignores that
+// Cinder lost an attachment, but keeps the mapping of a volume that is gone.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2535-L2609
 func (s *Servers) releaseVolumes(
 	projectID, serverID string, mappings *volumeMappings, rescheduled bool,
 ) []volumedomain.Attachment {
-	live := s.volumes.ListAttachments(serverID)
+	mapped := s.buildAttachments(serverID)
 	var retained []volumedomain.Attachment
 	release := func(volumeID string, deleteOnTermination bool) {
-		if err := s.volumes.Detach(serverID, volumeID); err != nil {
+		err := s.volumes.Detach(serverID, volumeID)
+		if errors.Is(err, appvolume.ErrAttachmentNotFound) {
+			_ = s.volumes.ReleaseAttachment(serverID, volumeID)
+			err = nil
+		}
+		gone := errors.Is(err, appvolume.ErrVolumeNotFound)
+		if err != nil && !gone {
 			return
 		}
-		if deleteOnTermination && !rescheduled {
+		if deleteOnTermination && !rescheduled && !gone {
 			_ = s.volumes.Delete(volumeAccess(s.volumes, true, projectID, volumeID), volumeID)
 			return
 		}
-		for _, attachment := range live {
+		for _, attachment := range mapped {
 			if attachment.VolumeID == volumeID {
 				retained = append(retained, attachment)
 			}

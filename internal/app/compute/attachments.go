@@ -308,7 +308,7 @@ func (a *Attachments) DetachVolume(
 		// Nova only deletes the attachment here and ignores a failure.
 		_ = a.volumes.ReleaseAttachment(serverID, volumeID)
 	} else {
-		if orphaned {
+		if _, err := a.volumes.GetAttachment(serverID, volumeID); orphaned || retained && err != nil {
 			if _, err := a.volumes.Lookup(owner, volumeID); err != nil {
 				return err
 			}
@@ -320,12 +320,10 @@ func (a *Attachments) DetachVolume(
 			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/volume/cinder.py#L789-L808
 			_ = a.volumes.ReleaseAttachment(serverID, volumeID)
 		} else {
-			if !retained {
-				if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
-					return err
-				}
+			if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
+				return err
 			}
-			if err := a.volumes.Detach(serverID, volumeID); err != nil && !retained {
+			if err := a.volumes.Detach(serverID, volumeID); err != nil {
 				return err
 			}
 		}

@@ -653,7 +653,9 @@ Like Nova, the server still lists the volumes it did not delete, the root
 volume included, in `os-extended-volumes:volumes_attached` and
 `os-volume_attachments` although they are `available` again. Detaching the
 root volume still returns `400` with `Cannot detach a root device
-volume`. An assisted snapshot of one answers `400` with `Instance
+volume`. Attaching one to another server returns `400` with `Invalid
+volume: volume {volume_id} is already attached to instances: {server_id}`
+until the first server is deleted. An assisted snapshot of one answers `400` with `Instance
 {server_id} is not ready`. Deleting the server leaves them.
 If Cinder rejects a new volume, the server reports `ERROR` and releases
 its ports. The fault is `Build of instance {server_id} aborted: {reason}`,
@@ -665,6 +667,12 @@ message](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60f
 | Volume quota | `VolumeLimitExceeded: Maximum number of volumes allowed (1) exceeded for quota 'volumes'.` |
 | Deactivated image | `Invalid input received: Invalid input received: Image {image_id} is not active. (HTTP 400)` |
 | Snapshot not `available` | `Invalid input received: Invalid snapshot: Originating snapshot status must be one of 'available' values (HTTP 400)` |
+
+If Cinder lost the attachment that the build reserved, the reason is
+`Volume attachment {attachment_id} could not be found.`, and for a deleted
+volume `Volume {volume_id} could not be found.` Nova does not try another
+host. It deletes a remaining volume marked `delete_on_termination` and keeps
+listing the others.
 
 A real deployment appends Cinder's request ID to the `400` messages.
 Other failures give `Failure prepping block device.` See the [Nova build

@@ -28,10 +28,16 @@ func (a *Attachments) checkVolumeNotAttached(volume volumedomain.Volume, serverI
 			servers = append(servers, attachment.ServerID)
 		}
 	}
-	// A server keeps its mapping when Cinder loses the attachment.
+	// A server keeps its mapping when Cinder loses the attachment or the host
+	// aborts the build. The mappings of a server that no host claimed are not in
+	// the database that Nova reads here.
 	for _, id := range slices.Sorted(maps.Keys(a.compute.servers)) {
-		if !slices.Contains(servers, id) &&
-			a.compute.servers[id].orphans(a.volumes.OrphanedAttachments(id), volume.ID) {
+		record := a.compute.servers[id]
+		mapped := record.attachments(nil, a.volumes.OrphanedAttachments(id)...)
+		if !slices.Contains(servers, id) && record.claimed() &&
+			slices.ContainsFunc(mapped, func(attachment volumedomain.Attachment) bool {
+				return attachment.VolumeID == volume.ID
+			}) {
 			servers = append(servers, id)
 		}
 	}

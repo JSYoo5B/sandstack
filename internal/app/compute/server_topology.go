@@ -54,7 +54,7 @@ func (s *Service) ServerTopology(projectID, serverID string) (ServerTopology, bo
 	if err != nil || guest == nil {
 		return ServerTopology{}, true
 	}
-	claimed := !record.server.LaunchedAt.IsZero() || record.claimAborted
+	claimed := record.claimed()
 	var topology ServerTopology
 	for index, cell := range guest.cells {
 		topology.PageSizeKiB = guest.pages.requestedSize()

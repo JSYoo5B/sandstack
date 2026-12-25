@@ -105,6 +105,12 @@ func (r *serverRecord) orphans(orphaned []volumedomain.Attachment, volumeID stri
 	})
 }
 
+// claimed tells whether a host has ever claimed the server. Nova keeps the
+// others in a build request or in the database for unscheduled servers.
+func (r *serverRecord) claimed() bool {
+	return !r.server.LaunchedAt.IsZero() || r.claimAborted
+}
+
 type attachmentLookup interface {
 	ListAttachments(serverID string) []volumedomain.Attachment
 	OrphanedAttachments(serverID string) []volumedomain.Attachment
