@@ -1308,7 +1308,9 @@ without a `name`.
 
 A port binding checks `project_id` as a string, as other resources do. A
 [default security group rule] reports a missing required attribute before a
-value of `tenant_id` that is not a string.
+value of `tenant_id` that is not a string. A port forwarding or RBAC policy
+update reports a read-only `project_id`, or `project_id` and `tenant_id` that
+differ, before it looks at their values.
 
 [default security group rule]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/security_groups_default_rules.py#L60-L145
 [Neutron's user filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51

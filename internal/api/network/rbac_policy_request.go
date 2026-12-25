@@ -101,8 +101,6 @@ func (c policyCaller) parseCreateRBACPolicy(data []byte, projectID string) (app.
 				"Failed to parse request. Required attribute '%s' not specified", required)
 		}
 	}
-	// Neutron converts the default of null too, and its converter fails on
-	// anything but a string.
 	// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/extensions/rbac.py#L34-L39
 	raw := fields["object_type"]
 	var typeName string
@@ -150,6 +148,13 @@ func parseUpdateRBACPolicy(data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	project, hasProject := fields["project_id"]
+	tenant, hasTenant := fields["tenant_id"]
+	if hasProject && hasTenant && !populateProjectInfo(map[string]json.RawMessage{
+		"project_id": project, "tenant_id": tenant,
+	}) {
+		return "", rbacBadRequest("'project_id' and 'tenant_id' do not match")
+	}
 	for _, attribute := range rbacPolicyAttributes {
 		if _, ok := fields[attribute]; ok && attribute != "target_tenant" {
 			return "", rbacBadRequest("Cannot update read-only attribute %s", attribute)
@@ -162,8 +167,6 @@ func parseUpdateRBACPolicy(data []byte) (string, error) {
 	return parseRBACTarget(raw)
 }
 
-// rbacOwner leaves the value of an administrator's project to be checked in
-// attribute order.
 func (c policyCaller) rbacOwner(
 	fields map[string]json.RawMessage, projectID string,
 ) (string, json.RawMessage, error) {

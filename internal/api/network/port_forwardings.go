@@ -265,7 +265,7 @@ func (h handler) readPortForwarding(
 	attributes, requestErr := readResourceAttributes(data, portForwardingResource, portForwardingFields)
 	if requestErr == nil {
 		var ownership requestOwnership
-		if ownership, requestErr = attributes.ownership(); requestErr == nil {
+		if ownership, requestErr = attributes.ownership(); requestErr == nil && !h.policyCaller(r).admin() {
 			_, requestErr = h.policyCaller(r).resourceOwner(projectID, ownership)
 		}
 	}
@@ -292,6 +292,14 @@ func (h handler) planPortForwardingCreate(
 		return app.PortForwardingUpdate{}, false
 	}
 	requestErr := attributes.require("internal_ip_address", "protocol", "internal_port_id")
+	if requestErr != nil {
+		writeResourceRequestError(w, requestErr)
+		return app.PortForwardingUpdate{}, false
+	}
+	ownership, requestErr := attributes.ownership()
+	if requestErr == nil {
+		requestErr = ownership.checkValue()
+	}
 	if requestErr != nil {
 		writeResourceRequestError(w, requestErr)
 		return app.PortForwardingUpdate{}, false
