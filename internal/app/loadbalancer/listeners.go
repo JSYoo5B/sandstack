@@ -1,6 +1,7 @@
 package loadbalancer
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -55,10 +56,12 @@ type ListenerUpdate struct {
 	SNIContainerRefs       *[]string
 	ClientCAContainerRef   *string
 	ClientCRLContainerRef  *string
-	ClientAuthentication   *string
-	HSTSMaxAge             **int
-	HSTSIncludeSubdomains  *bool
-	HSTSPreload            *bool
+	// ClientAuthentication is empty for a null, which stands for NONE but
+	// needs a client CA like the other settings.
+	ClientAuthentication  *string
+	HSTSMaxAge            **int
+	HSTSIncludeSubdomains *bool
+	HSTSPreload           *bool
 }
 
 type TLSUpdate struct {
@@ -425,7 +428,9 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 	set(&listener.SNIContainerRefs, update.SNIContainerRefs)
 	set(&listener.ClientCAContainerRef, update.ClientCAContainerRef)
 	set(&listener.ClientCRLContainerRef, update.ClientCRLContainerRef)
-	set(&listener.ClientAuthentication, update.ClientAuthentication)
+	if update.ClientAuthentication != nil {
+		listener.ClientAuthentication = cmp.Or(*update.ClientAuthentication, domain.ClientAuthNone)
+	}
 	set(&listener.HSTSMaxAge, update.HSTSMaxAge)
 	set(&listener.HSTSIncludeSubdomains, update.HSTSIncludeSubdomains)
 	set(&listener.HSTSPreload, update.HSTSPreload)
@@ -451,7 +456,7 @@ func (s *Service) checkListenerUpdate(
 	}
 	hasCA := listener.ClientCAContainerRef != "" || given(update.ClientCAContainerRef)
 	if mode := update.ClientAuthentication; mode != nil && *mode != domain.ClientAuthNone && !hasCA {
-		return missingClientCA(*mode)
+		return missingClientCA(cmp.Or(*mode, "None"))
 	}
 	if hasHeaders {
 		if err := checkInsertHeaders(*update.InsertHeaders, listener.Protocol); err != nil {

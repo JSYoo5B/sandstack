@@ -1,6 +1,7 @@
 package loadbalancer
 
 import (
+	"cmp"
 	"strconv"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/loadbalancer"
@@ -203,6 +204,24 @@ func checkMonitorDomain(version float64, name string) error {
 	return nil
 }
 
+// checkMonitorDomainUpdate holds a cleared version or name against the stored
+// one, so either can be cleared alone, but a lower version cannot come with a
+// cleared name.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/controllers/health_monitor.py#L317-L330
+func checkMonitorDomainUpdate(monitor *domain.HealthMonitor, update MonitorUpdate) error {
+	version, name := monitor.HTTPVersion, monitor.DomainName
+	if update.HTTPVersion != nil {
+		version = cmp.Or(*update.HTTPVersion, version)
+	}
+	if update.DomainName != nil {
+		name = cmp.Or(*update.DomainName, name)
+	}
+	if version == 0 && !given(update.DomainName) {
+		return nil
+	}
+	return checkMonitorDomain(version, name)
+}
+
 func (s *Service) UpdateMonitor(caller Credentials, id string, update MonitorUpdate) (domain.HealthMonitor, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -225,10 +244,7 @@ func (s *Service) UpdateMonitor(caller Credentials, id string, update MonitorUpd
 			}
 		}
 	}
-	version, name := monitor.HTTPVersion, monitor.DomainName
-	set(&version, update.HTTPVersion)
-	set(&name, update.DomainName)
-	if err := checkMonitorDomain(version, name); err != nil {
+	if err := checkMonitorDomainUpdate(monitor, update); err != nil {
 		return domain.HealthMonitor{}, err
 	}
 	if domain.Datagram(pool.Protocol) {
@@ -247,7 +263,8 @@ func (s *Service) UpdateMonitor(caller Credentials, id string, update MonitorUpd
 	set(&monitor.HTTPMethod, update.HTTPMethod)
 	set(&monitor.URLPath, update.URLPath)
 	set(&monitor.ExpectedCodes, update.ExpectedCodes)
-	monitor.HTTPVersion, monitor.DomainName = version, name
+	set(&monitor.HTTPVersion, update.HTTPVersion)
+	set(&monitor.DomainName, update.DomainName)
 	monitor.ProvisioningStatus, monitor.UpdatedAt = domain.ProvisioningUpdate, s.now().UTC()
 	s.start(pool.LoadBalancerID, &monitor.Resource)
 	view := *monitor

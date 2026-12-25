@@ -64,6 +64,11 @@ the same address, and ends in `ERROR` when that address is taken. See Octavia's
   update and a new L7 rule return `400`. A member batch returns `409` while the
   load balancer is changing.
 - A null `max_retries_down` in a new health monitor fails with `500`.
+- A null `client_authentication` returns `400` on a listener without a client CA.
+  It sets `NONE` on the others.
+- A null `alpn_protocols` leaves a pool without any. A listener gets the default
+  ones.
+- A health monitor can lose its `http_version` and keep its `domain_name`.
 - One more segment below a resource is taken for an argument. `GET` returns the
   resource without attributes, and `PUT` returns `400`.
   `DELETE /loadbalancers/{id}/true` deletes the load balancer with its children,

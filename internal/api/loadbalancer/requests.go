@@ -181,7 +181,7 @@ func listenerUpdateRequest(given object) app.ListenerUpdate {
 		SNIContainerRefs:       given.changedTexts("sni_container_refs", nil),
 		ClientCAContainerRef:   changed(given, "client_ca_tls_container_ref", ""),
 		ClientCRLContainerRef:  changed(given, "client_crl_container_ref", ""),
-		ClientAuthentication:   changed(given, "client_authentication", domain.ClientAuthNone),
+		ClientAuthentication:   changed(given, "client_authentication", ""),
 		HSTSIncludeSubdomains:  changed(given, "hsts_include_subdomains", false),
 		HSTSPreload:            changed(given, "hsts_preload", false),
 	}
@@ -232,6 +232,9 @@ func poolUpdateRequest(given object) app.PoolUpdate {
 		CAContainerRef:  changed(given, "ca_tls_container_ref", ""),
 		CRLContainerRef: changed(given, "crl_container_ref", ""),
 	}
+	// Octavia leaves a null here as it is, where a listener gets the default.
+	// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/controllers/pool.py#L478-L481
+	update.TLS.ALPNProtocols = given.changedTexts("alpn_protocols", nil)
 	if given.has("session_persistence") {
 		persistence := persistenceOf(given)
 		update.SessionPersistence = &persistence
