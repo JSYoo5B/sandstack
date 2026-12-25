@@ -78,13 +78,9 @@ func (c call) listAllocations() error {
 }
 
 func (c call) createAllocation() error {
-	value, err := c.document()
+	body, err := c.unnamedObject()
 	if err != nil {
 		return err
-	}
-	body, ok := value.(map[string]any)
-	if !ok {
-		return invalid("Schema error: %s is not of type 'object'", app.Repr(value))
 	}
 	allocation, err := c.service.CreateAllocation(c.caller, body)
 	if err != nil {

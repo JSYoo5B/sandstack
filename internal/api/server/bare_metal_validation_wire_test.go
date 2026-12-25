@@ -23,6 +23,9 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 		status             int
 		message            string
 	}{
+		"rule that is no object, with no argument to name": {
+			"POST", "/inspection_rules", `null`, 400, "Schema error: None is not of type 'object'",
+		},
 		"allocation patch value before the patchable fields": {
 			"PATCH", allocationPath, `[{"op":"replace","path":"/candidate_nodes","value":1.5}]`, 400,
 			"Schema error: 1.5 is not of type 'string', 'object', 'null', 'integer', 'boolean'",

@@ -76,7 +76,7 @@ func (c call) listRules() error {
 }
 
 func (c call) createRule() error {
-	body, err := c.object("inspection_rule")
+	body, err := c.unnamedObject()
 	if err != nil {
 		return err
 	}

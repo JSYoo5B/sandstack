@@ -118,6 +118,18 @@ func (c call) object(name string) (map[string]any, error) {
 	return object, nil
 }
 
+func (c call) unnamedObject() (map[string]any, error) {
+	value, err := c.document()
+	if err != nil {
+		return nil, err
+	}
+	object, ok := value.(map[string]any)
+	if !ok {
+		return nil, invalid("Schema error: %s is not of type 'object'", app.Repr(value))
+	}
+	return object, nil
+}
+
 // arguments are the named arguments of a controller, which Pecan takes from
 // the query and from the members of a JSON body. The readers keep the first
 // refusal, in the order in which Ironic validates the arguments.
