@@ -95,6 +95,12 @@ the same address, and ends in `ERROR` when that address is taken. See Octavia's
   update and a new L7 rule return `400`. A member batch returns `409` while the
   load balancer is changing.
 - A null `max_retries_down` in a new health monitor fails with `500`.
+- Octavia's API does not limit `delay`, `timeout`, `url_path`,
+  `expected_codes`, `persistence_timeout`, `connection_limit` or
+  `hsts_max_age` to what its database holds: 32-bit integers, 2048
+  characters of path and 64 of codes. Beyond that a new health monitor or
+  pool fails with `500`, a new listener with `400` that blames `protocol`,
+  and an update with `500`.
 - A null `client_authentication` returns `400` on a listener without a client CA,
   also when it is new. It sets `NONE` on the others.
 - A new listener keeps a null `connection_limit`, `hsts_include_subdomains`, or

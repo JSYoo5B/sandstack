@@ -163,6 +163,9 @@ func (s *Service) addMonitor(pool *domain.Pool, request MonitorCreate) (*domain.
 	if request.MaxRetriesDown == 0 {
 		return nil, missingColumn()
 	}
+	if monitorFits(request.Delay, request.Timeout, request.URLPath, request.ExpectedCodes) != nil {
+		return nil, missingColumn()
+	}
 	if s.monitorOf(pool.ID) != nil {
 		return nil, refuse(KindConflict, "This pool already has a health monitor")
 	}
@@ -259,6 +262,14 @@ func (s *Service) UpdateMonitor(caller Credentials, id string, update MonitorUpd
 		if err := checkMonitorProtocol(monitor.Type, update.Delay.Value, pool.Protocol); err != nil {
 			return domain.HealthMonitor{}, err
 		}
+	}
+	if err := s.mutableBalancer(pool.LoadBalancerID); err != nil {
+		return domain.HealthMonitor{}, err
+	}
+	if err := monitorFits(
+		update.Delay.Value, update.Timeout.Value, valueOf(update.URLPath), valueOf(update.ExpectedCodes),
+	); err != nil {
+		return domain.HealthMonitor{}, err
 	}
 	if err := s.lockPool(pool); err != nil {
 		return domain.HealthMonitor{}, err

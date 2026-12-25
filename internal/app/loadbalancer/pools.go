@@ -168,7 +168,8 @@ func (s *Service) addPool(
 		return nil, err
 	}
 	untyped := request.SessionPersistence != nil && request.SessionPersistence.Type == ""
-	if request.Protocol == "" || request.Algorithm == "" || untyped {
+	if request.Protocol == "" || request.Algorithm == "" || untyped ||
+		persistenceFits(request.SessionPersistence) != nil {
 		return nil, missingColumn()
 	}
 	pool := &domain.Pool{
@@ -247,6 +248,11 @@ func (s *Service) UpdatePool(caller Credentials, id string, update PoolUpdate) (
 	}
 	if update.TLSEnabled.null() || update.Algorithm != nil && *update.Algorithm == "" {
 		return PoolView{}, missingColumn()
+	}
+	if update.SessionPersistence != nil {
+		if err := persistenceFits(requestedPersistence(pool, *update.SessionPersistence)); err != nil {
+			return PoolView{}, err
+		}
 	}
 	if err := s.lockBalancer(pool.LoadBalancerID, s.listenersUsing(id)...); err != nil {
 		return PoolView{}, err

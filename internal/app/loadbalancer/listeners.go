@@ -236,6 +236,9 @@ func (s *Service) addListener(
 		HSTSMaxAge: request.HSTSMaxAge, HSTSIncludeSubdomains: request.HSTSIncludeSubdomains,
 		HSTSPreload: request.HSTSPreload,
 	}
+	if listenerFits(listener.ConnectionLimit, listener.HSTSMaxAge) != nil {
+		return nil, invalidOption(listener.Protocol, "protocol")
+	}
 	s.listeners[listener.ID] = listener
 	s.children.listeners.add(balancer.ID, listener)
 	return listener, nil
@@ -417,6 +420,12 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 		if err := s.checkDefaultPool(listener.LoadBalancerID, *update.DefaultPoolID, listener.Protocol); err != nil {
 			return ListenerView{}, err
 		}
+	}
+	if err := s.mutableBalancer(listener.LoadBalancerID); err != nil {
+		return ListenerView{}, err
+	}
+	if err := listenerFits(update.ConnectionLimit, valueOf(update.HSTSMaxAge)); err != nil {
+		return ListenerView{}, err
 	}
 	if err := s.lockBalancer(listener.LoadBalancerID, listener); err != nil {
 		return ListenerView{}, err
