@@ -75,3 +75,25 @@ func TestVolumeGroupCopyWire(t *testing.T) {
 	assert.Equal(t, group, *shownGroup(t, wire, cloned).SourceGroup)
 	assert.Equal(t, snapshot, *shownGroup(t, wire, restored).GroupSnapshot)
 }
+
+// Cinder finishes the volumes of a copied group with the group, so none of them
+// has a creation left to complete.
+func TestCopiedGroupVolumesHaveNoPendingCreationWire(t *testing.T) {
+	wire := genericGroupWire{newVolumePolicyWireFixture(t)}
+	group := wire.group(t, wire.groupType(t, "ordinary"))
+	volume := wire.volume(t, fmt.Sprintf(
+		`{"volume":{"size":2,"group_id":%q,"volume_type":"__DEFAULT__"}}`, group))
+	completeVolumeControl(t, wire.f, volumeCompleteCreatePath(volume))
+	cloned := createdResourceID(t, "group", wire.member(t, http.MethodPost, "/groups/action",
+		fmt.Sprintf(`{"create-from-src":{"source_group_id":%q}}`, group), http.StatusAccepted))
+	copies := shownGroup(t, wire, cloned).Volumes
+	require.Len(t, copies, 1)
+	wire.member(t, http.MethodPost, "/volumes/"+copies[0]+"/action",
+		`{"os-extend":{"new_size":3}}`, http.StatusAccepted)
+
+	refused, _, _ := request(t, wire.f.instance, http.MethodPut, volumeCompleteCreatePath(copies[0]), "", adminHeaders)
+
+	assert.Equal(t, http.StatusConflict, refused)
+	completeVolumeControl(t, wire.f, "/_sandstack/volume/volumes/"+copies[0]+"/complete-extend")
+	assert.Zero(t, wire.reservedGigabytes(t))
+}

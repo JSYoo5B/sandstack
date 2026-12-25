@@ -88,6 +88,7 @@ func (s *Service) CopyGroup(request NewGroupCopy) (domain.Group, error) {
 		group.State = domain.StateError
 	}
 	for i, id := range volumeIDs {
+		delete(s.creations, id)
 		volume := s.volumes[id]
 		volume.Unscheduled, volume.State = false, group.State
 		if original := members[i]; group.State == domain.StateAvailable && original.volume.Bootable {
