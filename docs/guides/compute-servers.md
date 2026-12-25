@@ -632,8 +632,12 @@ view].
 Data volumes follow the root and local disks: existing volumes first, then the
 volumes created from snapshots, images, and blank sources, each group in
 request order. A blank volume is named `{server_id}-blank-vol` and the
-other new volumes have an empty name. See the [Nova block device
-attach order].
+other new volumes have an empty name.
+
+A build creates and connects all volumes in that order, the root volume
+included, and stops at the first failure. A root volume built from an image is
+therefore not created when an existing data volume cannot be connected. See the
+[Nova block device attach order].
 
 A volume-backed server shows `"image": ""` at v2.1, which Gophercloud
 reads as a nil `Server.Image`. The root volume appears in

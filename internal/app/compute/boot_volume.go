@@ -472,15 +472,17 @@ func (s *Servers) checkRootDeviceName(projectID string, spec ServerCreate) error
 	return nil
 }
 
-// Nova attaches data volumes by source type, then in request order.
+// Nova attaches volumes by source type, then in request order. The root has no
+// place of its own.
 //
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L963-L971
-var dataVolumeOrder = []string{
+var volumeOrder = []string{
 	BlockDeviceSourceVolume, BlockDeviceSourceSnapshot, BlockDeviceSourceImage, BlockDeviceSourceBlank,
 }
 
 func newVolumeMappings(devices []BlockDevice) volumeMappings {
 	var mappings volumeMappings
+	var order int
 	ordered := slices.Clone(devices)
 	// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/block_device.py#L911-L926
 	for i := range ordered {
@@ -490,7 +492,7 @@ func newVolumeMappings(devices []BlockDevice) volumeMappings {
 		}
 	}
 	slices.SortStableFunc(ordered, func(a, b BlockDevice) int {
-		return slices.Index(dataVolumeOrder, a.SourceType) - slices.Index(dataVolumeOrder, b.SourceType)
+		return slices.Index(volumeOrder, a.SourceType) - slices.Index(volumeOrder, b.SourceType)
 	})
 	for _, device := range ordered {
 		if device.Unmapped && device.SourceType == BlockDeviceSourceVolume && device.UUID != "" {
@@ -500,10 +502,12 @@ func newVolumeMappings(devices []BlockDevice) volumeMappings {
 			continue
 		}
 		mapping := domain.VolumeMapping{
-			Size: device.VolumeSize, DeleteOnTermination: device.DeleteOnTermination, VolumeType: device.VolumeType,
-			Tag: device.Tag, BootIndex: device.BootIndex, Hints: device.Hints,
+			Order: order, Size: device.VolumeSize, VolumeType: device.VolumeType,
+			DeleteOnTermination: device.DeleteOnTermination,
+			Tag:                 device.Tag, BootIndex: device.BootIndex, Hints: device.Hints,
 			Unbuildable: device.unbuildable(),
 		}
+		order++
 		switch device.SourceType {
 		case BlockDeviceSourceVolume:
 			mapping.VolumeID = device.UUID
@@ -610,43 +614,52 @@ func (s *Servers) unreserveVolumes(projectID, serverID string, mappings volumeMa
 	}
 }
 
+// prepareVolumes creates and connects the volumes in Nova's order and stops at
+// the first failure. The volumes after it are neither created nor connected.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/block_device.py#L963-L1011
 func (s *Servers) prepareVolumes(projectID, userID, serverID string, mappings *volumeMappings) string {
-	if root := mappings.root; root != nil {
-		if root.Unbuildable {
-			return blockDevicePrepareFailure
-		}
-		if root.VolumeID == "" {
-			volumeID, failure := s.createMappedVolume(projectID, userID, serverID, *root, s.volumes.ReserveRoot)
-			if failure != "" {
-				return failure
+	existing, created := slices.Clone(mappings.attached), mappings.pending
+	root := mappings.root
+	for order := 0; root != nil || len(existing)+len(created) > 0; order++ {
+		var failure string
+		switch {
+		case root != nil && (root.Order <= order || len(existing)+len(created) == 0):
+			failure = s.prepareVolume(projectID, userID, serverID, root, s.volumes.ReserveRoot)
+			root = nil
+		case len(created) > 0 && (created[0].Order <= order || len(existing) == 0):
+			mapping := created[0]
+			created = created[1:]
+			failure = s.prepareVolume(projectID, userID, serverID, &mapping, s.volumes.ReserveData)
+			if mapping.VolumeID != "" {
+				mappings.attached = append(mappings.attached, attachedVolume(mapping))
 			}
-			root.VolumeID = volumeID
+		default:
+			failure = s.connectBuildVolume(serverID, existing[0].VolumeID)
+			existing = existing[1:]
 		}
-		if failure := s.connectBuildVolume(serverID, root.VolumeID); failure != "" {
-			return failure
-		}
-	}
-	for _, attached := range mappings.attached {
-		if failure := s.connectBuildVolume(serverID, attached.VolumeID); failure != "" {
-			return failure
-		}
-	}
-	for _, mapping := range mappings.pending {
-		if mapping.Unbuildable {
-			return blockDevicePrepareFailure
-		}
-		volumeID, failure := s.createMappedVolume(projectID, userID, serverID, mapping, s.volumes.ReserveData)
 		if failure != "" {
-			return failure
-		}
-		mapping.VolumeID = volumeID
-		mappings.attached = append(mappings.attached, attachedVolume(mapping))
-		if failure := s.connectBuildVolume(serverID, volumeID); failure != "" {
 			return failure
 		}
 	}
 	mappings.pending = nil
 	return ""
+}
+
+func (s *Servers) prepareVolume(
+	projectID, userID, serverID string, mapping *domain.VolumeMapping, reservation deviceReservation,
+) string {
+	if mapping.Unbuildable {
+		return blockDevicePrepareFailure
+	}
+	if mapping.VolumeID == "" {
+		volumeID, failure := s.createMappedVolume(projectID, userID, serverID, *mapping, reservation)
+		if failure != "" {
+			return failure
+		}
+		mapping.VolumeID = volumeID
+	}
+	return s.connectBuildVolume(serverID, mapping.VolumeID)
 }
 
 // connectBuildVolume updates the attachment that the build reserved, also when

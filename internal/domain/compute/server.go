@@ -124,8 +124,10 @@ type DeviceHints struct {
 }
 
 // VolumeMapping is a block device requested at boot. Without a volume, image,
-// or snapshot ID it names a blank volume.
+// or snapshot ID it names a blank volume. Order is its place among all the
+// volumes that the build connects.
 type VolumeMapping struct {
+	Order               int
 	Device              string
 	VolumeID            string
 	ImageID             string
