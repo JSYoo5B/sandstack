@@ -102,7 +102,8 @@ var (
 		optional("default_pool", nested(poolSingleCreate)),
 		optional("l7policies", listOf(nested(l7PolicySingleCreate))),
 	})
-	listenerCreate = join(listenerSingleCreate, owner, []attribute{required("loadbalancer_id", identifier)})
+	listenerCreate = join(replaced(listenerSingleCreate,
+		optional("hsts_max_age", integer(0, noMaximum))), owner, []attribute{required("loadbalancer_id", identifier)})
 
 	l7RuleCreate = join([]attribute{
 		required("type", oneOf(domain.L7RuleTypes...)),

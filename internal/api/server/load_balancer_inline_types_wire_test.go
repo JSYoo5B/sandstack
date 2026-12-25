@@ -20,6 +20,10 @@ func TestLoadBalancerRequestTypeLimits(t *testing.T) {
 			"/healthmonitors", monitor + `"domain_name":""}}`,
 			invalid + "domain_name. Value: ''. Value should have a minimum character requirement of 1",
 		},
+		"negative HSTS age of a listener of its own": {
+			"/listeners", `{"listener":{"protocol":"HTTP","protocol_port":80,"hsts_max_age":-1}}`,
+			invalid + "hsts_max_age. Value: '-1'. Value should be greater or equal to 0",
+		},
 		"long expected codes": {
 			"/healthmonitors", monitor + `"expected_codes":"` + long + `"}}`,
 			invalid + "expected_codes. Value: '" + long + "'. Value should match the pattern " +
