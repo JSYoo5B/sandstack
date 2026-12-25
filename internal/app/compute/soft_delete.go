@@ -149,6 +149,11 @@ func (s *Servers) ReclaimDeleted() {
 	if s.reclaimInterval <= 0 {
 		return
 	}
+	// Every request to any service calls this, so do not take the write lock
+	// unless a server is due.
+	if !s.anyReclaimable() {
+		return
+	}
 	s.compute.mu.Lock()
 	defer s.compute.mu.Unlock()
 
@@ -158,8 +163,7 @@ func (s *Servers) ReclaimDeleted() {
 	now := s.compute.now().UTC()
 	for _, record := range s.compute.sortedRecords() {
 		server := &record.server
-		if !record.softDeleted() || server.TaskState != "" ||
-			(!record.softDeletedAt.IsZero() && now.Sub(record.softDeletedAt) <= s.reclaimInterval) {
+		if !s.reclaimable(record, now) {
 			continue
 		}
 		request := ActionRequest{ProjectID: server.ProjectID, Admin: true}
@@ -173,6 +177,24 @@ func (s *Servers) ReclaimDeleted() {
 			s.compute.deleted[server.ID].actions = actions
 		}
 	}
+}
+
+func (s *Servers) anyReclaimable() bool {
+	s.compute.mu.RLock()
+	defer s.compute.mu.RUnlock()
+
+	now := s.compute.now().UTC()
+	for _, record := range s.compute.servers {
+		if s.reclaimable(record, now) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Servers) reclaimable(record *serverRecord, now time.Time) bool {
+	return record.softDeleted() && record.server.TaskState == "" &&
+		(record.softDeletedAt.IsZero() || now.Sub(record.softDeletedAt) > s.reclaimInterval)
 }
 
 func (r *serverRecord) softDeleted() bool {

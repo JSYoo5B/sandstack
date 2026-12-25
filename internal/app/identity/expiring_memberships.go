@@ -43,6 +43,19 @@ func (s *Service) activeMemberships(userID string) ([]activeMembership, error) {
 	return active, nil
 }
 
+func (s *Service) userAssignmentGraph(userID, targetID string) domain.AssignmentGraph {
+	graph := s.resources.UserAssignmentGraph(userID, targetID)
+	active, err := s.activeMemberships(userID)
+	if err != nil {
+		return graph
+	}
+	for _, membership := range active {
+		graph.ExpiringMemberships = append(graph.ExpiringMemberships,
+			domain.Membership{GroupID: membership.groupID, UserID: userID})
+	}
+	return graph
+}
+
 func (s *Service) assignmentGraph() domain.AssignmentGraph {
 	graph := s.resources.AssignmentGraph()
 	for _, userID := range s.resources.ListExpiringMembershipUserIDs() {

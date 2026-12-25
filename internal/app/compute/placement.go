@@ -16,6 +16,7 @@ import (
 type PlacementRecords interface {
 	ReportHost(host placement.Host, claims []placement.Claim)
 	RemoveHost(uuid string)
+	HostReported(uuid string, revision uint64) bool
 }
 
 // Consumer types that Nova names when it moves allocations. The claim of a new
@@ -63,23 +64,34 @@ var hostTraits = []string{
 }
 
 // ReportPlacement tells Placement what the compute host offers and what its
-// servers hold. Calling it again without a change has no effect.
+// servers hold. Every request to any service calls it, so it returns before
+// it reads the servers unless something may have changed.
 func (s *Service) ReportPlacement(records PlacementRecords) {
 	if s.computeHost.gone() {
 		records.RemoveHost(HypervisorUUID)
 		return
 	}
-	traits := slices.Clone(hostTraits)
-	if !s.computeHost.enabled() {
-		traits = append(traits, statusDisabledTrait)
+	if records.HostReported(HypervisorUUID, s.revision()) {
+		return
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	// Read the revision first: a change in between makes the next call report.
+	revision := s.revision()
+	traits := slices.Clone(hostTraits)
+	if !s.computeHost.enabled() {
+		traits = append(traits, statusDisabledTrait)
+	}
 	records.ReportHost(placement.Host{
 		UUID: HypervisorUUID, Name: ComputeHost, Inventories: hostInventories(), Traits: traits,
-		Aggregates: s.hostAggregates(),
+		Aggregates: s.hostAggregates(), Revision: revision,
 	}, s.placementClaims())
+}
+
+// revision changes whenever the servers, aggregates or compute host may have.
+func (s *Service) revision() uint64 {
+	return s.mu.writes() + s.computeHost.mu.writes()
 }
 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/fake.py#L541-L574
@@ -205,7 +217,7 @@ func (r *serverRecord) allocation(claim hostClaim, flavor domain.InstanceFlavor)
 
 // sourceClaim is what the server's resize migration holds.
 func (s *Service) sourceClaim(record *serverRecord) (placement.Claim, bool) {
-	server := record.server
+	server := &record.server
 	if !server.Placed || server.Resize == nil || record.sourceClaim.state == claimDropped {
 		return placement.Claim{}, false
 	}
@@ -248,7 +260,7 @@ func claimedResources(flavor domain.InstanceFlavor, bootsFromVolume bool) []plac
 	if _, dedicated := requested[placementPCPU]; dedicated {
 		own[0].Amount = 0
 	}
-	var resources []placement.ClaimedResource
+	resources := make([]placement.ClaimedResource, 0, len(own)+len(requested))
 	add := func(class string, amount int) {
 		if amount > 0 {
 			resources = append(resources, placement.ClaimedResource{Class: class, Amount: amount})

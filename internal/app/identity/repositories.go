@@ -74,6 +74,9 @@ type AssignmentRepository interface {
 	HasAssignment(assignment domain.Assignment) bool
 	RemoveAssignment(assignment domain.Assignment) bool
 	AssignmentGraph() domain.AssignmentGraph
+	// UserAssignmentGraph holds only what decides the roles of one user on one
+	// project or domain, or on the system when targetID is empty.
+	UserAssignmentGraph(userID, targetID string) domain.AssignmentGraph
 }
 
 type ResourceRepository interface {

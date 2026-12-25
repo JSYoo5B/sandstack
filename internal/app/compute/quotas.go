@@ -163,7 +163,7 @@ func (s *Service) settableQuota(projectID, userID, resource string) (minimum, ma
 func (s *Service) quotaUsage(projectID, userID string) map[string]int {
 	usage := map[string]int{}
 	for _, record := range s.servers {
-		server := record.server
+		server := &record.server
 		if record.softDeleted() || server.ProjectID != projectID || (userID != "" && server.UserID != userID) {
 			continue
 		}

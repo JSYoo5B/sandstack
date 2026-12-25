@@ -2,6 +2,7 @@ package placement_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -78,9 +79,9 @@ func TestRemoveHostDropsItsTree(t *testing.T) {
 	assert.Len(t, service.ConsumerAllocations(consumer), 1)
 }
 
-// Compute reports around every request. Comparing two claims allocates, so the
-// allocations show whether each claim is compared with all the others.
-func TestUnchangedReportCostsGrowWithTheClaims(t *testing.T) {
+// A report follows every change to a server and lists all the others too, so
+// what it allocates must not grow with the claims that stay the same.
+func TestReportHostCostsFollowTheChange(t *testing.T) {
 	const count = 400
 	service := placement.New(func() time.Time { return time.Unix(0, 0) }, func() string { return hostB })
 	claims := make([]domain.Claim, count)
@@ -90,7 +91,14 @@ func TestUnchangedReportCostsGrowWithTheClaims(t *testing.T) {
 	}
 	service.ReportHost(reportedHost(), claims)
 
-	allocations := testing.AllocsPerRun(1, func() { service.ReportHost(reportedHost(), claims) })
+	unchanged := testing.AllocsPerRun(1, func() { service.ReportHost(reportedHost(), claims) })
+	changed := testing.AllocsPerRun(1, func() {
+		claims = slices.Delete(slices.Clone(claims), count/2, count/2+1)
+		service.ReportHost(reportedHost(), claims)
+	})
 
-	assert.Less(t, allocations, float64(20*count))
+	assert.Less(t, unchanged, 20.0)
+	assert.Less(t, changed, 20.0)
+	assert.Empty(t, service.ConsumerAllocations(fmt.Sprintf("00000000-0000-4000-8000-%012d", count/2)))
+	assert.Len(t, service.ConsumerAllocations(fmt.Sprintf("00000000-0000-4000-8000-%012d", count-1)), 1)
 }

@@ -248,17 +248,16 @@ func (s *Service) hydrate(record domain.TokenRecord) (session, error) {
 }
 
 func (s *Service) scopeRoles(record domain.TokenRecord, credential *domain.ApplicationCredential) []domain.Role {
-	graph := s.assignmentGraph()
 	var ids []string
 	switch {
 	case record.Federation != nil && !record.Unscoped() && !record.System:
 		return s.rolesByID(s.federatedRoleIDs(record))
 	case record.System:
-		ids = graph.SystemRoleIDs(record.UserID)
+		ids = s.userAssignmentGraph(record.UserID, "").SystemRoleIDs(record.UserID)
 	case record.DomainID != "":
-		ids = graph.DomainRoleIDs(record.UserID, record.DomainID)
+		ids = s.userAssignmentGraph(record.UserID, record.DomainID).DomainRoleIDs(record.UserID, record.DomainID)
 	case record.ProjectID != "":
-		ids = graph.ProjectRoleIDs(record.UserID, record.ProjectID)
+		ids = s.userAssignmentGraph(record.UserID, record.ProjectID).ProjectRoleIDs(record.UserID, record.ProjectID)
 	}
 	if credential != nil {
 		// A role can be renamed after the credential recorded it.

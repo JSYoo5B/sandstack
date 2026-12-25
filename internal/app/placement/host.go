@@ -1,7 +1,6 @@
 package placement
 
 import (
-	"reflect"
 	"slices"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/placement"
@@ -11,6 +10,17 @@ import (
 type hostReport struct {
 	host   domain.Host
 	claims []domain.Claim
+}
+
+// HostReported tells whether the last report of a host still holds: it showed
+// the same revision, and no client has deleted the host's provider since.
+func (s *Service) HostReported(uuid string, revision uint64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	report, reported := s.hosts[uuid]
+	_, exists := s.find(uuid)
+	return reported && exists && report.host.Revision == revision
 }
 
 // ReportHost brings a host's provider and the allocations on it up to date
@@ -45,19 +55,21 @@ func (s *Service) ReportHost(host domain.Host, claims []domain.Claim) {
 		record.aggregates = merge(record.aggregates, previous.host.Aggregates, host.Aggregates)
 		s.bump(record)
 	}
-	// Every request reports, so the claims are matched by consumer.
-	known := make(map[string]domain.Claim, len(previous.claims))
-	for _, claim := range previous.claims {
+	// A report follows every change to a server and lists all the others too.
+	// Leave out the equal claims around the change, and match the rest by consumer.
+	reported, current := withoutEqualEnds(previous.claims, claims)
+	known := make(map[string]domain.Claim, len(reported))
+	for _, claim := range reported {
 		known[claim.ConsumerUUID] = claim
 	}
 	var changed []domain.Claim
-	for _, claim := range claims {
-		if before, ok := known[claim.ConsumerUUID]; !ok || !reflect.DeepEqual(before, claim) {
+	for _, claim := range current {
+		if before, ok := known[claim.ConsumerUUID]; !ok || !before.Equal(claim) {
 			changed = append(changed, claim)
 		}
 		delete(known, claim.ConsumerUUID)
 	}
-	for _, claim := range previous.claims {
+	for _, claim := range reported {
 		if _, gone := known[claim.ConsumerUUID]; gone {
 			s.release(record, claim.ConsumerUUID)
 		}
@@ -69,6 +81,16 @@ func (s *Service) ReportHost(host domain.Host, claims []domain.Claim) {
 		s.hosts = map[string]hostReport{}
 	}
 	s.hosts[host.UUID] = hostReport{host: host, claims: claims}
+}
+
+func withoutEqualEnds(a, b []domain.Claim) ([]domain.Claim, []domain.Claim) {
+	for len(a) > 0 && len(b) > 0 && a[0].Equal(b[0]) {
+		a, b = a[1:], b[1:]
+	}
+	for len(a) > 0 && len(b) > 0 && a[len(a)-1].Equal(b[len(b)-1]) {
+		a, b = a[:len(a)-1], b[:len(b)-1]
+	}
+	return a, b
 }
 
 // RemoveHost drops what the host's last report claimed, then every provider in

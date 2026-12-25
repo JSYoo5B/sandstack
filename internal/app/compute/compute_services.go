@@ -2,7 +2,6 @@ package compute
 
 import (
 	"errors"
-	"sync"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -54,7 +53,7 @@ type ComputeServiceUpdate struct {
 }
 
 type computeHostState struct {
-	mu             sync.RWMutex
+	mu             countingMutex
 	disabled       bool
 	disabledReason *string
 	forcedDown     bool

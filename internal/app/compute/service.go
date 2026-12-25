@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,7 +21,7 @@ var (
 )
 
 type Service struct {
-	mu          sync.RWMutex
+	mu          countingMutex
 	seed        domain.Server
 	seedActions []domain.Action
 	servers     map[string]*serverRecord
