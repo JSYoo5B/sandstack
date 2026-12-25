@@ -54,10 +54,10 @@ func parseServiceBinding(data string, supported []string) (map[string]string, er
 			parameters[field] = ""
 		case !ok:
 			return nil, errRecordData
-		case name != "ech" && strings.Contains(value, "="):
-			// Designate drops a parameter with a second equals sign.
-		default:
+		case !strings.Contains(value, "="):
 			parameters[name] = value
+		case strings.HasPrefix(name, "ech"):
+			parameters[name] = joinPadding(value)
 		}
 	}
 	for name, value := range parameters {
@@ -66,6 +66,17 @@ func parseServiceBinding(data string, supported []string) (map[string]string, er
 		}
 	}
 	return parameters, nil
+}
+
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/objects/rrdata_svcb.py
+func joinPadding(value string) string {
+	parts := strings.Split(value, "=")
+	for at, part := range parts {
+		if part == "" {
+			parts[at] = "="
+		}
+	}
+	return strings.Join(parts, "")
 }
 
 func isServiceParameter(name, value string, all map[string]string) bool {

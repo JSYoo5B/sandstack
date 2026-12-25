@@ -35,7 +35,8 @@ func TestRecordDataFollowsItsType(t *testing.T) {
 		"CERT":  {[]string{"PKIX 1 RSASHA256 KR1L0GbocaIOOim1+qdHtOSrDcOsGiI2NCcxuX2/Tqc="}, []string{"PKIX 1 NONE abcd", "PKIX 1"}},
 		"TLSA":  {[]string{"3 1 1 " + digest, "3 1 0 abcd"}, []string{"3 1 1 abcd", "3 1 0 abc", "3 1 0 zz"}},
 		"HTTPS": {[]string{"1 svc.example.com. alpn=h2,h3"}, []string{"1 svc.example.com. alpn=h9", "1 example.com. dohpath=/q{?dns}"}},
-		"SVCB":  {[]string{"1 svc.example.com. alpn=h2 dohpath=/q{?dns}"}, []string{"1 svc.example.com. no-default-alpn", "1 svc.example.com. port"}},
+		"SVCB": {[]string{"1 svc.example.com. alpn=h2 dohpath=/q{?dns}"}, []string{"1 svc.example.com. no-default-alpn", "1 svc.example.com. port",
+			"1 svc.example.com. echconfig=c2FtcGxlLmV4YW1wbGUub3JnLg=="}},
 	} {
 		t.Run(kind, func(t *testing.T) {
 			for _, data := range test.accepted {
