@@ -2,6 +2,7 @@ package keymanager
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -33,6 +34,7 @@ type schema struct {
 	enum                 []string
 	// concealed keeps the value out of violation messages.
 	concealed bool
+	draft3    bool
 }
 
 type field struct {
@@ -41,7 +43,7 @@ type field struct {
 }
 
 type violation struct {
-	depth    int
+	path     []string
 	reason   string
 	property *string
 }
@@ -102,16 +104,14 @@ func trimText(value any) any {
 }
 
 func (s schema) check(name string, value any) error {
-	violations := s.violations(value, 0, nil)
+	violations := s.violations(value, nil, nil)
 	if len(violations) == 0 {
 		return nil
 	}
-	first := violations[0]
-	for _, other := range violations[1:] {
-		if other.depth < first.depth {
-			first = other
-		}
-	}
+	// https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L396-L425
+	first := slices.MaxFunc(violations, func(a, b violation) int {
+		return cmp.Or(cmp.Compare(len(b.path), len(a.path)), slices.Compare(a.path, b.path))
+	})
 	return invalidObject(name, first.reason, first.property)
 }
 
@@ -125,10 +125,10 @@ func invalidProperty(name, reason, property string) error {
 	return invalidObject(name, reason, &property)
 }
 
-func (s schema) violations(value any, depth int, property *string) []violation {
+func (s schema) violations(value any, path []string, property *string) []violation {
 	var found []violation
 	report := func(format string, args ...any) {
-		found = append(found, violation{depth: depth, reason: fmt.Sprintf(format, args...), property: property})
+		found = append(found, violation{path: path, reason: fmt.Sprintf(format, args...), property: property})
 	}
 	if !slices.ContainsFunc(s.types, func(kind string) bool { return hasType(value, kind) }) {
 		shown := "The value"
@@ -172,7 +172,8 @@ func (s schema) violations(value any, depth int, property *string) []violation {
 			if i > 0 && s.firstItemOnly {
 				break
 			}
-			found = append(found, s.items.violations(item, depth+1, property)...)
+			below := append(slices.Clip(path), fmt.Sprintf("%08d", i))
+			found = append(found, s.items.violations(item, below, property)...)
 		}
 	case map[string]any:
 		for _, field := range s.fields {
@@ -184,11 +185,16 @@ func (s schema) violations(value any, depth int, property *string) []violation {
 			if named == nil {
 				named = &field.name
 			}
-			found = append(found, field.schema.violations(member, depth+1, named)...)
+			below := append(slices.Clip(path), field.name)
+			found = append(found, field.schema.violations(member, below, named)...)
 		}
 		for _, name := range s.required {
 			if _, ok := value[name]; !ok {
 				report("%s is a required property", pythontext.Repr(name))
+				if s.draft3 {
+					missing := &found[len(found)-1]
+					missing.path, missing.property = append(slices.Clip(path), name), &name
+				}
 			}
 		}
 		if s.closed {

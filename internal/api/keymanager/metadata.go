@@ -9,11 +9,11 @@ import (
 
 var (
 	metadataSchema = schema{
-		types: []string{"object"}, concealed: true, required: []string{"metadata"},
+		types: []string{"object"}, concealed: true, required: []string{"metadata"}, draft3: true,
 		fields: []field{{"metadata", schema{types: []string{"object"}}}},
 	}
 	metadatumSchema = schema{
-		types: []string{"object"}, concealed: true, required: []string{"key", "value"}, closed: true,
+		types: []string{"object"}, concealed: true, required: []string{"key", "value"}, closed: true, draft3: true,
 		fields: []field{{"key", text(255)}, {"value", text(255)}},
 	}
 	metadataKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]*$`)

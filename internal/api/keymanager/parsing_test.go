@@ -39,6 +39,19 @@ func TestSchemaReportsBarbicanMessages(t *testing.T) {
 		"empty text": {
 			containerConsumerSchema, `{"name":"","URL":"u"}`, `'' should be non-empty. Invalid property: 'name'`,
 		},
+		"last sibling": {
+			secretSchema, `{"mode":1,"secret_type":"z"}`,
+			`'z' is not one of ['symmetric', 'passphrase', 'private', 'public', 'certificate', 'opaque']. ` +
+				`Invalid property: 'secret_type'`,
+		},
+		"draft 3 required": {
+			metadatumSchema, `{}`, `'value' is a required property. Invalid property: 'value'`,
+		},
+		"draft 3 order": {orderSchema, `{}`, `'type' is a required property. Invalid property: 'type'`},
+		"unknown before draft 3 required": {
+			metadatumSchema, `{"zz":1}`,
+			`Additional properties are not allowed ('zz' was unexpected). Invalid property: 'None'`,
+		},
 		"concealed payload": {
 			secretSchema, `{"payload":["hidden"]}`,
 			`The value is not of type 'string'. Invalid property: 'payload'`,

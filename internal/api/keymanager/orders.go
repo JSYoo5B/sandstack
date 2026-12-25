@@ -14,7 +14,7 @@ import (
 const metaTimeFormat = "2006-01-02T15:04:05.000000"
 
 var orderSchema = schema{
-	types: []string{"object"}, concealed: true, required: []string{"meta", "type"},
+	types: []string{"object"}, concealed: true, required: []string{"meta", "type"}, draft3: true,
 	fields: []field{
 		{"meta", schema{types: []string{"object"}, concealed: true}},
 		{"type", choice(domain.OrderKey, domain.OrderAsymmetric)},
