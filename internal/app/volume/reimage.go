@@ -156,6 +156,9 @@ func (s *Service) ReimageRoot(projectID, volumeID, imageID string, admin bool) e
 	if !ok {
 		return ErrVolumeNotFound
 	}
+	if err := s.checkReimageSnapshot(projectID, admin, image, volume.Size); err != nil {
+		return err
+	}
 	if len(volume.Attachments) > 1 || volume.State != domain.StateReserved {
 		return ErrVolumeStateConflict
 	}

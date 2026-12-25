@@ -88,6 +88,7 @@ func (s *Service) Retype(
 		return nil
 	}
 	if !s.retypeEncryptionLocked(&volume, volumeType.ID, onDemand) {
+		s.volumes[volumeID] = volume
 		return nil
 	}
 	volume.TypeID = volumeType.ID
@@ -99,6 +100,10 @@ func (s *Service) Retype(
 // retypeEncryptionLocked reports whether the retype takes effect. A change of
 // encryption needs a migration, which otherwise fails after the request was accepted.
 // Nova refuses to swap an attached volume when either side uses LUKS.
+// A migration that starts leaves its outcome in the volume's migration status.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2545-L2604
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2748-L2757
 func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, onDemand bool) bool {
 	s.typesMu.RLock()
 	differs := s.encryptionDiffersLocked(volume.TypeID, typeID)
@@ -116,6 +121,7 @@ func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, o
 			return false
 		}
 	}
+	volume.MigrationStatus = "error"
 	keyID, err := s.newVolumeEncryptionKeyID(typeID)
 	if err != nil {
 		return false
@@ -140,6 +146,7 @@ func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, o
 		}
 	}
 	volume.EncryptionKeyID = keyID
+	volume.MigrationStatus = "success"
 	return true
 }
 

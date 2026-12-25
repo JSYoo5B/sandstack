@@ -213,7 +213,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 		server.TrustedCerts = slices.Clone(spec.TrustedCerts)
 	}
 	effect := func() error {
-		if fault := s.rebuildFault(request, record, spec, image.ID); fault != nil {
+		if fault := s.rebuildFault(request, record, spec, image); fault != nil {
 			s.compute.failAction(record, request, domain.ActionRebuild, *fault)
 			return nil
 		}
@@ -239,7 +239,7 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3733-L3901
 func (s *Servers) rebuildFault(
-	request ActionRequest, record *serverRecord, spec ServerRebuild, imageID string,
+	request ActionRequest, record *serverRecord, spec ServerRebuild, image imagedomain.Image,
 ) *domain.Fault {
 	if spec.PreserveEphemeral {
 		return &domain.Fault{
@@ -262,7 +262,10 @@ func (s *Servers) rebuildFault(
 	}
 	if root != nil && spec.ReimageBootVolume {
 		owner := volumeAccess(s.volumes, request.Admin, request.ProjectID, root.VolumeID)
-		if err := s.volumes.ReimageRoot(owner, root.VolumeID, imageID, request.Admin); err != nil {
+		err := s.volumes.ReimageRoot(owner, root.VolumeID, image.ID, request.Admin)
+		// Nova waits for Cinder in proportion to the image's size, so it gives up
+		// at once on an empty image, such as the snapshot of a volume-backed server.
+		if err != nil || image.Size == 0 {
 			return &domain.Fault{
 				Code: http.StatusInternalServerError, Exception: "BuildAbortException",
 				Message: fmt.Sprintf(

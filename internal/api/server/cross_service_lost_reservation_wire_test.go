@@ -119,3 +119,27 @@ func (s *crossServiceSuite) TestAServerWithoutAHostKeepsItsLostReservation() {
 	s.Require().Equal(http.StatusNoContent, status, "%s", body)
 	s.Equal(map[string]string{root: "available", data: "in-use"}, s.volumes())
 }
+
+// Nova looks for the mappings of a volume only when it attaches or swaps one,
+// so the volumes of a failed build can boot another server.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L1984-L2073
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L2694-L2732
+func (s *crossServiceSuite) TestVolumesOfAFailedBuildBootAnotherServer() {
+	failed, root, data := s.heldVolumeServer("true")
+	s.volumeAction(s.token, root, `{"os-detach":{}}`)
+	s.control("/servers/" + failed + "/complete-create")
+	s.Require().Equal("ERROR", s.server(failed).Status)
+	s.Require().Equal(map[string]string{root: "available"}, s.volumes(), "the data volume is deleted: %s", data)
+
+	replacement := s.boot(`"networks":"none","block_device_mapping_v2":[{"boot_index":0,"uuid":"` + root +
+		`","source_type":"volume","destination_type":"volume"}]`)
+	s.control("/servers/" + replacement + "/complete-create")
+
+	s.Equal("ACTIVE", s.server(replacement).Status)
+	s.Contains(s.attachmentIDs(failed), root)
+	status, body := s.call("2.1", http.MethodDelete, "/servers/"+failed, "")
+	s.Require().Equal(http.StatusNoContent, status, "%s", body)
+	s.Equal(map[string]string{root: "in-use"}, s.volumes())
+	s.Equal("ACTIVE", s.server(replacement).Status)
+}

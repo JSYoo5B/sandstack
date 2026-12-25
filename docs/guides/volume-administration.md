@@ -239,7 +239,10 @@ returns `202`, and the volume changes only with `migration_policy`
 current or new encryption provider is LUKS, because Nova's libvirt driver
 refuses that [volume swap]; with another provider it changes. It also stays
 unchanged when an attachment was made through the Block Storage API, for a host
-or a server, because Nova cannot [swap an attachment] it did not make.
+or a server, because Nova cannot [swap an attachment] it did not make. The
+migration status becomes `success` when the volume changes and `error` when the
+migration fails; a volume that never migrates, because of the policy or a
+snapshot, keeps its own.
 [Transfers of encrypted volumes](volume-transfers.md#encrypted-volumes) depend
 on the resource and microversion.
 Uploading one to an image requires `raw` and `bare`, and records

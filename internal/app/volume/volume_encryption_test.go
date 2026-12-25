@@ -57,8 +57,10 @@ func TestRetypeAndRestoreFollowVolumeEncryption(t *testing.T) {
 
 	assert.Empty(t, refused.TypeID)
 	assert.Empty(t, refused.EncryptionKeyID)
+	assert.Empty(t, refused.MigrationStatus)
 	assert.Equal(t, secret.ID, migrated.TypeID)
 	assert.Equal(t, app.FixedEncryptionKeyID, migrated.EncryptionKeyID)
+	assert.Equal(t, "success", migrated.MigrationStatus)
 	assert.Equal(t, domain.StateErrorRestoring, elsewhere.State)
 	assert.Equal(t, domain.StateAvailable, sameType.State)
 	assert.Equal(t, app.FixedEncryptionKeyID, sameType.EncryptionKeyID)
@@ -69,11 +71,12 @@ func TestRetypeAndRestoreFollowVolumeEncryption(t *testing.T) {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L2481-L2490
 func TestRetypeOfAttachedVolumeRefusesLUKSSwap(t *testing.T) {
 	for _, test := range []struct {
-		provider string
-		swapped  bool
+		provider  string
+		swapped   bool
+		migration string
 	}{
-		{"luks", false},
-		{"plain", true},
+		{"luks", false, "error"},
+		{"plain", true, "success"},
 	} {
 		t.Run(test.provider, func(t *testing.T) {
 			seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateInUse}
@@ -96,6 +99,8 @@ func TestRetypeOfAttachedVolumeRefusesLUKSSwap(t *testing.T) {
 
 			assert.Equal(t, test.swapped, volume.TypeID == secret.ID)
 			assert.Equal(t, test.swapped, volume.EncryptionKeyID != "")
+			assert.Equal(t, test.migration, volume.MigrationStatus)
+			assert.Equal(t, domain.StateInUse, volume.State)
 		})
 	}
 }

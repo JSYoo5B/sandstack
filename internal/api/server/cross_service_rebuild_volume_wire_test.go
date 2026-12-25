@@ -157,6 +157,32 @@ func (s *crossServiceSuite) TestReimageStopsAtARootVolumeThatCinderRefuses() {
 	s.Equal(map[string]string{root.VolumeID: "extending"}, s.volumes())
 }
 
+// Nova waits for Cinder in proportion to the image's size, and the snapshot of
+// a volume-backed server is an empty image.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3776-L3803
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/tests/functional/regressions/test_bug_2062127.py
+func (s *crossServiceSuite) TestReimageWithAnEmptySnapshotImageTimesOut() {
+	serverID := s.boot(`"networks":"none",` + imageRoot("false"))
+	root := s.onlyVolume(serverID)
+	s.act(serverID, `{"createImage":{"name":"empty"}}`, http.StatusAccepted)
+	images := imagesNamed(s.T(), newSnapshotImageClient(s.T(), s.clients.compute.ProviderClient), "empty")
+	s.Require().Len(images, 1)
+	s.Require().Zero(images[0].SizeBytes)
+
+	status, body := s.call("2.93", http.MethodPost, "/servers/"+serverID+"/action", rebuildWith(images[0].ID))
+
+	s.Require().Equal(http.StatusAccepted, status, "%s", body)
+	failed := s.failure(serverID)
+	s.Equal("ERROR", failed.Status)
+	s.Equal("Build of instance "+serverID+" aborted: Failed to rebuild volume backed instance.", failed.Fault.Message)
+	s.NotEqual(root.AttachmentID, s.onlyVolume(serverID).AttachmentID)
+	s.Equal(map[string]string{root.VolumeID: "reserved"}, s.volumes())
+	volume, err := volumes.Get(s.T().Context(), s.clients.volume, root.VolumeID).Extract()
+	s.Require().NoError(err)
+	s.Equal(images[0].ID, volume.VolumeImageMetadata["image_id"])
+}
+
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2744-L2775
 func (s *crossServiceSuite) TestReimageOfASharedRootVolumeIsRefused() {
 	createMultiattachVolume(s.T(), s.instance, s.clients.volume)

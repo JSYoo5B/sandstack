@@ -1074,6 +1074,9 @@ When Cinder would refuse the image, for one larger than the volume, the
 request still returns `202`. The server goes to `ERROR` with the fault `Build
 of instance {id} aborted: Failed to rebuild volume backed instance.`, its
 `rebuild` action has the message `Error`, and its volumes stay `reserved`.
+An image without data fails the same way although Cinder applies it, because
+Nova [waits][Nova re-image wait] in proportion to the image's size. The image
+that `createImage` makes of a volume-backed server is one. This is [Nova bug 2062127].
 Cinder also refuses to re-image a `multiattach` root volume that another server
 uses, with the same fault. A root volume that it does not reserve fails the
 rebuild [earlier](compute-servers.md#rebuilds-that-fail-after-acceptance).
@@ -1246,6 +1249,8 @@ run against SandStack without a reference OpenStack deployment.
 [Nova rebuild checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L3823-L4037
 [Nova rebuild attachments]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L4266-L4303
 [Nova volume rebuild]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L3733-L3803
+[Nova re-image wait]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L3776-L3803
+[Nova bug 2062127]: https://bugs.launchpad.net/nova/+bug/2062127
 [Nova attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L36-L76
 [Nova attachment create response]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L264-L274
 [Nova interface attachment view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/attach_interfaces.py#L34-L110
