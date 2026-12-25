@@ -130,6 +130,9 @@ func (c call) choose(operations methods) error {
 		method = http.MethodGet
 	}
 	if operate := operations[method]; operate != nil {
+		if len(c.path) > 0 && c.path[0] == "" {
+			return missingNodeIdent(c)
+		}
 		return operate(c)
 	}
 	return abort(http.StatusMethodNotAllowed)

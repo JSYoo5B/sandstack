@@ -10,7 +10,7 @@ import (
 )
 
 const removedResourceBody = `{"computeFault":{"code":410,` +
-	`"message":"This resource is no longer available. No forwarding address is given."}}`
+	`"message":"This resource is no longer available.  No forwarding address is given."}}`
 
 func removedCall(
 	t *testing.T, instance *httptest.Server, token, method, path, body, contentType string,

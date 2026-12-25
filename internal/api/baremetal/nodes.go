@@ -36,10 +36,9 @@ var (
 //
 // https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/node.py
 func (c call) routeNodes() error {
-	missingIdent := func(call) error { return invalid("Missing mandatory parameter: node_ident") }
 	if len(c.path) == 0 {
 		return c.choose(methods{
-			"GET": call.listNodes, "POST": call.createNode, "PATCH": missingIdent, "DELETE": missingIdent,
+			"GET": call.listNodes, "POST": call.createNode, "PATCH": missingNodeIdent, "DELETE": missingNodeIdent,
 		})
 	}
 	switch c.path[0] {
@@ -51,17 +50,10 @@ func (c call) routeNodes() error {
 		if len(c.path) == 1 {
 			return c.choose(methods{"GET": call.validateNode})
 		}
-	case "states":
-		// Pecan also finds the node behind the name of a state operation.
-		//
-		// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/rest.py#L203-L242
-		if last := len(c.path) - 1; last > 0 {
-			c.path = slices.Concat([]string{c.path[last], "states"}, c.path[1:last])
-			break
-		}
-		return abort(http.StatusNotFound)
-	case "maintenance", "management", "vendor_passthru":
-		return abort(http.StatusNotFound)
+	}
+	if path := nestedNodePath(c.request.Method, c.path); path != nil {
+		c.path = path
+		return c.routeNestedNode()
 	}
 	ident := c.path[0]
 	if slices.Contains(nodeCollections, ident) {
@@ -89,6 +81,60 @@ func (c call) routeNodes() error {
 	}
 	return c.routeNodeChild(child, rest)
 }
+
+// nestedNodePath puts the node in front of a controller that Ironic nests in the
+// one of all nodes. Pecan finds the name of such a controller at any place of
+// the path and hands it the other parts as arguments. The node is empty when
+// the path has none, and the result is nil without such a controller.
+//
+// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/rest.py#L203-L305
+func nestedNodePath(method string, path []string) []string {
+	at := slices.IndexFunc(path, func(part string) bool {
+		return slices.Contains([]string{"states", "vendor_passthru", "management", "maintenance"}, part)
+	})
+	if at < 0 {
+		return nil
+	}
+	operation, arguments := []string{path[at]}, slices.Concat(path[:at], path[at+1:])
+	take := func(i int) {
+		operation = append(operation, arguments[i])
+		arguments = slices.Delete(arguments, i, i+1)
+	}
+	switch path[at] {
+	case "states":
+		if console := slices.Index(arguments[at:], "console"); console >= 0 {
+			take(at + console)
+		} else if method == http.MethodPut && len(arguments) > at {
+			take(at)
+		}
+	case "management":
+		if len(arguments) > at {
+			take(at)
+		}
+		last := len(arguments) - 1
+		if operation[len(operation)-1] == "boot_device" && method == http.MethodGet &&
+			last >= at && arguments[last] == "supported" {
+			take(last)
+		}
+	}
+	if len(arguments) == 0 {
+		return append([]string{""}, operation...)
+	}
+	return slices.Concat(arguments[:1], operation, arguments[1:])
+}
+
+func (c call) routeNestedNode() error {
+	ident, child := c.path[0], c.path[1]
+	switch {
+	case ident == "" && child == "vendor_passthru":
+		return missingNodeIdent(c)
+	case ident != "" && !uuids.IsLike(ident) && !app.IsLogicalName(ident):
+		return invalid("Expected UUID or name for node_ident: %s", ident)
+	}
+	return c.routeNodeChild(child, c.path[2:])
+}
+
+func missingNodeIdent(call) error { return invalid("Missing mandatory parameter: node_ident") }
 
 func (c call) routeNodeChild(child string, rest []string) error {
 	named := len(rest) == 1

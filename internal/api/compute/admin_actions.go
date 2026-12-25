@@ -9,7 +9,10 @@ import (
 )
 
 const (
-	removedActionFault = "This resource is no longer available. No forwarding address is given."
+	// WebOb writes two spaces between the sentences.
+	//
+	// https://github.com/Pylons/webob/blob/c0d70f985ff6f04dcc59822ca5216cfd0ada666c/src/webob/exc.py#L907-L909
+	removedActionFault = "This resource is no longer available.  No forwarding address is given."
 	missingHostFault   = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +
 		"and attach the Nova API log if possible.\n<class 'nova.exception.NovaException'>"
 	portDeallocationFault = "Unexpected API Error. Please report this at http://bugs.launchpad.net/nova/ " +

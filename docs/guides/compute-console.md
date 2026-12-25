@@ -22,7 +22,8 @@ retains its literal percent sequence and returns `404`. This applies to
 both the base and project-prefixed Compute URLs. See [URI equivalence]
 and [URI decoding].
 
-The fixture log has four lines and no trailing newline:
+The fixture log has four lines. The last one ends with a
+space and no newline:
 
 ```text
 [    0.000000] Linux version 6.8.0-sandstack (fixture@sandstack) #1 SMP

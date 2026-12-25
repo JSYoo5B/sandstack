@@ -583,15 +583,15 @@ reference OpenStack deployment.
 [Neutron delete authorization]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/api/v2/base.py#L577-L598
 [Gophercloud gateway encoding]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/requests.go#L158-L169
 [Gophercloud gateway update encoding]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/requests.go#L234-L244
-[Neutron gateway validation]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L687-L718
-[Neutron gateway update]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L943-L994
-[Neutron gateway pool generation]: https://github.com/openstack/neutron/blob/master/neutron/ipam/utils.py#L33-L73
-[Neutron allocation pool defaults]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L56-L77
-[Neutron pool replacement]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L266-L275
-[Neutron pool input conversion]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/converters.py#L169-L188
-[Neutron allocation pool bounds]: https://github.com/openstack/neutron/blob/master/neutron/db/ipam_backend_mixin.py#L270-L329
-[Neutron allocation pool gateway check]: https://github.com/openstack/neutron/blob/master/neutron/db/ipam_backend_mixin.py#L415-L430
-[Neutron automatic allocation]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L143-L187
+[Neutron gateway validation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L701-L824
+[Neutron gateway update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L1024-L1106
+[Neutron gateway pool generation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/ipam/utils.py#L54-L84
+[Neutron allocation pool defaults]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/ipam/drivers/neutrondb_ipam/driver.py#L62-L86
+[Neutron pool replacement]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/ipam/drivers/neutrondb_ipam/driver.py#L289-L298
+[Neutron pool input conversion]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/converters.py#L183-L202
+[Neutron allocation pool bounds]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/ipam_backend_mixin.py#L296-L359
+[Neutron allocation pool gateway check]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/ipam_backend_mixin.py#L465-L470
+[Neutron automatic allocation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/ipam/drivers/neutrondb_ipam/driver.py#L161-L224
 [subnet list reference]: https://docs.openstack.org/api-ref/network/v2/#list-subnets
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
 [Neutron subnet paging]: https://github.com/openstack/neutron/blob/e11d7c9e3d72d53f8eb92b2a9d4c96f1e6e965c5/neutron/db/db_base_plugin_common.py#L317-L327
@@ -601,14 +601,14 @@ reference OpenStack deployment.
 [Neutron filter parser]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/api/api_common.py#L77-L123
 [Neutron query filters]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/db/model_query.py#L212-L250
 [Neutron subnet schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/subnet.py#L42-L119
-[Neutron host route schema]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/subnet.py#L103-L108
-[Neutron host route validation]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/validators/__init__.py#L747-L777
-[Neutron subnet IP validation]: https://github.com/openstack/neutron/blob/master/neutron/db/db_base_plugin_v2.py#L731-L739
-[Neutron host route limit]: https://github.com/openstack/neutron/blob/master/neutron/conf/common.py#L63-L66
-[Neutron nameserver validation]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/validators/__init__.py#L716-L745
+[Neutron host route schema]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/subnet.py#L105-L111
+[Neutron host route validation]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/validators/__init__.py#L904-L939
+[Neutron subnet IP validation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L701-L755
+[Neutron host route limit]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/common.py#L64-L67
+[Neutron nameserver validation]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/validators/__init__.py#L867-L901
 [Neutron DNS nameserver default]: https://docs.openstack.org/neutron/2026.1/configuration/neutron.html#DEFAULT.max_dns_nameservers
 [Gophercloud subnet options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/subnets/requests.go
-[Neutron IP allocation validation]: https://github.com/openstack/neutron/blob/master/neutron/ipam/drivers/neutrondb_ipam/driver.py#L125-L141
+[Neutron IP allocation validation]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/ipam/drivers/neutrondb_ipam/driver.py#L137-L155
 
 [Neutron description attribute]: https://github.com/openstack/neutron/blob/0ad890364c4c5d718332c53acf79240f41d1b440/neutron/extensions/standardattrdescription.py#L22-L27
 [Neutron description validator]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/validators/__init__.py#L318-L337

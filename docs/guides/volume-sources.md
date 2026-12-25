@@ -199,14 +199,14 @@ source and size validation.
 [Cinder clone metadata copy]: https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/flows/manager/create_volume.py#L483-L501
 [Cinder image source validation]: https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/flows/api/create_volume.py#L194-L233
 [Cinder image metadata capture]: https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/flows/manager/create_volume.py#L561-L595
-[Cinder volume image metadata projection]: https://github.com/openstack/cinder/blob/master/cinder/api/contrib/volume_image_metadata.py#L43-L79
-[Cinder show image metadata action]: https://github.com/openstack/cinder/blob/master/cinder/api/contrib/volume_image_metadata.py#L103-L117
+[Cinder volume image metadata projection]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/contrib/volume_image_metadata.py#L40-L85
+[Cinder show image metadata action]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/contrib/volume_image_metadata.py#L123-L127
 [Cinder image metadata lookup]: https://github.com/openstack/cinder/blob/10.0.0/cinder/db/sqlalchemy/api.py#L4341-L4355
 [Gophercloud volume create options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/blockstorage/v3/volumes/requests.go#L105-L164
-[Cinder snapshot lookup]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volumes.py#L369-L375
+[Cinder snapshot lookup]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L403-L411
 [Cinder snapshot image metadata copy]: https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/manager.py#L883-L913
 [Cinder snapshot restore worker]: https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/flows/manager/create_volume.py#L446-L477
 [Cinder restore worker failure]: https://github.com/openstack/cinder/blob/10.0.0/cinder/volume/flows/manager/create_volume.py#L76-L90
-[Cinder size default]: https://github.com/openstack/cinder/blob/master/cinder/api/v3/volumes.py#L408-L414
-[Cinder volume creation flow]: https://github.com/openstack/cinder/blob/master/cinder/volume/flows/api/create_volume.py#L127-L205
+[Cinder size default]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L448-L454
+[Cinder volume creation flow]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/api/create_volume.py#L163-L232
 [Cinder image metadata actions]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_image_metadata.py#L87-L148

@@ -619,7 +619,7 @@ listed above and run against SandStack without a reference deployment.
 [router create reference]: https://docs.openstack.org/api-ref/network/v2/#create-router
 [router list reference]: https://docs.openstack.org/api-ref/network/v2/#list-routers
 [Neutron pagination reference]: https://docs.openstack.org/api-ref/network/v2/#pagination
-[Neutron router marker lookup]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L629-L645
+[Neutron router marker lookup]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L689-L700
 [Gophercloud router list options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/layer3/routers/requests.go#L22-L39
 [Gophercloud router page links]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/networking/v2/extensions/layer3/routers/results.go#L131-L149
 [Neutron router filter schema]: https://github.com/openstack/neutron-lib/blob/e41f4032161fb41dcef9c751c015592ebe769734/neutron_lib/api/definitions/l3.py#L65-L104
@@ -630,8 +630,8 @@ listed above and run against SandStack without a reference deployment.
 [remove extra routes reference]: https://docs.openstack.org/api-ref/network/v2/#remove-extra-routes-from-router
 [add interface reference]: https://docs.openstack.org/api-ref/network/v2/#add-interface-to-router
 [remove interface reference]: https://docs.openstack.org/api-ref/network/v2/#remove-interface-from-router
-[Neutron router initialization]: https://github.com/openstack/neutron/blob/master/neutron/db/l3_db.py#L218-L256
-[Neutron route attribute definition]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/definitions/extraroute.py#L33-L40
+[Neutron router initialization]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/l3_db.py#L258-L287
+[Neutron route attribute definition]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/extraroute.py#L36-L45
 [Neutron extra route validation]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L83-L155
 [Neutron extra route member actions]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/extraroute_db.py#L173-L252
 [Neutron interface ownership checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/db/l3_db.py#L814-L980
@@ -642,8 +642,8 @@ listed above and run against SandStack without a reference deployment.
 [Neutron router subnet checks]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L709-L738
 [Neutron interface removal]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L1212-L1235
 [Neutron removal by port]: https://github.com/openstack/neutron/blob/1f87c5161e006615cdfb487e385db0e1e693d1f8/neutron/db/l3_db.py#L1159-L1179
-[Neutron subnet mismatch exception]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/exceptions/__init__.py#L349-L357
-[Neutron HTTP fault mapping]: https://github.com/openstack/neutron-lib/blob/master/neutron_lib/api/faults.py#L16-L20
+[Neutron subnet mismatch exception]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/exceptions/__init__.py#L386-L396
+[Neutron HTTP fault mapping]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/faults.py#L19-L29
 [Neutron response attribute filtering]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/api/v2/base.py#L159-L192
 [Neutron external network definition]: https://github.com/openstack/neutron-lib/blob/5.0.0/neutron_lib/api/definitions/external_net.py#L37-L50
 [Neutron network read policy]: https://github.com/openstack/neutron/blob/ba84fbf374cc7f5055eb2ff4ebc34d2a19cbbc3d/neutron/conf/policies/network.py#L195-L216

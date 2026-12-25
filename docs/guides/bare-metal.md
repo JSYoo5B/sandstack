@@ -18,7 +18,7 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET`, `PATCH`, `DELETE /nodes/{node}` | Shows, changes with a JSON Patch, or removes a node by UUID or name. |
 | `GET /nodes/{node}/validate`, `/nodes/validate?node={node}` | Reports the result of each interface. |
 | `PUT`, `DELETE /nodes/{node}/maintenance` | Sets or clears maintenance. |
-| `GET /nodes/{node}/states` | Shows the power and provision states. As in Ironic, the node may also come last in this path and the ones below it: `/nodes/states/console/{node}`. |
+| `GET /nodes/{node}/states` | Shows the power and provision states. As in Ironic, the node may also follow `states`, `maintenance`, `management`, or `vendor_passthru`, as in `/nodes/states/console/{node}`. Without a node, `GET /nodes/states` returns `400`. |
 | `PUT /nodes/{node}/states/power` | Changes the power state and returns `202`. |
 | `PUT /nodes/{node}/states/provision` | Starts a provision state change and returns `202`. |
 | `GET`, `PUT /nodes/{node}/states/console` | Shows the console or turns it on or off. `console_info` is empty, since nothing serves a console. |

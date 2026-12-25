@@ -16,14 +16,17 @@ With a valid token:
 | --- | --- | --- |
 | Compute, Block Storage | `404` | `404` |
 | Image | `404` | `405` with the upstream `Allow` list |
-| Networking | `404` `HTTPNotFound` as a `NeutronError` | `405` with `Allow`, no body |
+| Networking | `404` `HTTPNotFound` as a `NeutronError` | [`405` or `404`](network.md#unsupported-methods) as a `NeutronError` |
 
 Compute, Block Storage and Image render the error as `text/html`,
 `application/json` or `text/plain` according to `Accept`. A path that SandStack
 does not implement is answered like an unknown one, even when upstream serves
 it. These requests stay out of the [request journal](requests.md).
 
-Identity and paths outside the version paths keep a plain-text `404`.
+Identity answers without a token as Flask does: an unknown path gets an HTML
+`404`, and an unsupported method a JSON `405` with `Allow`. Paths outside the
+services get a plain-text `404`, and so do those of an optional service that is
+off. The optional services use the error format of their guides.
 
 ## Upstream references
 

@@ -191,7 +191,8 @@ matches nothing. Repeated `shared` values use only [the first][Neutron
 shared matching].
 
 Neutron's schema offers `shared` as a sort key, but its [database model does
-not hold it][Neutron sort key check], so `sort_key=shared` returns `400`:
+not hold it][Neutron sort key check], so `sort_key=shared&sort_dir=asc`
+returns `400`:
 
 ```json
 {"NeutronError":{"type":"BadRequest","message":"Bad subnetpools request: 'shared' is an invalid attribute for sort key.","detail":""}}

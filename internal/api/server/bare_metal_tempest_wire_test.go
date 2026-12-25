@@ -35,19 +35,44 @@ func TestBareMetalAvailableNodeKeepsItsVolumesWhileOn(t *testing.T) {
 	}
 }
 
-// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/rest.py#L203-L242
-// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/rest.py#L342-L364
-func TestBareMetalStatePathsFollowPecan(t *testing.T) {
+// Pecan finds a controller below the nodes by its name, wherever that is in the
+// path, and hands it the other parts in their order.
+//
+// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/rest.py#L203-L305
+// https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/args.py#L375-L379
+func TestBareMetalNestedPathsFollowPecan(t *testing.T) {
 	wire := newBareMetalWire(t)
 	node := wire.createNode(`{"driver":"fake-hardware"}`)
+	wire.createNode(`{"driver":"fake-hardware","name":"console"}`)
 
-	console, _ := wire.send(http.MethodGet, "/nodes/states/console/"+node, "", http.StatusOK)
-	states, _ := wire.send(http.MethodGet, "/nodes/states/"+node, "", http.StatusOK)
+	for _, path := range []string{
+		"/nodes/" + node + "/states/console", "/nodes/states/console/" + node, "/nodes/states/" + node + "/console",
+	} {
+		console, _ := wire.send(http.MethodGet, path, "", http.StatusOK)
+		assert.Equal(t, map[string]any{"console_enabled": false, "console_info": nil}, console, path)
+	}
+	for _, path := range []string{"/nodes/states/" + node, "/nodes/console/states"} {
+		states, _ := wire.send(http.MethodGet, path, "", http.StatusOK)
+		assert.Equal(t, "enroll", states["provision_state"], path)
+	}
+	for _, path := range []string{
+		"/nodes/management/boot_device/" + node, "/nodes/management/boot_device/" + node + "/supported",
+	} {
+		wire.send(http.MethodGet, path, "", http.StatusOK)
+	}
+	wire.send(http.MethodPut, "/nodes/states/power/"+node, `{"target":"power on"}`, http.StatusAccepted)
+	wire.send(http.MethodPut, "/nodes/maintenance/"+node, `{"reason":"r"}`, http.StatusAccepted)
+
+	shown, _ := wire.send(http.MethodGet, "/nodes/"+node, "", http.StatusOK)
+	assert.Equal(t, "power on", shown["power_state"])
+	assert.Equal(t, true, shown["maintenance"])
+	for _, path := range []string{"/nodes/states", "/nodes/states/console"} {
+		assert.Contains(t, wire.refused(http.MethodGet, path, "", http.StatusBadRequest),
+			"Missing mandatory parameter: node_ident", path)
+	}
+	wire.refused(http.MethodPatch, "/nodes/states", `[]`, http.StatusMethodNotAllowed)
 	wire.refused(http.MethodPut, "/nodes/"+node+"/states/target_raid_config", `{"target":{}}`,
 		http.StatusMethodNotAllowed)
-	wire.refused(http.MethodGet, "/nodes/states", "", http.StatusNotFound)
-	wire.refused(http.MethodGet, "/nodes/states/states", "", http.StatusNotFound)
-
-	assert.Equal(t, map[string]any{"console_enabled": false, "console_info": nil}, console)
-	assert.Equal(t, "enroll", states["provision_state"])
+	wire.refused(http.MethodPut, "/nodes/states/"+node+"/power", `{"target":"power off"}`,
+		http.StatusMethodNotAllowed)
 }

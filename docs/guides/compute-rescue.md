@@ -151,8 +151,9 @@ See the [Nova unrescue on compute].
 
 SandStack rescues and unrescues before it answers, as it does for
 [builds](compute-servers.md#wait-for-the-server). Wait with
-`servers.WaitForStatus` for `RESCUE` or `ACTIVE`. Nova moves through the
-`rescuing` and `unrescuing` task states, which SandStack does not report.
+`servers.WaitForStatus` for `RESCUE` or `ACTIVE`. To observe the `rescuing` and
+`unrescuing` task states that Nova moves through, [hold the
+action](compute-actions.md#hold-server-actions).
 See [Gophercloud WaitForStatus].
 
 ## Actions while rescued

@@ -121,4 +121,4 @@ for the OpenStack response shapes.
 [Compute list reference]: https://docs.openstack.org/api-ref/compute/#list-servers-detailed
 [Compute detail reference]: https://docs.openstack.org/api-ref/compute/#show-server-details
 [Compute fault guide]: https://docs.openstack.org/api-guide/compute/faults.html
-[Nova fault response]: https://github.com/openstack/nova/blob/master/nova/api/openstack/wsgi.py
+[Nova fault response]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L877-L938

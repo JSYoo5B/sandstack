@@ -209,8 +209,9 @@ for [builds](compute-servers.md#wait-for-the-server). Wait with
 `servers.WaitForStatus` for `SHELVED_OFFLOADED` or `ACTIVE`. Nova moves
 through the `shelving`, `shelving_image_pending_upload`,
 `shelving_image_uploading`, `shelving_offloading`, `unshelving`, and
-`spawning` task states, and briefly through `SHELVED`. SandStack does not
-report these transient states. See [Gophercloud WaitForStatus].
+`spawning` task states, and briefly through `SHELVED`. A [held
+action](compute-actions.md#hold-server-actions) shows `shelving` or
+`unshelving`; SandStack does not report the others. See [Gophercloud WaitForStatus].
 
 ## Actions while shelved
 

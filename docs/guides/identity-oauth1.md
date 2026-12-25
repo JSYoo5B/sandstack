@@ -147,7 +147,7 @@ configured targets. Two in-process SandStack targets do not establish a
 reference-cloud result.
 
 [OpenStack constraints]: https://github.com/openstack/requirements/blob/9402f086b5810e051d480380f19eb05764b59323/upper-constraints.txt
-[OAuth1 method]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/oauth1.py#L29-L77
+[OAuth1 method]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/auth/plugins/oauth1.py#L29-L73
 [disabled user]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/token/provider.py#L215-L249
 [authorized project]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/assignment/core.py#L115-L132
 [disabled project]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/models/token_model.py#L470-L489

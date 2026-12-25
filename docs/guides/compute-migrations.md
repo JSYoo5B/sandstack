@@ -9,7 +9,9 @@ single-host cloud answers. This guide follows Nova at commit `441df858f0e2ac98f5
 
 Each accepted `resize` action adds a record with an integer `id` from
 `1`, a UUID, `migration_type` `resize`, and status `finished`, because the
-resize completes at once and the server waits in `VERIFY_RESIZE`. The
+resize completes at once and the server waits in `VERIFY_RESIZE`. A [held
+resize](compute-actions.md#hold-server-actions) adds its record only when the
+test completes it, so no record shows it in progress. The
 source and destination compute and node are `sandstack`, `dest_host` is
 the host IP `127.0.0.1`, and `old_instance_type_id` and
 `new_instance_type_id` are the internal integer IDs of the old and new
