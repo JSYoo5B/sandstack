@@ -196,7 +196,7 @@ func (a *Attachments) failAttachWithoutGuest(record *serverRecord, request Actio
 // asynchronous attach.
 func reservationFailure(err error) bool {
 	return errors.Is(err, appvolume.ErrVolumeStateConflict) ||
-		errors.Is(err, appvolume.ErrAttachmentDeviceConflict)
+		errors.Is(err, appvolume.ErrTooManyDiskDevices)
 }
 
 func (a *Attachments) Get(projectID, serverID, volumeID string) (ServerVolume, error) {

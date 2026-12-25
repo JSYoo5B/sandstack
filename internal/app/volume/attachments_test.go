@@ -102,24 +102,38 @@ func TestAttachmentDeviceSelectionAndReset(t *testing.T) {
 	assert.Equal(t, []domain.Volume{seed}, service.List(seed.ProjectID, app.ListFilter{}))
 }
 
-func TestAttachmentsRejectExhaustedDeviceSlots(t *testing.T) {
-	seed := domain.Volume{ID: fixtureID, ProjectID: "project"}
-	id := 32
-	service := app.New(seed, time.Now, func() string {
-		id++
-		return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
-	})
-	require.NoError(t, service.UpdateQuotas(seed.ProjectID, []app.QuotaChange{{Resource: "volumes", Limit: -1}}))
-	for letter := byte('b'); letter <= 'z'; letter++ {
-		volume, err := service.Create(seed.ProjectID, seed.UserID, "", "", 1)
-		require.NoError(t, err)
-		require.NoError(t, service.CompleteCreation(volume.ID))
-		attachment, err := service.Attach(seed.ProjectID, "server", volume.ID)
-		require.NoError(t, err)
-		assert.Equal(t, "/dev/vd"+string(letter), attachment.Device)
-	}
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
+func TestAttachmentsLimitTheDisksOfAnIDEBusOnly(t *testing.T) {
+	for _, test := range []struct {
+		prefix, last string
+		attached     int
+		refusal      error
+	}{
+		{prefix: "/dev/vd", last: "/dev/vdab", attached: 27},
+		{prefix: "/dev/hd", last: "/dev/hdd", attached: 3, refusal: app.ErrTooManyDiskDevices},
+	} {
+		t.Run(test.prefix, func(t *testing.T) {
+			seed := domain.Volume{ID: fixtureID, ProjectID: "project"}
+			id := 32
+			service := app.New(seed, time.Now, func() string {
+				id++
+				return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
+			})
+			require.NoError(t, service.UpdateQuotas(seed.ProjectID, []app.QuotaChange{{Resource: "volumes", Limit: -1}}))
+			service.HoldDevices("server", test.prefix, []string{test.prefix + "a"})
+			var last domain.Attachment
+			for range test.attached {
+				volume, err := service.Create(seed.ProjectID, seed.UserID, "", "", 1)
+				require.NoError(t, err)
+				require.NoError(t, service.CompleteCreation(volume.ID))
+				last, err = service.Attach(seed.ProjectID, "server", volume.ID)
+				require.NoError(t, err)
+			}
 
-	_, err := service.Attach(seed.ProjectID, "server", seed.ID)
-	assert.ErrorIs(t, err, app.ErrAttachmentDeviceConflict)
-	assert.Len(t, service.ListAttachments("server"), 25)
+			_, err := service.Attach(seed.ProjectID, "server", seed.ID)
+
+			assert.Equal(t, test.last, last.Device)
+			assert.ErrorIs(t, err, test.refusal)
+		})
+	}
 }

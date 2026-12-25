@@ -201,7 +201,9 @@ func writeAttachmentError(w http.ResponseWriter, r *http.Request, err error, vol
 	case errors.Is(err, appvolume.ErrAttachmentNotFound):
 		writeFault(w, http.StatusNotFound, "itemNotFound",
 			"Instance "+pathParam(r, "serverID")+" is not attached to volume "+volumeID)
-	case errors.Is(err, appvolume.ErrVolumeStateConflict), errors.Is(err, appvolume.ErrAttachmentDeviceConflict),
+	case errors.Is(err, appvolume.ErrTooManyDiskDevices):
+		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, appvolume.ErrVolumeStateConflict),
 		errors.Is(err, appcompute.ErrServerAttachmentState), errors.Is(err, appcompute.ErrServerLocked),
 		errors.Is(err, appcompute.ErrServiceUnavailable):
 		writeFault(w, http.StatusConflict, "conflictingRequest", err.Error())

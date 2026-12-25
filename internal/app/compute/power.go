@@ -103,6 +103,9 @@ func (s *Service) transition(
 	record.abandonHeld()
 	powersOn := action == domain.ActionStart || taskState == taskRebootingHard
 	return s.perform(record, request, action, taskState, func() error {
+		if action == domain.ActionReboot {
+			s.dropStaleVolumes(record, request)
+		}
 		if record.guestGone && needsGuest(action, taskState) {
 			s.failWithoutGuest(record, request, action)
 			return nil

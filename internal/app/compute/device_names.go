@@ -4,6 +4,7 @@ import (
 	"cmp"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	volumedomain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
 
 const (
@@ -44,13 +45,12 @@ type deviceNames struct {
 }
 
 func (n *deviceNames) next(bus string) string {
-	for letter := 'a'; letter <= 'z'; letter++ {
-		if name := devicePrefix(bus) + string(letter); !n.used[name] {
+	for index := 0; ; index++ {
+		if name := volumedomain.DeviceName(devicePrefix(bus), index); !n.used[name] {
 			n.used[name] = true
 			return name
 		}
 	}
-	return ""
 }
 
 // assignDeviceNames names the boot devices as Nova's libvirt driver does: the

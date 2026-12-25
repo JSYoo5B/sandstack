@@ -107,6 +107,7 @@ func (r *serverRecord) orphans(orphaned []volumedomain.Attachment, volumeID stri
 type attachmentLookup interface {
 	ListAttachments(serverID string) []volumedomain.Attachment
 	OrphanedAttachments(serverID string) []volumedomain.Attachment
+	DropStaleAttachments(projectID, serverID string) []string
 	RenewAttachments(serverID string, mapped []volumedomain.Attachment) ([]volumedomain.Attachment, error)
 	ConnectAttachments(mapped []volumedomain.Attachment) error
 }

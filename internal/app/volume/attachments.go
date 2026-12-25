@@ -3,6 +3,7 @@ package volume
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -11,13 +12,21 @@ import (
 )
 
 var (
-	ErrAttachmentNotFound       = errors.New("volume attachment not found")
-	ErrAttachmentDeviceConflict = errors.New("no volume attachment device is free")
+	ErrAttachmentNotFound = errors.New("volume attachment not found")
+	// ErrTooManyDiskDevices is Nova's refusal of a fifth disk on an IDE bus. The
+	// other buses have no limit by default.
+	//
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
+	ErrTooManyDiskDevices = fmt.Errorf("The maximum allowed number of disk devices (%d) to attach to a "+
+		"single instance has been exceeded.", ideDiskLimit)
 )
 
 const (
 	devicePrefix = "/dev/vd"
 	rootDevice   = devicePrefix + "a"
+
+	idePrefix    = "/dev/hd"
+	ideDiskLimit = 4
 )
 
 type guestDevices struct {
@@ -376,6 +385,31 @@ func (s *Service) forgetOrphanLocked(serverID, volumeID string) {
 	})
 }
 
+// DropStaleAttachments forgets the server's attachments that Cinder lost and
+// returns their volumes. It also deletes the attachments that name the server
+// on the project's volumes but that Nova did not create.
+func (s *Service) DropStaleAttachments(projectID, serverID string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var lost []string
+	s.orphaned = slices.DeleteFunc(s.orphaned, func(attachment domain.Attachment) bool {
+		if attachment.ServerID != serverID {
+			return false
+		}
+		lost = append(lost, attachment.VolumeID)
+		return true
+	})
+	for id, volumeID := range s.attachmentVolumes {
+		volume := s.volumes[volumeID]
+		attachment, ok := volume.FindAttachment(id)
+		if ok && !attachment.Compute() && attachment.ServerID == serverID && volume.ProjectID == projectID {
+			s.removeAttachment(volume, id)
+		}
+	}
+	return lost
+}
+
 // ListAttachments returns the server's attachments ordered by volume ID.
 func (s *Service) ListAttachments(serverID string) []domain.Attachment {
 	s.mu.RLock()
@@ -505,11 +539,10 @@ func (s *Service) attachmentDevice(serverID string) (string, error) {
 			used[guestView(attachment).Device] = true
 		}
 	}
-	for letter := byte('a'); letter <= 'z'; letter++ {
-		candidate := layout.prefix + string(letter)
-		if !used[candidate] {
+	for index := 0; layout.prefix != idePrefix || index < ideDiskLimit; index++ {
+		if candidate := domain.DeviceName(layout.prefix, index); !used[candidate] {
 			return candidate, nil
 		}
 	}
-	return "", ErrAttachmentDeviceConflict
+	return "", ErrTooManyDiskDevices
 }

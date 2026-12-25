@@ -89,6 +89,8 @@ func (attachments seededAttachments) ListAttachments(_ string) []volumedomain.At
 
 func (seededAttachments) OrphanedAttachments(string) []volumedomain.Attachment { return nil }
 
+func (seededAttachments) DropStaleAttachments(string, string) []string { return nil }
+
 func (seededAttachments) RenewAttachments(
 	_ string, mapped []volumedomain.Attachment,
 ) ([]volumedomain.Attachment, error) {

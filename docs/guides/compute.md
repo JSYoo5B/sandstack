@@ -368,9 +368,18 @@ Soft reboot requires `ACTIVE`. Hard reboot accepts `ACTIVE`, `SHUTOFF`,
 states returns `409` and preserves the state. A successful hard reboot can
 recover the injected instance fault. SandStack completes the reboot before
 responding, so live detail and detailed list show `ACTIVE` immediately.
-Nova runs reboots asynchronously. Existing attachments, stale detail
-snapshots, and scheduled detail failures remain in place. See the [Nova
-reboot state checks].
+Nova runs reboots asynchronously. Stale detail snapshots and scheduled
+detail failures remain in place. See the [Nova reboot state checks].
+
+Either reboot also [settles the volumes][Nova stale attachments] that Nova and
+Cinder disagree about, even when the reboot then fails:
+
+- The server drops an attachment that Cinder no longer has, for example after
+  `os-reset_status` with `attach_status` `detached`, so the volume can be
+  attached again. A lost root volume also leaves the list, and the server still
+  counts as volume-backed.
+- Cinder deletes an attachment that names the server but that Nova did not
+  create, on volumes of the project that requests the reboot.
 
 ## Pause and unpause a server
 
@@ -943,6 +952,7 @@ The raw HTTP checks follow the [Compute list reference] and
 [Nova reboot reference]: https://docs.openstack.org/api-ref/compute/#reboot-server-reboot-action
 [Nova reboot schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/servers.py#L526-L565
 [Nova reboot state checks]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/compute/api.py#L3655-L3693
+[Nova stale attachments]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4369-L4426
 [Gophercloud reboot options]: https://github.com/gophercloud/gophercloud/blob/v2.15.0/openstack/compute/v2/servers/requests.go#L699-L750
 [Nova pause reference]: https://docs.openstack.org/api-ref/compute/#pause-server-pause-action
 [Nova pause schema]: https://github.com/openstack/nova/blob/d215fcbb9b1b4912938db7f1fac96b21c3876f66/nova/api/openstack/compute/schemas/pause_server.py#L14-L33

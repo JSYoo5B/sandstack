@@ -291,7 +291,8 @@ The bus of a disk is its `disk_bus` when that is `virtio`, `scsi`, `sata`,
 It gives the prefix `vd`, `sd`, `hd`, or `fd`. The root disk takes the
 image's `root_device_name`, or the first name of its bus. Local disks and
 then data volumes take the next free name of their bus, and later
-attachments use the image's bus. An attach request can name only
+attachments use the image's bus. `vdaa` follows `vdz`. An `ide` bus takes four
+disks, and [one more attachment][Nova disk limit] returns `403`. An attach request can name only
 `/dev/vdb` through `/dev/vdz`. See the [Nova disk mapping].
 
 An item whose `destination_type` is neither `volume` nor a host disk (the
@@ -1363,6 +1364,7 @@ OpenStack deployment.
 [Nova image block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L954-L1067
 [Nova legacy mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/block_device.py#L305-L344
 [Nova image mappings]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L1893-L1930
+[Nova disk limit]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L160-L210
 [Nova disk mapping]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/blockinfo.py#L567-L706
 [Nova flavor block devices]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L977-L992
 [Nova local disk limits]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2089-L2117
