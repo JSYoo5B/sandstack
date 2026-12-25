@@ -100,7 +100,7 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	c.caller.Credentials = credentialsOf(token)
 	if err := c.route(); err != nil {
-		writeError(w, err)
+		writeError(w, c.inRequestOrder(err))
 	}
 }
 

@@ -33,6 +33,16 @@ func TestBareMetalReportsTheFaultThatJSONSchemaDoesOfTwo(t *testing.T) {
 			`{"name":"CUSTOM_T","steps":[` + step + `,"z":1},{"interface":7,"step":"s","args":{},"priority":1}]}`,
 			"Schema error for template: Additional properties are not allowed ('z' was unexpected)",
 		},
+		"port body in request order": {
+			"/ports", `{"node_uuid":"b","node_ident":"a","address":"c","extra":{"z":1,"b":[{"y":1,"c":2}]}}`,
+			"Schema error for port: {'node_uuid': 'b', 'node_ident': 'a', 'address': 'c', " +
+				"'extra': {'z': 1, 'b': [{'y': 1, 'c': 2}]}} is valid under each of " +
+				"{'required': ['node_uuid']}, {'required': ['node_ident']}",
+		},
+		"member in request order": {
+			"/allocations", `{"resource_class":{"z":1.0,"b":null,"z":true}}`,
+			"Schema error: {'z': True, 'b': None} is not of type 'string', 'null'",
+		},
 		"priority of neither kind": {
 			"/deploy_templates",
 			`{"name":"CUSTOM_T","steps":[{"interface":"deploy","step":"s","args":{},"priority":[]}]}`,
