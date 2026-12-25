@@ -39,7 +39,14 @@ func (h handler) createSecurityGroupRules(
 		owners[i] = owner
 	}
 	groupID := params[0].groupID
-	rules := make([]domain.SecurityGroupRule, len(params))
+	actingProjects := make([]string, len(params))
+	for i, item := range params {
+		acting, ok := h.authorizeSecurityGroupRuleCreate(w, r, owners[i], item.groupID)
+		if !ok {
+			return
+		}
+		actingProjects[i] = acting
+	}
 	for i, item := range params {
 		if item.groupID != groupID {
 			writeError(w, http.StatusBadRequest, "SecurityGroupNotSingleGroupRules",
@@ -52,11 +59,8 @@ func (h handler) createSecurityGroupRules(
 			return
 		}
 	}
-	projectID = owners[0]
-	projectID, ok := h.authorizeSecurityGroupRuleCreate(w, r, projectID, groupID)
-	if !ok {
-		return
-	}
+	projectID = actingProjects[0]
+	rules := make([]domain.SecurityGroupRule, len(params))
 	for i, item := range params {
 		if fault := item.check(); fault != nil {
 			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)

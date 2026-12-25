@@ -432,7 +432,7 @@ membership and rule metadata.
 | Project override by a fixture member | `400 HTTPBadRequest`. |
 | More than one group with valid project ownership | `400 SecurityGroupNotSingleGroupRules`. |
 | Missing parent group or missing/inaccessible remote group | `404 SecurityGroupNotFound`. |
-| Foreign parent group, including a shared group | `403 PolicyNotAuthorized`; sharing does not grant rule creation. |
+| Foreign parent group, including a shared group | `403 PolicyNotAuthorized`; sharing does not grant rule creation. Every item passes policy before the group check. |
 | Duplicate selectors within the batch | `409 DuplicateSecurityGroupRuleInPost`, `Duplicate Security Group Rule in POST.` |
 | Conflict with an existing rule | `409 SecurityGroupRuleExists`, identifying the existing rule ID. |
 
