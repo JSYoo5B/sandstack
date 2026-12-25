@@ -320,3 +320,17 @@ func TestBareMetalChecksVirtualMediaRequests(t *testing.T) {
 	assert.Equal(t, "Unsupported or missing URL scheme: file", scheme)
 	assert.Equal(t, "Invalid device type(s) tape (valid are disk, cdrom, floppy)", device)
 }
+
+func TestBareMetalBackfillOfALockedNodeEndsInError(t *testing.T) {
+	wire := newBareMetalWire(t)
+	node := wire.createNode(`{"driver":"fake-hardware"}`)
+	wire.control(http.MethodPut, "/hold-operations")
+	wire.provision(node, "manage")
+
+	wire.refused(http.MethodPost, "/allocations", `{"node":"`+node+`","name":"job","resource_class":"gold"}`,
+		http.StatusConflict)
+	allocation, _ := wire.send(http.MethodGet, "/allocations/job", "", http.StatusOK)
+
+	assert.Equal(t, "error", allocation["state"])
+	assert.Contains(t, allocation["last_error"], "Unexpected exception during allocation: Node "+node+" is locked")
+}

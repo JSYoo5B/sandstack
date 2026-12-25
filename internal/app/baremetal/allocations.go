@@ -279,6 +279,8 @@ func (s *Service) failAllocation(allocation *domain.Allocation, reason string) {
 // backfill attaches an allocation to a node that was deployed without one.
 func (s *Service) backfill(allocation *domain.Allocation, node *domain.Node) error {
 	if err := lock(node); err != nil {
+		s.failAllocation(allocation, "")
+		allocation.LastError = "Unexpected exception during allocation: " + err.Error()
 		return err
 	}
 	var problems []string
