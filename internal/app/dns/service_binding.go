@@ -97,7 +97,7 @@ func isServiceParameter(name, value string, all map[string]string) bool {
 	case "ipv6hint":
 		return each(func(item string) bool { return checkIPv6(item) == nil })
 	case "port":
-		return isDigits(value) && len(name+"="+value) <= 10
+		return isNumeric(value) && len([]rune(name+"="+value)) <= 10
 	case "ech":
 		return !strings.Contains(value, `\`) && isBase64(value)
 	case "mandatory":

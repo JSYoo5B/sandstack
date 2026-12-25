@@ -32,9 +32,12 @@ func TestRecordDataFollowsItsType(t *testing.T) {
 			[]string{"0 issue ca.example.net", "0 iodef mailto:security@example.com", "0 iodef https://example.com/report"},
 			[]string{"256 issue ca.example.net", "0 contact example.com", "0 iodef example.com"},
 		},
-		"CERT":  {[]string{"PKIX 1 RSASHA256 KR1L0GbocaIOOim1+qdHtOSrDcOsGiI2NCcxuX2/Tqc="}, []string{"PKIX 1 NONE abcd", "PKIX 1"}},
+		"CERT": {
+			[]string{"PKIX 1 RSASHA256 KR1L0GbocaIOOim1+qdHtOSrDcOsGiI2NCcxuX2/Tqc=", "PKIX 1 RSASHA256 YWJj é"},
+			[]string{"PKIX 1 NONE abcd", "PKIX 1", "PKIX 1 RSASHA256 YWé"},
+		},
 		"TLSA":  {[]string{"3 1 1 " + digest, "3 1 0 abcd"}, []string{"3 1 1 abcd", "3 1 0 abc", "3 1 0 zz"}},
-		"HTTPS": {[]string{"1 svc.example.com. alpn=h2,h3"}, []string{"1 svc.example.com. alpn=h9", "1 example.com. dohpath=/q{?dns}"}},
+		"HTTPS": {[]string{"1 svc.example.com. alpn=h2,h3", "1 svc.example.com. port=²"}, []string{"1 svc.example.com. alpn=h9", "1 example.com. dohpath=/q{?dns}"}},
 		"SVCB": {[]string{"1 svc.example.com. alpn=h2 dohpath=/q{?dns}"}, []string{"1 svc.example.com. no-default-alpn", "1 svc.example.com. port",
 			"1 svc.example.com. echconfig=c2FtcGxlLmV4YW1wbGUub3JnLg=="}},
 	} {

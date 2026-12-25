@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
@@ -183,7 +184,7 @@ func checkCERT(data string) error {
 		(slices.Contains(certificateTypes, fields[0]) || isDigits(fields[0]) && isInteger(fields[0], 65535)) &&
 		isInteger(fields[1], 65535) &&
 		(slices.Contains(certificateAlgorithms, fields[2]) || isDigits(fields[2]) && isInteger(fields[2], 255)) &&
-		certificate.MatchString(fields[3]) && isBase64(strings.ReplaceAll(fields[3], " ", "")))
+		certificate.MatchString(fields[3]) && isBase64(asciiOnly(strings.ReplaceAll(fields[3], " ", ""))))
 }
 
 // isBase64 accepts what Python's lenient b64decode does: characters outside
@@ -286,6 +287,19 @@ func isInteger(text string, maximum int64) bool {
 func isPlainInteger(text string, maximum int64) bool {
 	number, err := pythonInt(text)
 	return err == nil && number >= 0 && number <= maximum && strconv.FormatInt(number, 10) == text
+}
+
+func isNumeric(text string) bool {
+	return text != "" && strings.IndexFunc(text, func(r rune) bool { return !unicode.IsNumber(r) }) < 0
+}
+
+func asciiOnly(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r > unicode.MaxASCII {
+			return -1
+		}
+		return r
+	}, text)
 }
 
 func isDigits(text string) bool {
