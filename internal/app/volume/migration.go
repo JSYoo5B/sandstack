@@ -35,6 +35,13 @@ type MigrationRequest struct {
 // StartMigration marks a migration to another pool of the single volume
 // service as starting until FinishMigration applies its outcome.
 func (s *Service) StartMigration(projectID, volumeID string, request MigrationRequest) error {
+	if err := s.startMigration(projectID, volumeID, request); err != nil || !s.completesOperations {
+		return err
+	}
+	return s.completeMigration(volumeID, false)
+}
+
+func (s *Service) startMigration(projectID, volumeID string, request MigrationRequest) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -61,17 +68,13 @@ func (s *Service) StartMigration(projectID, volumeID string, request MigrationRe
 		s.migrations[volumeID] = volume.PreviousState
 	}
 	s.updateState(volume, state)
-	if s.completesOperations {
-		return s.finishMigrationLocked(volumeID, false)
-	}
 	return nil
 }
 
-// FinishMigration applies one outcome to a starting migration.
+// FinishMigration applies one outcome to a starting migration. A completed one
+// still fails when an attached server refuses the volume.
 func (s *Service) FinishMigration(volumeID string, failed bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.finishMigrationLocked(volumeID, failed)
+	return s.completeMigration(volumeID, failed)
 }
 
 // finishMigrationLocked overwrites what an administrator set meanwhile. Only a

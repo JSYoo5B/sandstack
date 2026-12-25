@@ -490,7 +490,18 @@ returns to its earlier status. A successful migration of an attached volume
 gives every attachment that Nova made a new ID, because Nova [attaches the
 destination volume] and Cinder [moves that attachment][Cinder migrated
 attachments] to the volume's ID. The device and Nova's `bdm_uuid` stay the same.
-The host does not change. Both controls return `204` for a starting migration
+The host does not change.
+
+Cinder asks Nova to [swap the volume][Nova swap checks] on every server, as its
+own service user, so a lock does not matter. The swap records a `swap_volume`
+[server action](compute-actions.md). Nova refuses a server that is not `ACTIVE`,
+`PAUSED` or `VERIFY_RESIZE` or that has a task state, an attachment that it did
+not make, and a volume with more than one read/write attachment. It refuses LUKS
+encryption only after it recorded the action, which then has an `Error` event. A
+refusal fails the migration even with `complete-migrate`: the migration status
+becomes `error`, and the volume keeps its attachments.
+
+Both controls return `204` for a starting migration
 and `409` otherwise. Cinder decides the outcome in its
 scheduler and volume driver, and SandStack models neither.
 `os-reset_status` writes `migration_status`, and `none` clears it, but the
@@ -505,6 +516,8 @@ See the [Cinder admin actions], [Cinder admin action schemas], [Cinder
 status formats], [Cinder statuses], [Cinder volume deletion], [Cinder
 backup deletion], [Cinder attachment deletion check], [Cinder detach],
 and [Cinder exception faults].
+
+[Nova swap checks]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5507-L5567
 [Cinder snapshot unmanage action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_unmanage.py#L37-L64
 [Cinder snapshot unmanage policy]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/policies/manageable_snapshots.py#L51-L62
 [Cinder snapshot status action]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/snapshot_actions.py#L35-L95

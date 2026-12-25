@@ -46,6 +46,7 @@ define the JSON name and administrative state fields.
 ## List the core resources
 
 `GET /network/v2.0/`, with the trailing slash and a token, returns Neutron's
+
 [resource index]: `network`, `subnet`, `subnetpool`, and `port`, each with its
 collection name and `self` link.
 

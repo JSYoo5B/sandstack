@@ -11,6 +11,8 @@ import (
 // because Compute calls Block Storage while it holds its own lock.
 type attachedServers interface {
 	VolumeExtended(volumeID string, serverIDs []string)
+	// SwapMigratedVolume reports whether every server took the destination volume.
+	SwapMigratedVolume(volume domain.Volume, luks bool) bool
 }
 
 func (s *Service) WithAttachedServers(servers attachedServers) *Service {

@@ -117,6 +117,8 @@ func (e *extendedServers) VolumeExtended(volumeID string, serverIDs []string) {
 	e.servers = append(e.servers, serverIDs...)
 }
 
+func (e *extendedServers) SwapMigratedVolume(domain.Volume, bool) bool { return true }
+
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3010-L3024
 func TestFinishedExtensionNotifiesServersWithoutTheVolumeLock(t *testing.T) {
 	service, seed := newAttachedExtensionFixture(t)
