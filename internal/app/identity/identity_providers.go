@@ -205,7 +205,8 @@ func applyIdentityProvider(record *domain.IdentityProvider, body map[string]any)
 		record.AuthorizationTTL = nil
 		if value != nil {
 			ttl, valid := identityProviderInteger(value)
-			if !valid {
+			// No database stores a number above 64 bits.
+			if !valid || ttl != nil && !ttl.IsInt64() {
 				return ErrUnexpected
 			}
 			record.AuthorizationTTL = ttl

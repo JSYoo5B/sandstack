@@ -227,18 +227,21 @@ type CreateRequest struct {
 	// ImageID holds an image ID, a URL that ends in one, or an image name.
 	ImageID string
 	// EmptyImageID marks an empty image reference, which matches no image.
-	EmptyImageID         bool
-	SnapshotID           string
-	SourceVolumeID       string
-	Name                 string
-	Description          string
-	EmptyName            bool
-	EmptyDescription     bool
-	Size                 int
-	Metadata             map[string]string
-	BackupID             string
-	RequestID            string
-	GroupID              *string
+	EmptyImageID     bool
+	SnapshotID       string
+	SourceVolumeID   string
+	Name             string
+	Description      string
+	EmptyName        bool
+	EmptyDescription bool
+	Size             int
+	Metadata         map[string]string
+	BackupID         string
+	RequestID        string
+	GroupID          *string
+	// GroupIDList and BackupIDList mark a list of IDs, which no database compares with an ID.
+	GroupIDList          bool
+	BackupIDList         bool
 	Admin                bool
 	ImageSnapshots       bool
 	AvailabilityZone     string
@@ -248,6 +251,7 @@ type CreateRequest struct {
 }
 
 var (
+	ErrResourceIDList     = errors.New("a list is not a resource ID")
 	ErrVolumeSizeRequired = errors.New("volume size is required")
 	ErrMultiattachRemoved = errors.New("multiattach parameter has been removed. The default behavior is to use " +
 		"multiattach enabled volume types. Contact your administrator to create a multiattach enabled volume " +
@@ -407,6 +411,8 @@ func (s *Service) resolveSources(projectID string, request CreateRequest) (Creat
 		return CreateRequest{}, ErrVolumeSourceNotFound
 	case request.GroupID != nil && !groupFound:
 		return CreateRequest{}, ErrGroupNotFound
+	case request.GroupIDList:
+		return CreateRequest{}, ErrResourceIDList
 	}
 	if request.EmptyImageID {
 		return CreateRequest{}, ErrVolumeSourceImageUnavailable
@@ -424,6 +430,9 @@ func (s *Service) resolveSources(projectID string, request CreateRequest) (Creat
 		if found && request.ImageSnapshots {
 			request.SnapshotID, request.ImageID = snapshotID, ""
 		}
+	}
+	if request.BackupIDList {
+		return CreateRequest{}, ErrResourceIDList
 	}
 	if request.BackupID != "" && !backupFound {
 		return CreateRequest{}, ErrBackupNotFound
@@ -467,7 +476,8 @@ func (s *Service) checkGroupVolumeType(groupID, typeID string) (refusal, err err
 		return nil, GroupRefusalError{Message: "Invalid input received: volume_type must be provided when " +
 			"creating a volume in a group."}
 	case !slices.Contains(group.VolumeTypeIDs, typeID):
-		return nil, GroupRefusalError{Message: "Invalid input received: Invalid volume_type provided: " + typeID +
+		return nil, GroupRefusalError{Message: "Invalid input received: Invalid volume_type provided: " +
+			s.volumeTypeText(typeID) +
 			" (requested type must be supported by this group)."}
 	}
 	if group.State != domain.StateAvailable && group.State != stateCreating {

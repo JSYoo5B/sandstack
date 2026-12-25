@@ -122,7 +122,7 @@ even without a token:
 | `{attribute}__contains`, `__startswith`, `__endswith` | Case-sensitive substring match on `name` or `domain_id`. |
 | `{attribute}__icontains`, `__istartswith`, `__iendswith` | Case-insensitive SQL `LIKE` match, where `%` and `_` in the value are wildcards. |
 | Other comparators | Ignored. |
-| `enabled__contains` | `400` when any user is left to compare. `enabled__startswith` and `enabled__endswith` return `500`. Case-insensitive comparators match no user. See [inexact match]. |
+| `enabled__contains` | `400` when any user is left to compare. `enabled__startswith` and `enabled__endswith` return `500`. Case-insensitive comparators match no user; in Keystone the database decides, and PostgreSQL refuses them. The values of a repeated parameter apply together, at its first position. See [inexact match]. |
 | `idp_id`, `protocol_id`, `unique_id` | Select stored associations on the same row; see [Federation filters](identity-user-federation.md#list-filters). |
 | `password_expires_at` | `{op}:{timestamp}` with `lt`, `lte`, `gt`, `gte`, `eq`, or `neq`, or a bare timestamp for `eq`. Matches users with any stored password expiry that satisfies it. |
 | `limit`, `marker` | Page through users ordered by ID. |

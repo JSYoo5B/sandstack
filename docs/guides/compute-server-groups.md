@@ -145,8 +145,10 @@ server hint view].
 
 ## Omissions
 
-A non-empty array of group IDs returns `400`, because the Nova source does
-not show how its group lookup handles a list. An empty array selects no
+A non-empty array of group IDs returns `400`. Nova passes the array to its
+[group lookup][Nova group lookup], where the answer depends on the database:
+MySQL finds the group of a single ID and the others fail, and the exception
+that the `500` names for several IDs also differs. An empty array selects no
 group. Rebuild, resize, and power actions ignore the group policy. Reset
 removes all server groups.
 
@@ -194,3 +196,4 @@ observed.
 [Nova hint filtering]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L2292-L2295
 [Nova request spec hints]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/objects/request_spec.py#L325-L331
 [Nova server hint view]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/servers.py#L247-L261
+[Nova group lookup]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/instance_group.py#L42-L50

@@ -144,9 +144,11 @@ migration policies].
 
 ## Omissions
 
-- The `hidden` filter returns `400` `The migration list does not support
-  the hidden filter.`; Nova compares its string value with a boolean
-  column, and SandStack keeps no hidden migrations.
+- SandStack keeps no hidden migrations, so `hidden=0` changes nothing and
+  `hidden=1` returns an empty list. Any other value returns `400` `The
+  migration list supports only 0 and 1 as the hidden filter.`; Nova compares
+  the text with a [boolean column][Nova hidden migrations], and databases
+  read other text differently.
 - No second compute host exists, so no migration succeeds and none is ever
   in progress.
 
@@ -164,3 +166,4 @@ migration policies].
 [Nova migration policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/migrations.py
 [Nova server migrations]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/server_migrations.py#L120-L191
 [Nova server migration policies]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/policies/servers_migrations.py
+[Nova hidden migrations]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3404-L3406

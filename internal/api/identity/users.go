@@ -101,7 +101,7 @@ func (h handler) listUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request := appidentity.UserListRequest{PolicyFilters: map[string]string{}}
-	for _, pair := range query {
+	for _, pair := range query.grouped() {
 		if name, comparator, caseSensitive, found := listFilter(pair.key, userListFilters); found {
 			request.Filters = append(request.Filters, appidentity.ListFilter{
 				Name: name, Value: pair.value, Comparator: comparator, CaseSensitive: caseSensitive,
@@ -192,6 +192,22 @@ func (q queryPairs) first(key string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// grouped puts the values of a repeated key together at its first position, the
+// order in which Werkzeug's MultiDict yields them.
+//
+// https://github.com/pallets/werkzeug/blob/48d43973bb934b4dd918a071f88c59deea84fdf0/src/werkzeug/datastructures/multi.py#L430-L443
+func (q queryPairs) grouped() queryPairs {
+	grouped := make(queryPairs, 0, len(q))
+	for _, key := range q.object().keys {
+		for _, pair := range q {
+			if pair.key == key {
+				grouped = append(grouped, pair)
+			}
+		}
+	}
+	return grouped
 }
 
 func (q queryPairs) object() *object {

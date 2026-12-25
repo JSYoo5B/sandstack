@@ -41,9 +41,9 @@ name and ID are the same generated UUID4 hex value. An explicit domain must
 exist but can be disabled. Provider defaults are `enabled: false`, null
 description and TTL, and an empty remote-ID array. Description is an unbounded
 nullable string. TTL is a nullable nonnegative integer with no API schema
-maximum. SandStack stores this integer without a database-specific bound;
-physical SQL integer overflow limits and diagnostics vary by backend and are
-not emulated.
+maximum. A value above 9223372036854775807 returns `500`, because no database
+stores it. MySQL and PostgreSQL already refuse one above 2147483647, which
+SQLite and SandStack store.
 
 Remote IDs are globally unique strings of at most 255 Unicode characters;
 empty strings are valid. Duplicate entries in one request return `400`.

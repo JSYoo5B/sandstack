@@ -10,7 +10,7 @@ import (
 )
 
 func (s *grantSuite) TestIdentityProviderRemoteOrderingNullableFieldsAndDetachedHints() {
-	ttl := "18446744073709551616000000"
+	ttl := "9223372036854775807"
 	created, err := s.service.CreateIdentityProvider(s.admin, "provider", map[string]any{
 		"domain_id": app.DefaultDomainID, "remote_ids": []any{"z-remote", "a-remote"},
 		"description": "literal +% description", "authorization_ttl": json.Number(ttl),

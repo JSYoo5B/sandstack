@@ -131,7 +131,7 @@ func TestComputeMigrationQueryFaultsWire(t *testing.T) {
 		{"2.66", "/os-migrations?changes-since=2001-01-01T00:00:00Z&changes-before=2000-01-01T00:00:00Z",
 			"The value of changes-since must be less than or equal to changes-before."},
 		{"2.59", "/os-migrations?marker=missing", "Marker missing could not be found."},
-		{"2.1", "/os-migrations?hidden=0", "The migration list does not support the hidden filter."},
+		{"2.1", "/os-migrations?hidden=true", "The migration list supports only 0 and 1 as the hidden filter."},
 	} {
 		status, _, body := computeVersionCall(t, instance, admin, tc.version, http.MethodGet, tc.path, "")
 

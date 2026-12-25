@@ -166,14 +166,21 @@ func (h handler) listMigrations(w http.ResponseWriter, r *http.Request, scope re
 		filter.Limit = &limit
 		filter.Marker = last("marker")
 	}
-	if query.Has("hidden") {
-		writeFault(w, http.StatusBadRequest, "badRequest", "The migration list does not support the hidden filter.")
+	// Nova compares the text with a boolean column. Databases agree only on 0 and 1.
+	//
+	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/db/main/api.py#L3404-L3406
+	hidden := last("hidden")
+	if hidden != nil && *hidden != "0" && *hidden != "1" {
+		writeFault(w, http.StatusBadRequest, "badRequest", "The migration list supports only 0 and 1 as the hidden filter.")
 		return
 	}
 	migrations, err := h.service.ListMigrations(filter)
 	if errors.Is(err, appcompute.ErrMigrationMarkerNotFound) {
 		writeFault(w, http.StatusBadRequest, "badRequest", "Marker "+*filter.Marker+" could not be found.")
 		return
+	}
+	if hidden != nil && *hidden == "1" {
+		migrations = nil
 	}
 	response := struct {
 		Migrations []migrationBody `json:"migrations"`

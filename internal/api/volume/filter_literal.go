@@ -31,6 +31,7 @@ type filterLiteral struct {
 
 var (
 	pythonInteger = regexp.MustCompile(`^[+-]?(0+|[1-9][0-9]*)$`)
+	digitText     = regexp.MustCompile(`^[+-]?[0-9]+$`)
 	pythonFloat   = regexp.MustCompile(`^[+-]?(([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)$`)
 )
 
@@ -189,8 +190,17 @@ func (l filterLiteral) texts() []string {
 	return texts
 }
 
+// wholeNumber reads the value as an integer column compares it. SQLAlchemy binds
+// text as text there, and each database reads decimal digits as the number.
+//
+// https://github.com/sqlalchemy/sqlalchemy/blob/2f22510e534e46d6260074955fa6bbc3701dcf80/lib/sqlalchemy/sql/type_api.py#L1110-L1138
 func (l filterLiteral) wholeNumber() (int, bool) {
 	switch l.kind {
+	case literalText:
+		if digitText.MatchString(l.text) {
+			number, err := strconv.Atoi(l.text)
+			return number, err == nil
+		}
 	case literalBool, literalInteger:
 		return l.integer, true
 	case literalFloat:

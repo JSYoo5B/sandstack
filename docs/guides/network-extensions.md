@@ -148,7 +148,7 @@ See [Neutron extension loading] and [Neutron extension enumeration].
 
 Descriptions are copied from the same sources.
 The IP substring shim advertises the [supported IPv4 query subset](network-port-ip-substring.md),
-with backslash escaping outside its contract.
+which refuses most backslashes.
 The `tag-creation` descriptor reports `Allow to create multiple tags for a
 resource`. Its `updated` field preserves the upstream literal. Discover it
 before [adding tags to an existing resource](network-tags.md#discover-additive-tag-creation).

@@ -13,6 +13,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/addresslike"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 	"github.com/JSYoo5B/sandstack/internal/platform/webob"
@@ -360,7 +361,7 @@ func checkIPFilter(field, value string) string {
 	if fault := checkRegexFilter(field, value); fault != "" {
 		return fault
 	}
-	if strings.Contains(value, `\`) {
+	if addresslike.EscapeDependsOnDatabase(value) {
 		return "The IP filter does not support backslash escaping."
 	}
 	return ""

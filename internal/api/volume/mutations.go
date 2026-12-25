@@ -109,6 +109,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		Size:             params.size,
 		Metadata:         params.metadata,
 		GroupID:          params.groupID,
+		GroupIDList:      params.groupIDList,
+		BackupIDList:     params.backupIDList,
 		Admin:            h.isAdmin(r),
 		ImageSnapshots:   volumeVersion(r).AtLeast(3, 46),
 		AvailabilityZone: params.zone,
@@ -140,6 +142,8 @@ func (h handler) createVolume(w http.ResponseWriter, r *http.Request, projectID 
 		writePolicyRefusal(w, refusal.Action)
 	case errors.Is(err, app.ErrGroupNotProceedable), errors.As(err, &groupRefusal):
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
+	case errors.Is(err, app.ErrResourceIDList):
+		writeFault(w, http.StatusInternalServerError, "computeFault", internalErrorMessage)
 	case errors.Is(err, app.ErrGroupNotFound):
 		writeGroupNotFound(w, *params.groupID)
 	case errors.As(err, &hiddenType):

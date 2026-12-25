@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/addresslike"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
@@ -55,7 +56,7 @@ func parseFixedIPsFilter(entries []string, filter *app.PortListFilter) error {
 		}
 		switch key {
 		case "ip_address_substr":
-			if strings.Contains(value, `\`) {
+			if addresslike.EscapeDependsOnDatabase(value) {
 				return errors.New("Fixed IP substring filters do not support backslash escaping.")
 			}
 			filter.FixedAddressSubstrings = append(filter.FixedAddressSubstrings, value)

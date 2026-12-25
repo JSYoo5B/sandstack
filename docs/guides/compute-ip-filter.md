@@ -49,9 +49,12 @@ and `ip=[` gives
 The bounded subset uses Go regex syntax validation, as for the existing
 name/flavor selectors; exotic Python regex forms and complete schema
 error rendering remain outside claims. The last of repeated
-`ip` values applies. Backslashes return
-`400` with `The IP filter does not support backslash escaping.` Backend
-LIKE escaping is outside the supported subset. IPv6 selection uses the
+`ip` values applies. A value with a
+backslash selects nothing when it also needs a character that no address
+holds, as `10\.0\.0\.\d+` does with its `+`. Any other backslash, as in
+`10\.20`, returns `400` with `The IP filter does not support backslash
+escaping.`, because MySQL and PostgreSQL read it as an escape in `LIKE` and
+SQLite does not. IPv6 selection uses the
 separate [`ip6` filter](compute-microversion-changes.md#ipv6-list-filter)
 from microversion 2.5.
 

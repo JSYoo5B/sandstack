@@ -37,6 +37,8 @@ type createVolumeParams struct {
 	size           int
 	metadata       map[string]string
 	groupID        *string
+	groupIDList    bool
+	backupIDList   bool
 	zone           string
 	multiattach    bool
 }
@@ -81,6 +83,10 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 			target = &sourceVolumeID
 		case "backup_id":
 			// Below 3.47 the schema has no backup_id, so Cinder uses any value that is not empty.
+			if isScalarList(value) {
+				params.backupIDList = true
+				continue
+			}
 			if value[0] != '"' {
 				if text := pythonText(value); !slices.Contains(pythonFalsy, text) {
 					if value[0] == '{' || value[0] == '[' {
@@ -99,6 +105,10 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 			target = &params.volumeType
 		case "group_id":
 			// Below 3.13 the schema has no group_id, so Cinder looks up a number or boolean as it is.
+			if isScalarList(value) {
+				params.groupIDList = true
+				continue
+			}
 			if value[0] != '"' && value[0] != '{' && value[0] != '[' {
 				text := pythonText(value)
 				groupID = &text
@@ -163,6 +173,16 @@ func parseCreateVolume(data []byte) (createVolumeParams, error) {
 		params.groupID = groupID
 	}
 	return params, nil
+}
+
+// isScalarList reports a list of two or more plain values, which every database
+// refuses to compare with an ID. Drivers differ on shorter and nested lists.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L7423-L7433
+func isScalarList(value json.RawMessage) bool {
+	var items []json.RawMessage
+	return value[0] == '[' && json.Unmarshal(value, &items) == nil && len(items) > 1 &&
+		!slices.ContainsFunc(items, func(item json.RawMessage) bool { return item[0] == '[' || item[0] == '{' })
 }
 
 func readLastValueObject(data []byte) (map[string]json.RawMessage, error) {

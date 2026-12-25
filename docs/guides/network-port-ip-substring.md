@@ -35,11 +35,11 @@ Gophercloud omits an empty `IPAddressSubstr` field; use raw
 
 The parser splits each `fixed_ips` entry at the first `=` and applies
 Python whitespace trimming to the substring key and value. An unknown
-inner key or malformed entry returns `400`. Backslash-containing
-substring operands also return `400` with the explanation
-`Fixed IP substring filters do not support backslash escaping.`
-Backslash escaping varies by SQL backend and is outside this supported
-subset. This scenario covers canonical IPv4 addresses; it adds no IPv6
+inner key or malformed entry returns `400`. An operand with a backslash selects nothing when it also needs a character that no address
+holds, as `^10\.` does with its `^`. Any other backslash returns `400` with
+`Fixed IP substring filters do not support backslash escaping.`, because
+MySQL and PostgreSQL read it as an escape in `LIKE` and SQLite does not.
+This scenario covers canonical IPv4 addresses; it adds no IPv6
 provisioning or SQL backend configuration.
 
 Select one unbound port with the SDK, then pass its ID as

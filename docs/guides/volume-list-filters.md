@@ -81,7 +81,9 @@ filters].
 A list, tuple, or set literal of strings, numbers, booleans, or `None`
 selects the volumes whose value it contains, as in
 `availability_zone=['nova','other']`. `None` inside it and an empty one match
-no volume. Dictionaries and nested literals also select nothing. Text in
+no volume. `size` also takes digits in quotes, as in `size='2'`.
+Dictionaries and nested literals also select nothing; Cinder's answer to
+them depends on the database. Text in
 brackets that is not a Python literal, such as `[draft]`, is used as is. The
 admin column filters below accept the same literals. On `host` and
 `cluster_name`, `None`, `False`, a zero, and an empty container restrict

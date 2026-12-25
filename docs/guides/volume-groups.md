@@ -349,7 +349,9 @@ sort key check].
 
 `POST /volumes` with a `group_id` adds the new volume to the group. It
 requires a `volume_type` the group supports and a group that is
-`available` or `creating`. An unknown group returns `404` `Group <id>
+`available` or `creating`. The refusal of another type prints the whole type,
+including its extra specs, in the [notation of Cinder's object
+library][oslo object text]. An unknown group returns `404` `Group <id>
 could not be found.` The [check
 order](volume-sources.md#check-order) lists when each is reported. A placed volume in a group cannot be deleted, retyped, or
 migrated on its own; each request returns `400`. From 3.13 volume details report `group_id`, and the
@@ -384,9 +386,6 @@ See the [Cinder group lookup].
   group that no backend takes.
 - A group snapshot reaches its final status at once, and its snapshots
   skip `creating`.
-- The volume type refusal of `POST /volumes` names the type ID, where
-  Cinder prints the whole type object in the notation of its object library,
-  including the projects that can use a private type.
 - Deleting a volume without a host still returns `400` when it has snapshots or
   attachments. Cinder deletes it and leaves its snapshots behind.
 - A generic group reaches its final status at once.
@@ -397,10 +396,11 @@ See the [Cinder group lookup].
 - Group and consistency group list filters compare modeled columns; a
   filter on another column returns nothing.
 - SandStack reports a group type ID that stays the same across runs.
-- An array or object `group_id` below 3.13 returns SandStack's volume
-  request error. Cinder passes it to the database, and the answer depends on
-  the database driver. A number or boolean is never matched against the
-  start of a group ID, as MySQL's type conversion can do.
+- Below 3.13 Cinder passes an array or object `group_id` to the database. An
+  array of two or more plain values fails with `500` as in Cinder. For any
+  other array or an object the answer depends on the database driver, and
+  SandStack returns its volume request error. A number or boolean is never
+  matched against the start of a group ID, as MySQL's type conversion can do.
 - List filters and sort keys are checked against model columns only.
 
 ## Sources and verification
@@ -494,3 +494,4 @@ pattern is compared with a digest computed by CPython 3.14.10.
 [Cinder v3 consistency groups controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/v3/consistencygroups.py
 [Cinder group service]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/group/api.py
 [Cinder volume manager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py
+[oslo object text]: https://github.com/openstack/oslo.versionedobjects/blob/903ba23765c8024caa81766fe6965263c90bd09a/oslo_versionedobjects/base.py#L490-L509
