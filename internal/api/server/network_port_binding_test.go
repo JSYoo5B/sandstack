@@ -327,3 +327,34 @@ func TestNeutronRouterAndFloatingIPPortBindings(t *testing.T) {
 	assert.Equal(t, "unbound", address.VIFType)
 	assert.Equal(t, "N/A", address.Status)
 }
+
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L1968-L1990
+func TestNeutronKeepsVNICTypeOfBoundPort(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	auth := map[string]string{"X-Auth-Token": issueAdminToken(t, instance, "").ID}
+	client, err := openstack.NewNetworkV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})
+	require.NoError(t, err)
+	portID := createTrunkPorts(t, client, 1)[0]
+	update := func(body string) (int, string) {
+		status, _, response := request(t, instance, http.MethodPut, "/network/v2.0/ports/"+portID,
+			`{"port":{`+body+`}}`, auth)
+		return status, string(response)
+	}
+
+	unbound, _ := update(`"binding:vnic_type":"direct"`)
+	bound, _ := update(`"binding:vnic_type":"normal","binding:host_id":"sandstack"`)
+	same, _ := update(`"binding:vnic_type":"normal"`)
+	changed, refusal := update(`"binding:vnic_type":"direct","binding:host_id":""`)
+	failed, _ := update(`"binding:host_id":"unknown-host"`)
+	changedAfterFailure, _ := update(`"binding:vnic_type":"direct"`)
+
+	assert.Equal(t, http.StatusOK, unbound)
+	assert.Equal(t, http.StatusOK, bound)
+	assert.Equal(t, http.StatusOK, same)
+	assert.Equal(t, http.StatusConflict, changed)
+	assert.Contains(t, refusal, `"type":"PortInUse"`)
+	assert.Contains(t, refusal, "Unable to complete operation on port "+portID+" for network "+fixtureNetworkID)
+	assert.Equal(t, http.StatusOK, failed)
+	assert.Equal(t, http.StatusConflict, changedAfterFailure)
+}

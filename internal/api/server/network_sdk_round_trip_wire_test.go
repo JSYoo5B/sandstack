@@ -245,9 +245,13 @@ func TestGophercloudExtensionOptionsRoundTrip(t *testing.T) {
 			},
 		}).ExtractInto(&created))
 		host, value := "", "1300"
+		unbound, err := ports.Update(ctx, service, created.ID, portsbinding.UpdateOptsExt{
+			UpdateOptsBuilder: ports.UpdateOpts{}, HostID: &host,
+		}).Extract()
+		require.NoError(t, err)
 		require.NoError(t, ports.Update(ctx, service, created.ID, extradhcpopts.UpdateOptsExt{
 			UpdateOptsBuilder: portsbinding.UpdateOptsExt{
-				UpdateOptsBuilder: ports.UpdateOpts{RevisionNumber: &created.RevisionNumber},
+				UpdateOptsBuilder: ports.UpdateOpts{RevisionNumber: &unbound.RevisionNumber},
 				HostID:            &host, VNICType: "normal", Profile: map[string]any{},
 			},
 			ExtraDHCPOpts: []extradhcpopts.UpdateExtraDHCPOpt{

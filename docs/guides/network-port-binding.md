@@ -91,6 +91,13 @@ Setting `binding:host_id` needs `admin` or `service`, `binding:profile` needs
 `service`, and `binding:vnic_type` is open to project members. See the
 [policy rules] and [Networking policy](network-policy.md).
 
+A port update that gives another `binding:vnic_type` while the port reports a
+`binding:vif_type` other than `unbound`, including `binding_failed`, answers
+`409 PortInUse` and changes nothing, even when the same request clears
+`binding:host_id`, as [Neutron validates the update].
+
+[Neutron validates the update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L1968-L1990
+
 ## Several bindings of one port
 
 The `binding-extended` extension serves the bindings of a port below

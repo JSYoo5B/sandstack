@@ -70,6 +70,9 @@ func (s *Service) updatePort(
 	if err := s.checkPortDeviceUpdate(port, changes); err != nil {
 		return domain.Port{}, err
 	}
+	if err := checkBoundPortVNIC(port, changes.VNICType); err != nil {
+		return domain.Port{}, err
+	}
 	if err := s.checkBoundPortMAC(owned, changes.MACAddress); err != nil {
 		return domain.Port{}, err
 	}
@@ -257,4 +260,19 @@ func (s *Service) checkL3FixedIPsUpdate(port domain.Port, changes PortUpdate) er
 		return RouterPortWithoutAddressError{PortID: port.ID}
 	}
 	return nil
+}
+
+type BoundPortVNICError struct{ PortID, NetworkID, DeviceID string }
+
+func (e *BoundPortVNICError) Error() string {
+	return "Unable to complete operation on port " + e.PortID + " for network " + e.NetworkID +
+		". Port already has an attached device " + e.DeviceID + "."
+}
+
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/plugin.py#L1968-L1990
+func checkBoundPortVNIC(port domain.Port, requested *string) error {
+	if requested == nil || *requested == port.Binding.VNIC() || port.Binding.VIFType() == domain.VIFTypeUnbound {
+		return nil
+	}
+	return &BoundPortVNICError{PortID: port.ID, NetworkID: port.NetworkID, DeviceID: port.DeviceID}
 }

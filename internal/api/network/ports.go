@@ -224,6 +224,11 @@ func writePortFieldError(w http.ResponseWriter, err error) bool {
 		writeError(w, http.StatusConflict, "PortBound", bound.Error())
 		return true
 	}
+	var boundVNIC *app.BoundPortVNICError
+	if errors.As(err, &boundVNIC) {
+		writeError(w, http.StatusConflict, "PortInUse", boundVNIC.Error())
+		return true
+	}
 	var duplicateMAC *app.PortMACAddressInUseError
 	var duplicatePair *app.DuplicateAddressPairError
 	var missingGroup *app.SecurityGroupNotFoundError
