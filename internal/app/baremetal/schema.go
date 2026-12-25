@@ -104,6 +104,26 @@ func (s objectSchema) refusal(value any) string {
 	return ""
 }
 
+func (s objectSchema) firstRefusal(value any, order ...string) string {
+	if document, ok := value.(map[string]any); ok {
+		if message := s.memberRefusal(document, order); message != "" {
+			return message
+		}
+	}
+	return s.objectRefusal(value)
+}
+
+func (s objectSchema) memberRefusal(document map[string]any, order []string) string {
+	for _, name := range order {
+		if given, present := document[name]; present {
+			if message := s.properties[name].refusal(given); message != "" {
+				return message
+			}
+		}
+	}
+	return ""
+}
+
 // https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L396-L425
 func (s objectSchema) bestRefusal(value any) string {
 	if message := s.objectRefusal(value); message != "" {

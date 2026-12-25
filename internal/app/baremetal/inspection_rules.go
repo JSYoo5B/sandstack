@@ -94,7 +94,11 @@ func ruleItems(operations []ruleOperation, inverted bool, minimum int, multiple 
 			return "[] should be non-empty"
 		}
 		for _, given := range items {
-			if message := item.refusal(given); message != "" {
+			if message := item.objectRefusal(given); message != "" {
+				return message
+			}
+			document, _ := given.(map[string]any)
+			if message := item.memberRefusal(document, []string{"op", "args", "multiple", "loop"}); message != "" {
 				return message
 			}
 		}
@@ -277,7 +281,8 @@ func (s *Service) CreateInspectionRule(caller Caller, body map[string]any) (doma
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if message := inspectionRuleSchema.refusal(body); message != "" {
+	if message := inspectionRuleSchema.firstRefusal(body,
+		"actions", "conditions", "description", "phase", "priority", "sensitive", "uuid"); message != "" {
 		return domain.InspectionRule{}, invalid("Schema error: %s", message)
 	}
 	if err := s.authorize(caller, "inspection_rule:create", nil); err != nil {

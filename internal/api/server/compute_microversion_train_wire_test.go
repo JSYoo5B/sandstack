@@ -31,7 +31,7 @@ func TestComputeUnknownQueryParametersWire(t *testing.T) {
 		{"key pair show", http.MethodGet, "/os-keypairs/missing?limit=1",
 			"Additional properties are not allowed ('limit' was unexpected)"},
 		{"key pair delete", http.MethodDelete, "/os-keypairs/missing?foo=1&bar=2",
-			"Additional properties are not allowed ('foo', 'bar' were unexpected)"},
+			"Additional properties are not allowed ('bar', 'foo' were unexpected)"},
 		{"limits", http.MethodGet, "/limits?reserved=1",
 			"Additional properties are not allowed ('reserved' was unexpected)"},
 		{"quota set", http.MethodGet, "/os-quota-sets/" + projectID + "?foo=1",

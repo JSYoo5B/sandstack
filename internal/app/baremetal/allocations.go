@@ -67,7 +67,8 @@ func allocationSchema(minor int) objectSchema {
 }
 
 func checkAllocationBody(caller Caller, body map[string]any) error {
-	if message := allocationSchema(caller.Minor).refusal(body); message != "" {
+	if message := allocationSchema(caller.Minor).firstRefusal(body,
+		"candidate_nodes", "extra", "name", "owner", "resource_class", "traits", "uuid", "node"); message != "" {
 		return invalid("Schema error: %s", message)
 	}
 	if uuid, ok := body["uuid"].(string); ok && uuid != "" && !uuids.IsLike(uuid) {
