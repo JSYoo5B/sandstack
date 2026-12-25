@@ -480,3 +480,15 @@ func TestPlacementPatternsAllowOneFinalNewlineWire(t *testing.T) {
 	assert.Contains(t, twice, "The trait is invalid.")
 	assert.Contains(t, unknown, `'^in_tree([a-zA-Z0-9_-]{1,64})?$'`)
 }
+
+func TestPlacementNamesTheLastFailingSiblingWire(t *testing.T) {
+	caller := newPlacementCaller(t)
+
+	provider, _ := caller.refusal(http.StatusBadRequest, http.MethodPost, "1.39", "/resource_providers",
+		`{"uuid":7,"name":5}`)
+	parent, _ := caller.refusal(http.StatusBadRequest, http.MethodPost, "1.39", "/resource_providers",
+		`{"parent_provider_uuid":"x","name":5}`)
+
+	assert.Contains(t, provider, "7 is not of type 'string'")
+	assert.Contains(t, parent, "'x' is not a 'uuid'")
+}

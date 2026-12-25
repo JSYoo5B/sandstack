@@ -1,6 +1,7 @@
 package placement
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -18,7 +19,7 @@ type violation struct {
 	schema           schema
 	instance         any
 	path, schemaPath []any
-	depth            int
+	rank             []any
 	detached         bool
 }
 
@@ -28,8 +29,6 @@ type keyword struct {
 	check func(value any) []violation
 }
 
-// schema applies its keywords in the order in which Placement lists them,
-// because jsonschema reports the first of the violations nearest to the root.
 type schema []keyword
 
 // check returns the message of the violation that jsonschema.validate raises,
@@ -39,10 +38,22 @@ func (s schema) check(value any) string {
 	if len(violations) == 0 {
 		return ""
 	}
-	best := slices.MinFunc(violations, func(a, b violation) int { return a.depth - b.depth })
+	best := slices.MaxFunc(violations, func(a, b violation) int {
+		return cmp.Or(cmp.Compare(len(b.rank), len(a.rank)), slices.CompareFunc(a.rank, b.rank, comparePathParts))
+	})
 	return best.message + "\n\nFailed validating " + pythontext.Repr(best.keyword) + " in schema" +
 		indexes(best.schemaPath) + ":\n    " + indented(best.schema.dict()) +
 		"\n\nOn instance" + indexes(best.path) + ":\n    " + indented(ordered(best.instance))
+}
+
+func comparePathParts(a, b any) int {
+	if name, ok := a.(string); ok {
+		other, _ := b.(string)
+		return cmp.Compare(name, other)
+	}
+	index, _ := a.(int)
+	other, _ := b.(int)
+	return cmp.Compare(index, other)
 }
 
 func (s schema) violations(value any) []violation {
@@ -111,7 +122,7 @@ func fail(format string, args ...any) []violation {
 
 func below(violations []violation, instance any, schemaPath ...any) []violation {
 	for i := range violations {
-		violations[i].depth++
+		violations[i].rank = append([]any{instance}, violations[i].rank...)
 		if violations[i].detached {
 			continue
 		}
