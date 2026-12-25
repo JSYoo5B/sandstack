@@ -873,6 +873,12 @@ volume that SandStack never creates, so SandStack refuses it with `409`
 `Swapping a migrating volume is not supported.` See the [Nova volume swap]
 and [Nova swap completion].
 
+When either volume is encrypted with the `luks` provider, the swap returns
+`202` and then fails, as with [Nova's libvirt driver](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L2481-L2490).
+The old volume stays attached and returns to `in-use`, the new one returns to
+`available`, and the `swap_volume` action ends in `Error`. The server records a
+fault with the message `NotImplementedError`.
+
 Attaching and detaching also return `409` while the server has a task, such
 as `image_snapshot_pending`: `Cannot '{action}' instance {server_id} while it
 is in task_state {task_state}`. See the [Nova server state checks]. See the [Nova attachment update

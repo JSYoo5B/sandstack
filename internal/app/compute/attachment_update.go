@@ -3,6 +3,7 @@ package compute
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 
 	computedomain "github.com/JSYoo5B/sandstack/internal/domain/compute"
@@ -152,8 +153,18 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	if replacement.State != volumedomain.StateAvailable {
 		return ErrSwapVolumeUnavailable
 	}
+	if a.volumes.UsesLUKS(oldVolumeID) || a.volumes.UsesLUKS(newVolumeID) {
+		const unsupported = "NotImplementedError"
+		if err := a.failSwap(record, request, oldOwner, oldVolumeID, unsupported); err != nil {
+			return err
+		}
+		a.compute.recordFault(record, computedomain.Fault{
+			Code: http.StatusInternalServerError, Message: unsupported, Exception: unsupported,
+		})
+		return nil
+	}
 	if record.guestGone {
-		return a.failSwapWithoutGuest(record, request, oldOwner, oldVolumeID)
+		return a.failSwap(record, request, oldOwner, oldVolumeID, guestNotFound(record.server))
 	}
 	if err := a.volumes.SwapAttachment(newOwner, serverID, oldVolumeID, newVolumeID); err != nil {
 		return err
@@ -177,17 +188,18 @@ func (a *Attachments) SwapVolume(request ActionRequest, serverID, oldVolumeID, n
 	return nil
 }
 
-// failSwapWithoutGuest gives the old volume back. The new one keeps nothing of
-// the attachment that Nova made for it.
+// failSwap gives the old volume back. The new one keeps nothing of the
+// attachment that Nova made for it.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L8088-L8145
-func (a *Attachments) failSwapWithoutGuest(
-	record *serverRecord, request ActionRequest, owner, volumeID string,
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L2481-L2495
+func (a *Attachments) failSwap(
+	record *serverRecord, request ActionRequest, owner, volumeID, failure string,
 ) error {
 	if err := a.volumes.RollDetaching(owner, volumeID); err != nil {
 		return err
 	}
 	a.compute.recordAction(record, request, computedomain.ActionSwapVolume)
-	setEvents(record, guestNotFound(record.server), actionEventNames[computedomain.ActionSwapVolume]...)
+	setEvents(record, failure, actionEventNames[computedomain.ActionSwapVolume]...)
 	return nil
 }

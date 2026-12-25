@@ -535,6 +535,12 @@ first, as `Cannot '{action}' instance {server_id} while it is in vm_state
 {state}`. See the [Nova password action] and
 [Nova password checks].
 
+This differs from Nova with libvirt on KVM or QEMU, which returns `409` `QEMU
+guest agent is not enabled` unless the image sets `hw_qemu_guest_agent`. See
+the [libvirt password check](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L3437-L3443).
+SandStack accepts the action for every image, so that clients can exercise
+the common password change without preparing an image for it.
+
 `GET /servers/{server_id}/os-server-password` returns `{"password":""}`
 and `DELETE` returns `204`. SandStack has no metadata service through which
 a guest posts an encrypted password, so `changePassword` does not set one.

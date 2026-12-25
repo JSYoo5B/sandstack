@@ -85,6 +85,7 @@ func (s *Service) ResetVolumeStatus(projectID, volumeID string, reset VolumeStat
 	return nil
 }
 
+// orphanAttachmentsLocked keeps the mappings that Nova is not told to drop.
 func (s *Service) orphanAttachmentsLocked(volume domain.Volume) {
 	for _, attachment := range volume.Attachments {
 		if attachment.Compute() {
@@ -181,13 +182,8 @@ func (s *Service) ForceDeleteVolume(projectID, volumeID string, cascade bool) er
 	for _, id := range snapshotIDs {
 		s.forgetSnapshotLocked(id)
 	}
-	for id, transfer := range s.transfers {
-		if transfer.VolumeID == volumeID {
-			delete(s.transfers, id)
-		}
-	}
-	s.detachAllLocked(&volume)
-	s.forgetVolumeLocked(volumeID)
+	s.orphanAttachmentsLocked(volume)
+	s.removeVolumeLocked(volume)
 	return nil
 }
 

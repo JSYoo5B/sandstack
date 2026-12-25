@@ -467,7 +467,11 @@ repeated admin headers receive `401`, leaving the volume unchanged.
 Use `volumes.Delete` for `DELETE /volumes/{volume_id}`. Deleting a volume
 in `creating` or `extending` returns `400`. An `available`, `error`,
 `error_extending`, or `error_restoring` volume can be deleted once its
-dependent snapshots are removed and it has no attachment. Backups do not block deletion.
+dependent snapshots are removed and it has no `attached` attachment. An
+attachment that is only reserved does not keep a volume whose status an
+administrator reset to one of these. The deletion removes it along with the
+volume's transfers, as [Cinder's database does](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L2108-L2148).
+Backups do not block deletion.
 Otherwise the request returns `400` with Cinder's single message `Invalid
 volume: Volume status must be available or error or error_restoring or
 error_extending or error_managing and must not be migrating, attached,

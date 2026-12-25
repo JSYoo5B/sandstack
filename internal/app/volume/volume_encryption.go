@@ -62,6 +62,16 @@ func (s *Service) VolumeEncryption(projectID, volumeID string) (VolumeEncryption
 	return result, nil
 }
 
+// UsesLUKS tells whether a volume is encrypted with a LUKS provider.
+func (s *Service) UsesLUKS(volumeID string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	s.typesMu.RLock()
+	defer s.typesMu.RUnlock()
+	volume := s.volumes[volumeID]
+	return volume.EncryptionKeyID != "" && isLUKS(s.typeEncryptions[EffectiveVolumeTypeID(volume.TypeID)].Provider)
+}
+
 // newVolumeEncryptionKeyID returns an empty ID for a type without encryption.
 func (s *Service) newVolumeEncryptionKeyID(typeID string) (string, error) {
 	s.typesMu.RLock()

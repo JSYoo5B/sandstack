@@ -183,7 +183,7 @@ See the [Cinder create flow](https://github.com/openstack/cinder/blob/a04d1ae208
 and [attachment reservation](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L2416-L2477).
 
 A multiattach volume holds several attachments, and volume detail lists
-the `attached` ones. It cannot be deleted while any remain. A retype that
+the `attached` ones. It cannot be deleted while any of those remain. A retype that
 changes `multiattach` requires an `available` volume, and an encrypted
 target type cannot be multiattach. See the [Cinder retype
 checks](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L1905-L1938).
@@ -304,7 +304,7 @@ removal], [Cinder default resource filters], [Cinder attachment query],
 | Create or update with invalid JSON or an empty body | `400` | `Malformed request body` |
 | Create or update that fails the schema | `400` | Cinder's validation message, for example `Invalid input for field/attribute instance_uuid. Value: abc. 'abc' is not a 'uuid'` |
 | Create on a volume whose status contains `error` | `400` | `Invalid volume: Volume attachments can not be created if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
-| Create on a volume that cannot be reserved | `400` | `Invalid volume: Volume <id> status must be available or downloading to reserve, but the current status is <status>.`, naming `available, in-use or downloading` for a multiattach volume |
+| Create on a volume that cannot be reserved | `400` | `Invalid volume: Volume <id> status must be available or downloading to reserve, but the current status is <status>.`, naming `available or in-use or downloading` for a multiattach volume |
 | Update on a volume whose status contains `error` | `409` | `Resource conflict: Volume attachments can not be updated if the volume is in an error state. The Volume <id> currently has a status of: <status> ` |
 | Unknown volume, or another project's volume for a member | `404` | `Volume <id> could not be found.` |
 | Unknown attachment, or another project's attachment for a member | `404` | `Volume attachment could not be found with filter: attachment_id = <id>.` |

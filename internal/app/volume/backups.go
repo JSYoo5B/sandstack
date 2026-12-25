@@ -312,6 +312,9 @@ func (s *Service) hasIncrementalChildLocked(projectID, backupID string) bool {
 }
 
 // FinishBackupCreation applies a terminal outcome once and releases the source.
+// A backup cannot succeed after its volume is deleted.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L488-L605
 func (s *Service) FinishBackupCreation(backupID string, failed bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -333,8 +336,11 @@ func (s *Service) finishBackupCreationLocked(backupID string, failed bool) error
 	if backup.State != domain.StateCreating {
 		return ErrBackupCreationNotPending
 	}
+	volume, found := s.volumes[backup.VolumeID]
+	if !found && !failed {
+		return ErrBackupCreationNotPending
+	}
 	now := s.now().UTC()
-	volume := s.volumes[backup.VolumeID]
 	if snapshot, found := s.snapshots[backup.SnapshotID]; found {
 		snapshot.State = domain.StateAvailable
 		snapshot.UpdatedAt = now

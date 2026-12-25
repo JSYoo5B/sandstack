@@ -208,6 +208,9 @@ func (s *Service) DeleteGroup(id string, deleteVolumes bool) error {
 	return nil
 }
 
+// removeVolumeLocked deletes a volume with its transfers and attachments.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L2108-L2148
 func (s *Service) removeVolumeLocked(volume domain.Volume) {
 	for id, transfer := range s.transfers {
 		if transfer.VolumeID == volume.ID {

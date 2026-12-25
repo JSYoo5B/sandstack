@@ -60,7 +60,7 @@ type AttachmentReserveError struct {
 func (e AttachmentReserveError) Error() string {
 	statuses := "available or downloading"
 	if e.Multiattach {
-		statuses = "available, in-use or downloading"
+		statuses = "available or in-use or downloading"
 	}
 	return "Volume " + e.VolumeID + " status must be " + statuses + " to reserve, but the current status is " +
 		string(e.State) + "."

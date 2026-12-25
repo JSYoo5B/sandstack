@@ -73,6 +73,11 @@ of the same outcome. Requesting the other outcome afterwards returns
 `409`. See the [Cinder backup completion] and [Cinder backup failure
 handling].
 
+When an administrator force deletes the volume of a backup in `creating`,
+`complete-create` returns `409`, because Cinder [reads the volume
+again](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L488-L605) before it finishes a backup.
+`fail-create` still moves the backup to `error`.
+
 With `SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`, backups and restores
 [finish without a control](../../README.md#held-states). The create response
 still reports the accepted backup, and the next read shows the backup, its

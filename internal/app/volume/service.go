@@ -239,7 +239,7 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 	deletable := volume.State == domain.StateAvailable || volume.State == domain.StateError ||
 		volume.State == domain.StateErrorExtending || volume.State == domain.StateErrorRestoring ||
 		volume.State == domain.StateErrorManaging
-	if !deletable || volume.Attached() || volume.GroupID != "" || !migrationSettled(volume) {
+	if !deletable || s.hasAttachedStatus(volume) || volume.GroupID != "" || !migrationSettled(volume) {
 		return ErrVolumeStateConflict
 	}
 	if len(grouped) > 0 {
@@ -253,7 +253,8 @@ func (s *Service) deleteVolume(projectID, volumeID string, cascade, unmanage, ad
 	if unmanage && onBackend(volume) {
 		s.unmanaged[backendVolumeName(volumeID)] = unmanagedVolume{size: volume.Size}
 	}
-	s.forgetVolumeLocked(volumeID)
+	s.orphanAttachmentsLocked(volume)
+	s.removeVolumeLocked(volume)
 	return nil
 }
 

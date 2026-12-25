@@ -433,7 +433,7 @@ func (s *Servers) validateBlockDevice(
 func reservationError(volumeID string, volume volumedomain.Volume) error {
 	statuses := "available or downloading"
 	if volume.Multiattach {
-		statuses = "available, in-use or downloading"
+		statuses = "available or in-use or downloading"
 	}
 	return createError(ErrVolumeNotReservable,
 		"Invalid volume: Invalid input received: Invalid volume: Volume %s status must be %s "+

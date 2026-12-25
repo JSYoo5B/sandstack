@@ -148,6 +148,8 @@ func (r *recordedAttachments) BeginDetaching(_, _ string) error { return nil }
 
 func (r *recordedAttachments) SwapAttachment(_, _, _, _ string) error { return nil }
 
+func (r *recordedAttachments) UsesLUKS(string) bool { return false }
+
 func (r *recordedAttachments) RollDetaching(_, _ string) error { return nil }
 
 func (r *recordedAttachments) VolumeProject(string) (string, bool) { return "", false }

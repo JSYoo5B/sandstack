@@ -114,6 +114,11 @@ the `501` error. From 2.88 the route returns `404` `The resource could not
 be found.`. See the [Nova hypervisor uptime], [Nova driver uptime],
 and [Nova feature not supported].
 
+This differs from Nova with libvirt, which returns the output of the host's
+[`uptime` command](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L12638-L12641).
+SandStack has no host whose uptime it could report, so it keeps the answer of
+a driver without the call.
+
 ## Policy
 
 Every route requires its `os_compute_api:os-hypervisors:{list,

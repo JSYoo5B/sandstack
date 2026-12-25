@@ -51,6 +51,7 @@ type attachmentVolumes interface {
 	BeginDetaching(projectID, volumeID string) error
 	RollDetaching(projectID, volumeID string) error
 	SwapAttachment(projectID, serverID, volumeID, newVolumeID string) error
+	UsesLUKS(volumeID string) bool
 }
 
 // Attachments validates the server before changing or reading its volumes.
@@ -155,7 +156,7 @@ func (a *Attachments) AttachVolume(request ActionRequest, serverID string, spec 
 			}
 			allowed := "available or downloading"
 			if volume.Multiattach {
-				allowed = "available, in-use or downloading"
+				allowed = "available or in-use or downloading"
 			}
 			return ServerVolume{}, &VolumeInputError{Reason: fmt.Sprintf(
 				"Volume %s status must be %s to reserve, but the current status is %s.",
