@@ -76,6 +76,9 @@ type serverRecord struct {
 	building bool
 	// unplaceable tells that the group had no room for the whole create request.
 	unplaceable bool
+	// batch is the size of the create request until the first of its held builds
+	// finishes. It counts the servers deleted since.
+	batch int
 }
 
 func (r *serverRecord) attachments(

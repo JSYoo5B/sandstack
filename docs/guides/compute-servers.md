@@ -167,7 +167,8 @@ SandStack treats every accepted string, including `"false"`, as true.
 An anti-affinity group that the single host cannot satisfy for the whole
 request leaves every server in `ERROR`. This also holds for
 [held builds](#wait-for-the-server): the first one completed or failed
-decides for all, and the others report `ERROR` when they are finished. A
+decides for all, and the others report `ERROR` when they are finished. A server
+deleted before that still counts. A
 volume that the volume quota refuses fails only its own server. As in Nova, only
 quotas limit the number of servers per request. See the [Nova multiple create
 checks], [Nova instance naming], [Nova instance quota check], and [Nova port

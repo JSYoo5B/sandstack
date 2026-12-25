@@ -184,6 +184,47 @@ func (s *crossServiceSuite) TestAHeldBatchIsScheduledTogether() {
 	}
 }
 
+// Nova places the servers of a request that were deleted or reset before it
+// schedules them too. The verdict ends with the build.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conductor/manager.py#L1701-L1771
+func (s *crossServiceSuite) TestAHeldBatchCountsTheServersChangedSince() {
+	for _, change := range []string{
+		"DELETE", `{"os-resetState":{"state":"error"}}`, `{"os-resetState":{"state":"active"}}`,
+	} {
+		s.Run(change, func() {
+			s.SetupTest()
+			status, body := s.call("2.64", http.MethodPost, "/os-server-groups",
+				`{"server_group":{"name":"group","policy":"anti-affinity"}}`)
+			s.Require().Equal(http.StatusOK, status, "%s", body)
+			var groupID string
+			s.Require().NoError(json.Unmarshal(decodeComputeObject(s.T(), body, "server_group")["id"], &groupID))
+			hint := `,"os:scheduler_hints":{"group":"` + groupID + `"}`
+			s.control("/hold-builds")
+			batch := s.bootBatch(2, `"imageRef":"`+fixtureImageID+`"`, hint)
+			if change == "DELETE" {
+				status, body = s.call("2.1", http.MethodDelete, "/servers/"+batch[0].ID, "")
+				s.Require().Equal(http.StatusNoContent, status, "%s", body)
+			} else {
+				s.changeState(batch[0].ID, change)
+			}
+
+			s.control("/servers/" + batch[1].ID + "/complete-create")
+			if change != "DELETE" {
+				s.control("/servers/" + batch[0].ID + "/complete-create")
+				s.Equal("ERROR", s.server(batch[0].ID).Status)
+			}
+			s.Equal("ERROR", s.server(batch[1].ID).Status)
+
+			s.changeState(batch[1].ID, `{"os-resetState":{"state":"active"}}`)
+			s.Equal("ACTIVE", s.server(batch[1].ID).Status)
+			next := s.bootBatch(1, `"imageRef":"`+fixtureImageID+`"`, hint)
+			s.control("/servers/" + next[0].ID + "/complete-create")
+			s.Equal("ACTIVE", s.server(next[0].ID).Status)
+		})
+	}
+}
+
 // The compute host creates the volumes of each server on its own. The fixture
 // volume takes the other place in the quota.
 //
