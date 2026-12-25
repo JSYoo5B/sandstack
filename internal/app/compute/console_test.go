@@ -1,6 +1,7 @@
 package compute_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +41,9 @@ func TestConsoleOutputTailsLinesLikeNova(t *testing.T) {
 }
 
 func TestConsoleOutputControlAndReset(t *testing.T) {
-	seed := domain.Server{ID: "server", ProjectID: "project", State: domain.StatusShutoff, Locked: true, Placed: true}
+	seed := domain.Server{
+		ID: "server", Name: "web", ProjectID: "project", State: domain.StatusShutoff, Locked: true, Placed: true,
+	}
 	service := app.New(seed, time.Now, nil)
 	read := func() string {
 		t.Helper()
@@ -59,12 +62,12 @@ func TestConsoleOutputControlAndReset(t *testing.T) {
 	require.NoError(t, service.SetConsoleOutput(seed.ID, []byte("changed")))
 	clearErr := service.SetConsoleOutput(seed.ID, nil)
 
-	assert.Equal(t, app.FixtureConsoleOutput, initial)
+	assert.True(t, strings.HasSuffix(initial, "\nweb login: "), "%q", initial)
 	require.NoError(t, setErr)
 	assert.Equal(t, "caf��\r\n", replaced)
 	assert.ErrorIs(t, missingErr, app.ErrServerNotFound)
 	assert.ErrorIs(t, foreignErr, app.ErrServerNotFound)
-	assert.Equal(t, app.FixtureConsoleOutput, afterReset)
+	assert.Equal(t, initial, afterReset)
 	require.NoError(t, clearErr)
-	assert.Equal(t, app.FixtureConsoleOutput, read())
+	assert.Equal(t, initial, read())
 }

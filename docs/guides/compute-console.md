@@ -33,8 +33,9 @@ fixture-server login:
 ```
 
 The last line ends with a space after the colon. No guest runs in the sandbox,
-so every other server starts with an empty log until the
-[control](#replace-the-console-log) sets one. The project member role
+so a created server has the same log with its own hostname before `login:`, as
+if its guest had finished booting. The [control](#replace-the-console-log)
+sets another log. The project member role
 of the fixture user may read the log. See the [Nova console output policy].
 
 ## Select the last lines
@@ -99,7 +100,7 @@ printf 'booting\nready\n' | curl --fail -X PUT --data-binary @- \
 
 The control returns `204`. Later reads apply the same line selection,
 decoding, and character removal to the new log. An empty body sets an
-empty log. Send `DELETE` to the same URL to restore the fixture log. An
+empty log. Send `DELETE` to the same URL to restore the boot log. An
 unknown server ID returns `404`, and a larger body returns `413`.
 [Reset the sandbox](reset.md) to restore the fixture log as well.
 

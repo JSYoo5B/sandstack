@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"strings"
 	"unicode/utf8"
+
+	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
 
-// FixtureConsoleOutput is the console log of the seeded server.
-const FixtureConsoleOutput = "[    0.000000] Linux version 6.8.0-sandstack (fixture@sandstack) #1 SMP\n" +
-	"[    1.000000] Run /sbin/init as init process\n" +
-	"cloud-init: modules:final finished\n" +
-	"fixture-server login: "
+func bootConsole(server domain.Server) []byte {
+	return []byte("[    0.000000] Linux version 6.8.0-sandstack (fixture@sandstack) #1 SMP\n" +
+		"[    1.000000] Run /sbin/init as init process\n" +
+		"cloud-init: modules:final finished\n" +
+		Hostname(server) + " login: ")
+}
 
 // ConsoleOutput returns the console log, or its last lines when length is set.
 // A negative length skips that many leading lines, as Nova's tail slice does.
@@ -45,7 +48,7 @@ func (s *Service) SetConsoleOutput(serverID string, output []byte) error {
 		return ErrServerNotFound
 	}
 	if output == nil {
-		record.console = s.initialConsole(record.server.ID)
+		record.console = bootConsole(record.server)
 		return nil
 	}
 	record.console = bytes.Clone(output)
@@ -76,12 +79,4 @@ func decodeASCII(output []byte) string {
 		}
 	}
 	return decoded.String()
-}
-
-// initialConsole returns the startup log of the seeded server and an empty log otherwise.
-func (s *Service) initialConsole(serverID string) []byte {
-	if serverID == s.seed.ID {
-		return []byte(FixtureConsoleOutput)
-	}
-	return []byte{}
 }

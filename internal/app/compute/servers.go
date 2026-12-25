@@ -544,7 +544,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		}
 		s.compute.lastID++
 		server.InstanceSequence = s.compute.lastID
-		record := &serverRecord{server: server, console: []byte{}, retained: build.retained,
+		record := &serverRecord{server: server, console: bootConsole(server), retained: build.retained,
 			claimAborted: !unscheduled && build.failure != "", forced: forced}
 		if server.State == domain.StatusBuild {
 			record.building, record.batch = true, count

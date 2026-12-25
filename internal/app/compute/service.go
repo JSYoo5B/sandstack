@@ -157,7 +157,7 @@ func (s *Service) restoreSeed() {
 		s.seed.ID: {
 			server:  cloneServer(s.seed),
 			actions: slices.Clone(s.seedActions),
-			console: []byte(FixtureConsoleOutput),
+			console: bootConsole(s.seed),
 		},
 	}
 	s.deleted = map[string]*serverRecord{}

@@ -3,12 +3,14 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/instanceactions"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
+	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/subnets"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -82,6 +84,28 @@ func TestGophercloudReadsNovaConsoleOutput(t *testing.T) {
 	_, err = servers.ShowConsoleOutput(ctx, compute, "00000000-0000-0000-0000-000000000000",
 		servers.ShowConsoleOutputOpts{}).Extract()
 	assert.True(t, gophercloud.ResponseCodeIs(err, http.StatusNotFound), "%v", err)
+}
+
+func TestCreatedServerFinishesBootingOnItsConsole(t *testing.T) {
+	instance := startServer(t, "")
+	provider := authenticate(t, instance)
+	compute, err := openstack.NewComputeV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})
+	require.NoError(t, err)
+	network, err := openstack.NewNetworkV2(provider, gophercloud.EndpointOpts{Region: "RegionOne"})
+	require.NoError(t, err)
+	_, err = subnets.Create(t.Context(), network, subnets.CreateOpts{
+		NetworkID: fixtureNetworkID, CIDR: "10.20.0.0/24", IPVersion: gophercloud.IPv4,
+	}).Extract()
+	require.NoError(t, err)
+	created, err := servers.Create(t.Context(), compute, servers.CreateOpts{
+		Name: "web 1", ImageRef: fixtureImageID, FlavorRef: "1",
+	}, nil).Extract()
+	require.NoError(t, err)
+
+	output, err := servers.ShowConsoleOutput(t.Context(), compute, created.ID, servers.ShowConsoleOutputOpts{}).Extract()
+
+	require.NoError(t, err)
+	assert.Equal(t, strings.Replace(fixtureConsoleOutput, "fixture-server", "web-1", 1), output)
 }
 
 func TestNovaConsoleOutputWire(t *testing.T) {
