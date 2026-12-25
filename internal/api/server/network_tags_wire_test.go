@@ -214,13 +214,12 @@ func TestNeutronTagsWire(t *testing.T) {
 			clearStatus, _, cleared := send(http.MethodDelete, tags, "")
 			removeStatus, _, removed := send(http.MethodDelete, tags+"/red", "")
 
-			assert.Equal(t, http.StatusOK, readStatus, "%s", read)
-			assert.JSONEq(t, `{"tags":[]}`, string(read))
 			for _, denied := range []struct {
 				status int
 				body   []byte
 				action string
 			}{
+				{readStatus, read, "get"},
 				{replaceStatus, replaced, "update"},
 				{addStatus, added, "update"},
 				{clearStatus, cleared, "delete"},

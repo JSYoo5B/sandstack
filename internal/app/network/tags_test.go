@@ -54,8 +54,8 @@ func TestResourceTagsFollowReadAndWriteAccess(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, router.Gateway)
 
-	externalTags, externalErr := service.ResourceTags(projectID, app.TagNetwork, external.ID)
-	subnetTags, subnetErr := service.ResourceTags(projectID, app.TagSubnet, subnet.ID)
+	_, externalErr := service.ResourceTags(projectID, app.TagNetwork, external.ID)
+	_, subnetErr := service.ResourceTags(projectID, app.TagSubnet, subnet.ID)
 	_, gatewayPortErr := service.ResourceTags(projectID, app.TagPort, router.Gateway.PortID)
 	_, foreignRouterErr := service.ResourceTags("foreign", app.TagRouter, router.ID)
 	_, missingErr := service.ResourceTags(projectID, app.TagRouter, fixtureID(99))
@@ -63,10 +63,8 @@ func TestResourceTagsFollowReadAndWriteAccess(t *testing.T) {
 	addSubnetErr := service.AddResourceTag(projectID, app.TagSubnet, subnet.ID, "mine")
 	clearMissingErr := service.ClearResourceTags(projectID, app.TagFloatingIP, fixtureID(99))
 
-	require.NoError(t, externalErr)
-	require.NoError(t, subnetErr)
-	assert.Empty(t, externalTags)
-	assert.Empty(t, subnetTags)
+	assert.ErrorIs(t, externalErr, app.ErrTagResourceForbidden)
+	assert.ErrorIs(t, subnetErr, app.ErrTagResourceForbidden)
 	assert.ErrorIs(t, gatewayPortErr, app.ErrTagResourceForbidden)
 	assert.ErrorIs(t, foreignRouterErr, app.ErrTagResourceForbidden)
 	assert.ErrorIs(t, missingErr, app.ErrTagResourceNotFound)

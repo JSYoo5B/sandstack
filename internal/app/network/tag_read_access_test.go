@@ -126,13 +126,13 @@ func TestTagReadAccessExternalNetworkAndSubnetStillRequireReader(t *testing.T) {
 	}{{app.TagNetwork, external.ID}, {app.TagSubnet, subnet.ID}} {
 		require.NoError(t, service.ReplaceResourceTags("admin", resource.kind, resource.id, []string{"external"}))
 		for _, project := range []string{"owner", "target", ""} {
-			_, listErr := service.ResourceTagsWithAccess(project, resource.kind, resource.id, app.TagReadAccess{})
-			checkErr := service.CheckResourceTagWithAccess(
-				project, resource.kind, resource.id, "external", app.TagReadAccess{},
-			)
+			for _, access := range []app.TagReadAccess{{}, {Reader: true}} {
+				_, listErr := service.ResourceTagsWithAccess(project, resource.kind, resource.id, access)
+				checkErr := service.CheckResourceTagWithAccess(project, resource.kind, resource.id, "external", access)
 
-			assert.ErrorIs(t, listErr, app.ErrTagResourceForbidden)
-			assert.ErrorIs(t, checkErr, app.ErrTagResourceForbidden)
+				assert.ErrorIs(t, listErr, app.ErrTagResourceForbidden)
+				assert.ErrorIs(t, checkErr, app.ErrTagResourceForbidden)
+			}
 		}
 	}
 }

@@ -40,23 +40,27 @@ func (s *Service) readableTagsWithAccess(
 	if err != nil {
 		return taggedResource{}, err
 	}
-	if access.Reader || access.Admin {
+	if access.Admin {
 		return resource, nil
 	}
 	allowed := false
 	switch kind {
 	case TagNetwork:
-		allowed = access.Advsvc || s.networkSharedWith(id, projectID)
+		allowed = access.Advsvc || access.Reader && resource.owned || s.networkSharedWith(id, projectID)
 	case TagSubnet:
-		allowed = s.networkSharedWith(s.subnets[id].NetworkID, projectID)
+		networkID := s.subnets[id].NetworkID
+		ownerOfEither := resource.owned || s.networks[networkID].ProjectID == projectID
+		allowed = access.Reader && ownerOfEither || s.networkSharedWith(networkID, projectID)
 	case TagPort:
-		allowed = access.Advsvc
+		allowed = access.Reader || access.Advsvc
 	case TagSecurityGroup:
-		allowed = s.securityGroupSharedWith(id, projectID)
+		allowed = access.Reader || s.securityGroupSharedWith(id, projectID)
 	case TagSubnetPool:
-		allowed = s.objectSharedWith(domain.RBACObjectSubnetPool, id, projectID)
+		allowed = access.Reader || s.objectSharedWith(domain.RBACObjectSubnetPool, id, projectID)
 	case TagQoSPolicy:
-		allowed = s.qosPolicySharedWith(id, projectID)
+		allowed = access.Reader || s.qosPolicySharedWith(id, projectID)
+	default:
+		allowed = access.Reader
 	}
 	if !allowed {
 		return taggedResource{}, ErrTagResourceForbidden
