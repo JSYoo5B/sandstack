@@ -122,6 +122,9 @@ func Register(
 func (h handler) withProject(next projectHandler) http.HandlerFunc {
 	return h.withIdentity(func(w http.ResponseWriter, r *http.Request, projectID string) {
 		if projectID == "" {
+			if h.answerWithoutProject(w, r) {
+				return
+			}
 			writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "A project-scoped token is required.")
 			return
 		}

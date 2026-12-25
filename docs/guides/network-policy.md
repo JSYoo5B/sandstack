@@ -217,9 +217,16 @@ or subnet, and a read of one returns `404`. An unscoped token passes the scope
 check and has no role, so it reads networks that are external or shared with
 all projects, and their subnets, with their [tags](network-tags.md). Domain and
 system scopes get `403 InvalidScope` for the tags of any network or subnet.
-Writes and reads of other resources return `403` for all these tokens, except
-extensions.
 
+For other resources, domain-scoped and system-scoped tokens get an empty list,
+and `404` from a read or delete of one resource, as the [Neutron policy hook]
+answers them. Their other writes, quotas, agent schedulers, tags of other
+resources, and member actions return `403`. Neutron instead checks a create or
+update body first, and it skips the scope check when the body sets an attribute
+with its own rule; SandStack does not. An unscoped token gets `403` from these
+resources, where Neutron would apply their rules to a caller without roles.
+
+[Neutron policy hook]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/pecan_wsgi/hooks/policy_enforcement.py#L154-L221
 [project scope]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/policies/network.py#L196-L206
 
 ## Omissions

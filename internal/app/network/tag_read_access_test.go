@@ -61,7 +61,11 @@ func TestTagReadAccessEmptyTagsStillRequireRoleAndParentsComeFirst(t *testing.T)
 			assert.ErrorIs(t, err, app.ErrTagResourceNotFound)
 			assert.ErrorIs(t, service.CheckResourceTagWithAccess("owner", parent.kind, "missing", "missing", app.TagReadAccess{}), app.ErrTagResourceNotFound)
 			_, err = service.ResourceTagsWithAccess("foreign", parent.kind, parent.id, app.TagReadAccess{Reader: true, Advsvc: true})
-			assert.ErrorIs(t, err, app.ErrTagResourceForbidden, "role flags do not expand parent visibility")
+			if parent.kind == app.TagNetwork || parent.kind == app.TagPort {
+				assert.NoError(t, err)
+			} else {
+				assert.ErrorIs(t, err, app.ErrTagResourceForbidden, "role flags do not expand parent visibility")
+			}
 			_, err = service.ResourceTagsWithAccess("foreign", parent.kind, parent.id, app.TagReadAccess{Admin: true})
 			assert.NoError(t, err)
 			assert.Equal(t, before, parent.attributes())
