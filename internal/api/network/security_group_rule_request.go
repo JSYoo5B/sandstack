@@ -106,6 +106,9 @@ func parseCreateSecurityGroupRule(data []byte) (createSecurityGroupRuleParams, *
 	if fault != nil {
 		return params, fault
 	}
+	if requestFault := ownership.checkValue(); requestFault != nil {
+		return params, ruleRequestError(requestFault)
+	}
 	if value, found := attributes.fields["description"]; found {
 		description, err := parseDescription(value)
 		if err != nil {

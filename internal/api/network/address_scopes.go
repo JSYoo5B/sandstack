@@ -62,6 +62,9 @@ func parseCreateAddressScope(data []byte) (app.AddressScopeCreate, requestOwners
 	if err := attributes.string("name", &request.Name, false, maxResourceNameLength); err != nil {
 		return app.AddressScopeCreate{}, requestOwnership{}, err
 	}
+	if err := ownership.checkValue(); err != nil {
+		return app.AddressScopeCreate{}, requestOwnership{}, err
+	}
 	var shared *bool
 	if err := attributes.boolean("shared", &shared); err != nil {
 		return app.AddressScopeCreate{}, requestOwnership{}, err
@@ -112,6 +115,9 @@ func (h handler) createAddressScope(w http.ResponseWriter, r *http.Request, proj
 		resource:   "address_scope",
 		collection: "address_scopes",
 		plan: func(data []byte) (addressScopeCreatePlan, bool) {
+			if caller.rejectForeignProject(w, data, "address_scope", projectID) {
+				return addressScopeCreatePlan{}, false
+			}
 			request, ownership, requestErr := parseCreateAddressScope(data)
 			if requestErr != nil {
 				writeResourceRequestError(w, requestErr)

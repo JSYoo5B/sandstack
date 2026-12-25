@@ -156,7 +156,7 @@ var subnetPoolAttributeSpecs = slices.Concat(
 	readOnlyAttributes("id"),
 	[]attributeSpec{
 		{name: "name", post: true, put: true, required: true},
-		{name: "tenant_id", post: true, check: checkStringAttribute},
+		{name: "tenant_id", post: true},
 		{name: "prefixes", post: true, put: true, required: true},
 		{name: "default_quota", post: true, put: true},
 	},

@@ -246,6 +246,9 @@ func parseCreateTrunk(data []byte) (app.TrunkCreate, requestOwnership, *resource
 	if err := attributes.trunkText(&request, &changes); err != nil {
 		return refuse(err)
 	}
+	if err := ownership.checkValue(); err != nil {
+		return refuse(err)
+	}
 	var portID *string
 	if isNull(attributes.fields["port_id"]) {
 		return refuse(invalidAttribute("port_id", "'None' is not a valid UUID"))
@@ -305,6 +308,9 @@ func (h handler) createTrunk(w http.ResponseWriter, r *http.Request, projectID s
 		quota:      "trunk",
 		owner:      func(plan trunkCreatePlan) string { return plan.owner },
 		plan: func(data []byte) (trunkCreatePlan, bool) {
+			if caller.rejectForeignProject(w, data, "trunk", projectID) {
+				return trunkCreatePlan{}, false
+			}
 			request, ownership, requestErr := parseCreateTrunk(data)
 			if requestErr != nil {
 				writeResourceRequestError(w, requestErr)

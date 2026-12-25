@@ -255,6 +255,9 @@ func parseCreateQoSPolicy(data []byte) (app.QoSPolicyCreate, requestOwnership, *
 		return app.QoSPolicyCreate{}, requestOwnership{}, err
 	}
 	request.Shared = shared != nil && *shared
+	if err := ownership.checkValue(); err != nil {
+		return app.QoSPolicyCreate{}, requestOwnership{}, err
+	}
 	var isDefault *bool
 	if err := attributes.boolean("is_default", &isDefault); err != nil {
 		return app.QoSPolicyCreate{}, requestOwnership{}, err
@@ -367,6 +370,9 @@ func (h handler) createQoSPolicy(w http.ResponseWriter, r *http.Request, project
 	var request app.QoSPolicyCreate
 	var owner string
 	plan := func(data []byte) bool {
+		if caller.rejectForeignProject(w, data, "policy", projectID) {
+			return false
+		}
 		var ownership requestOwnership
 		var requestErr *resourceRequestError
 		if request, ownership, requestErr = parseCreateQoSPolicy(data); requestErr == nil {

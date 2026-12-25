@@ -105,6 +105,9 @@ func parseCreateSegment(data []byte) (app.SegmentCreate, requestOwnership, *reso
 	if ownership, err = attributes.ownership(); err != nil {
 		return request, ownership, err
 	}
+	if err := ownership.checkValue(); err != nil {
+		return request, ownership, err
+	}
 	if json.Unmarshal(attributes.fields["network_id"], &request.NetworkID) != nil ||
 		!uuids.IsLike(request.NetworkID) {
 		return request, ownership, invalidAttribute("network_id",
@@ -157,6 +160,9 @@ func parseUpdateSegment(data []byte) (app.SegmentUpdate, *resourceRequestError) 
 func (h handler) createSegment(w http.ResponseWriter, r *http.Request, projectID string) {
 	data, ok := readCreateBody(w, r, "segment")
 	if !ok {
+		return
+	}
+	if h.policyCaller(r).rejectForeignProject(w, data, "segment", projectID) {
 		return
 	}
 	request, ownership, requestErr := parseCreateSegment(data)

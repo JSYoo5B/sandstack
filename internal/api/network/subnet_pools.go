@@ -125,6 +125,7 @@ func parseCreateSubnetPool(data []byte) (subnetPoolCreateParams, *resourceReques
 	var scope *string
 	for _, step := range []func() *resourceRequestError{
 		func() *resourceRequestError { return attributes.string("name", &request.Name, true, 0) },
+		params.ownership.checkValue,
 		func() (err *resourceRequestError) {
 			request.Prefixes, err = attributes.subnetList("prefixes")
 			return err

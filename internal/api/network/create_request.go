@@ -25,6 +25,7 @@ type requestOwnership struct {
 	tenantID  *string
 	attribute string
 	null      bool
+	malformed string
 }
 
 func (o requestOwnership) matches(projectID string) bool {

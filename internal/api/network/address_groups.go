@@ -109,6 +109,9 @@ func parseCreateAddressGroup(data []byte) (app.AddressGroupCreate, requestOwners
 	if err := attributes.longDescription(&request.Description); err != nil {
 		return app.AddressGroupCreate{}, requestOwnership{}, err
 	}
+	if err := ownership.checkValue(); err != nil {
+		return app.AddressGroupCreate{}, requestOwnership{}, err
+	}
 	if raw, found := attributes.fields["addresses"]; found && strings.TrimSpace(string(raw)) != "null" {
 		prefixes, err := attributes.subnetList("addresses")
 		if err != nil {
@@ -159,6 +162,9 @@ func (h handler) createAddressGroup(w http.ResponseWriter, r *http.Request, proj
 		resource:   "address_group",
 		collection: "address_groups",
 		plan: func(data []byte) (addressGroupCreatePlan, bool) {
+			if caller.rejectForeignProject(w, data, "address_group", projectID) {
+				return addressGroupCreatePlan{}, false
+			}
 			request, ownership, requestErr := parseCreateAddressGroup(data)
 			if requestErr != nil {
 				writeResourceRequestError(w, requestErr)

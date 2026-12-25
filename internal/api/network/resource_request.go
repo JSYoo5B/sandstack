@@ -129,7 +129,8 @@ func (a resourceAttributes) ownership() (requestOwnership, *resourceRequestError
 		}
 		var text string
 		if json.Unmarshal(value, &text) != nil {
-			return requestOwnership{}, invalidAttribute(a.ownerAttribute(), fmt.Sprintf("'%s' is not a valid string", pythonText(value)))
+			text = pythonText(value)
+			ownership.malformed = text
 		}
 		*target = &text
 		ownership.null = ownership.null || isNull(value)
@@ -319,6 +320,9 @@ func (o requestOwnership) checkValue() *resourceRequestError {
 	attribute := o.attribute
 	if attribute == "" {
 		attribute = "tenant_id"
+	}
+	if o.malformed != "" {
+		return invalidAttribute(attribute, fmt.Sprintf("'%s' is not a valid string", o.malformed))
 	}
 	if o.null {
 		return invalidAttribute(attribute, "'None' is not a valid string")

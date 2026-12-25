@@ -23,6 +23,9 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		h.createSecurityGroupRules(w, r, projectID, params)
 		return
 	}
+	if h.policyCaller(r).rejectForeignProject(w, data, "security_group_rule", projectID) {
+		return
+	}
 	params, fault := parseCreateSecurityGroupRule(data)
 	if fault != nil {
 		writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
