@@ -113,11 +113,15 @@ func (s *Service) subject(subjectID string, allowExpired bool) (session, error) 
 	return s.resolve(record)
 }
 
-const issuedTokenBytes = 16
+const (
+	issuedTokenBytes = 16
+	tokenPrefix      = "gAAAAA"
+)
 
 func hasIssuedShape(value string) bool {
 	entropy, sequence, found := strings.Cut(value, ".")
-	if !found {
+	entropy, prefixed := strings.CutPrefix(entropy, tokenPrefix)
+	if !found || !prefixed {
 		return false
 	}
 	if _, err := strconv.ParseUint(sequence, 10, 64); err != nil {
@@ -307,7 +311,7 @@ func (s *Service) issue(request issuance) (domain.Token, error) {
 	s.sequence++
 	suffix := "." + strconv.FormatUint(s.sequence, 10)
 	record := request.scope
-	record.ID = entropy + suffix
+	record.ID = tokenPrefix + entropy + suffix
 	record.AuditID = auditID + suffix
 	record.UserID = request.userID
 	record.Methods = slices.Clone(request.methods)
