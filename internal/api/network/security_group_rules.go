@@ -61,15 +61,15 @@ func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, 
 	}
 	var etherTypes []string
 	for _, value := range query["ethertype"] {
-		etherType := canonicalRuleEtherType(value)
-		if etherType == "" {
-			writeError(w, http.StatusBadRequest, "SecurityGroupRuleInvalidEtherType", "The rule ethertype must be IPv4 or IPv6.")
+		etherType, fault := parseRuleEtherTypeFilter(value)
+		if fault != nil {
+			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
 			return
 		}
 		etherTypes = append(etherTypes, etherType)
 	}
-	if _, err := parseNativeBooleanFilters(query["belongs_to_default_sg"]); err != nil {
-		writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+	if _, err := parseOptionalBooleanFilters(query["belongs_to_default_sg"]); err != nil {
+		writeRequestError(w, err)
 		return
 	}
 	options, ok := parseLegacyListOptions(w, query, securityGroupRuleSortKeys...)

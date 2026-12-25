@@ -68,7 +68,7 @@ func (k qosRuleKind) action(verb string) string {
 
 var qosPolicyFields = []string{
 	"id", "name", "description", "shared", "project_id", "tenant_id", "rules", "tags",
-	"created_at", "updated_at", "revision_number", "is_default",
+	"created_at", "updated_at", "revision_number", "is_default", "tags-any", "not-tags", "not-tags-any",
 }
 
 type qosPolicyBody struct {
@@ -238,7 +238,9 @@ func parseCreateQoSPolicy(data []byte) (app.QoSPolicyCreate, requestOwnership, *
 	if err != nil {
 		return app.QoSPolicyCreate{}, requestOwnership{}, err
 	}
-	for _, field := range []string{"id", "rules", "tags", "created_at", "updated_at", "revision_number"} {
+	for _, field := range []string{
+		"id", "rules", "tags", "created_at", "updated_at", "revision_number", "tags-any", "not-tags", "not-tags-any",
+	} {
 		if attributes.has(field) {
 			return app.QoSPolicyCreate{}, requestOwnership{},
 				badResourceRequest("Attribute '%s' not allowed in POST", field)
@@ -271,6 +273,7 @@ func parseUpdateQoSPolicy(data []byte) (app.QoSPolicyUpdate, *resourceRequestErr
 	}
 	if err := attributes.rejectReadOnly(
 		"id", "tenant_id", "rules", "project_id", "tags", "created_at", "updated_at", "revision_number",
+		"tags-any", "not-tags", "not-tags-any",
 	); err != nil {
 		return app.QoSPolicyUpdate{}, err
 	}
@@ -621,7 +624,7 @@ func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) 
 
 func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, projectID string) {
 	query, ok := parseQoSListQuery(w, r,
-		"id", "name", "description", "revision_number", "shared", "is_default", "project_id", "tenant_id",
+		"id", "name", "description", "revision_number", "shared", "is_default", "project_id", "tenant_id", "rules",
 		"tags", "tags-any", "not-tags", "not-tags-any")
 	if !ok {
 		return
@@ -648,6 +651,13 @@ func (h handler) listQoSPolicies(w http.ResponseWriter, r *http.Request, project
 	}
 	options, ok := parseLegacyListOptions(w, query, qosPolicySortKeys...)
 	if !ok {
+		return
+	}
+	// The schema marks rules as a filter, but the policy object refuses it.
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/objects/base.py#L298-L306
+	if query.Has("rules") {
+		writeError(w, http.StatusBadRequest, "InvalidInput",
+			"Invalid input for operation: 'rules' is not supported for filtering.")
 		return
 	}
 	fields := requestedFields(query)

@@ -59,7 +59,6 @@ type SubnetPoolCreate struct {
 	Shared           bool
 	IsDefault        bool
 	AddressScopeID   string
-	Tags             []string
 }
 
 type SubnetPoolUpdate struct {
@@ -300,7 +299,6 @@ func (s *Service) createSubnetPoolLocked(
 		}
 	}
 	pool.StandardAttributes = s.newStandardAttributes(0)
-	pool.Tags = normalizeTags(request.Tags)
 	s.subnetPools[id] = pool
 	return s.subnetPoolView(pool, projectID), nil
 }

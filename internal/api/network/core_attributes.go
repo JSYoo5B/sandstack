@@ -49,7 +49,8 @@ var networkAttributeSpecs = slices.Concat(
 		{name: vlanTransparentField, post: true, check: checkConvertedBoolean},
 		{name: qinqField, post: true, check: checkConvertedBoolean},
 	},
-	readOnlyAttributes("revision_number", "created_at", "updated_at", "tags"),
+	readOnlyAttributes("revision_number", "created_at", "updated_at"),
+	readOnlyAttributes(tagAttributes...),
 	[]attributeSpec{{name: "project_id", post: true}},
 	networkDNSAttributeSpecs,
 )
@@ -87,7 +88,8 @@ var subnetAttributeSpecs = slices.Concat(
 		}},
 		{name: dnsPublishFixedIPField, post: true, put: true, check: checkConvertedBoolean},
 	},
-	readOnlyAttributes("revision_number", "created_at", "updated_at", "tags"),
+	readOnlyAttributes("revision_number", "created_at", "updated_at"),
+	readOnlyAttributes(tagAttributes...),
 	[]attributeSpec{{name: "project_id", post: true}},
 )
 
@@ -143,6 +145,8 @@ var portAttributeSpecs = slices.Concat(
 	},
 	readOnlyAttributes("revision_number", "created_at", "updated_at"),
 	[]attributeSpec{{name: "project_id", post: true}},
+	readOnlyAttributes("ip_allocation", "trunk_details"),
+	readOnlyAttributes(tagFilterAttributes...),
 	portDNSAttributeSpecs,
 	portSchedulingAttributeSpecs,
 )
@@ -165,8 +169,8 @@ var subnetPoolAttributeSpecs = slices.Concat(
 		{name: "shared", post: true},
 		{name: "address_scope_id", post: true, put: true},
 		{name: "description", post: true, put: true},
-		{name: "tags", post: true},
 	},
+	readOnlyAttributes(tagAttributes...),
 	readOnlyAttributes("revision_number", "created_at", "updated_at"),
 	[]attributeSpec{{name: "project_id", post: true}},
 )
@@ -345,7 +349,9 @@ func checkNameservers(field string, value json.RawMessage) error {
 		if json.Unmarshal(value, &decoded) == nil && emptyPythonValue(decoded) && decoded != false && decoded != 0.0 {
 			return nil
 		}
-		return invalidAttribute(field, fmt.Sprintf("Invalid data format for nameserver: '%s'", pythonText(value)))
+		if items, ok = iterateNameservers(value); !ok {
+			return invalidAttribute(field, fmt.Sprintf("Invalid data format for nameserver: '%s'", pythonText(value)))
+		}
 	}
 	var seen [][]byte
 	for _, item := range items {
@@ -359,6 +365,26 @@ func checkNameservers(field string, value json.RawMessage) error {
 		seen = append(seen, text)
 	}
 	return nil
+}
+
+// iterateNameservers reads the characters of a string or the keys of an object,
+// which is what Python yields for them.
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/validators/__init__.py#L867-L901
+func iterateNameservers(value json.RawMessage) ([]json.RawMessage, bool) {
+	var parts []string
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		parts = strings.Split(text, "")
+	} else if _, names, err := readOrderedObject(value); err == nil {
+		parts = names
+	} else {
+		return nil, false
+	}
+	items := make([]json.RawMessage, len(parts))
+	for i, part := range parts {
+		items[i], _ = json.Marshal(part)
+	}
+	return items, true
 }
 
 func checkHostRoutes(field string, value json.RawMessage) error {

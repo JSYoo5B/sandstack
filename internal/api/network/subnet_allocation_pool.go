@@ -10,7 +10,16 @@ import (
 
 var errInvalidSubnetPoolRequest = errors.New("expected an array of allocation pools with start and end IP addresses")
 
+// Neutron reads an empty string or object as an empty list.
+func isEmptyTextOrObject(value json.RawMessage) bool {
+	text := pythonRepr(value)
+	return text == "''" || text == "{}"
+}
+
 func parseSubnetAllocationPools(value json.RawMessage) ([]domain.AllocationPool, error) {
+	if isEmptyTextOrObject(value) {
+		return []domain.AllocationPool{}, nil
+	}
 	var entries []json.RawMessage
 	if json.Unmarshal(value, &entries) != nil {
 		return nil, errInvalidSubnetPoolRequest

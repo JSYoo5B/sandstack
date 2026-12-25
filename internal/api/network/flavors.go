@@ -107,7 +107,10 @@ func checkOptionalBooleanAttribute(field string, value json.RawMessage) error {
 	if isNull(value) {
 		return nil
 	}
-	return checkBooleanAttribute(field, value)
+	if checkBooleanAttribute(field, value) != nil {
+		return optionalBooleanError(pythonText(value))
+	}
+	return nil
 }
 
 func checkFlavorServiceType(_ string, value json.RawMessage) error {
@@ -342,7 +345,7 @@ func (h handler) listFlavors(w http.ResponseWriter, r *http.Request, _ string) {
 	if !ok {
 		return
 	}
-	enabled, err := parseNativeBooleanFilters(query["enabled"])
+	enabled, err := parseOptionalBooleanFilters(query["enabled"])
 	if err != nil {
 		writeRequestError(w, err)
 		return
@@ -499,7 +502,7 @@ func (h handler) listServiceProfiles(w http.ResponseWriter, r *http.Request, _ s
 	if !ok {
 		return
 	}
-	enabled, err := parseNativeBooleanFilters(query["enabled"])
+	enabled, err := parseOptionalBooleanFilters(query["enabled"])
 	if err != nil {
 		writeRequestError(w, err)
 		return

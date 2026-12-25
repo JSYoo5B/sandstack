@@ -84,6 +84,11 @@ both. Bounds must satisfy `min_prefixlen <= default_prefixlen <=
 max_prefixlen` and `max_prefixlen` must not exceed the address length,
 otherwise the response is `400 IllegalSubnetPoolPrefixBounds`.
 
+Creating a pool with `tags` returns `400 HTTPBadRequest`, because [Neutron
+accepts tags on create only for
+ports](https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/tagging.py#L60-L76).
+Set them afterwards through the [tag API](network-tags.md).
+
 Only `admin` may set `shared` or `is_default`. Each IP version holds at
 most one default pool; a second one returns `400 InvalidInput`. `shared`
 cannot be changed after creation. The `subnetpool` quota limits the

@@ -55,8 +55,8 @@ func (h handler) listQoSRuleTypes(w http.ResponseWriter, r *http.Request, _ stri
 		return
 	}
 	for _, name := range []string{"all_rules", "all_supported"} {
-		if _, err := parseNativeBooleanFilters(query[name]); err != nil {
-			writeError(w, http.StatusBadRequest, "InvalidInput", err.Error())
+		if _, err := parseOptionalBooleanFilters(query[name]); err != nil {
+			writeRequestError(w, err)
 			return
 		}
 	}

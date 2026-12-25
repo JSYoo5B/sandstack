@@ -64,6 +64,9 @@ has none. A list of group UUIDs attaches exactly
 those groups, and an explicit `[]` or `null` creates a port without groups.
 In Gophercloud, use `ports.CreateOpts.SecurityGroups`, which accepts a
 pointer to a slice. Port responses include the `security_groups` array.
+A value that is not a list of distinct UUIDs returns `400 HTTPBadRequest`, for
+example `Invalid input for security_groups. Reason: 'default' is not a valid
+UUID.`
 
 [RBAC-shared security groups](network-security-group-rbac.md) may also be
 assigned to the caller's ports; ownership of the group stays unchanged.

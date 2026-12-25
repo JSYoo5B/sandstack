@@ -22,7 +22,7 @@ const maxTrunkDescriptionLength = 1024
 
 var trunkFields = []string{
 	"admin_state_up", "id", "name", "tenant_id", "project_id", "port_id", "status", "sub_ports", "description",
-	"tags", "created_at", "updated_at", "revision_number",
+	"tags", "created_at", "updated_at", "revision_number", "tags-any", "not-tags", "not-tags-any",
 }
 
 type subPortBody struct {
@@ -226,6 +226,7 @@ func parseCreateTrunk(data []byte) (app.TrunkCreate, requestOwnership, *resource
 	}
 	for _, field := range []string{
 		"id", "port_id", "status", "tags", "created_at", "updated_at", "revision_number",
+		"tags-any", "not-tags", "not-tags-any",
 	} {
 		if field == "port_id" {
 			if err := attributes.require(field); err != nil {
@@ -273,7 +274,7 @@ func parseUpdateTrunk(data []byte) (app.TrunkUpdate, *resourceRequestError) {
 	}
 	if err := attributes.rejectReadOnly(
 		"id", "project_id", "port_id", "status", "sub_ports",
-		"tags", "created_at", "updated_at", "revision_number",
+		"tags", "created_at", "updated_at", "revision_number", "tags-any", "not-tags", "not-tags-any",
 	); err != nil {
 		return app.TrunkUpdate{}, err
 	}

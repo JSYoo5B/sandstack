@@ -19,10 +19,14 @@ const (
 	defaultRuleCollection = "default-security-group-rules"
 )
 
+// The revision and timestamp extensions declare their attributes for every model
+// with standard attributes, although Neutron never shows them for a template.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/models/securitygroup_default_rules.py#L22-L47
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/stdattrs_common.py#L20-L31
 var defaultRuleAttributes = []string{
 	"id", "description", "remote_group_id", "remote_address_group_id", "direction", "protocol", "port_range_min",
 	"port_range_max", "ethertype", "remote_ip_prefix", "used_in_default_sg", "used_in_non_default_sg",
-	"project_id", "tenant_id",
+	"project_id", "tenant_id", "revision_number", "created_at", "updated_at",
 }
 
 type defaultRuleBody struct {
@@ -83,8 +87,10 @@ func parseCreateDefaultRule(data []byte) (domain.SecurityGroupDefaultRule, *neut
 	if requestFault != nil {
 		return template, ruleRequestError(requestFault)
 	}
-	if attributes.has("id") {
-		return template, ruleRequestError(badResourceRequest("Attribute '%s' not allowed in POST", "id"))
+	for _, field := range []string{"id", "revision_number", "created_at", "updated_at"} {
+		if attributes.has(field) {
+			return template, ruleRequestError(badResourceRequest("Attribute '%s' not allowed in POST", field))
+		}
 	}
 	if requestFault := attributes.require("direction", "used_in_default_sg", "used_in_non_default_sg"); requestFault != nil {
 		return template, ruleRequestError(requestFault)
@@ -257,7 +263,7 @@ func (h handler) listDefaultRules(w http.ResponseWriter, r *http.Request, _ stri
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "description", "remote_group_id", "remote_address_group_id",
 		"direction", "protocol", "port_range_min", "port_range_max", "ethertype", "remote_ip_prefix",
-		"used_in_default_sg", "used_in_non_default_sg") {
+		"used_in_default_sg", "used_in_non_default_sg", "revision_number") {
 		return
 	}
 	options, ok := parseLegacyListOptions(w, query, "id", "remote_group_id", "remote_address_group_id",
@@ -268,8 +274,25 @@ func (h handler) listDefaultRules(w http.ResponseWriter, r *http.Request, _ stri
 	filter := app.DefaultSecurityGroupRuleFilter{SecurityGroupRuleFilter: app.SecurityGroupRuleFilter{
 		IDs: query["id"], Descriptions: query["description"], RemoteGroupIDs: query["remote_group_id"],
 		RemoteAddressGroupIDs: query["remote_address_group_id"], Directions: query["direction"],
-		Protocols: query["protocol"], EtherTypes: query["ethertype"],
+		Revisions: parseRevisionFilter(query),
 	}}
+	for _, target := range []struct {
+		field   string
+		convert func(string) (string, *neutronError)
+		values  *[]string
+	}{
+		{"protocol", parseRuleProtocolFilter, &filter.Protocols},
+		{"ethertype", parseRuleEtherTypeFilter, &filter.EtherTypes},
+	} {
+		for _, text := range query[target.field] {
+			value, fault := target.convert(text)
+			if fault != nil {
+				writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
+				return
+			}
+			*target.values = append(*target.values, value)
+		}
+	}
 	for _, target := range []struct {
 		field  string
 		values *[]int
@@ -300,7 +323,7 @@ func (h handler) listDefaultRules(w http.ResponseWriter, r *http.Request, _ stri
 		}
 		states, err := parseNativeBooleanFilters(query[target.field])
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "HTTPBadRequest", err.Error())
+			writeRequestError(w, err)
 			return
 		}
 		*target.values = states

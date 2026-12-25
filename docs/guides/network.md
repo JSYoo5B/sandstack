@@ -258,6 +258,15 @@ create and update, so `"False"`, `"off"`, and `0` mean `false`. Any other
 value, including `null`, returns `400 InvalidInput` with `Invalid input for
 operation: 'maybe' cannot be converted to boolean.`
 
+A router's `ha`, `enable_default_route_ecmp`, and `enable_default_route_bfd`
+and the `enabled` of flavors and service profiles may be `null`. Neutron wraps
+the message of another value [once more][Neutron optional boolean]: `Invalid
+input for operation: Failed to convert 'maybe' to boolean: Invalid input for
+operation: 'maybe' cannot be converted to boolean..` The filters `enabled`,
+`belongs_to_default_sg`, `all_rules`, and `all_supported` answer the same way.
+
+[Neutron optional boolean]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/converters.py#L45-L58
+
 Integer attributes such as `mtu` also accept a string holding a whole number,
 as Python's `int` does. A string such as `"1.5"` or `"1e3"` is refused.
 
@@ -272,6 +281,10 @@ check][Neutron attribute refusal] does:
 - `Cannot update read-only attribute status` for an attribute that update
   does not accept.
 - `Unrecognized attribute(s) 'colour'` for a name no resource attribute has.
+
+Read-only attributes include those that Neutron does not show, such as the tag
+filters `tags-any`, `not-tags`, and `not-tags-any`, and the `revision_number`,
+`created_at`, and `updated_at` of default security group rules.
 
 `project_id` and `tenant_id` name the same attribute, so an update that
 sends either one is refused as `tenant_id`. A `project_id` longer than 255

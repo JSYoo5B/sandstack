@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -172,18 +173,33 @@ func parsePortSecurityGroups(value json.RawMessage) (*[]string, error) {
 	if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 		return &groups, nil
 	}
-	errInvalidGroups := errors.New("security_groups must be null or a list of unique security group UUIDs")
-	if !decodeCreateField(value, &groups) {
-		return nil, errInvalidGroups
+	refuse := func(reason string) (*[]string, error) {
+		return nil, invalidAttribute("security_groups", reason)
 	}
-	seen := make(map[string]bool, len(groups))
-	for i, id := range groups {
-		id = strings.ToLower(id)
-		if !uuids.IsLike(id) || seen[id] {
-			return nil, errInvalidGroups
+	items, ok := jsonList(value)
+	if !ok {
+		return refuse(fmt.Sprintf("'%s' is not a list", pythonText(value)))
+	}
+	seen := make(map[string]bool, len(items))
+	var duplicates []string
+	for _, item := range items {
+		key, text := pythonRepr(item), pythonText(item)
+		if seen[key] && !slices.Contains(duplicates, text) {
+			duplicates = append(duplicates, text)
 		}
-		seen[id] = true
-		groups[i] = id
+		seen[key] = true
+	}
+	if len(duplicates) > 0 {
+		return refuse(fmt.Sprintf("Duplicate items in the list: '%s'", strings.Join(duplicates, ", ")))
+	}
+	for _, item := range items {
+		var id string
+		if !decodeCreateField(item, &id) || !uuids.IsLike(id) {
+			return refuse(fmt.Sprintf("'%s' is not a valid UUID", pythonText(item)))
+		}
+		if id = strings.ToLower(id); !slices.Contains(groups, id) {
+			groups = append(groups, id)
+		}
 	}
 	return &groups, nil
 }

@@ -182,7 +182,8 @@ A project that reads another project's shared policy sees `is_default` as
 `false`. `admin` and `service` see the stored mark.
 
 Lists accept `is_default` and check that it is a Boolean, but do not filter by
-it, as upstream has no column for that filter.
+it, as upstream has no column for that filter. A `rules` filter returns
+`400 InvalidInput` with `'rules' is not supported for filtering`.
 
 ## Sharing
 

@@ -18,7 +18,7 @@ import (
 
 var subnetPoolCreateFields = []string{
 	"id", "ip_version", "name", "description", "project_id", "tenant_id", "prefixes", "default_quota", "default_prefixlen",
-	"min_prefixlen", "max_prefixlen", "is_default", "shared", "address_scope_id", "tags",
+	"min_prefixlen", "max_prefixlen", "is_default", "shared", "address_scope_id",
 }
 
 var subnetPoolUpdateFields = []string{
@@ -100,7 +100,6 @@ func (h handler) registerSubnetPools(router chi.Router) {
 type subnetPoolCreateParams struct {
 	request   app.SubnetPoolCreate
 	ownership requestOwnership
-	hasTags   bool
 }
 
 func parseCreateSubnetPool(data []byte) (subnetPoolCreateParams, *resourceRequestError) {
@@ -150,13 +149,6 @@ func parseCreateSubnetPool(data []byte) (subnetPoolCreateParams, *resourceReques
 			return subnetPoolCreateParams{}, badResourceRequest("%s", err.Error())
 		}
 		request.Description = *description
-	}
-	if raw, found := attributes.fields["tags"]; found {
-		tags, err := parseTagList(raw)
-		if err != nil {
-			return subnetPoolCreateParams{}, invalidAttribute("tags", err.Error())
-		}
-		request.Tags, params.hasTags = tags, true
 	}
 	request.Shared = shared != nil && *shared
 	request.IsDefault = isDefault != nil && *isDefault
@@ -248,9 +240,6 @@ func (h handler) createSubnetPool(w http.ResponseWriter, r *http.Request, projec
 			}
 			if plan.params.request.IsDefault {
 				attributes = append(attributes, app.PolicyAttribute{Name: "is_default"})
-			}
-			if plan.params.hasTags {
-				attributes = append(attributes, app.PolicyAttribute{Name: "tags"})
 			}
 			target := policy.Target{
 				"project_id": plan.owner, "tenant_id": plan.owner,

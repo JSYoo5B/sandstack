@@ -457,6 +457,11 @@ extension. A new state holds four templates: IPv4 and IPv6 egress rules used by
 every group, and IPv4 and IPv6 ingress rules from the group itself (`PARENT`)
 used by default groups only.
 
+Lists convert `protocol`, `ethertype`, port, CIDR, and boolean filters as rule
+creation does, so `protocol=TCP` matches `tcp` and an unsupported value returns
+`400`. `revision_number` filters too, although templates do not show it; it is
+always `0`.
+
 Creating a group copies the templates selected by `used_in_default_sg` or
 `used_in_non_default_sg`. Both flags and `direction` are required. Changing
 templates does not change existing groups. A template naming a remote group or

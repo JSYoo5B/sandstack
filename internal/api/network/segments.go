@@ -23,7 +23,7 @@ const (
 
 var segmentFields = []string{
 	"id", "tenant_id", "project_id", "network_id", "physical_network", "network_type", "segmentation_id",
-	"name", "description",
+	"name", "description", "revision_number", "created_at", "updated_at",
 }
 
 var segmentSortKeys = []string{
@@ -96,6 +96,11 @@ func parseCreateSegment(data []byte) (app.SegmentCreate, requestOwnership, *reso
 	}
 	if err := attributes.require("network_id", "network_type"); err != nil {
 		return request, ownership, err
+	}
+	for _, field := range []string{"revision_number", "created_at", "updated_at"} {
+		if attributes.has(field) {
+			return request, ownership, badResourceRequest("Attribute '%s' not allowed in POST", field)
+		}
 	}
 	if ownership, err = attributes.ownership(); err != nil {
 		return request, ownership, err

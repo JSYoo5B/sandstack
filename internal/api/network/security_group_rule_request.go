@@ -246,9 +246,19 @@ func parseRuleEtherType(value json.RawMessage) (string, *neutronError) {
 			return etherType, nil
 		}
 	}
-	return "", ruleError("SecurityGroupRuleInvalidEtherType",
-		"Security group rule for ethertype '%s' not supported. Allowed values are ['IPv4', 'IPv6'].",
-		pythonText(value))
+	return "", ruleEtherTypeError(pythonText(value))
+}
+
+func parseRuleEtherTypeFilter(value string) (string, *neutronError) {
+	if etherType := canonicalRuleEtherType(value); etherType != "" {
+		return etherType, nil
+	}
+	return "", ruleEtherTypeError(value)
+}
+
+func ruleEtherTypeError(value string) *neutronError {
+	return ruleError("SecurityGroupRuleInvalidEtherType",
+		"Security group rule for ethertype '%s' not supported. Allowed values are ['IPv4', 'IPv6'].", value)
 }
 
 func canonicalRuleProtocol(protocol, etherType string) string {

@@ -3,7 +3,6 @@ package network
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/netip"
 	"strings"
 
@@ -165,7 +164,7 @@ func parseIPv6Mode(field string, value json.RawMessage) (string, error) {
 	case domain.IPv6ModeSLAAC, domain.IPv6ModeDHCPv6Stateful, domain.IPv6ModeDHCPv6Stateless:
 		return mode.(string), nil
 	}
-	return "", invalidAttribute(field, fmt.Sprintf("%v is not in valid_values", mode))
+	return "", invalidAttribute(field, pythonText(value)+" is not in valid_values")
 }
 
 func parseSubnetGateway(value json.RawMessage) (*netip.Addr, error) {
@@ -264,6 +263,9 @@ func parseUpdateSubnet(data []byte) (app.SubnetUpdate, error) {
 }
 
 func parseDNSNameservers(value json.RawMessage) ([]netip.Addr, error) {
+	if isEmptyTextOrObject(value) {
+		return []netip.Addr{}, nil
+	}
 	var nameservers []string
 	if err := json.Unmarshal(value, &nameservers); err != nil {
 		return nil, errInvalidNameservers

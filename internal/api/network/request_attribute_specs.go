@@ -28,7 +28,8 @@ var routerAttributeSpecs = slices.Concat(
 		{name: "ha", post: true, put: true, check: checkOptionalBooleanAttribute},
 		{name: "flavor_id", post: true},
 	},
-	readOnlyAttributes("enable_snat", "availability_zones", "revision_number", "created_at", "updated_at", "tags"),
+	readOnlyAttributes("enable_snat", "availability_zones", "revision_number", "created_at", "updated_at"),
+	readOnlyAttributes(tagAttributes...),
 )
 
 var floatingIPAttributeSpecs = slices.Concat(
@@ -53,7 +54,8 @@ var floatingIPAttributeSpecs = slices.Concat(
 	},
 	readOnlyAttributes("status"),
 	[]attributeSpec{{name: "description", post: true, put: true, check: checkDescriptionAttribute}},
-	readOnlyAttributes("router", "port_details", "revision_number", "created_at", "updated_at", "tags"),
+	readOnlyAttributes("router", "port_details", "port_forwardings", "revision_number", "created_at", "updated_at"),
+	readOnlyAttributes(tagAttributes...),
 	floatingIPDNSAttributeSpecs,
 )
 
@@ -69,5 +71,6 @@ var securityGroupAttributeSpecs = slices.Concat(
 		{name: "description", post: true, put: true, check: checkDescriptionAttribute},
 		{name: "stateful", post: true, put: true, check: checkBooleanAttribute},
 	},
-	readOnlyAttributes("shared", "revision_number", "created_at", "updated_at", "tags"),
+	readOnlyAttributes("shared", "revision_number", "created_at", "updated_at"),
+	readOnlyAttributes(tagAttributes...),
 )

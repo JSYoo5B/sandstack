@@ -65,6 +65,13 @@ func readOnlyAttributes(names ...string) []attributeSpec {
 	return specs
 }
 
+// Neutron declares the tag filters of every taggable resource as attributes too.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/tagging.py#L60-L69
+var (
+	tagAttributes       = []string{"tags", "tags-any", "not-tags", "not-tags-any"}
+	tagFilterAttributes = tagAttributes[1:]
+)
+
 func checkStringAttribute(field string, value json.RawMessage) error {
 	var text *string
 	if json.Unmarshal(value, &text) != nil || text == nil {
