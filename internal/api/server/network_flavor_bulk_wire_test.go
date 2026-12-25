@@ -78,3 +78,28 @@ func TestServiceProfileUnstorableValueOrderWire(t *testing.T) {
 	require.Equal(t, http.StatusCreated, status, "%s", body)
 	assert.Contains(t, string(body), `"metainfo":"0"`)
 }
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L633-L665
+func TestFlavorBindingUpdateWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+	flavor := createPolicyNetworkResource(t, instance, flavorsPath, `{"flavor":{"service_type":"QOS"}}`, admin)
+	profile := createPolicyNetworkResource(t, instance, serviceProfilesPath,
+		`{"service_profile":{"metainfo":"m"}}`, admin)
+	collection := flavorsPath + "/" + flavor + "/service_profiles"
+	put := func(body string) (int, []byte) {
+		return networkPolicySend(t, instance, http.MethodPut, collection+"/"+profile, body, admin)
+	}
+	unbound, _ := put(`{"service_profile":{}}`)
+	status, body := networkPolicySend(t, instance, http.MethodPost, collection,
+		`{"service_profile":{"id":"`+profile+`"}}`, admin)
+	require.Equal(t, http.StatusCreated, status, "%s", body)
+
+	readOnlyStatus, readOnly := put(`{"service_profile":{"id":"` + profile + `"}}`)
+	emptyStatus, _ := put(`{"service_profile":{}}`)
+
+	assert.Equal(t, http.StatusNotFound, unbound)
+	assert.Equal(t, http.StatusBadRequest, readOnlyStatus)
+	assert.JSONEq(t, neutronError("HTTPBadRequest", "Cannot update read-only attribute id"), string(readOnly))
+	assert.Equal(t, http.StatusInternalServerError, emptyStatus)
+}

@@ -70,6 +70,7 @@ func (h handler) registerFlavors(router chi.Router) {
 	router.Get(Path+"/flavors/{flavorID}/service_profiles", h.withProject(unservedFlavorList))
 	router.Post(Path+"/flavors/{flavorID}/service_profiles", h.withProject(h.bindServiceProfile))
 	router.Get(Path+"/flavors/{flavorID}/service_profiles/{profileID}", h.withProject(h.showFlavorBinding))
+	router.Put(Path+"/flavors/{flavorID}/service_profiles/{profileID}", h.withProject(h.updateFlavorBinding))
 	router.Delete(Path+"/flavors/{flavorID}/service_profiles/{profileID}", h.withProject(h.unbindServiceProfile))
 	router.Get(Path+"/flavors/{flavorID}/next_providers", h.withProject(unservedFlavorList))
 	router.Get(Path+"/service_profiles", h.withProject(h.listServiceProfiles))
@@ -587,6 +588,25 @@ func (h handler) showFlavorBinding(w http.ResponseWriter, r *http.Request, _ str
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]struct{}{"service_profile": {}})
+}
+
+// https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L633-L665
+func (h handler) updateFlavorBinding(w http.ResponseWriter, r *http.Request, _ string) {
+	data, ok := readCreateBody(w, r, "service_profile")
+	if !ok {
+		return
+	}
+	if _, ok := parseFlavorRequest(w, data, "service_profile", flavorBindingAttributeSpecs, false); !ok {
+		return
+	}
+	if err := h.service.FlavorBinding(pathParam(r, "flavorID"), pathParam(r, "profileID")); err != nil {
+		writeFlavorError(w, err)
+		return
+	}
+	if !h.policyCaller(r).authorizeShow(w, "get_flavor_service_profile", policy.Target{}) {
+		return
+	}
+	writeFlavorError(w, app.ErrFlavorValueUnstorable)
 }
 
 func (h handler) unbindServiceProfile(w http.ResponseWriter, r *http.Request, _ string) {

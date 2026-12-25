@@ -54,6 +54,11 @@ neither list. So does a `null` `enabled`, or an object or array
 binding and lookup refusals come first. Other `metainfo` scalars are stored as
 text; `0` and `false` still count as empty without a driver.
 
+`PUT /flavors/{id}/service_profiles/{profile_id}` cannot change an association.
+An `id` in the body is read-only (`400`), and an empty body answers `500`
+once the association is found, as in
+[Neutron's controller](https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py#L633-L665).
+
 `POST /flavors/{id}/service_profiles` also takes
 `{"service_profiles":[{"id":"..."}]}` and answers
 `{"service_profiles":[{"id":"<flavor id>"}]}`. Every item is validated first.
