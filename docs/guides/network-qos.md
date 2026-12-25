@@ -57,6 +57,7 @@ of the response also carry `qos_policy_id` and `type`.
 
 | Case | Response |
 | --- | --- |
+| A policy created with an empty `project_id` or `tenant_id` | `400 BadRequest`, [from the QoS plugin] |
 | The policy does not exist or is not visible | `404 QosPolicyNotFound` |
 | The policy has no such rule | `404 QosRuleNotFound` |
 | A second rule of the type and direction | `409 QoSRulesConflict` |
@@ -237,4 +238,5 @@ although the shared policy body lists them. Listing rule types needs the
 [policy rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/qos.py
 [core extension]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/core_extensions/qos.py
 [rule checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/qos/qos_policy_validator.py
+[from the QoS plugin]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/qos/qos_plugin.py#L737-L747
 [RBAC checks]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/objects/rbac_db.py

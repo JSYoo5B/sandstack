@@ -385,6 +385,10 @@ func (h handler) createQoSPolicy(w http.ResponseWriter, r *http.Request, project
 	if !caller.authorizeCreate(w, "create_policy", nil, target) {
 		return
 	}
+	if owner == "" {
+		writeError(w, http.StatusBadRequest, "BadRequest", "Bad QoS policy request: Must have \"policy_id\".")
+		return
+	}
 	item, err := h.service.CreateQoSPolicy(owner, request)
 	if err != nil {
 		writeQoSError(w, "", "", err)
