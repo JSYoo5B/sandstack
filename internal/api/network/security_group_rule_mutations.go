@@ -15,7 +15,13 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 	if !ok {
 		return
 	}
-	if params, bulk, fault := parseBulkSecurityGroupRules(data); bulk {
+	rejectOwner := func(body []byte) bool {
+		return h.policyCaller(r).rejectForeignProject(w, body, "security_group_rule", projectID)
+	}
+	if params, bulk, fault := parseBulkSecurityGroupRules(data, rejectOwner); bulk {
+		if fault == errForeignRuleOwner {
+			return
+		}
 		if fault != nil {
 			writeError(w, http.StatusBadRequest, fault.Type, fault.Message)
 			return
@@ -23,7 +29,7 @@ func (h handler) createSecurityGroupRule(w http.ResponseWriter, r *http.Request,
 		h.createSecurityGroupRules(w, r, projectID, params)
 		return
 	}
-	if h.policyCaller(r).rejectForeignProject(w, data, "security_group_rule", projectID) {
+	if rejectOwner(data) {
 		return
 	}
 	params, fault := parseCreateSecurityGroupRule(data)

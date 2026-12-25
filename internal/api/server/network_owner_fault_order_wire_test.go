@@ -8,6 +8,22 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestNeutronRefusesAForeignOwnerOfABulkRuleFirst(t *testing.T) {
+	instance := startServer(t, "")
+	const fault = `{"security_group_id":"x","direction":"up"`
+
+	for body, want := range map[string]string{
+		`[` + fault + `,"tenant_id":"other"}]`:                "Specifying 'project_id' other than the authenticated project",
+		`[` + fault + `},` + fault + `,"tenant_id":"other"}]`: "Invalid input for direction. Reason: ",
+	} {
+		status, _, data := request(t, instance, http.MethodPost, "/network/v2.0/security-group-rules",
+			`{"security_group_rules":`+body+`}`, map[string]string{"X-Auth-Token": authenticate(t, instance).Token()})
+
+		assert.Equal(t, http.StatusBadRequest, status)
+		assert.Contains(t, string(data), want)
+	}
+}
+
 // https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/attributes.py
 func TestNeutronReportsAFaultyOwnerInAttributeOrder(t *testing.T) {
 	instance := startServer(t, "")

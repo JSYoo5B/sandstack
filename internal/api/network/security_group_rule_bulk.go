@@ -9,13 +9,20 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
-func parseBulkSecurityGroupRules(data []byte) ([]createSecurityGroupRuleParams, bool, *neutronError) {
+var errForeignRuleOwner = &neutronError{}
+
+func parseBulkSecurityGroupRules(
+	data []byte, rejectOwner func(body []byte) bool,
+) ([]createSecurityGroupRuleParams, bool, *neutronError) {
 	bodies, bulk, fault := splitBulkCreate(data, "security_group_rules", "security_group_rule")
 	if !bulk || fault != nil {
 		return nil, bulk, fault
 	}
 	params := make([]createSecurityGroupRuleParams, len(bodies))
 	for i, body := range bodies {
+		if rejectOwner(body) {
+			return nil, true, errForeignRuleOwner
+		}
 		parsed, fault := parseCreateSecurityGroupRule(body)
 		if fault != nil {
 			return nil, true, fault
