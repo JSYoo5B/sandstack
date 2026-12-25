@@ -49,7 +49,7 @@ func (c call) viewImport(task domain.Task) importView {
 
 func (c call) viewExport(task domain.Task) exportView {
 	view := exportView{importView: c.viewImport(task), Location: task.Location}
-	view.Links.Self = c.url("/zones/tasks/exports/" + task.ID)
+	view.Links = taskLinks{Self: c.url("/zones/tasks/exports/" + task.ID)}
 	if task.Location != nil {
 		view.Links.Export = view.Links.Self + "/export"
 	}
