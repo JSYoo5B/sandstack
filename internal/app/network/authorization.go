@@ -2,6 +2,7 @@ package network
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -38,9 +39,15 @@ type Credentials struct {
 	Roles           []string
 }
 
+// PolicyAttribute is a submitted attribute that has a policy of its own. Keys
+// are the submitted keys of its definition, and nil when the definition names
+// none. ItemKeys are the keys of each object in a submitted list.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/policy.py#L224-L252
 type PolicyAttribute struct {
-	Name string
-	Keys []string
+	Name     string
+	Keys     []string
+	ItemKeys []string
 }
 
 type PolicyError struct {
@@ -87,7 +94,7 @@ func Enforce(action string, attributes []PolicyAttribute, target policy.Target, 
 	for _, attribute := range attributes {
 		name := action + ":" + attribute.Name
 		allowed = allowedRule(name, target, values) && allowed
-		for _, key := range attribute.Keys {
+		for _, key := range slices.Concat(attribute.Keys, attribute.ItemKeys) {
 			allowed = allowedRule(name+":"+key, target, values) && allowed
 		}
 	}
@@ -110,12 +117,16 @@ func allowedRule(name string, target policy.Target, values map[string]any) bool 
 
 func policyRule(action string, attributes []PolicyAttribute) string {
 	rule := "rule:" + action
-	for _, attribute := range attributes {
-		attributeRule := "rule:" + action + ":" + attribute.Name
-		if len(attribute.Keys) > 0 {
-			subrules := make([]string, len(attribute.Keys))
-			for i, key := range attribute.Keys {
-				subrules[i] = attributeRule + ":" + key
+	for _, attribute := range inDefinitionOrder(action, attributes) {
+		name := "rule:" + action + ":" + attribute.Name
+		attributeRule := name
+		for _, keys := range [][]string{attribute.Keys, attribute.ItemKeys} {
+			if keys == nil {
+				continue
+			}
+			subrules := make([]string, len(keys))
+			for i, key := range keys {
+				subrules[i] = name + ":" + key
 			}
 			attributeRule = "(" + attributeRule + " and (" + strings.Join(subrules, " and ") + "))"
 		}

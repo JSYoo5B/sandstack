@@ -63,6 +63,10 @@ func TestGophercloudSubnetCIDRWithoutPrefixLengthIsOneHost(t *testing.T) {
 }
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/conf/policies/floatingip.py
+//
+// The definition of router_id does not enforce its policy.
+//
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/floatingip_router_writable.py
 func TestNetworkReaderFloatingIPRouterRefusalWire(t *testing.T) {
 	instance := startServer(t, "")
 	owner := authenticate(t, instance)
@@ -73,6 +77,5 @@ func TestNetworkReaderFloatingIPRouterRefusalWire(t *testing.T) {
 		`{"floatingip":{"floating_network_id":%q,"router_id":%q}}`, externalNetworkID, router), reader)
 
 	assert.Equal(t, http.StatusForbidden, status)
-	assert.JSONEq(t, neutronPolicyRefusal("(rule:create_floatingip and rule:create_floatingip:router_id)"),
-		string(body))
+	assert.JSONEq(t, neutronPolicyRefusal("rule:create_floatingip"), string(body))
 }

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 )
 
@@ -115,16 +114,6 @@ func (c portBindingChanges) binding() domain.PortBinding {
 		binding.Profile = *c.profile
 	}
 	return binding
-}
-
-func portBindingPolicyAttributes(fields map[string]json.RawMessage) []app.PolicyAttribute {
-	var attributes []app.PolicyAttribute
-	for _, name := range []string{bindingHostField, bindingProfileField, bindingVNICField} {
-		if _, present := fields[name]; present {
-			attributes = append(attributes, app.PolicyAttribute{Name: name})
-		}
-	}
-	return attributes
 }
 
 type vifDetails struct {

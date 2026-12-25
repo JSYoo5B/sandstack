@@ -32,7 +32,6 @@ type createSubnetParams struct {
 	serviceTypes    []string
 	publishFixedIP  bool
 	segmentID       string
-	segmentSet      bool
 	ipv6AddressMode string
 	ipv6RAMode      string
 	requestOwnership
@@ -123,7 +122,7 @@ func parseCreateSubnet(data []byte) (createSubnetParams, error) {
 			if err != nil {
 				return createSubnetParams{}, err
 			}
-			params.segmentID, params.segmentSet = *segmentID, *segmentID != ""
+			params.segmentID = *segmentID
 			continue
 		case dnsPublishFixedIPField:
 			publish, err := parseDNSPublishFixedIP(value)

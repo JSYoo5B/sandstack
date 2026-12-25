@@ -159,7 +159,7 @@ func (s *Service) Unrescue(request ActionRequest, serverID string) error {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py#L383-L388
 func (s *Servers) volumeNotInUse(admin bool, projectID string, server domain.Server) (string, error) {
 	var volumeIDs []string
-	if server.BootVolume != nil {
+	if server.BootVolume != nil && server.BootVolume.VolumeID != "" {
 		volumeIDs = append(volumeIDs, server.BootVolume.VolumeID)
 	}
 	for _, attached := range server.AttachedVolumes {

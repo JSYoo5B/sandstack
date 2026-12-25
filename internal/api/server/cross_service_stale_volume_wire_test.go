@@ -107,3 +107,30 @@ func (s *crossServiceSuite) TestAnIDEBusTakesFourDisks() {
 		`a single instance has been exceeded."}}`, string(body))
 	s.Equal("available", s.volumes()[fifth])
 }
+
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L4400-L4412
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3886-L3904
+func (s *crossServiceSuite) TestARebootTurnsALostRootIntoAnOrdinaryVolume() {
+	serverID := s.boot(`"networks":"none",` + imageRoot("true"))
+	root := s.onlyVolume(serverID).VolumeID
+	s.volumeAction(s.admin, root, resetToDetached)
+	s.act(serverID, `{"reboot":{"type":"HARD"}}`, http.StatusAccepted)
+	s.Require().Empty(s.attachmentIDs(serverID))
+
+	status, body := s.call("2.93", http.MethodPost, "/servers/"+serverID+"/action", rebuildWith(fixtureImageID))
+	s.Equal(http.StatusInternalServerError, status, "%s", body)
+	s.Contains(string(body), "nova.exception.NovaException")
+
+	attachments := "/servers/" + serverID + "/os-volume_attachments"
+	s.Require().Equal(http.StatusOK, s.attachStatus(serverID, root))
+	status, body = s.call("2.79", http.MethodGet, attachments+"/"+root, "")
+	s.Require().Equal(http.StatusOK, status, "%s", body)
+	s.Contains(string(body), `"delete_on_termination":false`)
+	status, body = s.call("2.1", http.MethodDelete, attachments+"/"+root, "")
+	s.Equal(http.StatusAccepted, status, "%s", body)
+
+	s.Require().Equal(http.StatusOK, s.attachStatus(serverID, root))
+	status, body = s.call("2.1", http.MethodDelete, "/servers/"+serverID, "")
+	s.Require().Equal(http.StatusNoContent, status, "%s", body)
+	s.Equal(map[string]string{root: "available"}, s.volumes())
+}

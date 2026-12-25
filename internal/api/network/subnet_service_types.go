@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
-
-	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
 const (
@@ -73,11 +71,4 @@ func parseDNSPublishFixedIP(raw json.RawMessage) (*bool, error) {
 		return nil, err
 	}
 	return publish, nil
-}
-
-func serviceTypeAttributes(types []string) []app.PolicyAttribute {
-	if types == nil {
-		return nil
-	}
-	return []app.PolicyAttribute{{Name: serviceTypesField}}
 }

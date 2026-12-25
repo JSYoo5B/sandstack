@@ -15,6 +15,12 @@ import (
 
 var ErrInvalidRebuild = errors.New("the rebuild request is invalid")
 
+// ErrRootVolumeUnmapped reports a volume-backed server that lost its root
+// volume in a reboot.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3886-L3904
+var ErrRootVolumeUnmapped = errors.New("Unable to find root block device mapping for volume-backed instance.")
+
 type RebuildError struct {
 	Kind    error
 	Message string
@@ -121,6 +127,9 @@ func (s *Servers) rebuild(request ActionRequest, serverID string, spec ServerReb
 			"Image certificate validation is not supported for volume-backed servers.")
 	}
 	if root := server.BootVolume; root != nil {
+		if root.VolumeID == "" {
+			return ServerDetail{}, ErrRootVolumeUnmapped
+		}
 		if _, err := s.volumes.Lookup(
 			volumeAccess(s.volumes, request.Admin, projectID, root.VolumeID), root.VolumeID); err != nil {
 			return ServerDetail{}, err

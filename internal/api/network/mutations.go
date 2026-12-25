@@ -118,6 +118,9 @@ func (h handler) authorizeNetworkCreate(w http.ResponseWriter, r *http.Request, 
 	if !params.portSecurity {
 		attributes = append(attributes, app.PolicyAttribute{Name: "port_security_enabled"})
 	}
+	if params.qosPolicyID != nil && *params.qosPolicyID != "" {
+		attributes = append(attributes, app.PolicyAttribute{Name: qosPolicyIDField})
+	}
 	caller := h.policyCaller(r)
 	return !h.service.WithinQuota("network", plan.owner) ||
 		caller.authorizeCreate(w, "create_network", attributes, plan.target())

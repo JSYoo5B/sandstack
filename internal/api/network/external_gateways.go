@@ -3,8 +3,8 @@ package network
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
-	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -53,15 +53,18 @@ func parseExternalGateways(
 	return gateways, nil
 }
 
-func externalGatewayAttributes(items []map[string]json.RawMessage) []app.PolicyAttribute {
-	attribute := app.PolicyAttribute{Name: "external_gateways"}
-	for _, key := range []string{"network_id", "external_fixed_ips", "enable_snat"} {
-		if slices.ContainsFunc(items, func(item map[string]json.RawMessage) bool {
-			_, found := item[key]
-			return found
-		}) {
-			attribute.Keys = append(attribute.Keys, key)
+// externalGatewayAttributes names the keys of the gateways twice, because
+// Neutron checks the attribute both as a list of its definition and as a list.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/policy.py#L224-L252
+func externalGatewayAttributes(requested json.RawMessage, items []map[string]json.RawMessage) []app.PolicyAttribute {
+	attribute := app.PolicyAttribute{Name: "external_gateways", ItemKeys: portPolicyListKeys(requested)}
+	if !isNull(requested) {
+		sent := map[string]json.RawMessage{}
+		for _, item := range items {
+			maps.Copy(sent, item)
 		}
+		attribute.Keys = gatewayPolicyKeys(sent, "network_id", "external_fixed_ips", "enable_snat")
 	}
 	return []app.PolicyAttribute{attribute}
 }
@@ -101,7 +104,7 @@ func (h handler) changeExternalGateways(name string, action app.ExternalGatewayA
 		}
 		var attributes []app.PolicyAttribute
 		if requested != nil {
-			attributes = externalGatewayAttributes(items)
+			attributes = externalGatewayAttributes(requested, items)
 		}
 		if !caller.authorizeShow(w, "get_router", target) ||
 			!caller.authorizeCreate(w, name, attributes, target) {

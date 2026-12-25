@@ -3,6 +3,7 @@ package network
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
@@ -32,7 +33,8 @@ func portMACPolicyRule(action string, fields map[string]json.RawMessage) string 
 func portPolicyAttributes(fields map[string]json.RawMessage) []app.PolicyAttribute {
 	var attributes []app.PolicyAttribute
 	for _, name := range []string{
-		"mac_address", "fixed_ips", "device_id", "device_owner", "allowed_address_pairs", "port_security_enabled",
+		"mac_address", "fixed_ips", "device_id", "device_owner", "allowed_address_pairs", bindingVNICField,
+		bindingHostField, bindingProfileField, "port_security_enabled", qosPolicyIDField,
 	} {
 		value, present := fields[name]
 		if !present {
@@ -40,7 +42,7 @@ func portPolicyAttributes(fields map[string]json.RawMessage) []app.PolicyAttribu
 		}
 		attribute := app.PolicyAttribute{Name: name}
 		if name == "fixed_ips" || name == "allowed_address_pairs" {
-			attribute.Keys = portPolicyListKeys(value)
+			attribute.ItemKeys = portPolicyListKeys(value)
 		}
 		attributes = append(attributes, attribute)
 	}
@@ -52,30 +54,35 @@ func portPolicyListKeys(value json.RawMessage) []string {
 	if json.Unmarshal(value, &items) != nil {
 		return nil
 	}
+	// Separate list entries contribute repeated policy clauses.
 	var rules []string
 	for _, item := range items {
-		decoder := json.NewDecoder(bytes.NewReader(item))
-		if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
-			continue
-		}
-		// Python dictionaries preserve the first position of a repeated key.
-		// Separate list entries still contribute repeated policy clauses.
-		seen := make(map[string]bool)
-		for decoder.More() {
-			token, err := decoder.Token()
-			name, ok := token.(string)
-			if err != nil || !ok {
-				break
-			}
-			var ignored json.RawMessage
-			if decoder.Decode(&ignored) != nil {
-				break
-			}
-			if !seen[name] {
-				rules = append(rules, name)
-				seen[name] = true
-			}
-		}
+		rules = append(rules, policyKeys(item)...)
 	}
 	return rules
+}
+
+// policyKeys lists the keys of an object once each, in the order they were
+// first sent, as a Python dictionary holds them.
+func policyKeys(object json.RawMessage) []string {
+	decoder := json.NewDecoder(bytes.NewReader(object))
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return nil
+	}
+	var keys []string
+	for decoder.More() {
+		token, err := decoder.Token()
+		name, ok := token.(string)
+		if err != nil || !ok {
+			break
+		}
+		var ignored json.RawMessage
+		if decoder.Decode(&ignored) != nil {
+			break
+		}
+		if !slices.Contains(keys, name) {
+			keys = append(keys, name)
+		}
+	}
+	return keys
 }

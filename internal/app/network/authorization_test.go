@@ -70,7 +70,7 @@ func TestPolicyAttributesComposeRule(t *testing.T) {
 
 func TestPolicyAttributeKeysCompose(t *testing.T) {
 	err := NewPolicyError("create_port", []PolicyAttribute{
-		{Name: "fixed_ips", Keys: []string{"subnet_id", "ip_address"}}, {Name: "allowed_address_pairs", Keys: []string{}},
+		{Name: "fixed_ips", ItemKeys: []string{"subnet_id", "ip_address"}}, {Name: "allowed_address_pairs"},
 	})
 
 	assert.Equal(t, "((rule:create_port and (rule:create_port:fixed_ips and "+
@@ -91,7 +91,7 @@ func TestPortPolicyUsesNetworkOwnerAndDeviceOwner(t *testing.T) {
 	}{
 		{"shared network port", "create_port", nil, onShared, true},
 		{"shared network address", "create_port",
-			[]PolicyAttribute{{Name: "fixed_ips", Keys: []string{"ip_address"}}}, onShared, false},
+			[]PolicyAttribute{{Name: "fixed_ips", ItemKeys: []string{"ip_address"}}}, onShared, false},
 		{"private foreign network", "create_port", nil,
 			policy.Target{"project_id": "p", "network:project_id": "q", NetworkSharedField: false}, false},
 		{"own compute port", "delete_port", nil,

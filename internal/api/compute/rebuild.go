@@ -89,6 +89,8 @@ func (h handler) rebuildServer(w http.ResponseWriter, r *http.Request, scope req
 		writeFault(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, appcompute.ErrImageConfigDrive):
 		writeUnexpectedFault(w, "nova.exception.InvalidImageConfigDrive")
+	case errors.Is(err, appcompute.ErrRootVolumeUnmapped):
+		writeUnexpectedFault(w, "nova.exception.NovaException")
 	case errors.Is(err, appvolume.ErrVolumeNotFound):
 		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
 	case errors.Is(err, appcompute.ErrExtraSpecNumber):

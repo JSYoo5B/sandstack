@@ -21,13 +21,6 @@ func parseSubnetSegmentID(value json.RawMessage) (*string, error) {
 	return segmentID, nil
 }
 
-func withSegmentAttribute(attributes []app.PolicyAttribute, set bool) []app.PolicyAttribute {
-	if set {
-		attributes = append(attributes, app.PolicyAttribute{Name: segmentIDField})
-	}
-	return attributes
-}
-
 // presentSubnet shows the segment and tags only to callers who may read them.
 func (h handler) presentSubnet(r *http.Request, subnet domain.Subnet) subnetBody {
 	body := describeSubnet(subnet)

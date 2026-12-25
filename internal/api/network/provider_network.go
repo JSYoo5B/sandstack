@@ -99,6 +99,26 @@ const (
 
 var providerFields = []string{providerNetworkTypeField, providerPhysicalNetworkField, providerSegmentationIDField}
 
+// segmentPolicyKeys lists the attributes of every segment. The validation gives
+// each segment those that the request left out.
+//
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/validators/multiprovidernet.py#L26-L45
+func segmentPolicyKeys(segments json.RawMessage) []string {
+	var items []json.RawMessage
+	_ = json.Unmarshal(segments, &items)
+	var keys []string
+	for _, item := range items {
+		sent := policyKeys(item)
+		keys = append(keys, sent...)
+		for _, field := range providerFields {
+			if !slices.Contains(sent, field) {
+				keys = append(keys, field)
+			}
+		}
+	}
+	return keys
+}
+
 func parseProviderRequest(fields map[string]json.RawMessage) (app.ProviderRequest, []app.PolicyAttribute, error) {
 	var request app.ProviderRequest
 	var attributes []app.PolicyAttribute
@@ -108,7 +128,7 @@ func parseProviderRequest(fields map[string]json.RawMessage) (app.ProviderReques
 			return app.ProviderRequest{}, nil, err
 		}
 		request.Segments, request.SegmentsSet = segments, true
-		attributes = append(attributes, app.PolicyAttribute{Name: segmentsField})
+		attributes = append(attributes, app.PolicyAttribute{Name: segmentsField, ItemKeys: segmentPolicyKeys(raw)})
 	}
 	for _, field := range providerFields {
 		raw, found := fields[field]

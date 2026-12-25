@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
+	"slices"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
@@ -186,16 +186,11 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 				return routerCreatePlan{}, false
 			}
 			caller.bindGateway(projectID, &params.gateway)
-			return routerCreatePlan{params: params, owner: owner, attributes: routerFlagAttributes(data, true)}, true
+			return routerCreatePlan{params: params, owner: owner, attributes: routerPolicyAttributes(data, true)}, true
 		},
 		authorize: func(plan routerCreatePlan) bool {
-			var attributes []app.PolicyAttribute
-			if plan.params.gateway.NetworkID != "" {
-				attributes = routerGatewayPolicyAttributes(&plan.params.gateway)
-			}
-			attributes = append(attributes, plan.attributes...)
 			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
-			return caller.authorizeCreate(w, "create_router", attributes, target)
+			return caller.authorizeCreate(w, "create_router", plan.attributes, target)
 		},
 		create: func(plan routerCreatePlan) (domain.Router, error) {
 			return h.service.CreateRouterWithOptions(
@@ -302,11 +297,7 @@ func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	routerID := pathParam(r, "routerID")
-	var attributes []app.PolicyAttribute
-	if changes.Gateway != nil {
-		attributes = routerGatewayPolicyAttributes(changes.Gateway)
-	}
-	attributes = append(attributes, routerFlagAttributes(data, false)...)
+	attributes := routerPolicyAttributes(data, false)
 	if changes.Gateway != nil {
 		h.policyCaller(r).bindGateway(projectID, changes.Gateway)
 	}
@@ -345,34 +336,34 @@ func (h handler) deleteRouter(w http.ResponseWriter, r *http.Request, projectID 
 	writeNoContent(w)
 }
 
-func routerGatewayPolicyAttributes(gateway *app.RouterGatewayUpdate) []app.PolicyAttribute {
-	attribute := app.PolicyAttribute{Name: "external_gateway_info"}
-	if gateway.NetworkID != "" {
-		attribute.Keys = []string{"network_id"}
-	}
-	if gateway.ExternalFixedIPs != nil {
-		attribute.Keys = append(attribute.Keys, "external_fixed_ips")
-	}
-	if gateway.EnableSNAT != nil {
-		attribute.Keys = append(attribute.Keys, "enable_snat")
-	}
-	return []app.PolicyAttribute{attribute}
-}
-
-func routerFlagAttributes(data []byte, create bool) []app.PolicyAttribute {
+func routerPolicyAttributes(data []byte, create bool) []app.PolicyAttribute {
 	fields, err := readCreateFields(data, "router")
 	if err != nil {
 		return nil
 	}
 	var attributes []app.PolicyAttribute
-	for _, name := range []string{"enable_default_route_bfd", "enable_default_route_ecmp", "ha", "flavor_id"} {
+	for _, name := range []string{
+		"external_gateway_info", "ha", "flavor_id", "enable_default_route_bfd", "enable_default_route_ecmp",
+	} {
 		value, sent := fields[name]
-		defaultsToNull := strings.HasPrefix(name, "enable_default_route_")
-		if sent && !(create && defaultsToNull && isNull(value)) {
-			attributes = append(attributes, app.PolicyAttribute{Name: name})
+		defaultsToNull := name != "ha" && name != "flavor_id"
+		if !sent || create && defaultsToNull && isNull(value) {
+			continue
 		}
+		attribute := app.PolicyAttribute{Name: name}
+		if gateway, err := readObject(value); name == "external_gateway_info" && err == nil && gateway != nil {
+			attribute.Keys = gatewayPolicyKeys(gateway, "network_id", "external_fixed_ips", "enable_snat", qosPolicyIDField)
+		}
+		attributes = append(attributes, attribute)
 	}
 	return attributes
+}
+
+func gatewayPolicyKeys(gateway map[string]json.RawMessage, names ...string) []string {
+	return slices.DeleteFunc(names, func(name string) bool {
+		_, sent := gateway[name]
+		return !sent
+	})
 }
 
 func (h handler) authorizeRouterChange(

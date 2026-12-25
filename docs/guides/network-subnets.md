@@ -468,8 +468,8 @@ IPv6 or narrow-prefix router/Floating IP dataplane contract.
 
 ## Reserve subnets with service types
 
-Administrators can set `service_types`, a list of device owners, when creating
-or updating a subnet. An address for a port is then taken only from subnets
+A subnet takes `service_types`, a list of device owners, on create and update.
+Any caller who may write the subnet [may set it](network-policy.md#rules). An address for a port is then taken only from subnets
 that list the port's `device_owner` or list nothing, preferring those that list
 it. Router gateways, router interfaces, floating IPs, and server ports follow
 the same selection. A port create request selects as a port without an owner.

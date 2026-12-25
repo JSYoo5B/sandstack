@@ -46,6 +46,10 @@ policy engine does:
 | --- | --- |
 | `create_network:shared` | none |
 | `create_network:port_security_enabled`, `update_network:port_security_enabled` | `member` of the owner |
+| `create_port:device_id`, `create_port:device_owner`, `update_port:device_id`, `update_port:device_owner` | `service` |
+| `*_port:binding:host_id` | `service` |
+| `*_port:binding:profile` | `service`; `admin` is refused too |
+| `*_port:binding:vnic_type` | `member` of the owner, or `service` |
 | `create_port:mac_address` | `member` of the network owner |
 | `update_port:mac_address` | `manager` of the network owner, or `service` |
 | `create_port:fixed_ips`, `create_port:fixed_ips:subnet_id` | `member` of the network owner, or anyone on a shared network |
@@ -56,16 +60,32 @@ policy engine does:
 | `*_router:ha`, `*_router:enable_default_route_bfd`, `*_router:enable_default_route_ecmp` | none |
 | `create_router:flavor_id` | `member` of the owner |
 | `create_floatingip:floating_ip_address` | `manager` of the owner |
-| `create_floatingip:router_id` | `member` of the owner |
-| `update_floatingip:router_id` | `member` of the owner |
 | `create_rbac_policy:target_tenant`, `update_rbac_policy:target_tenant` | any target other than `*` |
 | `create_rbac_policy:action` | any action other than `access_as_external` |
 | `create_subnetpool:shared`, `create_subnetpool:is_default`, `update_subnetpool:is_default` | none |
 | `create_address_scope:shared`, `update_address_scope:shared` | none |
+| `mtu`, `flavor_id`, and `qos_policy_id` of any resource | any role of the owner, but not `service` for another project |
+
+A create leaves out an attribute that equals its default, such as an empty
+`device_id` or the `binding:vnic_type` `normal`. An update checks every
+attribute it sends, so a `member` may create a port with an empty `device_id`
+but may not clear it later.
+
+Neutron also defines rules that its API never checks, because the attribute
+definition does not ask for them. A `member` of the network owner therefore
+sets the [`service_types`][service type definition] and
+[`segment_id`][segment definition] of a subnet, although only `admin` passes
+`create_subnet:service_types` and `create_subnet:segment_id`, and
+`router_id` adds no rule to a floating IP request. See the [Neutron attribute
+checks].
+
+[service type definition]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/subnet_service_types.py
+[segment definition]: https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/segment.py
+[Neutron attribute checks]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/policy.py#L122-L252
 
 A request is allowed only when the action rule and every attribute rule
-pass. The refusal names all of them in Neutron's composition order, for
-example:
+pass. The refusal names all of them in the order of Neutron's attribute
+definitions, for example:
 
 ```json
 {"NeutronError":{"type":"PolicyNotAuthorized","message":"(rule:create_network and rule:create_network:shared) is disallowed by policy","detail":""}}

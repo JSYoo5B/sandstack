@@ -153,15 +153,21 @@ func parseCreatePort(data []byte) (createPortParams, error) {
 	if params.deviceOwner == "" {
 		delete(fields, "device_owner")
 	}
-	if params.macAddress != nil {
-		params.macPolicyRule = portMACCreatePolicyRule(fields)
+	if params.qosPolicyID != nil && *params.qosPolicyID == "" {
+		delete(fields, qosPolicyIDField)
 	}
 	binding, err := parsePortBinding(fields)
 	if err != nil {
 		return createPortParams{}, err
 	}
 	params.binding = binding.binding()
-	params.policyAttributes = append(portPolicyAttributes(fields), portBindingPolicyAttributes(fields)...)
+	if params.binding.VNICType == domain.VNICTypeNormal {
+		delete(fields, bindingVNICField)
+	}
+	if params.macAddress != nil {
+		params.macPolicyRule = portMACCreatePolicyRule(fields)
+	}
+	params.policyAttributes = portPolicyAttributes(fields)
 	return params, nil
 }
 
@@ -317,7 +323,7 @@ func parseUpdatePort(data []byte) (updatePortParams, error) {
 	}
 	params := updatePortParams{
 		changes:          changes,
-		policyAttributes: append(portPolicyAttributes(fields), portBindingPolicyAttributes(fields)...),
+		policyAttributes: portPolicyAttributes(fields),
 	}
 	if changes.MACAddress != nil {
 		params.macPolicyRule = portMACUpdatePolicyRule(fields)

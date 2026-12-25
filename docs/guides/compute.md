@@ -376,8 +376,9 @@ Cinder disagree about, even when the reboot then fails:
 
 - The server drops an attachment that Cinder no longer has, for example after
   `os-reset_status` with `attach_status` `detached`, so the volume can be
-  attached again. A lost root volume also leaves the list, and the server still
-  counts as volume-backed.
+  attached again. A lost root volume also leaves the list, and deleting the
+  server keeps that volume. It attaches again as a data volume. The server
+  still counts as volume-backed, and its rebuild returns `500`.
 - Cinder deletes an attachment that names the server but that Nova did not
   create, on volumes of the project that requests the reboot.
 

@@ -268,8 +268,8 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 			if plan.request.FloatingAddress.IsValid() {
 				attributes = append(attributes, app.PolicyAttribute{Name: "floating_ip_address"})
 			}
-			if plan.request.RouterID != "" {
-				attributes = append(attributes, app.PolicyAttribute{Name: "router_id"})
+			if plan.request.QoS != nil && plan.request.QoS.PolicyID != "" {
+				attributes = append(attributes, app.PolicyAttribute{Name: qosPolicyIDField})
 			}
 			target := policy.Target{"project_id": plan.owner, "tenant_id": plan.owner}
 			return caller.authorizeCreate(w, "create_floatingip", attributes, target)
@@ -382,8 +382,8 @@ func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projec
 	}
 	floatingIPID := pathParam(r, "floatingIPID")
 	var attributes []app.PolicyAttribute
-	if fields.routerID != nil {
-		attributes = append(attributes, app.PolicyAttribute{Name: "router_id"})
+	if fields.qosPolicyID != nil {
+		attributes = append(attributes, app.PolicyAttribute{Name: qosPolicyIDField})
 	}
 	callerProject := projectID
 	projectID, ok = h.authorizeFloatingIPChange(w, r, projectID, floatingIPID, "update_floatingip", attributes)

@@ -210,9 +210,7 @@ func (h handler) authorizeSubnetCreate(w http.ResponseWriter, r *http.Request, p
 		return false
 	}
 	return !plan.parentVisible || !h.service.WithinQuota("subnet", plan.owner) ||
-
-		caller.authorizeCreate(w, "create_subnet",
-			withSegmentAttribute(serviceTypeAttributes(plan.params.serviceTypes), plan.params.segmentSet), plan.target)
+		caller.authorizeCreate(w, "create_subnet", nil, plan.target)
 }
 
 func writeSubnetCreateError(w http.ResponseWriter, networkID string, err error) {
@@ -323,8 +321,7 @@ func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	subnetID := pathParam(r, "subnetID")
-	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "update_subnet",
-		withSegmentAttribute(serviceTypeAttributes(changes.ServiceTypes), changes.SegmentID != nil))
+	acting, ok := h.authorizeSubnetChange(w, r, projectID, subnetID, "update_subnet", nil)
 	if !ok {
 		return
 	}

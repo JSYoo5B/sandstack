@@ -27,8 +27,9 @@ segments.
 
 ## Subnets on segments
 
-Administrators set `segment_id` when creating a subnet, change it with an
-update, filter and sort the subnet list by it, and see it in subnet responses.
+A subnet takes `segment_id` on create and update, from any caller who [may
+write the subnet](network-policy.md#rules), and the subnet list filters and
+sorts by it. Only administrators see it in subnet responses.
 The [subnet checks][ipam] require all subnets of a network to be on segments or
 none of them; subnets with the `network:routed` service type are not counted.
 The segment must belong to the subnet's network. An update can only associate

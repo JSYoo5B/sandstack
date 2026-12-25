@@ -36,6 +36,7 @@ func parseUpdateNetwork(data []byte) (app.NetworkUpdate, []app.PolicyAttribute, 
 	}
 	if id != nil {
 		changes.QoS = &app.QoSAttachment{PolicyID: *id}
+		attributes = append(attributes, app.PolicyAttribute{Name: qosPolicyIDField})
 	}
 	return changes, attributes, nil
 }
