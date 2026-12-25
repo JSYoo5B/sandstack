@@ -82,9 +82,6 @@ func TestNeutronReadOnlyExtensionAttributesWire(t *testing.T) {
 			`"network_id":"` + fixtureNetworkID + `","network_type":"geneve",`, "created_at"},
 		{networkPath + "/v2.0/trunks", "trunk", `"port_id":"` + fixtureNetworkID + `",`, "not-tags"},
 		{networkPath + "/v2.0/qos/policies", "policy", ``, "not-tags"},
-		{defaultRulesPath, "default_security_group_rule", `"direction":"ingress","used_in_default_sg":false,` +
-			`"used_in_non_default_sg":false,`, "revision_number"},
-		{defaultRulesPath, "default_security_group_rule", ``, "created_at"},
 	} {
 		status, body := networkPolicySend(t, instance, http.MethodPost, test.path,
 			`{"`+test.resource+`":{`+test.base+`"`+test.attribute+`":[]}}`, admin)
@@ -145,15 +142,12 @@ func TestDefaultSecurityGroupRuleFilterConversionWire(t *testing.T) {
 
 	for _, query := range []url.Values{
 		{"protocol": {"TCP"}},
-		{"protocol": {"tcp"}, "ethertype": {"ipv4"}, "revision_number": {"0"}},
+		{"protocol": {"tcp"}, "ethertype": {"ipv4"}},
 	} {
 		status, body := list(query)
 		require.Equal(t, http.StatusOK, status, "%s", body)
 		assert.Equal(t, []string{rule}, listedIDs(t, body, "default_security_group_rules"), query.Encode())
 	}
-	status, body := list(url.Values{"revision_number": {"1"}})
-	require.Equal(t, http.StatusOK, status, "%s", body)
-	assert.Empty(t, listedIDs(t, body, "default_security_group_rules"))
 
 	const etherType = "Security group rule for ethertype 'arp' not supported. Allowed values are ['IPv4', 'IPv6']."
 	for _, test := range []struct{ path, kind, message string }{
@@ -171,7 +165,30 @@ func TestDefaultSecurityGroupRuleFilterConversionWire(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, policies)
 	assert.JSONEq(t, neutronErrorBody("InvalidInput",
 		"Invalid input for operation: 'rules' is not supported for filtering."), string(policyBody))
-	status, body = list(url.Values{"protocol": {"bogus"}})
+	status, body := list(url.Values{"protocol": {"bogus"}})
 	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	assert.Contains(t, string(body), "SecurityGroupRuleInvalidProtocol")
+}
+
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/security_groups_default_rules.py#L145-L187
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/extensions.py#L139-L156
+func TestDefaultSecurityGroupRuleHasNoStandardAttributesWire(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "").ID
+
+	for _, attribute := range []string{"revision_number", "created_at", "updated_at"} {
+		body := `{"default_security_group_rule":{"` + attribute + `":1}}`
+		created, createBody := networkPolicySend(t, instance, http.MethodPost, defaultRulesPath, body, admin)
+		updated, updateBody := networkPolicySend(t, instance, http.MethodPut, defaultRulesPath+"/missing", body, admin)
+		listed, listBody := networkPolicySend(t, instance, http.MethodGet, defaultRulesPath+"?"+attribute+"=0", "", admin)
+
+		unknown := neutronErrorBody("HTTPBadRequest", "Unrecognized attribute(s) '"+attribute+"'")
+		assert.Equal(t, http.StatusBadRequest, created, attribute)
+		assert.JSONEq(t, unknown, string(createBody), attribute)
+		assert.Equal(t, http.StatusBadRequest, updated, attribute)
+		assert.JSONEq(t, unknown, string(updateBody), attribute)
+		assert.Equal(t, http.StatusBadRequest, listed, attribute)
+		assert.JSONEq(t, neutronErrorBody("HTTPBadRequest",
+			"['"+attribute+"'] is invalid attribute for filtering"), string(listBody), attribute)
+	}
 }

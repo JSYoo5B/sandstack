@@ -283,8 +283,7 @@ check][Neutron attribute refusal] does:
 - `Unrecognized attribute(s) 'colour'` for a name no resource attribute has.
 
 Read-only attributes include those that Neutron does not show, such as the tag
-filters `tags-any`, `not-tags`, and `not-tags-any`, and the `revision_number`,
-`created_at`, and `updated_at` of default security group rules.
+filters `tags-any`, `not-tags`, and `not-tags-any`.
 
 `project_id` and `tenant_id` name the same attribute, so an update that
 sends either one is refused as `tenant_id`. A `project_id` longer than 255

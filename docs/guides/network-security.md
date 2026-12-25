@@ -459,8 +459,8 @@ used by default groups only.
 
 Lists convert `protocol`, `ethertype`, port, CIDR, and boolean filters as rule
 creation does, so `protocol=TCP` matches `tcp` and an unsupported value returns
-`400`. `revision_number` filters too, although templates do not show it; it is
-always `0`.
+`400`. Templates have no `revision_number`, `created_at`, or `updated_at`, so
+Neutron refuses these names as unknown in a request body and as a filter.
 
 Creating a group copies the templates selected by `used_in_default_sg` or
 `used_in_non_default_sg`. Both flags and `direction` are required. Changing

@@ -19,14 +19,14 @@ const (
 	defaultRuleCollection = "default-security-group-rules"
 )
 
-// The revision and timestamp extensions declare their attributes for every model
-// with standard attributes, although Neutron never shows them for a template.
-// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/models/securitygroup_default_rules.py#L22-L47
-// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/stdattrs_common.py#L20-L31
+// Neutron's extension never merges the attributes of other extensions into this
+// map, so revision_number, created_at, and updated_at are unknown names here.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/security_groups_default_rules.py#L145-L187
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/extensions.py#L139-L156
 var defaultRuleAttributes = []string{
 	"id", "description", "remote_group_id", "remote_address_group_id", "direction", "protocol", "port_range_min",
 	"port_range_max", "ethertype", "remote_ip_prefix", "used_in_default_sg", "used_in_non_default_sg",
-	"project_id", "tenant_id", "revision_number", "created_at", "updated_at",
+	"project_id", "tenant_id",
 }
 
 type defaultRuleBody struct {
@@ -87,10 +87,8 @@ func parseCreateDefaultRule(data []byte) (domain.SecurityGroupDefaultRule, *neut
 	if requestFault != nil {
 		return template, ruleRequestError(requestFault)
 	}
-	for _, field := range []string{"id", "revision_number", "created_at", "updated_at"} {
-		if attributes.has(field) {
-			return template, ruleRequestError(badResourceRequest("Attribute '%s' not allowed in POST", field))
-		}
+	if attributes.has("id") {
+		return template, ruleRequestError(badResourceRequest("Attribute '%s' not allowed in POST", "id"))
 	}
 	if requestFault := attributes.require("direction", "used_in_default_sg", "used_in_non_default_sg"); requestFault != nil {
 		return template, ruleRequestError(requestFault)
@@ -263,7 +261,7 @@ func (h handler) listDefaultRules(w http.ResponseWriter, r *http.Request, _ stri
 	}
 	if rejectInvalidFilters(w, r.URL.RawQuery, "id", "description", "remote_group_id", "remote_address_group_id",
 		"direction", "protocol", "port_range_min", "port_range_max", "ethertype", "remote_ip_prefix",
-		"used_in_default_sg", "used_in_non_default_sg", "revision_number") {
+		"used_in_default_sg", "used_in_non_default_sg") {
 		return
 	}
 	options, ok := parseLegacyListOptions(w, query, "id", "remote_group_id", "remote_address_group_id",
@@ -274,7 +272,6 @@ func (h handler) listDefaultRules(w http.ResponseWriter, r *http.Request, _ stri
 	filter := app.DefaultSecurityGroupRuleFilter{SecurityGroupRuleFilter: app.SecurityGroupRuleFilter{
 		IDs: query["id"], Descriptions: query["description"], RemoteGroupIDs: query["remote_group_id"],
 		RemoteAddressGroupIDs: query["remote_address_group_id"], Directions: query["direction"],
-		Revisions: parseRevisionFilter(query),
 	}}
 	for _, target := range []struct {
 		field   string

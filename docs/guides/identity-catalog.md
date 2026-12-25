@@ -132,6 +132,36 @@ rest of the catalog. A project with associated endpoints receives only
 those; see [Endpoint filtering](identity-endpoint-filter.md). See the
 [Keystone catalog builder] and the [Keystone URL formatter].
 
+## Services that call SandStack
+
+An OpenStack service outside SandStack finds the bootstrap entries with its
+default interface, service type, and service name. [Nova][Nova adapter
+defaults] and [Ironic][Ironic adapter defaults] try `internal` and then
+`public`. The Nova client of [Cinder][Cinder Nova options], the Nova and
+Placement clients of [Neutron][Neutron client options], and the clients of
+Octavia and Designate use `public`. `volumev3`, which Nova looks for, is an
+alias of `block-storage`, and `image:glance:publicURL`, which [Cinder looks
+for][Cinder Image options], matches the bootstrap names.
+
+As with any Keystone, configure these yourself:
+
+- Credentials of a service user in each section that names another service,
+  such as `[neutron]` and `[placement]` in `nova.conf`. Give the user the roles
+  that the calls need: the [external events](compute-external-events.md) that
+  Neutron, Cinder, and Ironic send to Compute need `service` or `admin`.
+- An endpoint of your own when an option asks for `internal` or `admin` only.
+  Except for Identity, the bootstrap services have only a `public` endpoint, and
+  a lookup without a match fails in the client.
+- `[service_user] send_service_user_token`, `False` by default in
+  [Nova][Nova service user], for calls that outlast the user's token.
+
+[Nova adapter defaults]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/utils.py#L45-L51
+[Ironic adapter defaults]: https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/common/keystone.py#L168-L185
+[Cinder Nova options]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/compute/nova.py#L35-L48
+[Cinder Image options]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/image/glance.py#L74-L79
+[Neutron client options]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/common.py#L241-L276
+[Nova service user]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/conf/service_token.py#L28-L45
+
 ## List limits
 
 Service, endpoint, [role](identity-roles.md), [policy](identity-policies.md),

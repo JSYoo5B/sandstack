@@ -94,7 +94,9 @@ with a service token. It keeps a validated token for `token_cache_time`, 300
 seconds by default, so a revoked token can stay usable in that service until
 then. Its `oauth2_token` filter works with the same endpoint.
 `oauth2_mtls_token` needs a certificate thumbprint in the token, which
-[SandStack does not issue](identity-oauth2.md).
+[SandStack does not issue](identity-oauth2.md). For the calls such a service
+makes to other services, see [Services that call
+SandStack](identity-catalog.md#services-that-call-sandstack).
 
 The EC2 and S3 filters have been [removed from keystonemiddleware]. The gateways
 that replaced them call the [EC2](identity-ec2-token-exchange.md) and
