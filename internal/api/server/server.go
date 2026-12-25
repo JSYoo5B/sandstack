@@ -177,7 +177,7 @@ func assemble(config Config, now func() time.Time) (http.Handler, error) {
 		UserID:    serverFixture.UserID,
 		StartTime: created,
 	}).WithFlavorIDs(randomUUID)
-	volumeService.WithAttachedServers(appcompute.NewVolumeEvents(computeService, appcompute.ActionRequest{
+	volumeService.WithAttachedServers(appcompute.NewVolumeEvents(computeService, volumeService, appcompute.ActionRequest{
 		ProjectID: appidentity.AdminProjectID, UserID: appidentity.AdminUserID, Admin: true,
 	}, openstackRequestID))
 	shareService := appshare.New()

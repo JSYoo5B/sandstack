@@ -24,7 +24,12 @@ func (s *Service) swapOnServers(volume domain.Volume, luks bool) bool {
 	return s.servers.SwapMigratedVolume(volume, luks)
 }
 
+// completeMigration settles one migration at a time, so that a second outcome
+// finds the first one applied instead of swapping the volume again. Servers take
+// Compute's lock during the swap, so no caller may hold it here.
 func (s *Service) completeMigration(volumeID string, failed bool) error {
+	s.migrationSwaps.Lock()
+	defer s.migrationSwaps.Unlock()
 	s.mu.RLock()
 	volume, ok := s.volumes[volumeID]
 	volume = cloneVolume(volume)

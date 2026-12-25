@@ -3,6 +3,9 @@ package server_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
+	"sync"
 )
 
 type migratedVolume struct {
@@ -24,7 +27,7 @@ func (s *crossServiceSuite) migrated(volumeID string) migratedVolume {
 		Volume migratedVolume `json:"volume"`
 	}
 	s.Require().NoError(json.Unmarshal(body, &shown))
-	s.Require().Len(shown.Volume.Attachments, 1)
+	s.Require().NotEmpty(shown.Volume.Attachments)
 	return shown.Volume
 }
 
@@ -161,4 +164,96 @@ func (s *crossServiceSuite) TestMigrationsStillSwapAfterAStatusReset() {
 	s.Require().Equal(http.StatusNoContent, status, "%s", body)
 	s.requireNewest(serverID, "swap_volume", "compute_swap_volume", "Success")
 	s.Equal("success", s.migrated(volumeID).Migration)
+}
+
+// Nova counts only the attachments that can write.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5464-L5505
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5535-L5546
+func (s *crossServiceSuite) TestMigratingASharedVolumeNeedsReadOnlyAttachments() {
+	s.volumeRequest(s.admin, "/types",
+		`{"volume_type":{"name":"shared","extra_specs":{"multiattach":"<is> True"}}}`, http.StatusOK)
+	for _, test := range []struct {
+		name, readOnly, migration, action string
+	}{
+		{"writable", "false", "error", "attach_volume"},
+		{"read-only", "true", "success", "swap_volume"},
+	} {
+		s.Run(test.name, func() {
+			volumeID := s.typedVolume("shared")
+			s.volumeAction(s.admin, volumeID, `{"os-update_readonly_flag":{"readonly":`+test.readOnly+`}}`)
+			servers := []string{s.boot(localGuest), s.boot(localGuest)}
+			for _, serverID := range servers {
+				status, body := s.call("2.60", http.MethodPost, "/servers/"+serverID+"/os-volume_attachments",
+					`{"volumeAttachment":{"volumeId":"`+volumeID+`"}}`)
+				s.Require().Equal(http.StatusOK, status, "%s", body)
+			}
+			before := s.migrated(volumeID)
+			s.Require().Len(before.Attachments, 2)
+
+			after := s.migrate(volumeID, "complete-migrate")
+
+			s.Equal(test.migration, after.Migration)
+			s.Equal("in-use", after.Status)
+			s.Len(after.Attachments, 2)
+			for _, serverID := range servers {
+				s.newest(serverID, test.action)
+			}
+			for _, attachment := range before.Attachments {
+				found, _ := s.attachmentStatus(attachment.ID)
+				s.Equal(test.migration == "error", found == http.StatusOK)
+			}
+		})
+	}
+}
+
+// The compute manager looks for the guest after Nova has recorded the action.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/driver.py#L2481-L2500
+func (s *crossServiceSuite) TestMigratingTheVolumeOfALostGuestFails() {
+	serverID, volumeID := s.imageBackedWithoutGuest(`"none"`)
+	before := s.migrated(volumeID)
+
+	after := s.migrate(volumeID, "complete-migrate")
+
+	s.requireNewest(serverID, "swap_volume", "compute_swap_volume", "Error")
+	s.Equal("error", after.Migration)
+	s.Equal(before.Attachments, after.Attachments)
+}
+
+func (s *crossServiceSuite) TestMigratingTheVolumeOfABusyServerFails() {
+	serverID := s.boot(localGuest)
+	volumeID := s.attachData(serverID, "data")
+	before := s.migrated(volumeID)
+	s.control("/hold-actions")
+	s.act(serverID, `{"reboot":{"type":"HARD"}}`, http.StatusAccepted)
+
+	after := s.migrate(volumeID, "complete-migrate")
+
+	s.newest(serverID, "reboot")
+	s.Equal("error", after.Migration)
+	s.Equal(before.Attachments, after.Attachments)
+}
+
+func (s *crossServiceSuite) TestOneOfManyMigrationOutcomesSwapsTheVolume() {
+	serverID := s.boot(localGuest)
+	volumeID := s.attachData(serverID, "data")
+	s.volumeAction(s.admin, volumeID, `{"os-migrate_volume":{"host":"sandstack@sandstack"}}`)
+	statuses := make([]int, 8)
+	var finished sync.WaitGroup
+
+	for i := range statuses {
+		finished.Go(func() {
+			statuses[i], _, _ = request(s.T(), s.instance, http.MethodPut,
+				"/_sandstack/volume/volumes/"+volumeID+"/complete-migrate", "", adminHeaders)
+		})
+	}
+	finished.Wait()
+
+	slices.Sort(statuses)
+	s.Equal(http.StatusNoContent, statuses[0])
+	s.Equal(slices.Repeat([]int{http.StatusConflict}, len(statuses)-1), statuses[1:])
+	status, body := s.call("2.1", http.MethodGet, "/servers/"+serverID+"/os-instance-actions", "")
+	s.Require().Equal(http.StatusOK, status, "%s", body)
+	s.Equal(1, strings.Count(string(body), `"swap_volume"`), "%s", body)
 }

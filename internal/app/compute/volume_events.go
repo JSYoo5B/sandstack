@@ -10,12 +10,19 @@ import (
 // VolumeEvents delivers Block Storage's volume events to servers.
 type VolumeEvents struct {
 	compute      *Service
+	volumes      migratedVolumes
 	sender       ActionRequest
 	newRequestID func() string
 }
 
-func NewVolumeEvents(compute *Service, sender ActionRequest, newRequestID func() string) *VolumeEvents {
-	return &VolumeEvents{compute: compute, sender: sender, newRequestID: newRequestID}
+type migratedVolumes interface {
+	Lookup(projectID, volumeID string) (volumedomain.Volume, error)
+}
+
+func NewVolumeEvents(
+	compute *Service, volumes migratedVolumes, sender ActionRequest, newRequestID func() string,
+) *VolumeEvents {
+	return &VolumeEvents{compute: compute, volumes: volumes, sender: sender, newRequestID: newRequestID}
 }
 
 func (e *VolumeEvents) VolumeExtended(volumeID string, serverIDs []string) {
@@ -34,11 +41,13 @@ func (e *VolumeEvents) VolumeExtended(volumeID string, serverIDs []string) {
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5507-L5581
 func (e *VolumeEvents) SwapMigratedVolume(volume volumedomain.Volume, luks bool) bool {
-	if len(volume.Attachments) > 1 && readWriteAttachments(volume) > 1 {
-		return false
-	}
 	e.compute.mu.Lock()
 	defer e.compute.mu.Unlock()
+	// Servers can have given the volume back since the caller read it.
+	volume, err := e.volumes.Lookup(volume.ProjectID, volume.ID)
+	if err != nil || len(volume.Attachments) > 1 && readWriteAttachments(volume) > 1 {
+		return false
+	}
 	for _, attachment := range volume.Attachments {
 		request := e.sender
 		request.RequestID = e.newRequestID()

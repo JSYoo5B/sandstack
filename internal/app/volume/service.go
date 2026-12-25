@@ -47,6 +47,7 @@ type Service struct {
 	reimages                   map[string]pendingReimage
 	creations                  map[string]pendingCreation
 	migrations                 map[string]domain.State
+	migrationSwaps             sync.Mutex
 	unavailableDetails         sync.Map
 	unavailableLists           map[string]struct{}
 	staleDetails               map[string]domain.Volume
