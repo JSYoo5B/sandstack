@@ -357,6 +357,11 @@ a form of an existing resource's ID finds nothing.
 [router enable_snat]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/router_enable_snat.py
 [Neutron attribute refusal]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/v2/base.py
 
+`project_id` and `tenant_id` are one value. Sending either sends both, and two
+different values return `'project_id' and 'tenant_id' do not match` before any
+other attribute check. A resource with neither attribute names both as
+unrecognized. See [Neutron project attributes].
+
 ## Extension resource requests
 
 Neutron's default [API pipeline] serves everything except the version index,
@@ -444,6 +449,11 @@ check. The first failure returns the single-create error and nothing remains.
 An empty collection returns `400 HTTPBadRequest`, `Resources required`. See
 [Neutron bulk body preparation], [Neutron bulk creation], and
 [ML2 bulk transaction].
+
+A collection that is not a list is read as Python iterates it: the characters
+of a string and the keys of an object are the items. A string or array item
+returns `Object '<member>' contains invalid data`, and `null`, a number, or a
+boolean returns `Body contains invalid data`.
 
 [Security group rules](network-security.md#create-and-delete-a-security-group-rule)
 have their own bulk checks.
@@ -1297,3 +1307,4 @@ not a boolean answers 400 `InvalidInput`. A security group may be created
 without a `name`.
 
 [Neutron's user filter]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51
+[Neutron project attributes]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L25-L51

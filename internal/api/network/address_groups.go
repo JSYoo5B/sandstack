@@ -126,9 +126,6 @@ func parseUpdateAddressGroup(data []byte) (app.AddressGroupUpdate, *resourceRequ
 	if err != nil {
 		return app.AddressGroupUpdate{}, err
 	}
-	if attributes.has("tenant_id") {
-		attributes.fields["project_id"] = attributes.fields["tenant_id"]
-	}
 	if err := attributes.rejectReadOnly(
 		"id", "project_id", "addresses", "shared", "created_at", "updated_at", "revision_number",
 	); err != nil {

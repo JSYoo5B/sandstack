@@ -3,7 +3,10 @@ package network
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
+	"strings"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
@@ -25,8 +28,8 @@ func splitBulkCreate(data []byte, collection, resource string) ([][]byte, bool, 
 	if !utf8.Valid(data) {
 		return nil, true, invalid
 	}
-	var items []json.RawMessage
-	if err := json.Unmarshal(value, &items); err != nil {
+	items, ok := bulkItems(value)
+	if !ok {
 		var decoded any
 		if json.Unmarshal(value, &decoded) == nil && emptyPythonValue(decoded) {
 			return nil, true, required
@@ -40,7 +43,12 @@ func splitBulkCreate(data []byte, collection, resource string) ([][]byte, bool, 
 	for i, item := range items {
 		fields, err := readObject(item)
 		if err != nil {
-			return nil, true, invalid
+			if !wrappable(item, resource) {
+				return nil, true, invalid
+			}
+			return nil, true, &neutronError{
+				Type: "HTTPBadRequest", Message: "Object '" + resource + "' contains invalid data",
+			}
 		}
 		if _, wrapped := fields[resource]; !wrapped {
 			item, err = json.Marshal(map[string]json.RawMessage{resource: item})
@@ -51,6 +59,47 @@ func splitBulkCreate(data []byte, collection, resource string) ([][]byte, bool, 
 		bodies[i] = item
 	}
 	return bodies, true, nil
+}
+
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L729-L742
+func bulkItems(value json.RawMessage) ([]json.RawMessage, bool) {
+	var items []json.RawMessage
+	if json.Unmarshal(value, &items) == nil {
+		return items, items != nil
+	}
+	var text string
+	var object map[string]json.RawMessage
+	var keys []string
+	switch {
+	case json.Unmarshal(value, &text) == nil:
+		for _, character := range text {
+			keys = append(keys, string(character))
+		}
+	case json.Unmarshal(value, &object) == nil:
+		keys = slices.Sorted(maps.Keys(object))
+	}
+	for _, key := range keys {
+		item, err := json.Marshal(key)
+		if err != nil {
+			return nil, false
+		}
+		items = append(items, item)
+	}
+	return items, len(items) > 0
+}
+
+func wrappable(item json.RawMessage, resource string) bool {
+	var decoded any
+	if json.Unmarshal(item, &decoded) != nil {
+		return false
+	}
+	switch value := decoded.(type) {
+	case string:
+		return !strings.Contains(value, resource)
+	case []any:
+		return !slices.Contains(value, any(resource))
+	}
+	return false
 }
 
 func emptyPythonValue(value any) bool {

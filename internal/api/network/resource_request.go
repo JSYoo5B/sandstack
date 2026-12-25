@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,6 +64,9 @@ func readResourceAttributes(
 	if err != nil {
 		return resourceAttributes{}, badResourceRequest("Object '%s' contains invalid data", resource)
 	}
+	if !populateProjectInfo(fields) {
+		return resourceAttributes{}, badResourceRequest("'project_id' and 'tenant_id' do not match")
+	}
 	var unknown []string
 	for field := range fields {
 		if !slices.Contains(known, field) {
@@ -74,6 +78,23 @@ func readResourceAttributes(
 		return resourceAttributes{}, badResourceRequest("Unrecognized attribute(s) '%s'", strings.Join(unknown, ", "))
 	}
 	return resourceAttributes{resource: resource, fields: fields}, nil
+}
+
+// https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/attributes.py#L25-L51
+func populateProjectInfo(fields map[string]json.RawMessage) bool {
+	project, hasProject := fields["project_id"]
+	tenant, hasTenant := fields["tenant_id"]
+	switch {
+	case hasProject && !hasTenant:
+		fields["tenant_id"] = project
+	case hasTenant && !hasProject:
+		fields["project_id"] = tenant
+	case hasProject:
+		var first, second any
+		return json.Unmarshal(project, &first) == nil && json.Unmarshal(tenant, &second) == nil &&
+			reflect.DeepEqual(first, second)
+	}
+	return true
 }
 
 func (a resourceAttributes) has(field string) bool {
@@ -108,7 +129,7 @@ func (a resourceAttributes) ownership() (requestOwnership, *resourceRequestError
 		}
 		var text string
 		if json.Unmarshal(value, &text) != nil {
-			return requestOwnership{}, invalidAttribute("tenant_id", fmt.Sprintf("'%s' is not a valid string", pythonText(value)))
+			return requestOwnership{}, invalidAttribute(a.ownerAttribute(), fmt.Sprintf("'%s' is not a valid string", pythonText(value)))
 		}
 		*target = &text
 		ownership.null = ownership.null || isNull(value)
@@ -116,10 +137,15 @@ func (a resourceAttributes) ownership() (requestOwnership, *resourceRequestError
 	if ownership.projectID != nil && ownership.tenantID != nil && *ownership.projectID != *ownership.tenantID {
 		return requestOwnership{}, badResourceRequest("'project_id' and 'tenant_id' do not match")
 	}
-	if a.resource == "address_group" || a.resource == portForwardingResource {
-		ownership.attribute = "project_id"
-	}
+	ownership.attribute = a.ownerAttribute()
 	return ownership, nil
+}
+
+func (a resourceAttributes) ownerAttribute() string {
+	if a.resource == "address_group" || a.resource == portForwardingResource {
+		return "project_id"
+	}
+	return "tenant_id"
 }
 
 func (c policyCaller) resourceOwner(projectID string, ownership requestOwnership) (string, *resourceRequestError) {

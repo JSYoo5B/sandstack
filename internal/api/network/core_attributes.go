@@ -281,6 +281,13 @@ func jsonList(value json.RawMessage) ([]json.RawMessage, bool) {
 	return items, err == nil && items != nil
 }
 
+func pythonReprSet(reprs []string) string {
+	if len(reprs) == 0 {
+		return "set()"
+	}
+	return "{" + strings.Join(reprs, ", ") + "}"
+}
+
 func checkDictKeys(value json.RawMessage, first, second string) (map[string]json.RawMessage, string) {
 	fields, err := readObject(value)
 	if err != nil {
@@ -296,7 +303,7 @@ func checkDictKeys(value json.RawMessage, first, second string) (map[string]json
 		}
 		slices.Sort(provided)
 		return nil, fmt.Sprintf("Validation of dictionary's keys failed. Expected keys: {'%s', '%s'} "+
-			"Provided keys: {%s}", first, second, strings.Join(provided, ", "))
+			"Provided keys: %s", first, second, pythonReprSet(provided))
 	}
 	return fields, ""
 }

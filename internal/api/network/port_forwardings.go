@@ -175,8 +175,11 @@ func (a resourceAttributes) portRange(field string, target *app.PortRangeRequest
 	ports := make([]int, len(parts))
 	for i, part := range parts {
 		port, err := strconv.Atoi(strings.TrimSpace(part))
-		if err != nil || port < 1 || port > 65535 {
+		if err != nil || port < 0 || port > 65535 {
 			return invalidAttribute(field, "Invalid port: "+part)
+		}
+		if port == 0 {
+			return invalidAttribute(field, "Invalid port: "+part+", the port must be in the range [1, 65535]")
 		}
 		ports[i] = port
 	}

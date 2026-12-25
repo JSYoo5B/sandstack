@@ -269,12 +269,10 @@ func parseUpdateTrunk(data []byte) (app.TrunkUpdate, *resourceRequestError) {
 	if err != nil {
 		return app.TrunkUpdate{}, err
 	}
-	if attributes.has("tenant_id") {
-		attributes.fields["project_id"] = attributes.fields["tenant_id"]
-	}
 	if err := attributes.rejectReadOnly(
-		"id", "project_id", "port_id", "status", "sub_ports",
+		"id", "tenant_id", "port_id", "status", "sub_ports",
 		"tags", "created_at", "updated_at", "revision_number", "tags-any", "not-tags", "not-tags-any",
+		"project_id",
 	); err != nil {
 		return app.TrunkUpdate{}, err
 	}
