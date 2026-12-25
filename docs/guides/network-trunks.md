@@ -49,6 +49,11 @@ only for a VLAN network. A trunk holds up to 128 subports.
 
 A refused request changes nothing.
 
+A port that the caller cannot see answers `404 PortNotFound` even when it is the
+parent of another project's trunk, since [Neutron's query scope] hides that
+trunk. Subports belong to no project, so a port that is a subport anywhere
+answers `409 TrunkPortInUse`.
+
 While `admin_state_up` is false, adding subports, removing subports, and
 deleting the trunk return `409 TrunkDisabled`.
 
@@ -135,6 +140,7 @@ precedes the port checks. Subports are not counted.
 [port details definition]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/api/definitions/trunk_details.py#L17-L57
 [trunk plugin]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/plugin.py
 [validation rules]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/rules.py
+[Neutron's query scope]: https://github.com/openstack/neutron-lib/blob/d0a1dda60b45e0b2dcdc49fb4b3a0fa0b75ec400/neutron_lib/db/utils.py#L172-L191
 [OVN trunk driver]: https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/trunk/drivers/ovn/trunk_driver.py
 [trunk quota registration]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/trunk.py#L26-L36
 [create order]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/v2/base.py#L473-L512

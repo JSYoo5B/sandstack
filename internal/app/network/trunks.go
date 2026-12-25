@@ -148,14 +148,22 @@ func (s *Service) trunkPortDeletion(portID string) error {
 	return nil
 }
 
-func (s *Service) unusedTrunkPort(portID string) error {
+// trunkCandidate returns the port that joins a trunk. Neutron finds the subports
+// of every project but only the trunks of the caller's own, so the parent port
+// of a trunk that the caller cannot see is reported as missing.
+func (s *Service) trunkCandidate(caller TrunkCaller, portID string) (domain.Port, error) {
 	if _, found := s.subPortTrunk(portID); found {
-		return trunkError("TrunkPortInUse", "Port %s is in use by another trunk.", portID)
+		return domain.Port{}, trunkError("TrunkPortInUse", "Port %s is in use by another trunk.", portID)
 	}
-	if _, found := s.parentPortTrunk(portID); found {
-		return parentPortInUse(portID)
+	id, parent := s.parentPortTrunk(portID)
+	if parent && s.trunks[id].ProjectID == caller.ProjectID {
+		return domain.Port{}, parentPortInUse(portID)
 	}
-	return nil
+	port, err := s.visiblePort(caller, portID)
+	if err == nil && parent {
+		err = parentPortInUse(portID)
+	}
+	return port, err
 }
 
 func parentPortInUse(portID string) error {
@@ -225,10 +233,7 @@ func (s *Service) validateSubPorts(
 		if id := *request.SegmentationID; id < domain.MinVLANTag || id > domain.MaxVLANTag {
 			return nil, invalidSubPort("Segmentation ID '%s' is not in range", strconv.Itoa(id))
 		}
-		if err := s.unusedTrunkPort(request.PortID); err != nil {
-			return nil, err
-		}
-		port, err := s.visiblePort(caller, request.PortID)
+		port, err := s.trunkCandidate(caller, request.PortID)
 		if err != nil {
 			return nil, err
 		}
@@ -283,10 +288,7 @@ func (s *Service) createTrunkLocked(owner string, caller TrunkCaller, request Tr
 	if err := checkSubPortLimit("new", len(request.SubPorts)); err != nil {
 		return domain.Trunk{}, err
 	}
-	if err := s.unusedTrunkPort(request.PortID); err != nil {
-		return domain.Trunk{}, err
-	}
-	if _, err := s.visiblePort(caller, request.PortID); err != nil {
+	if _, err := s.trunkCandidate(caller, request.PortID); err != nil {
 		return domain.Trunk{}, err
 	}
 	validated, err := s.validateSubPorts(caller, request.PortID, request.SubPorts)
