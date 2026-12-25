@@ -416,9 +416,16 @@ func (c call) nodeList(resource string) error {
 		return c.reply(http.StatusOK, map[string]any{"nodes": items})
 	}
 	return c.collection("nodes", resource, items, markers, page, fields, flags(map[string]*bool{
-		"associated": filter.Associated, "maintenance": filter.Maintenance, "retired": filter.Retired,
-		"detail": detail,
+		"associated": onlyTrue(filter.Associated), "maintenance": onlyTrue(filter.Maintenance),
+		"retired": onlyTrue(filter.Retired), "detail": detail,
 	})...)
+}
+
+func onlyTrue(value *bool) *bool {
+	if value != nil && *value {
+		return value
+	}
+	return nil
 }
 
 // flags repeats the boolean arguments of a request in its next link.

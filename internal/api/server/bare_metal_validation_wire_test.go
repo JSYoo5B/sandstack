@@ -76,6 +76,17 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 	}
 }
 
+func TestBareMetalRepeatsOnlySetNodeFiltersInTheNextLink(t *testing.T) {
+	wire := newBareMetalWire(t)
+	wire.createNode(`{"driver":"fake-hardware"}`)
+
+	page, _ := wire.send("GET", "/nodes?limit=1&maintenance=false&retired=false&detail=false", "", 200)
+
+	assert.Contains(t, page["next"], "detail=False")
+	assert.NotContains(t, page["next"], "maintenance=")
+	assert.NotContains(t, page["next"], "retired=")
+}
+
 func faultText(t *testing.T, data []byte) string {
 	t.Helper()
 	var body struct {
