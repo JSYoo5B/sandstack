@@ -20,11 +20,11 @@ changes through a new record that supersedes the old one.
 | [0012](0012-runtime-fixture-identities.md) | Runtime fixture identities through SandStack controls | Superseded by [0013](0013-keystone-data-service.md) |
 | [0013](0013-keystone-data-service.md) | Keystone as a complete data service | Accepted |
 | [0014](0014-share-fixtures.md) | Share fixtures for Compute share attachments | Accepted |
-| [0015](0015-load-balancer.md) | Optional Load Balancer Service | Proposed |
-| [0016](0016-dns.md) | DNS Service | Proposed |
-| [0017](0017-key-manager.md) | Key Manager as an Optional Test Double | Proposed |
-| [0018](0018-placement.md) | Placement as an Optional Service Fed by Compute | Proposed |
-| [0019](0019-bare-metal.md) | Optional Bare Metal Service | Proposed |
+| [0015](0015-load-balancer.md) | Optional Load Balancer Service | Accepted |
+| [0016](0016-dns.md) | DNS Service | Accepted |
+| [0017](0017-key-manager.md) | Key Manager as an Optional Test Double | Accepted |
+| [0018](0018-placement.md) | Placement as an Optional Service Fed by Compute | Accepted |
+| [0019](0019-bare-metal.md) | Optional Bare Metal Service | Accepted |
 
 ## Not Carried Over
 
