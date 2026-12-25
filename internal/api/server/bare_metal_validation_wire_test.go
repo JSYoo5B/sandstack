@@ -52,6 +52,14 @@ func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
 			"POST", "/ports", `{` + port + `,"node_ident":1}`, 400,
 			"is valid under each of {'required': ['node_uuid']}",
 		},
+		"last of two bad members": {
+			"POST", "/nodes", `{"driver":"fake-hardware","extra":1,"name":2}`, 400,
+			"Schema error for node: 2 is not of type 'string', 'null'",
+		},
+		"bad member before a bad list item": {
+			"POST", "/deploy_templates", `{"name":1,"steps":[1]}`, 400,
+			"Schema error for template: 1 is not of type 'string'",
+		},
 		"empty list as a portgroup name": {
 			"PATCH", groupPath, `[{"op":"replace","path":"/name","value":[]}]`, 400,
 			"Schema error for patch: [] is not of type 'string', 'null'",

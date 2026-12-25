@@ -1,6 +1,7 @@
 package baremetal
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -90,9 +91,41 @@ func (p property) refusal(value any) string {
 	return ""
 }
 
-// refusal is the message of the error that jsonschema's best_match prefers:
-// one about the object itself before one about a value in it.
 func (s objectSchema) refusal(value any) string {
+	if message := s.objectRefusal(value); message != "" {
+		return message
+	}
+	document := value.(map[string]any)
+	for _, name := range slices.Sorted(maps.Keys(document)) {
+		if message := s.properties[name].refusal(document[name]); message != "" {
+			return message
+		}
+	}
+	return ""
+}
+
+// https://github.com/python-jsonschema/jsonschema/blob/v4.26.0/jsonschema/exceptions.py#L396-L425
+func (s objectSchema) bestRefusal(value any) string {
+	if message := s.objectRefusal(value); message != "" {
+		return message
+	}
+	document := value.(map[string]any)
+	var inItem string
+	for _, name := range slices.Backward(slices.Sorted(maps.Keys(document))) {
+		message := s.properties[name].refusal(document[name])
+		if message == "" {
+			continue
+		}
+		_, isList := document[name].([]any)
+		if !isList || !slices.Contains(s.properties[name].types, "array") {
+			return message
+		}
+		inItem = cmp.Or(inItem, message)
+	}
+	return inItem
+}
+
+func (s objectSchema) objectRefusal(value any) string {
 	document, ok := value.(map[string]any)
 	if !ok {
 		return fmt.Sprintf("%s is not of type 'object'", Repr(value))
@@ -124,17 +157,12 @@ func (s objectSchema) refusal(value any) string {
 			return message
 		}
 	}
-	for _, name := range names {
-		if message := s.properties[name].refusal(document[name]); message != "" {
-			return message
-		}
-	}
 	return ""
 }
 
 // check refuses a body as args.schema does.
 func (s objectSchema) check(name string, value any) error {
-	if message := s.refusal(value); message != "" {
+	if message := s.bestRefusal(value); message != "" {
 		return invalid("Schema error for %s: %s", name, message)
 	}
 	return nil
