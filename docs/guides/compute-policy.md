@@ -99,9 +99,11 @@ checks the rule:
 
 - Server routes load the server first. A token without `is_admin` sees
   only its own project's servers, so another project's server returns
-  `404`, as an unknown ID does. The rule target is the server's
-  `project_id` and `user_id`. See [Nova instance lookup] and [Nova
-  user context].
+  `404`, as an unknown ID does. A server [held in
+  `BUILD`](compute-servers.md#wait-for-the-server) is
+  different: Nova reads it from its build request for any token, so the
+  rule refuses with `403`. The rule target is the server's `project_id`
+  and `user_id`. See [Nova instance lookup] and [Nova user context].
 - Server tag routes look up the server's project mapping instead, so
   their rule targets the owning project and another project's server
   returns the policy `403` to a non-admin token. See [Server
@@ -274,10 +276,6 @@ See the [Nova server view].
   and [Key pairs of other users](compute-microversion-changes.md#key-pairs-of-other-users).
 - The `traceback` that `os_compute_api:os-instance-actions:events` exposes
   is always `null`. See [Action events](compute-actions.md#action-events).
-- An existing server in `BUILD` that is held before scheduling returns
-  `Forbidden` to a domain- or system-scoped token without `admin`. Nova
-  reads such a server from its build request and returns the
-  `os_compute_api` policy refusal instead.
 - `os_compute_api:servers:create_image:allow_volume_backed`, which Nova also
   checks for a volume-backed server, has the default of `:create_image`, so
   SandStack does not look it up.

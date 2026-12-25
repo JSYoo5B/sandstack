@@ -137,11 +137,11 @@ func TestNovaStandaloneAddressWireAndOwnership(t *testing.T) {
 		},
 		{
 			path:  computePath + "/" + tokenProjectID(t, second) + "/servers/" + created.ID + "/ips",
-			token: second.Token(), kind: "itemNotFound", status: http.StatusNotFound,
+			token: second.Token(), kind: "forbidden", status: http.StatusForbidden,
 		},
 		{
 			path:  computePath + "/servers/" + created.ID + "/ips/router-network",
-			token: second.Token(), kind: "itemNotFound", status: http.StatusNotFound,
+			token: second.Token(), kind: "forbidden", status: http.StatusForbidden,
 		},
 		{
 			path:  computePath + "/servers/" + created.ID + "/ips",

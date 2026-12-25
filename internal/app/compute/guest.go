@@ -2,6 +2,7 @@ package compute
 
 import (
 	"fmt"
+	"net/http"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 )
@@ -58,12 +59,14 @@ func (s *Service) ChangeAdminPassword(request ActionRequest, serverID string) er
 	return s.perform(record, request, domain.ActionChangePassword, taskUpdatingPassword, effect, nil)
 }
 
-// CheckDiagnostics reports whether Nova can read the server's diagnostics.
+// CheckDiagnostics reports whether Nova can read the server's diagnostics. The
+// compute host records its refusal as a fault of the server.
 //
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L192-L216
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/manager.py#L7117-L7147
 func (s *Service) CheckDiagnostics(projectID, serverID string) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	record, ok := s.find(projectID, serverID)
 	if !ok {
@@ -73,6 +76,10 @@ func (s *Service) CheckDiagnostics(projectID, serverID string) error {
 		return &NotReadyError{ServerID: serverID}
 	}
 	if _, power, _ := ServerStates(record.server); power != domain.PowerRunning || record.guestGone {
+		s.recordFault(record, domain.Fault{Code: http.StatusBadRequest, Message: fmt.Sprintf(
+			"Instance %s in power state %s. Cannot get_diagnostics while the instance is in this state.",
+			serverID, powerStateNames[power],
+		)})
 		return &InvalidStateError{Message: fmt.Sprintf(
 			"Cannot 'get_diagnostics' instance %s while it is in power state %s", serverID, powerStateNames[power])}
 	}

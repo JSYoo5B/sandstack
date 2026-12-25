@@ -43,14 +43,20 @@ func (h handler) authorizeServer(
 	return h.authorizeServerOwner(w, scope, owner, found, action)
 }
 
+// authorizeServerOwner hides a server from other projects as Nova's instance
+// query does. A build request is read without looking at the caller's project.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L3143-L3188
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/build_request.py#L172-L185
 func (h handler) authorizeServerOwner(
 	w http.ResponseWriter, scope requestScope, owner appcompute.ServerOwner, found bool, action string,
 ) (requestScope, bool) {
-	if found && scope.projectID == "" && !scope.admin {
+	hidden := !scope.admin && !owner.Unscheduled
+	if found && scope.projectID == "" && hidden {
 		writeFault(w, http.StatusForbidden, "forbidden", "Forbidden")
 		return scope, false
 	}
-	if !found || (owner.ProjectID != scope.projectID && !scope.admin) {
+	if !found || (owner.ProjectID != scope.projectID && hidden) {
 		return scope, true
 	}
 	if !h.authorize(w, scope, action, policy.Target{"project_id": owner.ProjectID, "user_id": owner.UserID}) {

@@ -172,6 +172,8 @@ type ServerOwner struct {
 	ProjectID string
 	UserID    string
 	LockedBy  string
+	// Unscheduled tells that Nova still reads the server from its build request.
+	Unscheduled bool
 }
 
 func (s *Service) Owner(serverID string) (ServerOwner, bool) {
@@ -183,7 +185,10 @@ func (s *Service) Owner(serverID string) (ServerOwner, bool) {
 		return ServerOwner{}, false
 	}
 	server := record.server
-	return ServerOwner{ProjectID: server.ProjectID, UserID: server.UserID, LockedBy: server.LockedBy}, true
+	return ServerOwner{
+		ProjectID: server.ProjectID, UserID: server.UserID, LockedBy: server.LockedBy,
+		Unscheduled: server.State == domain.StatusBuild && !server.Placed,
+	}, true
 }
 
 // DeletedOwner returns the owner of a deleted server.

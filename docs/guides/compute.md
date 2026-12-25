@@ -534,7 +534,10 @@ See the [Nova server password].
 values of Nova's fake driver: a flat counter map below 2.48 and the
 standardized shape from 2.48. A server without a host returns `409`
 `Instance {server_id} is not ready`, and a server whose power state is not
-running returns `409`. See the [Nova diagnostics] and [Nova fake driver].
+running, or whose guest a [refused
+volume](compute-shelve.md#volumes-that-cinder-refuses) destroyed, returns
+`409`. That refusal also becomes the server's latest fault, which shows once
+the server is in `ERROR`. See the [Nova diagnostics] and [Nova fake driver].
 
 [Nova password action]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/admin_password.py
 [Nova password checks]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/compute/api.py#L5109-L5126
