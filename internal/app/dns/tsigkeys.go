@@ -146,8 +146,8 @@ func parseTSIGKey(body any, key *domain.TSIGKey) error {
 			key.ResourceID, err = readID(value)
 			return err
 		}},
-		"created_at": {},
-		"updated_at": {},
+		"created_at": {current: stamp(key.CreatedAt)},
+		"updated_at": {current: stamp(key.UpdatedAt)},
 	}, "tsigkey")
 	if err != nil {
 		return err

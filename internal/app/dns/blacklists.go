@@ -110,8 +110,8 @@ func parseBlacklist(body any, blacklist *domain.Blacklist) error {
 			}
 			return checkExpression(*blacklist.Description)
 		}},
-		"created_at": {},
-		"updated_at": {},
+		"created_at": {current: stamp(blacklist.CreatedAt)},
+		"updated_at": {current: stamp(blacklist.UpdatedAt)},
 	}, "blacklist")
 	if err == nil && blacklist.Pattern == "" {
 		return invalidObject(missing("pattern", []string{"pattern"}, "records", 0))

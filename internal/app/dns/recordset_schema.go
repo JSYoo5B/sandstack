@@ -54,8 +54,8 @@ func parseRecordSet(body *Object, stored domain.RecordSet) (recordSetDraft, erro
 		"status":     {current: current(string(stored.Status()))},
 		"action":     {current: current(string(stored.Action()))},
 		"version":    {current: current(int64(set.Version))},
-		"created_at": {},
-		"updated_at": {},
+		"created_at": {current: stamp(set.CreatedAt)},
+		"updated_at": {current: stamp(set.UpdatedAt)},
 	}, "recordset")
 	return draft, err
 }

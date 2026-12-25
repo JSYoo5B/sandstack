@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
@@ -140,17 +141,40 @@ func isEmpty(value any) bool {
 
 func equalValues(current, value any) bool {
 	current = dereference(current)
-	if number, ok := value.(json.Number); ok {
-		parsed, err := number.Float64()
-		held, isInteger := current.(int64)
-		return err == nil && isInteger && parsed == float64(held)
-	}
-	switch value.(type) {
-	case nil, bool, string:
+	switch value := value.(type) {
+	case nil, string:
 		return current == value
+	case bool, json.Number:
+		held, isNumber := numeric(current)
+		given, ok := numeric(value)
+		return isNumber && ok && held == given
 	default:
 		return false
 	}
+}
+
+func numeric(value any) (float64, bool) {
+	switch value := value.(type) {
+	case bool:
+		if value {
+			return 1, true
+		}
+		return 0, true
+	case int64:
+		return float64(value), true
+	case json.Number:
+		number, err := value.Float64()
+		return number, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func stamp(at any) any {
+	if moment, ok := at.(time.Time); ok && moment.IsZero() {
+		return nil
+	}
+	return dereference(at)
 }
 
 func dereference(value any) any {

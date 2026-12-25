@@ -78,8 +78,8 @@ func parseTransferRequest(body *Object, request *domain.TransferRequest) error {
 		"key":        {current: current(request.Key)},
 		"status":     {current: current(string(request.Status))},
 		"zone_name":  {immutable: true, current: request.ZoneName},
-		"created_at": {},
-		"updated_at": {},
+		"created_at": {current: stamp(request.CreatedAt)},
+		"updated_at": {current: stamp(request.UpdatedAt)},
 	}, "transfer_request")
 }
 

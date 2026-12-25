@@ -105,8 +105,8 @@ func parseTLD(body any, tld *domain.TLD) error {
 			tld.Description, err = readText("description", value, maxDescription)
 			return err
 		}},
-		"created_at": {},
-		"updated_at": {},
+		"created_at": {current: stamp(tld.CreatedAt)},
+		"updated_at": {current: stamp(tld.UpdatedAt)},
 	}, "tld")
 	if err == nil && tld.Name == "" {
 		return invalidObject(missing("name", []string{"name"}, "records", 0))

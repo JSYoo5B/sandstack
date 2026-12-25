@@ -2,7 +2,6 @@ package dns
 
 import (
 	"encoding/json"
-	"fmt"
 	"math/big"
 	"strings"
 
@@ -74,8 +73,8 @@ func parseZone(body *Object, zone *domain.Zone) (zoneChanges, error) {
 		"action":         {current: current(string(zone.Action))},
 		"version":        {current: current(int64(zone.Version))},
 		"type":           {immutable: true, current: string(zone.Type), set: func(value any) error { return setZoneType(zone, value) }},
-		"created_at":     {},
-		"updated_at":     {},
+		"created_at":     {current: stamp(zone.CreatedAt)},
+		"updated_at":     {current: stamp(zone.UpdatedAt)},
 		"transferred_at": {},
 	}, "zone")
 	return changes, err
@@ -119,18 +118,11 @@ func checkPool(value any) error {
 			return err
 		}
 	}
-	number, err := pythonInt(value)
-	if err != nil {
-		return err
-	}
-	integer := big.NewInt(number)
-	if digits, ok := integers.Parse(fmt.Sprint(value)); ok {
-		integer.SetString(digits, 10)
-	}
-	if integer.Sign() < 0 || integer.BitLen() > 128 {
+	if outOfIDRange(value) {
 		return &typeError{name: "AttributeError", message: "'int' object has no attribute 'replace'"}
 	}
-	return nil
+	_, err := pythonInt(value)
+	return err
 }
 
 func setZoneName(zone *domain.Zone, value any) error {
@@ -205,6 +197,14 @@ func setZoneType(zone *domain.Zone, value any) error {
 }
 
 func readID(value any) (string, error) {
+	switch value.(type) {
+	case []any, *Object:
+		_, err := pythonInt(value)
+		return "", err
+	}
+	if outOfIDRange(value) {
+		return "", &typeError{name: "AttributeError", message: "'int' object has no attribute 'replace'"}
+	}
 	if number, ok := value.(json.Number); ok {
 		value = number.String()
 	}
@@ -213,6 +213,33 @@ func readID(value any) (string, error) {
 		return "", valueError("badly formed hexadecimal UUID string")
 	}
 	return canonicalID(text), nil
+}
+
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/objects/fields.py
+func outOfIDRange(value any) bool {
+	var digits string
+	switch value := value.(type) {
+	case json.Number:
+		digits = value.String()
+		if typeName(value) == "float" {
+			number, _, err := big.ParseFloat(digits, 10, 200, big.ToZero)
+			if err != nil {
+				return false
+			}
+			integer, _ := number.Int(nil)
+			digits = integer.String()
+		}
+	case string:
+		parsed, ok := integers.Parse(value)
+		if !ok {
+			return false
+		}
+		digits = parsed
+	default:
+		return false
+	}
+	integer, ok := new(big.Int).SetString(digits, 10)
+	return ok && (integer.Sign() < 0 || integer.BitLen() > 128)
 }
 
 func readMasters(value any) ([]domain.Master, error) {
