@@ -34,7 +34,7 @@ An instance with no networks returns `{"addresses":{}}`. A known network
 with no allocated address has an empty array. An unknown label returns
 `404` with `Instance is not a member of specified network`. A missing or
 another project's server returns `404`. Invalid authentication returns
-`401`; a valid unscoped token requires project scope and receives `403`.
+`401`; a valid unscoped token receives `403`.
 Both project-prefixed and projectless Compute URLs are supported. As in the
 other Compute endpoints, a URL project different from the token's project
 returns `400`.

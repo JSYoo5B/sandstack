@@ -146,7 +146,7 @@ func TestVolumeActionPathsDecodeOnlyTheVolumeID(t *testing.T) {
 		status         int
 	}{
 		{"", project, http.StatusUnauthorized}, {"invalid", project, http.StatusUnauthorized},
-		{unscoped.Token(), project, http.StatusForbidden},
+		{unscoped.Token(), project, http.StatusBadRequest},
 		{second.Token(), volumeProjectID(t, second), http.StatusNotFound},
 	} {
 		status, _, body := request(t, instance, http.MethodPost,

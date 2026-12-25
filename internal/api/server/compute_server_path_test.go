@@ -81,9 +81,11 @@ func TestComputeEncodedServerAndProjectPathsPreserveScopeAndLinks(t *testing.T) 
 		assert.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	}
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
-	for _, path := range []string{path, computePath + "/servers/" + escapedServer} {
+	for path, expected := range map[string]int{
+		path: http.StatusBadRequest, computePath + "/servers/" + escapedServer: http.StatusForbidden,
+	} {
 		status, _, body := request(t, instance, http.MethodGet, path, "",
 			map[string]string{"X-Auth-Token": unscoped.Token()})
-		assert.Equal(t, http.StatusForbidden, status, "%s", body)
+		assert.Equal(t, expected, status, "%s", body)
 	}
 }

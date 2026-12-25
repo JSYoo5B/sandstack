@@ -85,8 +85,10 @@ the response is `404`, with `The resource could not be found.` for an image
 the lookup finds. `context_is_admin` has no scope, so the lookup of an
 `admin` token still finds every image. Routes without a rule, such as
 schemas and `GET /v2/info/import`, keep their usual response. An
-[unscoped token](identity-unscoped.md#resource-api-scope) returns `403` with
-`A project-scoped token is required.` See the [Glance scope refusal].
+[unscoped token](identity-unscoped.md#resource-api-scope) passes the scope
+check as a project scope without a project or a role, so the same requests
+are refused with the same statuses. Nova's image proxy passes the token on,
+so it answers these tokens as the Image API does. See the [Glance scope refusal].
 
 [Glance scope refusal]: https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/api/policy.py#L57-L79
 

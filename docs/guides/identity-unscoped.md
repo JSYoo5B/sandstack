@@ -81,14 +81,15 @@ returns `403`. See [Keystone application credential creation] and
 
 ## Resource API scope
 
-SandStack returns `403` for unscoped calls to its Compute server, Image,
-and Block Storage resource APIs, with
-`A project-scoped token is required.` in the service's error format. The
-token remains valid for the Identity operations above. An expired, revoked,
-or unknown token returns `401`.
-
-Compute flavor lists permit public flavor discovery through a
-known endpoint. See [flavor discovery](compute.md#list-flavor-summaries-before-selecting-a-project).
+The Compute, Image, and Block Storage services accept a live unscoped token
+and apply their policies to a caller with no project and no role. Most
+requests return `403`, or `404` for one image or server group. A URL with a
+project ID returns `400`, because it does not match the token. An expired,
+revoked, or unknown token returns `401`. The service guides list what such a
+token reads: [Compute](compute-policy.md#unscoped-tokens),
+[Image](image-policy.md#domain--and-system-scoped-tokens), and
+[Block Storage](volume-policy.md#domain--and-system-scoped-tokens). See also
+[flavor discovery](compute.md#list-flavor-summaries-before-selecting-a-project).
 
 Neutron permits external resource discovery with a valid unscoped token.
 When the versioned Networking endpoint is known, use a Gophercloud service
@@ -139,7 +140,7 @@ commit when it was added. Run `go test ./...`. Gophercloud tests exercise
 the normal unscoped bootstrap, project discovery, token exchange, and service
 catalog use. Raw HTTP checks cover scope forms, omitted fields, Identity
 operations, catalog refusal, nullable application credentials, and the
-resource boundary, public Neutron discovery, and detail fault controls.
+resource policies, public Neutron discovery, and detail fault controls.
 Application and store tests cover scope retention during
 introspection and expiry grace, ownership, cascade revocation, and detached
 credential values. No reference OpenStack deployment was observed.

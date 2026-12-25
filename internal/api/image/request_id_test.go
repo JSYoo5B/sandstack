@@ -21,8 +21,6 @@ func TestImageRequestIDFactoryRunsOnlyAfterProjectAuthentication(t *testing.T) {
 			switch token {
 			case "project-token":
 				return appidentity.TokenContext{ProjectID: "project"}, nil
-			case "unscoped-token":
-				return appidentity.TokenContext{UserID: "user"}, nil
 			default:
 				return appidentity.TokenContext{}, errors.New("invalid token")
 			}
@@ -44,7 +42,6 @@ func TestImageRequestIDFactoryRunsOnlyAfterProjectAuthentication(t *testing.T) {
 	}{
 		{nil, http.StatusUnauthorized},
 		{[]string{"invalid-token"}, http.StatusUnauthorized},
-		{[]string{"unscoped-token"}, http.StatusForbidden},
 		{[]string{"project-token", "project-token"}, http.StatusUnauthorized},
 	} {
 		request := httptest.NewRequest(http.MethodGet, imageListPath, nil)

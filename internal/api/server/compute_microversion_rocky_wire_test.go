@@ -51,7 +51,7 @@ func TestComputeFlavorExtraSpecsInFlavorViewsWire(t *testing.T) {
 
 	before := show(member, "2.60", "/flavors/specced")
 	shown := show(member, "2.61", "/flavors/specced")
-	hidden := show(domainToken, "2.61", "/flavors/specced")
+	refused, _, refusal := flavorCall(t, instance, domainToken, "2.61", http.MethodGet, "/flavors/specced", "")
 	detailed := listed(member, "2.61", "/flavors/detail")
 	basic := listed(member, "2.61", "/flavors")
 	status, _, created := flavorCall(t, instance, admin, "2.61", http.MethodPost, "/flavors",
@@ -61,7 +61,7 @@ func TestComputeFlavorExtraSpecsInFlavorViewsWire(t *testing.T) {
 
 	assert.NotContains(t, before, "extra_specs")
 	assert.JSONEq(t, `{"hw:cpu_policy":"dedicated"}`, string(shown["extra_specs"]))
-	assert.NotContains(t, hidden, "extra_specs")
+	assert.Equal(t, http.StatusForbidden, refused, "%s", refusal)
 	assert.JSONEq(t, `{"hw:cpu_policy":"dedicated"}`, string(detailed["specced"]["extra_specs"]))
 	assert.JSONEq(t, `{}`, string(detailed["1"]["extra_specs"]))
 	assert.NotContains(t, basic["specced"], "extra_specs")

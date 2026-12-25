@@ -114,7 +114,7 @@ func TestCinderVolumeRoutesDecodeIDOnce(t *testing.T) {
 				{encoded, "invalid-token", "error", http.StatusUnauthorized},
 				{encoded, "", "error", http.StatusUnauthorized},
 				{volumePath + "/" + volumeProjectID(t, second) + "/volumes/%37" + fixtureVolumeID[1:], second.Token(), "itemNotFound", http.StatusNotFound},
-				{encoded, unscoped.Token(), "forbidden", http.StatusForbidden},
+				{encoded, unscoped.Token(), "badRequest", http.StatusBadRequest},
 				{prefix + "%2537" + fixtureVolumeID[1:], provider.Token(), "itemNotFound", http.StatusNotFound},
 			} {
 				status, headers, body := request(t, instance, method, denied.path, payload, map[string]string{"X-Auth-Token": denied.token})

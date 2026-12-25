@@ -140,7 +140,7 @@ func TestEncodedVolumeMetadataPathsPreserveWireValidationAndOwnership(t *testing
 		status         int
 	}{
 		{"", projectID, http.StatusUnauthorized}, {"invalid", projectID, http.StatusUnauthorized},
-		{unscoped.Token(), projectID, http.StatusForbidden},
+		{unscoped.Token(), projectID, http.StatusBadRequest},
 		{second.Token(), volumeProjectID(t, second), http.StatusNotFound},
 	} {
 		path := fmt.Sprintf("%s/%s/volumes/%s/metadata", volumePath, denied.project, encoded)

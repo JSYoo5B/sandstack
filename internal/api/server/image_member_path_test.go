@@ -123,7 +123,7 @@ func TestGlanceMemberRoutesDecodeEachIDOnce(t *testing.T) {
 				status int
 			}{
 				{"", http.StatusUnauthorized}, {"invalid-token", http.StatusUnauthorized},
-				{unscoped.Token(), http.StatusForbidden},
+				{unscoped.Token(), http.StatusNotFound},
 			} {
 				status, headers, body := request(t, instance, operation.method, path, payload,
 					map[string]string{"X-Auth-Token": denied.token})

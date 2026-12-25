@@ -91,10 +91,6 @@ func (h handler) withProject(next func(http.ResponseWriter, *http.Request, app.C
 			writeUnauthorized(w, r)
 			return
 		}
-		if context.ProjectID == "" && context.DomainID == "" && !context.System {
-			http.Error(w, "A project-scoped token is required.", http.StatusForbidden)
-			return
-		}
 		w.Header().Set("X-Openstack-Request-Id", responseRequestID(r, h.newRequestID))
 		next(w, r, callerFor(context))
 	}

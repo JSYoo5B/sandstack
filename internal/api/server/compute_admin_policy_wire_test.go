@@ -224,10 +224,14 @@ func TestComputeDomainAndSystemTokensFollowNovaScopeChecks(t *testing.T) {
 				requireNovaPolicyRefusal(t, call.rule, status, headers, body)
 			}
 			missingStatus, missingHeaders, missingBody := computeCall(t, instance, token, http.MethodGet, missing, "")
-			flavorStatus, _, flavor := computeCall(t, instance, token, http.MethodGet, "/flavors/1", "")
+			flavorStatus, flavorHeaders, flavor := computeCall(t, instance, token, http.MethodGet, "/flavors/1", "")
 
 			requireNovaFault(t, http.StatusNotFound, "itemNotFound", missingStatus, missingHeaders, missingBody)
-			assert.Equal(t, http.StatusOK, flavorStatus, "%s", flavor)
+			if token == system {
+				assert.Equal(t, http.StatusOK, flavorStatus, "%s", flavor)
+			} else {
+				requireNovaFault(t, http.StatusForbidden, "forbidden", flavorStatus, flavorHeaders, flavor)
+			}
 		})
 	}
 

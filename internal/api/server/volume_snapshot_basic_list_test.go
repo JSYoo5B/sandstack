@@ -157,7 +157,7 @@ func TestCinderBasicSnapshotListWireAndPagination(t *testing.T) {
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 	status, headers, body = request(t, instance, http.MethodGet, collection, "",
 		map[string]string{"X-Auth-Token": unscoped.Token()})
-	requireNovaFault(t, http.StatusForbidden, "forbidden", status, headers, body)
+	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 	status, headers, body = request(t, instance, http.MethodGet, collection+"?limit=-1", "", auth)
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 }

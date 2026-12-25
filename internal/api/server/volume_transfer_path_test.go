@@ -120,7 +120,7 @@ func TestEncodedTransferPathsPreserveProofAndOwnershipBoundaries(t *testing.T) {
 		status int
 	}{
 		{"", http.StatusUnauthorized}, {"invalid", http.StatusUnauthorized},
-		{unscoped.Token(), http.StatusForbidden}, {secondary.Token(), http.StatusBadRequest},
+		{unscoped.Token(), http.StatusBadRequest}, {secondary.Token(), http.StatusBadRequest},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, donorRoot+encoded, "",
 			map[string]string{"X-Auth-Token": denied.token})

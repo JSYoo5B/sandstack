@@ -179,7 +179,7 @@ func TestKeystoneUnscopedTokenWireAndIdentityReads(t *testing.T) {
 	assert.JSONEq(t, `{"ports":[]}`, string(ports))
 	for _, service := range []struct{ name, path string }{
 		{"compute", computePath + "/servers/detail"},
-		{"volume", volumePath + "/" + tokenProjectID(t, scoped) + "/volumes/detail"},
+		{"volume", volumePath + "/volumes/detail"},
 		{"image", imagesPath},
 	} {
 		t.Run(service.name+" requires project scope", func(t *testing.T) {
@@ -189,8 +189,11 @@ func TestKeystoneUnscopedTokenWireAndIdentityReads(t *testing.T) {
 			assert.Empty(t, headers.Get("WWW-Authenticate"))
 			switch service.name {
 			case "image":
-				assert.Equal(t, "text/plain; charset=utf-8", headers.Get("Content-Type"))
-				assert.Equal(t, "A project-scoped token is required.\n", string(body))
+				assert.Contains(t, string(body), "You are not authorized to complete get_images action.")
+			case "compute":
+				requireJSON(t, headers)
+				assert.JSONEq(t, `{"forbidden":{"code":403,"message":`+
+					`"Policy doesn't allow os_compute_api:servers:detail to be performed."}}`, string(body))
 			default:
 				requireJSON(t, headers)
 				assert.JSONEq(t, `{"forbidden":{"code":403,"message":"A project-scoped token is required."}}`, string(body))

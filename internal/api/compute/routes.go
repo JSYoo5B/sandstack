@@ -79,16 +79,16 @@ func Register(
 	router = router.With(assignRequestIDs(newRequestID))
 	router.Handle(Path, http.HandlerFunc(h.showVersionDocument))
 	router.Handle(Path+"/", http.HandlerFunc(h.showVersionDocument))
-	router.Get(Path+"/{projectID}/", h.withScope(h.showProjectVersionDocument, false, maxMicroversion))
+	router.Get(Path+"/{projectID}/", h.withScope(h.showProjectVersionDocument, maxMicroversion))
 	show := h.withProject(closedQuery(h.showServer))
 	create := h.withProject(h.createServer)
 	remove := h.withProject(h.deleteServer)
 	update := h.withProject(h.updateServer)
 	list := h.withProject(h.listServersDetailed)
 	listBasic := h.withProject(h.listServersBasic)
-	showFlavor := h.withFlavorIdentity(closedQuery(h.showFlavor))
-	listFlavors := h.withFlavorIdentity(h.listFlavorsDetailed)
-	listFlavorsBasic := h.withFlavorIdentity(h.listFlavorsBasic)
+	showFlavor := h.withProject(closedQuery(h.showFlavor))
+	listFlavors := h.withProject(h.listFlavorsDetailed)
+	listFlavorsBasic := h.withProject(h.listFlavorsBasic)
 	createFlavor := h.withProject(h.createFlavor)
 	updateFlavor := h.withProject(h.updateFlavor)
 	deleteFlavor := h.withProject(h.deleteFlavor)
@@ -298,16 +298,11 @@ func Register(
 }
 
 func (h handler) withProject(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withScope(next, true, maxMicroversion)
-}
-
-func (h handler) withFlavorIdentity(next func(http.ResponseWriter, *http.Request, requestScope)) http.HandlerFunc {
-	return h.withScope(next, false, maxMicroversion)
+	return h.withScope(next, maxMicroversion)
 }
 
 func (h handler) withScope(
 	next func(http.ResponseWriter, *http.Request, requestScope),
-	requireProject bool,
 	maximum microversion,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -320,10 +315,6 @@ func (h handler) withScope(
 		userID, userErr := h.userForToken(tokens[0])
 		context, contextErr := h.tokenContext(tokens[0])
 		projectless := errors.Is(err, appidentity.ErrProjectScopeRequired) && userErr == nil && userID != ""
-		if projectless && requireProject && !scopedOutsideProject(context, contextErr) {
-			writeFault(w, http.StatusForbidden, "forbidden", "A project-scoped token is required.")
-			return
-		}
 		if (!projectless && (err != nil || projectID == "")) || userErr != nil || userID == "" || contextErr != nil {
 			authtoken.WriteRefusal(w, "Keystone")
 			return
@@ -353,10 +344,6 @@ func (h handler) withScope(
 			credentials: credentials, admin: h.policy.IsAdmin(credentials), version: version,
 		})
 	}
-}
-
-func scopedOutsideProject(context appidentity.TokenContext, err error) bool {
-	return err == nil && (context.DomainID != "" || context.System)
 }
 
 type httpFault struct {

@@ -53,7 +53,7 @@ func TestVolumeRequestIDFactoryRunsBeforeAuthenticationVersionAndProjectGuards(t
 	}{
 		{nil, "", "project", http.StatusUnauthorized},
 		{[]string{"invalid-token"}, "", "project", http.StatusUnauthorized},
-		{[]string{"unscoped-token"}, "", "project", http.StatusForbidden},
+		{[]string{"unscoped-token"}, "", "project", http.StatusBadRequest},
 		{[]string{"project-token", "project-token"}, "", "project", http.StatusUnauthorized},
 		{[]string{"project-token"}, "volume invalid", "project", http.StatusBadRequest},
 		{[]string{"project-token"}, "volume 3.72", "project", http.StatusNotAcceptable},

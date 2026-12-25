@@ -214,10 +214,6 @@ func (h handler) withScope(next projectHandler, access projectlessAccess) http.H
 			writeUnauthorized(w)
 			return
 		}
-		if projectless && token.DomainID == "" && !token.System {
-			writeProjectRequired(w)
-			return
-		}
 		r = withCredentials(r, requestCredentials(token))
 		r, ok := acceptVersion(w, r, h.maxVersion)
 		if !ok {

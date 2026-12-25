@@ -222,8 +222,8 @@ project. SandStack serves them as follows:
   Cinder would store a record without a project. Image upload and re-imaging
   are also refused, because Glance accepts only project-scoped tokens.
 
-An [unscoped token](identity-unscoped.md#resource-api-scope) is refused
-before version negotiation. See the [Cinder URL project check] and the
+An [unscoped token](identity-unscoped.md#resource-api-scope) has no role, so
+it is served as such a token without `admin`. See the [Cinder URL project check] and the
 [Cinder database context check].
 
 [Cinder URL project check]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L897-L901

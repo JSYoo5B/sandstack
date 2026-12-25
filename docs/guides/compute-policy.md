@@ -219,10 +219,26 @@ decides first:
 - A server group, which Nova filters by project, returns `404` for a
   token without `admin`.
 
-Flavor show and list have no rule and return public flavors. Requests
+Flavor lists have no rule and return public flavors. A flavor read has no
+rule either, but Nova's database refuses it with the same `Forbidden` body
+for a token without `admin`. Requests
 under a project-qualified URL return `400` because the URL project does
 not match the token. See [Nova instance lookup], [Nova database context
 check], and [Nova policy authorize].
+
+### Unscoped tokens
+
+An [unscoped token](identity-unscoped.md) passes the scope check as a project
+scope without a project or a role. The rules open to any user therefore
+pass: extensions, availability zones, floating IP pools, default quotas, and,
+for the token's own user, key pairs. Key pairs are listed, shown, and
+deleted. Creating one, and reading limits, returns `403` `Forbidden`, because
+Nova's quota query needs a project. Every other request is refused as for a
+domain token without `admin`, with the rule's refusal where no lookup comes
+first. See the [Nova key pair rules] and [Nova flavor lookup].
+
+[Nova key pair rules]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/policies/keypairs.py#L24-L69
+[Nova flavor lookup]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/objects/flavor.py#L314-L326
 
 ## Locks
 

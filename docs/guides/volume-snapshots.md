@@ -124,7 +124,7 @@ Basic and detailed lists share the filter and pagination subset below.
 Basic `snapshots_links` stay on `/snapshots` through every page. Each
 project sees only its own snapshots, and a project with no matches receives
 `{"snapshots":[]}`. An invalid token returns `401`; a valid unscoped token
-returns `403`. This discovery flow follows Cinder
+returns `403`, or `400` under a project-qualified URL. This discovery flow follows Cinder
 `60299d2ecc26cf864bb13a51f10cf3944fd549a0`, verified as the latest upstream
 commit when added, at the implemented microversion `3.0`.
 
@@ -197,7 +197,7 @@ snapshot fields or timestamps.
 
 Basic and detailed lists, dedicated metadata reads, updates, completion
 controls, and snapshot-backed volume creation leave the failure pending.
-An invalid token returns `401`, an unscoped token returns `403`, and a
+An invalid token returns `401`, an unscoped token is refused as on any read, and a
 different project's token receives `404` before consuming the failure.
 Volume detail failures and snapshot detail failures are independent.
 

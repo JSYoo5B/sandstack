@@ -119,7 +119,7 @@ func TestCinderBackupRoutesDecodeIDOnce(t *testing.T) {
 				{encoded, "", "error", http.StatusUnauthorized},
 				{encoded, "invalid-token", "error", http.StatusUnauthorized},
 				{volumePath + "/" + volumeProjectID(t, second) + "/backups/" + escaped, second.Token(), "itemNotFound", http.StatusNotFound},
-				{encoded, unscoped.Token(), "forbidden", http.StatusForbidden},
+				{encoded, unscoped.Token(), "badRequest", http.StatusBadRequest},
 				{prefix + "%25" + escaped[1:], provider.Token(), "itemNotFound", http.StatusNotFound},
 			} {
 				status, headers, body := request(t, instance, method, denied.path+suffix, payload,

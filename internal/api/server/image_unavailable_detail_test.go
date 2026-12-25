@@ -99,7 +99,7 @@ func TestGlanceMetadataTransientFailureWireAndControls(t *testing.T) {
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 	status, _, body = request(t, instance, http.MethodGet, detail, "",
 		map[string]string{"X-Auth-Token": unscoped.Token()})
-	assert.Equal(t, http.StatusForbidden, status, "%s", body)
+	assert.Equal(t, http.StatusNotFound, status, "%s", body)
 	status, _, body = request(t, instance, http.MethodDelete, control, "",
 		map[string]string{"X-SandStack-Admin-Token": provider.Token()})
 	assert.Equal(t, http.StatusUnauthorized, status, "%s", body)

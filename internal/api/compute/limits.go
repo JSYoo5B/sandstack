@@ -46,6 +46,10 @@ func (h handler) showLimits(w http.ResponseWriter, r *http.Request, scope reques
 		}
 	}
 
+	if scope.projectID == "" && !scope.admin {
+		writeFault(w, http.StatusForbidden, "forbidden", "Forbidden")
+		return
+	}
 	limits := h.service.Limits(projectID)
 	absolute := absoluteLimitsBody{
 		MaxTotalInstances:     limits.Instances,

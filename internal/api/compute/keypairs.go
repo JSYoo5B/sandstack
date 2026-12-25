@@ -58,6 +58,10 @@ func (h handler) createKeyPair(w http.ResponseWriter, r *http.Request, scope req
 	if !h.authorize(w, scope, "os_compute_api:os-keypairs:create", policy.Target{"user_id": userID}) {
 		return
 	}
+	if scope.projectID == "" {
+		writeFault(w, http.StatusForbidden, "forbidden", "Forbidden")
+		return
+	}
 	var pair domaincompute.KeyPair
 	var privateKey string
 	var err error

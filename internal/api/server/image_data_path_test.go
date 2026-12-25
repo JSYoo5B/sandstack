@@ -97,7 +97,7 @@ func TestGlanceImageDataRoutesDecodeIDOnce(t *testing.T) {
 				{encoded, "invalid-token", http.StatusUnauthorized},
 				{canonical, second.Token(), http.StatusNotFound},
 				{encoded, second.Token(), http.StatusNotFound},
-				{encoded, unscoped.Token(), http.StatusForbidden},
+				{encoded, unscoped.Token(), http.StatusNotFound},
 				{imagesPath + "/" + strings.Replace(created.ID, "-", "%252D", 1) + "/file", provider.Token(), http.StatusNotFound},
 			} {
 				sent := payload

@@ -107,7 +107,7 @@ func TestCinderVolumeTypeRouteDecodesSelectorOnce(t *testing.T) {
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 	status, headers, body := request(t, instance, http.MethodGet, base+"%64efault", "",
 		map[string]string{"X-Auth-Token": unscoped.Token()})
-	requireNovaFault(t, http.StatusForbidden, "forbidden", status, headers, body)
+	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
 	status, headers, body = request(t, instance, http.MethodGet,
 		volumePath+"/"+volumeProjectID(t, second)+"/types/%64efault", "", auth)
 	requireNovaFault(t, http.StatusBadRequest, "badRequest", status, headers, body)
