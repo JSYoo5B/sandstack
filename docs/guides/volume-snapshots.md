@@ -45,7 +45,9 @@ curl --fail -X PUT -H "X-SandStack-Admin-Token: ${SANDSTACK_ADMIN_TOKEN}" "$snap
 `complete-create` moves the snapshot to `available`. Use `fail-create`
 instead to move it to `error`. The first call and repeats of the same
 outcome return `204`. Requesting the other outcome after provisioning
-finishes returns `409`. `complete-create` also returns `409` when a [managed
+finishes returns `409`. A [status
+reset](volume-administration.md#volume-status-reset) does not finish it.
+`complete-create` also returns `409` when a [managed
 snapshot](volume-admin-refusals.md) cannot take its backend object, and
 leaves the snapshot in `error`. The control URL decodes the snapshot ID once,
 so escaping an unreserved character selects the same snapshot. A

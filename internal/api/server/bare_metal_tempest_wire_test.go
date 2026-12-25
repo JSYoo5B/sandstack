@@ -70,6 +70,19 @@ func TestBareMetalNestedPathsFollowPecan(t *testing.T) {
 		assert.Contains(t, wire.refused(http.MethodGet, path, "", http.StatusBadRequest),
 			"Missing mandatory parameter: node_ident", path)
 	}
+	for _, path := range []string{"/nodes/maintenance/" + node + "/why", "/nodes/" + node + "/why/maintenance"} {
+		wire.send(http.MethodDelete, "/nodes/"+node+"/maintenance", "", http.StatusAccepted)
+		wire.send(http.MethodPut, path, "", http.StatusAccepted)
+		shown, _ = wire.send(http.MethodGet, "/nodes/"+node, "", http.StatusOK)
+		assert.Equal(t, "why", shown["maintenance_reason"], path)
+	}
+	for _, trait := range []string{"states", "management"} {
+		assert.Contains(t, wire.refused(http.MethodPut, "/nodes/"+node+"/traits/"+trait, "", http.StatusBadRequest),
+			"Schema error for trait", trait)
+	}
+	for _, path := range []string{"/management", "/management/unknown"} {
+		wire.refused(http.MethodGet, "/nodes/"+node+path, "", http.StatusMethodNotAllowed)
+	}
 	wire.refused(http.MethodPatch, "/nodes/states", `[]`, http.StatusMethodNotAllowed)
 	wire.refused(http.MethodPut, "/nodes/"+node+"/states/target_raid_config", `{"target":{}}`,
 		http.StatusMethodNotAllowed)

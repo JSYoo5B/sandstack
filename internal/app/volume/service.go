@@ -44,7 +44,9 @@ type Service struct {
 	guestDevices               map[string]GuestDevices
 	extensions                 map[string]int
 	origins                    map[string]messageOrigin
-	reimages                   map[string]domain.ImageSource
+	reimages                   map[string]pendingReimage
+	creations                  map[string]pendingCreation
+	migrations                 map[string]domain.State
 	unavailableDetails         sync.Map
 	unavailableLists           map[string]struct{}
 	staleDetails               map[string]domain.Volume
@@ -278,6 +280,8 @@ func (s *Service) forgetVolumeLocked(volumeID string) {
 	delete(s.extensions, volumeID)
 	delete(s.origins, volumeID)
 	delete(s.reimages, volumeID)
+	delete(s.creations, volumeID)
+	delete(s.migrations, volumeID)
 	s.unavailableDetails.Delete(volumeID)
 	delete(s.staleDetails, volumeID)
 }
@@ -285,12 +289,14 @@ func (s *Service) forgetVolumeLocked(volumeID string) {
 func (s *Service) forgetSnapshotLocked(snapshotID string) {
 	delete(s.snapshots, snapshotID)
 	delete(s.origins, snapshotID)
+	delete(s.creations, snapshotID)
 	delete(s.unavailableSnapshotDetails, snapshotID)
 }
 
 func (s *Service) forgetBackupLocked(backupID string) {
 	delete(s.backups, backupID)
 	delete(s.origins, backupID)
+	delete(s.creations, backupID)
 }
 
 func (s *Service) startCascadeLocked(snapshotIDs []string, refused domain.Snapshot) {
@@ -319,7 +325,8 @@ func (s *Service) completeCreationLocked(volumeID string) error {
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	switch volume.State {
+	work := s.takeCreationLocked(volumeID, volume.State)
+	switch work {
 	case domain.StateCreating:
 		if backup, restoring := s.restoringBackupLocked(volumeID); restoring {
 			s.finishRestoreLocked(backup, volume, false)
@@ -375,7 +382,7 @@ func (s *Service) SetFailed(volumeID string, failed bool) error {
 		}
 		return nil
 	}
-	switch volume.State {
+	switch s.takeCreationLocked(volumeID, volume.State) {
 	case domain.StateCreating, domain.StateAvailable:
 		volume.BootableOnProvision = false
 		s.updateState(volume, domain.StateError)
@@ -412,7 +419,9 @@ func (s *Service) Reset() {
 	s.guestDevices = make(map[string]GuestDevices)
 	s.extensions = make(map[string]int)
 	s.origins = make(map[string]messageOrigin)
-	s.reimages = make(map[string]domain.ImageSource)
+	s.reimages = make(map[string]pendingReimage)
+	s.creations = make(map[string]pendingCreation)
+	s.migrations = make(map[string]domain.State)
 	s.unavailableDetails.Clear()
 	s.unavailableLists = make(map[string]struct{})
 	s.staleDetails = make(map[string]domain.Volume)

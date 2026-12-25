@@ -44,6 +44,9 @@ func (s *Service) UpdateSnapshotStatus(projectID, snapshotID, status, progress s
 		snapshot.Progress = "0%"
 	}
 	snapshot.State = domain.State(status)
+	if snapshot.State != domain.StateCreating {
+		delete(s.creations, snapshotID)
+	}
 	snapshot.UpdatedAt = s.now().UTC()
 	s.snapshots[snapshotID] = snapshot
 	return nil

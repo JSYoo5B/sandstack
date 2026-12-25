@@ -105,7 +105,7 @@ func (s *Service) StartReimage(projectID, volumeID string, request ReimageReques
 	}
 	volume.PreviousState = volume.State
 	s.updateState(volume, domain.StateDownloading)
-	s.reimages[volumeID] = imageSourceOf(image)
+	s.reimages[volumeID] = pendingReimage{source: imageSourceOf(image), previous: volume.PreviousState}
 	if s.completesOperations {
 		return s.finishReimageLocked(volumeID, false)
 	}
@@ -119,13 +119,16 @@ func (s *Service) FinishReimage(volumeID string, failed bool) error {
 	return s.finishReimageLocked(volumeID, failed)
 }
 
+// finishReimageLocked overwrites a status that an administrator set meanwhile.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L5459-L5479
 func (s *Service) finishReimageLocked(volumeID string, failed bool) error {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	source, pending := s.reimages[volumeID]
-	if !pending || volume.State != domain.StateDownloading {
+	reimage, pending := s.reimages[volumeID]
+	if !pending {
 		return ErrVolumeStateConflict
 	}
 	delete(s.reimages, volumeID)
@@ -135,8 +138,8 @@ func (s *Service) finishReimageLocked(volumeID string, failed bool) error {
 		return nil
 	}
 	volume.Bootable = true
-	volume.ImageMetadata = source.Metadata()
-	s.updateState(volume, volume.PreviousState)
+	volume.ImageMetadata = reimage.source.Metadata()
+	s.updateState(volume, reimage.previous)
 	return nil
 }
 

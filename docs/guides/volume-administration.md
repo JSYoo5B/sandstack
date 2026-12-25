@@ -327,6 +327,18 @@ becomes `available` unless its status is `uploading`. A
 separate attach status, so `attached` is validated and then changes
 nothing.
 
+Work that a test still holds outlives the reset. When a control completes or
+fails it, the final status, the size and the migration status replace what the
+administrator set, because Cinder writes them without reading the current ones.
+This applies to a [volume creation](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/flows/manager/create_volume.py#L1328-L1340),
+an [extension](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3036-L3061),
+a [re-image](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L5459-L5479),
+a [migration](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2706-L2757),
+a [snapshot creation](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L1281-L1327)
+and a [backup creation](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L595-L626).
+A [revert](volume-revert.md) ends with the reset. Deleting the resource ends
+its work, and an extension keeps its quota reserved until it finishes.
+
 ### Forced deletion
 
 Volume `os-force_delete` deletes the volume whatever its status unless it
@@ -473,14 +485,16 @@ name, returns `202` with an empty body. The migration status becomes
 force, until a test drives the outcome. Send `PUT` with the dedicated
 admin token to `complete-migrate` or `fail-migrate` under
 `/_sandstack/volume/volumes/<volume_id>/`. The migration status becomes
-`success` or `error`, and a `maintenance` volume returns to its earlier
-status. A successful migration of an attached volume gives every attachment
-that Nova made a new ID, because Nova [attaches the destination volume] and
-Cinder [moves that attachment][Cinder migrated attachments] to the volume's
-ID. The device and Nova's `bdm_uuid` stay the same. The host does not change.
-Both controls return `204` for a starting migration and `409` otherwise. Cinder decides the outcome in its
+`success` or `error`, and a volume that `lock_volume` put in `maintenance`
+returns to its earlier status. A successful migration of an attached volume
+gives every attachment that Nova made a new ID, because Nova [attaches the
+destination volume] and Cinder [moves that attachment][Cinder migrated
+attachments] to the volume's ID. The device and Nova's `bdm_uuid` stay the same.
+The host does not change. Both controls return `204` for a starting migration
+and `409` otherwise. Cinder decides the outcome in its
 scheduler and volume driver, and SandStack models neither.
-`os-reset_status` writes `migration_status`, and `none` clears it.
+`os-reset_status` writes `migration_status`, and `none` clears it, but the
+migration still [finishes](#volume-status-reset).
 
 For `os-extend_volume_completion`, see [extension
 completion](volume-microversion-changes.md#extension-completion). See the

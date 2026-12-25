@@ -70,7 +70,9 @@ to `error` with a `fail_reason`. Either outcome returns the volume to its
 previous status, such as `available` or `in-use`, or returns the snapshot
 to `available`. Each control returns `204` the first time and on repeats
 of the same outcome. Requesting the other outcome afterwards returns
-`409`. See the [Cinder backup completion] and [Cinder backup failure
+`409`. A [status reset](volume-administration.md#volume-status-reset) of the
+backup or its volume does not finish the creation, and the outcome replaces
+both statuses. See the [Cinder backup completion] and [Cinder backup failure
 handling].
 
 When an administrator force deletes the volume of a backup in `creating`,

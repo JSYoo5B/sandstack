@@ -74,6 +74,23 @@ func TestFailedInUseExtensionKeepsAttachment(t *testing.T) {
 	assert.Equal(t, seed.Size, cleared.Size)
 }
 
+// Cinder finishes an extension by the attachments the volume has at the end.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3036-L3061
+func TestInUseExtensionOutlivesAReleasedAttachment(t *testing.T) {
+	service, seed := newAttachedExtensionFixture(t)
+	require.NoError(t, service.StartInUseExtension(seed.ProjectID, seed.ID, 8))
+	require.NoError(t, service.ReleaseAttachment("server", seed.ID))
+
+	require.NoError(t, service.FinishExtension(seed.ID, false))
+	extended, err := service.Get(seed.ProjectID, seed.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, domain.StateAvailable, extended.State)
+	assert.Equal(t, 8, extended.Size)
+	assert.ErrorIs(t, service.FinishExtension(seed.ID, false), app.ErrVolumeStateConflict)
+}
+
 func TestInUseExtensionOfAvailableVolumeReturnsToAvailable(t *testing.T) {
 	seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 5, State: domain.StateAvailable}
 	service := app.New(seed, time.Now, nil)

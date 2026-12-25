@@ -22,6 +22,21 @@ func (s *Service) SetHoldBuilds(enabled bool) {
 	s.holdBuilds = enabled
 }
 
+// awaitsBuild tells whether a held build can still finish. Nova's scheduler and
+// compute service go on when an administrator resets the state before the
+// compute service takes the build, because that expects the task state to be
+// scheduling or none.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2508-L2520
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/scheduler/utils.py#L992-L997
+func (r *serverRecord) awaitsBuild() bool {
+	switch r.server.State {
+	case domain.StatusBuild, domain.StatusActive, domain.StatusError:
+		return r.building
+	}
+	return false
+}
+
 // FinishBuild completes a held build as ACTIVE or fails it as ERROR with a
 // fault. Repeating the same outcome succeeds without changes.
 func (s *Servers) FinishBuild(serverID string, failed bool) error {
@@ -33,7 +48,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		return ErrServerNotFound
 	}
 	server := &record.server
-	if server.State != domain.StatusBuild {
+	if !record.awaitsBuild() {
 		target := domain.StatusActive
 		if failed {
 			target = domain.StatusError
@@ -43,6 +58,7 @@ func (s *Servers) FinishBuild(serverID string, failed bool) error {
 		}
 		return ErrBuildNotPending
 	}
+	record.building = false
 	now := s.compute.now().UTC()
 	server.State = domain.StatusActive
 	server.UpdatedAt = now

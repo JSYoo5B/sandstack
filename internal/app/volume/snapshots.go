@@ -94,11 +94,13 @@ func (s *Service) CreateSnapshot(
 		s.volumeBackendActive() && hasCapacity(s.poolCapabilitiesLocked(), volume.Size)
 	s.snapshots[id] = snapshot
 	s.origins[id] = messageOrigin{projectID, options.RequestID}
+	s.creations[id] = pendingCreation{work: domain.StateCreating}
 	accepted := cloneSnapshot(snapshot)
 	if !schedulable {
 		snapshot.State, snapshot.Unscheduled = domain.StateError, true
 		snapshot.UpdatedAt = snapshot.CreatedAt
 		s.snapshots[id] = snapshot
+		delete(s.creations, id)
 	} else if s.completesOperations {
 		return accepted, s.finishSnapshotCreationLocked(id, false)
 	}
@@ -329,10 +331,11 @@ func (s *Service) finishSnapshotCreationLocked(snapshotID string, failed bool) e
 	if !ok {
 		return ErrSnapshotNotFound
 	}
-	if snapshot.State == state {
+	switch s.takeCreationLocked(snapshotID, snapshot.State) {
+	case domain.StateCreating:
+	case state:
 		return nil
-	}
-	if snapshot.State != domain.StateCreating {
+	default:
 		return ErrSnapshotStateConflict
 	}
 	var outcome error

@@ -543,7 +543,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		s.compute.lastID++
 		server.InstanceSequence = s.compute.lastID
 		record := &serverRecord{server: server, console: []byte{}, retained: build.retained,
-			claimAborted: !unscheduled && build.failure != "", forced: forced}
+			claimAborted: !unscheduled && build.failure != "", forced: forced, building: server.State == domain.StatusBuild}
 		s.compute.servers[build.id] = record
 		s.compute.joinGroup(spec.GroupID, build.id)
 		s.compute.recordAction(record, request, domain.ActionCreate)

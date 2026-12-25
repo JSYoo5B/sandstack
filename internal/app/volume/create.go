@@ -201,6 +201,8 @@ func (s *Service) createVolume(
 		s.volumes[id] = volume
 		s.recordMessageLocked(messageOrigin{creator.projectID, creator.requestID}, messageVolumeResource, id,
 			messageScheduleAction, detail)
+	} else {
+		s.creations[id] = pendingCreation{work: domain.StateCreating}
 	}
 	return accepted, nil
 }

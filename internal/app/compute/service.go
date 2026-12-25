@@ -72,6 +72,8 @@ type serverRecord struct {
 	guestGone bool
 	// forced tells that the create request forced the host or the node.
 	forced bool
+	// building tells that a held build has not finished. It outlives a state reset.
+	building bool
 }
 
 func (r *serverRecord) attachments(
@@ -196,7 +198,7 @@ func (s *Service) Owner(serverID string) (ServerOwner, bool) {
 	server := record.server
 	return ServerOwner{
 		ProjectID: server.ProjectID, UserID: server.UserID, LockedBy: server.LockedBy,
-		Unscheduled: server.State == domain.StatusBuild && !server.Placed,
+		Unscheduled: record.building,
 	}, true
 }
 

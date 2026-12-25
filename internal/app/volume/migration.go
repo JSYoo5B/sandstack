@@ -56,6 +56,10 @@ func (s *Service) StartMigration(projectID, volumeID string, request MigrationRe
 	if request.LockVolume && state == domain.StateAvailable {
 		state = domain.StateMaintenance
 	}
+	s.migrations[volumeID] = ""
+	if state == domain.StateMaintenance {
+		s.migrations[volumeID] = volume.PreviousState
+	}
 	s.updateState(volume, state)
 	if s.completesOperations {
 		return s.finishMigrationLocked(volumeID, false)
@@ -70,21 +74,30 @@ func (s *Service) FinishMigration(volumeID string, failed bool) error {
 	return s.finishMigrationLocked(volumeID, failed)
 }
 
+// finishMigrationLocked overwrites what an administrator set meanwhile. Only a
+// volume that the request locked gets a status back.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2706-L2757
 func (s *Service) finishMigrationLocked(volumeID string, failed bool) error {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
 		return ErrVolumeNotFound
 	}
-	if volume.MigrationStatus != migrationStarting {
+	previous, pending := s.migrations[volumeID]
+	if !pending && volume.MigrationStatus != migrationStarting {
 		return ErrVolumeStateConflict
 	}
+	delete(s.migrations, volumeID)
 	volume.MigrationStatus = "success"
 	if failed {
 		volume.MigrationStatus = "error"
 	}
 	volume = s.renewMigratedAttachmentsLocked(volume, failed)
 	state := volume.State
-	if state == domain.StateMaintenance {
+	switch {
+	case previous != "":
+		state = previous
+	case !pending && state == domain.StateMaintenance:
 		state = volume.PreviousState
 	}
 	s.updateState(volume, state)

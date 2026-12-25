@@ -127,14 +127,17 @@ func (s *Service) reportExtension(volumeID string, serverIDs []string) {
 	}
 }
 
-// finishExtensionLocked returns the servers to notify of a larger volume.
+// finishExtensionLocked returns the servers to notify of a larger volume. It
+// overwrites a status that an administrator set meanwhile.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L3036-L3061
 func (s *Service) finishExtensionLocked(volumeID string, failed bool) ([]string, error) {
 	volume, ok := s.volumes[volumeID]
 	if !ok {
 		return nil, ErrVolumeNotFound
 	}
 	newSize, pending := s.extensions[volumeID]
-	if !pending || volume.State != domain.StateExtending {
+	if !pending {
 		return nil, ErrVolumeStateConflict
 	}
 	state := domain.StateErrorExtending

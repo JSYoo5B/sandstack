@@ -96,8 +96,12 @@ func (s *Service) ManageExistingVolume(request ManageVolume) (domain.Volume, err
 		volume.State, volume.UpdatedAt = domain.StateErrorManaging, volume.CreatedAt
 	}
 	s.volumes[id] = volume
-	if s.completesOperations && volume.State == domain.StateManaging {
+	switch {
+	case volume.State != domain.StateManaging:
+	case s.completesOperations:
 		_ = s.completeManageLocked(volume)
+	default:
+		s.creations[id] = pendingCreation{work: domain.StateManaging}
 	}
 	return accepted, nil
 }
@@ -142,8 +146,12 @@ func (s *Service) ManageExistingSnapshot(volumeID string, request ManageSnapshot
 		snapshot.State, snapshot.Unscheduled, snapshot.UpdatedAt = domain.StateError, true, snapshot.CreatedAt
 	}
 	s.snapshots[id] = snapshot
-	if s.completesOperations && snapshot.State == domain.StateCreating {
+	switch {
+	case snapshot.State != domain.StateCreating:
+	case s.completesOperations:
 		_ = s.finishSnapshotCreationLocked(id, false)
+	default:
+		s.creations[id] = pendingCreation{work: domain.StateCreating}
 	}
 	return accepted, nil
 }

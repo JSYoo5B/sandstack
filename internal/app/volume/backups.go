@@ -183,6 +183,9 @@ func (s *Service) CreateBackup(projectID, volumeID string, options BackupCreateO
 		}
 	}
 	s.backups[id] = backup
+	if backup.State == domain.StateCreating {
+		s.creations[id] = pendingCreation{work: domain.StateCreating, previous: volume.PreviousState}
+	}
 	accepted := cloneBackup(backup)
 	if s.completesOperations && backup.State == domain.StateCreating {
 		return accepted, s.finishBackupCreationLocked(id, false)
@@ -312,9 +315,10 @@ func (s *Service) hasIncrementalChildLocked(projectID, backupID string) bool {
 }
 
 // FinishBackupCreation applies a terminal outcome once and releases the source.
-// A backup cannot succeed after its volume is deleted.
+// It overwrites a status that an administrator set meanwhile. A backup cannot
+// succeed after its volume is deleted.
 //
-// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L488-L605
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L488-L626
 func (s *Service) FinishBackupCreation(backupID string, failed bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -330,25 +334,26 @@ func (s *Service) finishBackupCreationLocked(backupID string, failed bool) error
 	if !ok {
 		return ErrBackupNotFound
 	}
-	if backup.State == state {
+	creation, pending := s.creations[backupID]
+	switch {
+	case !pending && backup.State == state:
 		return nil
-	}
-	if backup.State != domain.StateCreating {
+	case !pending:
 		return ErrBackupCreationNotPending
 	}
 	volume, found := s.volumes[backup.VolumeID]
 	if !found && !failed {
 		return ErrBackupCreationNotPending
 	}
+	delete(s.creations, backupID)
 	now := s.now().UTC()
 	if snapshot, found := s.snapshots[backup.SnapshotID]; found {
 		snapshot.State = domain.StateAvailable
 		snapshot.UpdatedAt = now
 		s.snapshots[snapshot.ID] = snapshot
-	} else if volume.State == domain.StateBackingUp {
-		previous := volume.PreviousState
+	} else if backup.SnapshotID == "" && volume.ID != "" {
 		volume.PreviousState = domain.StateBackingUp
-		s.updateState(volume, previous)
+		s.updateState(volume, creation.previous)
 	}
 	if failed {
 		s.recordFailureLocked(backupID, backup.ProjectID, messageBackupResource, backupID,
@@ -432,6 +437,7 @@ func (s *Service) restoreBackup(
 		if volume.Unscheduled {
 			return domain.Restore{}, RestoreVolumeCreationError{VolumeID: volume.ID, BackupID: backupID}
 		}
+		delete(s.creations, volume.ID)
 		volume.State = domain.StateAvailable
 	} else {
 		volume, ok = s.readableVolume(projectID, admin, volumeID)
@@ -496,6 +502,7 @@ func (s *Service) finishBackupRestoreLocked(backupID string, failed bool) error 
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L726-L762
 func (s *Service) finishRestoreLocked(backup domain.Backup, volume domain.Volume, failed bool) {
 	backupID := backup.ID
+	delete(s.creations, volume.ID) // A volume made from the backup is complete too.
 	pending := slices.Index(backup.PendingRestores, volume.ID)
 	backup.PendingRestores = slices.Delete(slices.Clone(backup.PendingRestores), pending, pending+1)
 	mismatched := backup.Source.EncryptionKeyID != "" &&

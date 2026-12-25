@@ -51,7 +51,7 @@ func (c call) routeNodes() error {
 			return c.choose(methods{"GET": call.validateNode})
 		}
 	}
-	if path := nestedNodePath(c.request.Method, c.path); path != nil {
+	if path := nestedNodePath(c.request.Method, c.path); path != nil && !c.namesNestedTrait() {
 		c.path = path
 		return c.routeNestedNode()
 	}
@@ -123,6 +123,15 @@ func nestedNodePath(method string, path []string) []string {
 	return slices.Concat(arguments[:1], operation, arguments[1:])
 }
 
+// namesNestedTrait reports a request for a trait with the name of a nested
+// controller that takes no PUT at that place. Pecan then goes on to the traits.
+//
+// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/routing.py#L107-L183
+func (c call) namesNestedTrait() bool {
+	return c.request.Method == http.MethodPut && len(c.path) == 3 && c.path[1] == "traits" &&
+		(c.path[2] == "states" || c.path[2] == "management") && c.caller.Minor >= nodeVersions["traits"]
+}
+
 func (c call) routeNestedNode() error {
 	ident, child := c.path[0], c.path[1]
 	switch {
@@ -147,6 +156,8 @@ func (c call) routeNodeChild(child string, rest []string) error {
 		return c.routeManagement(rest)
 	case child == "maintenance" && len(rest) == 0:
 		return c.choose(methods{"PUT": call.setMaintenance, "DELETE": call.setMaintenance})
+	case child == "maintenance" && named && c.request.Method == http.MethodPut:
+		return c.setMaintenance()
 	case child == "vendor_passthru" && named && rest[0] == "methods":
 		return c.choose(methods{"GET": func(c call) error {
 			return c.answerNode("node:vendor_passthru", map[string]any{})
@@ -245,6 +256,9 @@ func (c call) routeManagement(rest []string) error {
 		return c.choose(methods{"PUT": func(c call) error { return c.service.InjectNMI(c.caller, c.path[0]) }})
 	case len(rest) > 0 && rest[0] == "indicators":
 		return c.routeIndicators(rest[1:])
+	case len(rest) == 0 || rest[0] != "boot_device" && rest[0] != "inject_nmi":
+		// Pecan aborts so because the management controller has no method of its own.
+		return abort(http.StatusMethodNotAllowed)
 	default:
 		return abort(http.StatusNotFound)
 	}
@@ -514,6 +528,10 @@ func (c call) setMaintenance() error {
 	reason := arguments.text("reason")
 	if arguments.err != nil {
 		return arguments.err
+	}
+	if len(c.path) > 2 {
+		// The method takes the reason as its second argument.
+		reason = &c.path[2]
 	}
 	return c.empty(http.StatusAccepted, c.service.SetMaintenance(c.caller, c.path[0], enabled, reason))
 }

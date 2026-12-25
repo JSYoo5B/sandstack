@@ -483,10 +483,6 @@ func (s *Service) ReleaseAttachment(serverID, volumeID string) error {
 		return ErrAttachmentNotFound
 	}
 	s.removeAttachment(volume, attachment.ID)
-	if s.volumes[volumeID].State != domain.StateExtending {
-		delete(s.extensions, volumeID)
-		delete(s.origins, volumeID)
-	}
 	return nil
 }
 

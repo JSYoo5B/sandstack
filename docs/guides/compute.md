@@ -500,8 +500,12 @@ server fault. A server reset to `error` shows a `fault` only if it already
 had one, whereas Nova also shows a fault recorded before an earlier reset.
 The reset keeps the power state, as Nova does until the compute service
 synchronizes it, so a stopped server reset to `active` reports
-`OS-EXT-STS:power_state` `4`. See the [Nova state reset]. A held build that
-was reset can no longer be finished with the other outcome.
+`OS-EXT-STS:power_state` `4`. See the [Nova state reset]. A held build
+outlives the reset, and `complete-create` or `fail-create` still finishes it,
+because the compute service [starts a
+build](https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2508-L2520)
+whose task state is `scheduling` or none. A held action does not, because Nova
+finishes one only while its own task state is set.
 
 `{"injectNetworkInfo":null}` needs
 `os_compute_api:os-admin-actions:inject_network_info`. It changes nothing
