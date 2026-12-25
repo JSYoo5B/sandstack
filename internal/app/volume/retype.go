@@ -121,6 +121,13 @@ func (s *Service) retypeEncryptionLocked(volume *domain.Volume, typeID string, o
 		return false
 	}
 	if volume.State == domain.StateInUse {
+		// Cinder asks Nova to swap the volume of every attachment, and Nova
+		// refuses a host or a server on which it did not attach the volume.
+		//
+		// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2464-L2478
+		if slices.ContainsFunc(volume.Attachments, func(a domain.Attachment) bool { return !a.Compute() }) {
+			return false
+		}
 		if volume.EncryptionKeyID != "" && currentLUKS || keyID != "" && targetLUKS {
 			return false
 		}

@@ -237,9 +237,11 @@ Retype between types with different encryption needs a migration. The request
 returns `202`, and the volume changes only with `migration_policy`
 `on-demand` and no snapshots. An attached volume also stays unchanged when its
 current or new encryption provider is LUKS, because Nova's libvirt driver
-refuses that [volume swap]; with another provider it changes. [Transfers of
-encrypted volumes](volume-transfers.md#encrypted-volumes) depend on the
-resource and microversion.
+refuses that [volume swap]; with another provider it changes. It also stays
+unchanged when an attachment was made through the Block Storage API, for a host
+or a server, because Nova cannot [swap an attachment] it did not make.
+[Transfers of encrypted volumes](volume-transfers.md#encrypted-volumes) depend
+on the resource and microversion.
 Uploading one to an image requires `raw` and `bare`, and records
 `cinder_encryption_key_id` and its deletion policy on the image. A restored
 volume takes the backed-up key, or none for an unencrypted backup. Restoring an
@@ -257,6 +259,7 @@ columns on update.
 [ConfKeyManager]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/keymgr/conf_key_mgr.py
 [Cinder encryption metadata controller]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_encryption_metadata.py
 [Cinder encryption key assignment]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/flows/api/create_volume.py#L355-L500
+[swap an attachment]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/manager.py#L2464-L2478
 [volume swap]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/virt/libvirt/driver.py#L2481-L2490
 [Cinder retype flow]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/manager.py#L3071-L3200
 [Cinder encrypted upload]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/volume_actions.py#L225-L242
