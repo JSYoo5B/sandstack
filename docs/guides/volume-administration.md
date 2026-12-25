@@ -183,8 +183,10 @@ and adds `qos_specs_links` when the page is full. An unknown marker
 returns `404`. Cinder filters on its storage columns rather than on the
 view, so only `id`, `value` (the name), and `key=QoS_Specs_Name` match
 anything. Any other filter, including `name` and `consumer`, returns an
-empty list. Sort keys and directions are validated against those columns,
-but the order is not changed. Gophercloud v2.15.0 covers these routes in
+empty list. `sort`, `sort_key`, and `sort_dir` order the list by those
+columns, descending unless a direction is given; `value` orders by name
+([Cinder sort defaults](https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L2995-L2999)).
+Gophercloud v2.15.0 covers these routes in
 the `qos` package, including `Associate`, `Disassociate`, `DisassociateAll`,
 and `ListAssociations`.
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 )
@@ -53,6 +54,8 @@ type QoSSpecsListOptions struct {
 	Offset       int
 	Filters      map[string]string
 	MatchNothing bool
+	SortKeys     []string
+	SortDirs     []string
 }
 
 type QoSSpecsPage struct {
@@ -100,16 +103,17 @@ func (s *Service) ListQoSSpecs(options QoSSpecsListOptions) (QoSSpecsPage, error
 	if options.MatchNothing {
 		return page, nil
 	}
+	ordered := sortedQoSSpecs(s.qosSpecs, options.SortKeys, options.SortDirs)
 	start := 0
 	if options.Marker != nil {
-		start = s.qosSpecsIndexLocked(*options.Marker)
+		start = slices.IndexFunc(ordered, func(specs domain.QoSSpecs) bool { return specs.ID == *options.Marker })
 		if start < 0 {
 			return page, ErrQoSSpecsNotFound
 		}
 		start++
 	}
 	var listed []domain.QoSSpecs
-	for _, specs := range s.qosSpecs[start:] {
+	for _, specs := range ordered[start:] {
 		if qosSpecsMatch(specs, options.Filters) {
 			listed = append(listed, cloneQoSSpecs(specs))
 		}
@@ -123,6 +127,41 @@ func (s *Service) ListQoSSpecs(options QoSSpecsListOptions) (QoSSpecsPage, error
 	}
 	page.Specs = append(page.Specs, listed...)
 	return page, nil
+}
+
+// sortedQoSSpecs orders specs that are stored newest first. Cinder sorts the
+// rows that hold each name, so the value key is the name.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L2995-L2999
+func sortedQoSSpecs(stored []domain.QoSSpecs, keys, directions []string) []domain.QoSSpecs {
+	ordered := slices.Clone(stored)
+	if len(directions) == 0 {
+		return ordered
+	}
+	if directions[0] == "asc" {
+		slices.Reverse(ordered)
+	}
+	slices.SortStableFunc(ordered, func(a, b domain.QoSSpecs) int {
+		for i, key := range keys {
+			var order int
+			switch key {
+			case "id":
+				order = strings.Compare(a.ID, b.ID)
+			case "value":
+				order = strings.Compare(a.Name, b.Name)
+			case "created_at":
+				order = a.CreatedAt.Compare(b.CreatedAt)
+			}
+			if directions[i] == "desc" {
+				order = -order
+			}
+			if order != 0 {
+				return order
+			}
+		}
+		return 0
+	})
+	return ordered
 }
 
 func (s *Service) UpdateQoSSpecs(id string, specs map[string]domain.NullableText) error {

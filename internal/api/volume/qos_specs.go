@@ -132,6 +132,7 @@ func parseQoSSpecsList(params []queryParam) (app.QoSSpecsListOptions, *messageFa
 	if options.MatchNothing {
 		return options, nil
 	}
+	options.SortKeys, options.SortDirs = sortKeys, sortDirs
 	return options, checkSortKeys(sortKeys, qosSpecsAttributes)
 }
 
