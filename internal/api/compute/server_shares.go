@@ -23,9 +23,9 @@ var createShareSchema = envelopeSchema("share", schema{
 		property{"share_id", schema{typeRule("string"), uuidFormatRule()}},
 		property{"tag", schema{
 			typeRule("string"),
-			patternRule(anchoredPattern("^[a-zA-Z0-9-]*$", `^[a-zA-Z0-9-]*$`)),
 			minLengthRule(1),
 			maxLengthRule(255),
+			patternRule(anchoredPattern("^[a-zA-Z0-9-]*$", `^[a-zA-Z0-9-]*$`)),
 		}},
 	),
 	requiredRule("share_id"),

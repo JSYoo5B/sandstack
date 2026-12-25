@@ -23,7 +23,7 @@ var schedulerHintsSchema = schema{
 			typeRule("string", "array"), itemsRule(schema{typeRule("string"), uuidFormatRule()}),
 		}},
 		property{"query", schema{typeRule("string", "object")}},
-		property{"target_cell", schema{typeRule("string"), minLengthRule(1), maxLengthRule(255), nameFormatRule()}},
+		property{"target_cell", serverNameItems},
 		property{"different_cell", schema{typeRule("string", "array"), itemsRule(schema{typeRule("string")})}},
 		property{"build_near_host_ip", schema{typeRule("string"), ipAddressRule()}},
 		property{"cidr", schema{

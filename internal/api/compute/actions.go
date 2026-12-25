@@ -220,42 +220,18 @@ func parseActionPage(r *http.Request, version microversion) (appcompute.ActionPa
 	if fault := unexpectedQueryFault(r.URL.RawQuery, parameters); fault != "" {
 		return appcompute.ActionPage{}, fault
 	}
+	page := appcompute.ActionPage{Limit: maxServerListLimit}
 	for _, key := range parameters {
-		if values := query[key]; len(values) > 1 {
+		values := query[key]
+		for _, value := range values {
+			if fault := applyActionPageValue(&page, key, value); fault != "" {
+				return appcompute.ActionPage{}, fault
+			}
+		}
+		if len(values) > 1 {
 			return appcompute.ActionPage{}, fmt.Sprintf(
 				"Invalid input for query parameters %s. Value: %s. %s is too long", key, pythonList(values), pythonList(values))
 		}
-	}
-	page := appcompute.ActionPage{Limit: maxServerListLimit}
-	if query.Has("limit") {
-		value := query.Get("limit")
-		if value == "" {
-			return appcompute.ActionPage{}, "Invalid input for query parameters limit. Value: . '' should be non-empty"
-		}
-		if strings.Trim(value, "0123456789") != "" {
-			return appcompute.ActionPage{}, fmt.Sprintf(
-				"Invalid input for query parameters limit. Value: %s. %s does not match '^[0-9]*$'",
-				value, pythonRepr(value))
-		}
-		page.Limit, _ = parseServerListLimit(value)
-	}
-	if query.Has("marker") {
-		marker := query.Get("marker")
-		page.Marker = &marker
-	}
-	if query.Has("changes-since") {
-		since, fault := parseServerChangesSince(query.Get("changes-since"))
-		if fault != "" {
-			return appcompute.ActionPage{}, fault
-		}
-		page.Since = &since
-	}
-	if query.Has("changes-before") {
-		before, fault := parseServerCheckpoint("changes-before", query.Get("changes-before"))
-		if fault != "" {
-			return appcompute.ActionPage{}, fault
-		}
-		page.Before = &before
 	}
 	return page, ""
 }
@@ -289,4 +265,33 @@ func writeActionError(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		writeFault(w, http.StatusInternalServerError, "computeFault", "Unable to read the server actions.")
 	}
+}
+
+func applyActionPageValue(page *appcompute.ActionPage, key, value string) string {
+	switch key {
+	case "limit":
+		if value == "" {
+			return "Invalid input for query parameters limit. Value: . '' should be non-empty"
+		}
+		if strings.Trim(value, "0123456789") != "" {
+			return fmt.Sprintf("Invalid input for query parameters limit. Value: %s. %s does not match '^[0-9]*$'",
+				value, pythonRepr(value))
+		}
+		page.Limit, _ = parseServerListLimit(value)
+	case "marker":
+		page.Marker = &value
+	case "changes-since":
+		since, fault := parseServerChangesSince(value)
+		if fault != "" {
+			return fault
+		}
+		page.Since = &since
+	case "changes-before":
+		before, fault := parseServerCheckpoint("changes-before", value)
+		if fault != "" {
+			return fault
+		}
+		page.Before = &before
+	}
+	return ""
 }
