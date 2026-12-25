@@ -9,8 +9,12 @@ import (
 	"unicode/utf8"
 )
 
-// MaxFormatWidth bounds the padding that one conversion may ask for.
-const MaxFormatWidth = 1 << 16
+// MaxFormatWidth bounds the padding that one conversion may ask for. Python
+// bounds only the precision, by the size of a C int.
+const (
+	MaxFormatWidth = 1 << 16
+	maxPrecision   = 1<<31 - 1
+)
 
 var (
 	ErrFormat = errors.New("text does not format as Python's % operator does")
@@ -46,7 +50,12 @@ func FormatMapping(template string, lookup func(key string) (any, error)) (strin
 		}
 		text := conversionText(value, parts[6])
 		if parts[4] != "" {
-			text = truncateRunes(text, parts[5])
+			limit, err := strconv.ParseInt("0"+parts[5], 10, 64)
+			if err != nil || limit > maxPrecision {
+				return "", ErrFormat
+			}
+			runes := []rune(text)
+			text = string(runes[:min(limit, int64(len(runes)))])
 		}
 		width := 0
 		if parts[3] != "" {
@@ -86,16 +95,4 @@ func conversionText(value any, conversion string) string {
 		}
 	}
 	return escaped.String()
-}
-
-func truncateRunes(text, precision string) string {
-	limit := 0
-	if precision != "" {
-		var err error
-		if limit, err = strconv.Atoi(precision); err != nil {
-			return text
-		}
-	}
-	runes := []rune(text)
-	return string(runes[:min(limit, len(runes))])
 }

@@ -109,7 +109,9 @@ These changes host it again at that priority, even after a `DELETE`:
   gateway. [Turning BFD off] matters only to a router with a default route, and
   a router without one is hosted again on every update while BFD is on.
 
-Other router, interface, and floating IP changes leave the hosts alone. Removing the gateway
+Other router, interface, and floating IP changes leave the hosts alone. So does
+moving a gateway from a subnet with a `gateway_ip` to an external network
+without subnets, because its [new port] has no address to compare. Removing the gateway
 keeps the hosts, so the router still lists its agent, but the agent no longer
 lists the router. Disabling the agent changes nothing, and deleting it removes
 its routers. See the [gateway update] and the [chassis group removal].
@@ -145,6 +147,10 @@ router, and a revision in `If-Match` behave as for DHCP scheduling. See the
 - After `enable_default_route_ecmp` is turned off, ML2/OVN keeps the default
   routes of the extra gateways until it builds the gateways again. SandStack
   counts them as removed, so the next update hosts the router again.
+- When a gateway moves to an external network without subnets, ML2/OVN likewise
+  [keeps the earlier routes and SNAT rules][gateway update]. SandStack drops them, so a later
+  move back to a subnet, or an update while BFD is on, can host the router again
+  where ML2/OVN does not.
 - The OVN Neutron agent is not modeled.
 - Networks and routers report their availability zone hints, as
   [ML2/OVN does](network-availability-zones.md#read-zone-fields), not the zones
@@ -163,6 +169,7 @@ router, and a revision in `If-Match` behave as for DHCP scheduling. See the
 [L3 scheduler extension]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/l3agentscheduler.py
 [OVN router plugin]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/ovn_l3/plugin.py#L530-L694
 [gateway update]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1692-L1803
+[new port]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1536-L1550
 [Turning BFD off]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1561-L1575
 [without a default route]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/ovn_client.py#L1497-L1558
 [chassis group removal]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/plugins/ml2/drivers/ovn/mech_driver/ovsdb/commands.py#L1315-L1323

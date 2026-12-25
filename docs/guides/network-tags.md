@@ -166,7 +166,9 @@ message is `rule:get_<resource>:tags is disallowed by policy`, where
 [router read policy], [security group read policy], and [floating IP read policy].
 
 Visible external networks and their subnets support tag reads with a valid
-unscoped token. Use a known endpoint for
+unscoped token. A domain-scoped or system-scoped token, including an
+administrator's, receives `403 InvalidScope` for the tags of any network or
+subnet, because the rules accept only [project scope]. Use a known endpoint for
 [unscoped discovery](identity-unscoped.md#resource-api-scope). For a caller's
 project, networks shared with that project, their subnets, and security
 groups shared with the project support tag reads regardless of role.
@@ -301,6 +303,7 @@ reference OpenStack deployment.
 [Neutron tag update and delete actions]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/extensions/tagging.py#L247-L323
 [Neutron port tag delete policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/port.py#L836-L855
 [Identity role implication]: identity.md
+[project scope]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/policies/network.py#L264-L280
 [network]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/network.py#L183-L195
 [subnet]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/subnet.py#L106-L120
 [port]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/port.py#L362-L377

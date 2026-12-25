@@ -11,6 +11,16 @@ type TagReadAccess struct {
 	Reader bool
 	Admin  bool
 	Advsvc bool
+	// ForeignScope names the scope of a token that is not limited to a project.
+	ForeignScope string
+}
+
+// TagScopeError refuses a token whose scope the tag rules do not accept,
+// whatever its roles are.
+type TagScopeError struct{ Scope string }
+
+func (e *TagScopeError) Error() string {
+	return "tag reads do not accept a token with " + e.Scope + " scope"
 }
 
 // The caller holds the service read lock. Existing parent visibility is checked
@@ -18,6 +28,9 @@ type TagReadAccess struct {
 func (s *Service) readableTagsWithAccess(
 	projectID string, kind TagResource, id string, access TagReadAccess,
 ) (taggedResource, error) {
+	if _, ok := s.taggedResource(projectID, kind, id); ok && access.ForeignScope != "" {
+		return taggedResource{}, &TagScopeError{Scope: access.ForeignScope}
+	}
 	resource, err := s.readableTags(projectID, kind, id, access.Admin)
 	if access.Reader && errors.Is(err, ErrTagResourceForbidden) {
 		if hidden, _ := s.taggedResource(projectID, kind, id); hidden.hidden {

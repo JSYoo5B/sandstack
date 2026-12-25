@@ -190,9 +190,10 @@ shared or external one. See the [Neutron attribute exclusion].
 system-scoped token, including an administrator's, therefore lists no network
 or subnet, and a read of one returns `404`. An unscoped token passes the scope
 check and has no role, so it reads networks that are external or shared with
-all projects, and their subnets. Writes and reads of other resources return
-`403` for these tokens, except extensions and the [tags](network-tags.md) of
-networks and subnets.
+all projects, and their subnets, with their [tags](network-tags.md). Domain and
+system scopes get `403 InvalidScope` for the tags of any network or subnet.
+Writes and reads of other resources return `403` for all these tokens, except
+extensions.
 
 [project scope]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/policies/network.py#L196-L206
 

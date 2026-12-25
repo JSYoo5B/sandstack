@@ -166,9 +166,9 @@ group and region lists reject `limit` with `400`.
 
 ## Not implemented
 
-- A conversion without a key, such as `%s`, and a width or precision above
-  65,536 make the URL malformed. Keystone accepts them; the first puts the
-  representation of an internal object in the URL.
+- A conversion without a key, such as `%s`, and a width above 65,536 make the
+  URL malformed. Keystone accepts them; the first puts the representation of an
+  internal object in the URL.
 - Exact filters compare case-sensitively; a MySQL-backed Keystone may
   compare `type` case-insensitively.
 - Catalog changes send no notifications.

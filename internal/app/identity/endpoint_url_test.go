@@ -33,6 +33,9 @@ func TestFormatEndpointURL(t *testing.T) {
 		"representation":       {url: "http://host/$(project_id)5r$(public_endpoint)a", want: "http://host/  'p'None"},
 		"length modifier":      {url: "http://host/$(project_id)ls", want: "http://host/p"},
 		"huge width":           {url: "http://host/$(project_id)99999999999999999999s", err: errMalformedEndpoint},
+		"huge precision":       {url: "http://host/$(project_id).2147483648s", err: errMalformedEndpoint},
+		"longest precision":    {url: "http://host/$(project_id).2147483647s", want: "http://host/p"},
+		"empty precision":      {url: "http://host/$(project_id).s", want: "http://host/"},
 		"numeric conversion":   {url: "http://host/$(project_id)d", err: errMalformedEndpoint},
 	} {
 		t.Run(name, func(t *testing.T) {

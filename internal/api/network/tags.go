@@ -288,7 +288,13 @@ func writeInvalidTagInput(w http.ResponseWriter, message string) {
 
 func writeTagError(w http.ResponseWriter, resource tagResource, action, tag string, err error) {
 	var hidden *app.TagResourceHiddenError
+	var scope *app.TagScopeError
 	switch {
+	case errors.As(err, &scope):
+		// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/faults.py#L27-L28
+		writeError(w, http.StatusForbidden, "InvalidScope", fmt.Sprintf(
+			"rule:%s_%s:tags requires a scope of ['project'], request was made with %s scope.",
+			action, resource.member, scope.Scope))
 	case errors.As(err, &hidden):
 		writeError(w, http.StatusNotFound, "TagResourceNotFound",
 			fmt.Sprintf("Resource %s %s could not be found.", resource.collection, hidden.ID))
