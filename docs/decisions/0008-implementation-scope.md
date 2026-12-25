@@ -40,6 +40,11 @@ SandStack does not implement these services:
   ones. Few client tests need them, and each would widen what a later
   lightweight driver for Compute and the other core services has to support.
 
+These reasons do not apply to the optional services of ADRs
+[0015](0015-load-balancer.md), [0016](0016-dns.md),
+[0017](0017-key-manager.md), [0018](0018-placement.md), and
+[0019](0019-bare-metal.md), which stay in scope.
+
 Judge another service by the same questions: whether a client test needs it,
 whether a fake can replace its links to other services, and how much it adds
 to later lightweight drivers.
