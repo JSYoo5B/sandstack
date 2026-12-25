@@ -192,6 +192,9 @@ Services keep the primary project as the only project with seeded resources:
   snapshots, backups, and transfers and accept transfers. The fixture
   volume returns `404` unless it is transferred to that project. See
   [Block Storage projects](volume.md#projects).
+- `fixture-image` is private to the primary project, so another project does
+  not list it. It uploads its own image, or an administrator publishes the
+  fixture with `openstack image set --public fixture-image`.
 - Compute records the owning project on each server. Another project
   lists the public flavors and boots, operates, and deletes its own
   servers. It starts with no available network, so a server it boots

@@ -41,6 +41,12 @@ administrator token from the SandStack control, as described in
 The four variables above are required. State is kept in memory, so a restart
 starts from the fixtures.
 
+Tests that run in parallel can start one sandbox each. Build it once with
+`go build -o sandstack ./cmd/sandstack`, start that binary with
+`SANDSTACK_LISTEN_ADDR=127.0.0.1:0`, and read the chosen address from the
+`SandStack listening` line on standard error. Killing a `go run` process leaves
+the server that it started running.
+
 | Variable | Use |
 | --- | --- |
 | `SANDSTACK_LISTEN_ADDR` | Listen address instead of `127.0.0.1:8080`. |
@@ -75,7 +81,9 @@ openstack catalog list
 To act as the administrator, start SandStack with `SANDSTACK_ADMIN_PASSWORD` too,
 then set `OS_USERNAME` and `OS_PROJECT_NAME` to `admin` and `OS_PASSWORD` to that
 password. For a system-scoped token, unset `OS_PROJECT_NAME` and
-`OS_PROJECT_DOMAIN_NAME` and set `OS_SYSTEM_SCOPE=all`.
+`OS_PROJECT_DOMAIN_NAME` and set `OS_SYSTEM_SCOPE=all`. The catalog of such a
+token has no Compute or Block Storage endpoints, because their URLs carry a
+project ID, so the CLI cannot reach those services with it.
 
 The optional services need the client's plugins: `python-octaviaclient`,
 `python-designateclient`, `python-barbicanclient`, `osc-placement`, and
