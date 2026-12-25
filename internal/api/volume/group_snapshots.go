@@ -3,7 +3,6 @@ package volume
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +11,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -86,6 +86,9 @@ func (h handler) listGroupSnapshots(detail bool) projectHandler {
 			return ok
 		}
 		if version.AtLeast(3, 29) {
+			if refuseUndecodableQuery(w, r) {
+				return
+			}
 			params = orderedQuery(r.URL.RawQuery)
 			if fault := checkGroupListQuery(params, version, spec); fault != nil {
 				writeFault(w, fault.status, fault.kind, fault.message)
@@ -129,7 +132,7 @@ func (h handler) listGroupSnapshots(detail bool) projectHandler {
 			}
 			response.GroupSnapshots = summaries
 		}
-		if query, err := url.ParseQuery(r.URL.RawQuery); err == nil && full {
+		if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil && full {
 			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/group_snapshots", last)
 		}
 		writeJSON(w, http.StatusOK, response)

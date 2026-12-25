@@ -14,6 +14,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -106,7 +107,7 @@ func (h handler) createServerGroup(w http.ResponseWriter, r *http.Request, scope
 }
 
 func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	offset, limit, err := limitedPage(r.URL.Query())
+	offset, limit, err := limitedPage(webob.Query(r.URL.RawQuery))
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return
@@ -115,7 +116,7 @@ func (h handler) listServerGroups(w http.ResponseWriter, r *http.Request, scope 
 		return
 	}
 	groups := h.serverGroups.List(scope.projectID)
-	if r.URL.Query().Has("all_projects") && h.policy.Authorize("context_is_admin", scope.credentials, nil) == nil {
+	if webob.Query(r.URL.RawQuery).Has("all_projects") && h.policy.Authorize("context_is_admin", scope.credentials, nil) == nil {
 		if !h.authorizeProject(w, scope, "os_compute_api:os-server-groups:index:all_projects") {
 			return
 		}

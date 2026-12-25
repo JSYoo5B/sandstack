@@ -10,6 +10,7 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -116,7 +117,7 @@ func (h handler) listHosts(w http.ResponseWriter, r *http.Request, scope request
 	if !h.authorizeHosts(w, scope, "list") {
 		return
 	}
-	zone := lastValue(r.URL.Query()["zone"])
+	zone := lastValue(webob.Query(r.URL.RawQuery)["zone"])
 	hosts := []hostSummaryBody{}
 	for _, service := range h.service.ListComputeServices() {
 		if service.Disabled || (zone != "" && service.Zone != zone) {

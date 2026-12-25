@@ -11,6 +11,7 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -127,7 +128,7 @@ func (h handler) listMigrations(w http.ResponseWriter, r *http.Request, scope re
 	if !h.authorize(w, scope, "os_compute_api:os-migrations:index", own) {
 		return
 	}
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	last := func(key string) *string {
 		if values := query[key]; len(values) > 0 {
 			return &values[len(values)-1]
@@ -207,7 +208,7 @@ func parseMigrationChanges(query url.Values, version microversion) (*time.Time, 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/migrations.py#L18-L27
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L415-L445
 func (h handler) migrationListLinks(r *http.Request, pathProject, marker string) []resourceLink {
-	query := nextLinkQuery(r.URL.Query(), marker, slices.Collect(maps.Keys(r.URL.Query()))...)
+	query := nextLinkQuery(webob.Query(r.URL.RawQuery), marker, slices.Collect(maps.Keys(webob.Query(r.URL.RawQuery)))...)
 	href := h.endpointURL(r, Path+computeProjectPath(pathProject)+"/os-migrations") + "?" + query.Encode()
 	return []resourceLink{{Rel: "next", Href: href}}
 }

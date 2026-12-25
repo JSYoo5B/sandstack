@@ -145,7 +145,7 @@ func TestNetworkPaginationWire(t *testing.T) {
 	requireJSON(t, headers)
 	assertPortNeutronError(t, body, "NetworkNotFound")
 	for _, invalid := range []string{
-		"limit=-1", "limit=noninteger", "marker=%zz",
+		"limit=-1", "limit=noninteger",
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, networksPath+"?"+invalid, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)

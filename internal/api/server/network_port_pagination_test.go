@@ -141,7 +141,7 @@ func TestPortForwardPaginationWire(t *testing.T) {
 	assert.Empty(t, read(query.Encode(), all...))
 
 	for _, bad := range []string{
-		"limit=-1", "limit=noninteger", "limit=2&marker=%zz",
+		"limit=-1", "limit=noninteger",
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, portsPath+"?"+bad, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", bad, body)

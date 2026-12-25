@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -15,6 +14,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const maxAddressGroupDescriptionLength = 1024
@@ -204,7 +204,7 @@ func (h handler) showAddressGroup(w http.ResponseWriter, r *http.Request, projec
 	}
 	writeJSON(w, http.StatusOK, struct {
 		AddressGroup any `json:"address_group"`
-	}{AddressGroup: selectFields(describeAddressGroup(group), requestedFields(r.URL.Query()))})
+	}{AddressGroup: selectFields(describeAddressGroup(group), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) authorizeAddressGroupChange(
@@ -348,7 +348,7 @@ func parseGroupAddresses(items []json.RawMessage) ([]string, *resourceRequestErr
 }
 
 func (h handler) listAddressGroups(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The address group list query is malformed.")
 		return

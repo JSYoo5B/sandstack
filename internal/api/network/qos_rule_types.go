@@ -7,6 +7,7 @@ import (
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const ovnQoSDriver = "OVNQosDriver"
@@ -97,6 +98,6 @@ func (h handler) showQoSRuleType(w http.ResponseWriter, r *http.Request, _ strin
 	}
 	body := map[string]any{"type": name, "drivers": qosRuleTypeDrivers(name)}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"rule_type": selectFields(body, requestedFields(r.URL.Query())),
+		"rule_type": selectFields(body, requestedFields(webob.Query(r.URL.RawQuery))),
 	})
 }

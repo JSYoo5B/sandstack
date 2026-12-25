@@ -11,6 +11,7 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
 	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/validators.py#L132-L194
@@ -197,7 +198,7 @@ var showSecret = action{
 		if c.wantsJSON() {
 			// Barbican asks the store of the payload for a transport key and
 			// fails when there is no payload.
-			needed := strings.EqualFold(c.r.URL.Query().Get("transport_key_needed"), "true")
+			needed := strings.EqualFold(webob.Query(c.r.URL.RawQuery).Get("transport_key_needed"), "true")
 			if needed && !c.secret.HasPayload() {
 				return unexpected()
 			}
@@ -270,7 +271,7 @@ var storePayload = action{
 			return abort(http.StatusConflict, "Secret already has data, cannot modify it.")
 		}
 		var transportKeyID *string
-		if query := c.r.URL.Query(); query.Has("transport_key_id") {
+		if query := webob.Query(c.r.URL.RawQuery); query.Has("transport_key_id") {
 			id := query.Get("transport_key_id")
 			transportKeyID = &id
 		}
@@ -306,7 +307,7 @@ var deleteSecret = action{
 	operation: "Secret deletion", allowed: allowSecret("secret:delete"),
 	serve: func(c *call) error {
 		keepConsumed := c.version >= 2
-		if values, given := c.r.URL.Query()["force"]; keepConsumed && given {
+		if values, given := webob.Query(c.r.URL.RawQuery)["force"]; keepConsumed && given {
 			force, ok := parseBoolean(values[0])
 			if !ok {
 				return invalidQuery()

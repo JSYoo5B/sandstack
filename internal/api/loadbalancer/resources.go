@@ -5,6 +5,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/loadbalancer"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/loadbalancer"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 var (
@@ -45,7 +46,7 @@ func bodies[T any](items []T, render func(T) body) []body {
 }
 
 func (h handler) listBalancers(c call) (any, error) {
-	found, err := h.service.ListLoadBalancers(c.caller, c.URL.Query().Get("project_id"))
+	found, err := h.service.ListLoadBalancers(c.caller, webob.Query(c.URL.RawQuery).Get("project_id"))
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +93,7 @@ func (h handler) updateBalancer(c call) (any, error) {
 }
 
 func (h handler) deleteBalancer(c call) (any, error) {
-	cascade := boolFromString(c.URL.Query().Get("cascade"))
+	cascade := boolFromString(webob.Query(c.URL.RawQuery).Get("cascade"))
 	return nil, h.service.DeleteLoadBalancer(c.caller, c.id("balancerID"), cascade)
 }
 
@@ -117,7 +118,7 @@ func (h handler) failoverBalancer(c call) (any, error) {
 }
 
 func (h handler) listListeners(c call) (any, error) {
-	found, err := h.service.ListListeners(c.caller, c.URL.Query().Get("project_id"))
+	found, err := h.service.ListListeners(c.caller, webob.Query(c.URL.RawQuery).Get("project_id"))
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +173,7 @@ func (h handler) listenerStats(c call) (any, error) {
 }
 
 func (h handler) listPools(c call) (any, error) {
-	found, err := h.service.ListPools(c.caller, c.URL.Query().Get("project_id"))
+	found, err := h.service.ListPools(c.caller, webob.Query(c.URL.RawQuery).Get("project_id"))
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +253,7 @@ func (h handler) replaceMembers(c call) (any, error) {
 	for _, entry := range entries {
 		requests = append(requests, memberCreateRequest(entry))
 	}
-	additive := boolFromString(c.URL.Query().Get("additive_only"))
+	additive := boolFromString(webob.Query(c.URL.RawQuery).Get("additive_only"))
 	return nil, h.service.ReplaceMembers(c.caller, c.id("poolID"), requests, additive)
 }
 
@@ -293,7 +294,7 @@ func (h handler) deleteMember(c call) (any, error) {
 }
 
 func (h handler) listMonitors(c call) (any, error) {
-	found, err := h.service.ListMonitors(c.caller, c.URL.Query().Get("project_id"))
+	found, err := h.service.ListMonitors(c.caller, webob.Query(c.URL.RawQuery).Get("project_id"))
 	if err != nil {
 		return nil, err
 	}
@@ -344,7 +345,7 @@ func (h handler) deleteMonitor(c call) (any, error) {
 }
 
 func (h handler) listQuotas(c call) (any, error) {
-	found, err := h.service.ListQuotas(c.caller, c.URL.Query().Get("project_id"))
+	found, err := h.service.ListQuotas(c.caller, webob.Query(c.URL.RawQuery).Get("project_id"))
 	if err != nil {
 		return nil, err
 	}

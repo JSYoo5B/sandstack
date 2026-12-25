@@ -135,7 +135,6 @@ func TestSubnetPaginationWire(t *testing.T) {
 	require.Equal(t, http.StatusUnauthorized, status, "%s", body)
 	for _, invalid := range []string{
 		"limit=-1", "limit=noninteger",
-		"limit=2&marker=%zz",
 	} {
 		status, headers, body := request(t, instance, http.MethodGet, subnetsPath+"?"+invalid, "", auth)
 		require.Equal(t, http.StatusBadRequest, status, "%s: %s", invalid, body)

@@ -18,6 +18,7 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const portForwardingResource = "port_forwarding"
@@ -365,7 +366,7 @@ func (h handler) showPortForwarding(w http.ResponseWriter, r *http.Request, proj
 	}
 	writeJSON(w, http.StatusOK, struct {
 		PortForwarding any `json:"port_forwarding"`
-	}{PortForwarding: selectFields(describePortForwarding(forwarding), requestedFields(r.URL.Query()))})
+	}{PortForwarding: selectFields(describePortForwarding(forwarding), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) authorizePortForwardingChange(
@@ -448,7 +449,7 @@ var portForwardingFilters = []string{
 func parsePortForwardingFilter(
 	rawQuery string, query url.Values,
 ) (filter app.PortForwardingListFilter, unreadable bool, _ *resourceRequestError) {
-	for _, key := range orderedQueryKeys(rawQuery) {
+	for _, key := range webob.QueryNames(rawQuery) {
 		switch key {
 		case "id":
 			filter.IDs = query[key]
@@ -539,7 +540,7 @@ func parsePortForwardingOrder(query url.Values) (app.PortForwardingListOrder, *r
 }
 
 func (h handler) listPortForwardings(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The port forwarding list query is malformed.")
 		return

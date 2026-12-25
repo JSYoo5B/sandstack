@@ -61,6 +61,9 @@ func writeResourceNotFound(w http.ResponseWriter, _ *http.Request, _ string) {
 
 func (h handler) listAttachments(detail bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
 		options, fault := parseAttachmentListQuery(orderedQuery(r.URL.RawQuery), volumeVersion(r), h.isAdmin(r))
 		if fault != nil {
 			writeFault(w, fault.status, fault.kind, fault.message)

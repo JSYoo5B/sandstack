@@ -3,6 +3,8 @@ package network
 import (
 	"net/http"
 	"slices"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // The attributes Neutron accepts as list and show query keys.
@@ -32,7 +34,7 @@ var (
 // rejectInvalidFilters answers query keys that are not filterable attributes
 // with Neutron's filter validation message.
 func rejectInvalidFilters(w http.ResponseWriter, rawQuery string, filters ...string) bool {
-	invalid := slices.DeleteFunc(orderedQueryKeys(rawQuery), func(key string) bool {
+	invalid := slices.DeleteFunc(webob.QueryNames(rawQuery), func(key string) bool {
 		switch key {
 		case "limit", "marker", "page_reverse", "sort_key", "sort_dir", "fields":
 			return true

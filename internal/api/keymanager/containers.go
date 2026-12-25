@@ -9,6 +9,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/keymanager"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 var (
@@ -65,7 +66,7 @@ func (c *call) containerView(container domain.Container) map[string]any {
 var listContainers = action{
 	operation: "Containers(s) retrieval", allowed: allow("containers:get"),
 	serve: func(c *call) error {
-		query := c.r.URL.Query()
+		query := webob.Query(c.r.URL.RawQuery)
 		name, kind := query.Get("name"), query.Get("type")
 		pattern := []rune(name)
 		containers := slices.DeleteFunc(c.service.Containers(c.caller.ProjectID), func(container domain.Container) bool {

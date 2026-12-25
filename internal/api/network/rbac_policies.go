@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -13,6 +11,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 var (
@@ -61,7 +60,7 @@ func (h handler) registerRBACPolicies(router chi.Router) {
 }
 
 func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The RBAC policy list query is malformed.")
 		return
@@ -105,24 +104,6 @@ func (h handler) listRBACPolicies(w http.ResponseWriter, r *http.Request, projec
 		}
 	}
 	writeJSON(w, http.StatusOK, response)
-}
-
-func orderedQueryKeys(rawQuery string) []string {
-	var keys []string
-	for part := range strings.SplitSeq(rawQuery, "&") {
-		if part == "" {
-			continue
-		}
-		key, _, _ := strings.Cut(part, "=")
-		decoded, err := url.QueryUnescape(key)
-		if err != nil {
-			decoded = key
-		}
-		if !slices.Contains(keys, decoded) {
-			keys = append(keys, decoded)
-		}
-	}
-	return keys
 }
 
 func (h handler) createRBACPolicy(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -219,7 +200,7 @@ func (h handler) showRBACPolicy(w http.ResponseWriter, r *http.Request, projectI
 	}
 	writeJSON(w, http.StatusOK, struct {
 		RBACPolicy any `json:"rbac_policy"`
-	}{RBACPolicy: selectFields(describeRBACPolicy(policy), requestedFields(r.URL.Query()))})
+	}{RBACPolicy: selectFields(describeRBACPolicy(policy), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projectID string) {

@@ -3,8 +3,9 @@ package volume
 import (
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type resourceFilter struct {
@@ -49,30 +50,10 @@ func enabledResourceFilters(resource string) []string {
 
 func orderedQuery(rawQuery string) []queryParam {
 	var params []queryParam
-	for _, field := range strings.Split(rawQuery, "&") {
-		if field == "" {
-			continue
-		}
-		key, value, _ := strings.Cut(field, "=")
-		params = append(params, queryParam{key: unquoteQuery(key), value: unquoteQuery(value)})
+	for _, given := range webob.QueryParameters(rawQuery) {
+		params = append(params, queryParam{key: given.Name, value: given.Value})
 	}
 	return params
-}
-
-func unquoteQuery(text string) string {
-	text = strings.ReplaceAll(text, "+", " ")
-	var decoded strings.Builder
-	for i := 0; i < len(text); i++ {
-		if text[i] == '%' && i+2 < len(text) {
-			if value, err := strconv.ParseUint(text[i+1:i+3], 16, 8); err == nil {
-				decoded.WriteByte(byte(value))
-				i += 2
-				continue
-			}
-		}
-		decoded.WriteByte(text[i])
-	}
-	return decoded.String()
 }
 
 func generalFilters(params []queryParam) []queryParam {

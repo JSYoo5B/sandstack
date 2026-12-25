@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 func (h handler) registerQoSRuleAlias(router chi.Router, kind qosRuleKind) {
@@ -55,7 +56,7 @@ func (h handler) showQoSRuleAlias(kind qosRuleKind) projectHandler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"alias_" + kind.member(): selectFields(describeQoSRule(rule), requestedFields(r.URL.Query())),
+			"alias_" + kind.member(): selectFields(describeQoSRule(rule), requestedFields(webob.Query(r.URL.RawQuery))),
 		})
 	}
 }

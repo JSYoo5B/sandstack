@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type absoluteLimitsBody struct {
@@ -38,7 +39,7 @@ func (h handler) showLimits(w http.ResponseWriter, r *http.Request, scope reques
 		return
 	}
 	projectID := scope.projectID
-	if query := r.URL.Query(); query.Has("tenant_id") {
+	if query := webob.Query(r.URL.RawQuery); query.Has("tenant_id") {
 		projectID = lastValue(query["tenant_id"])
 		if !h.authorize(w, scope, "os_compute_api:limits:other_project", nil) {
 			return

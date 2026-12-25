@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -70,7 +70,7 @@ func timestampMatches(values []string, at string) bool {
 }
 
 func (h handler) listAgents(w http.ResponseWriter, r *http.Request, _ string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The agent list query is malformed.")
 		return
@@ -170,7 +170,7 @@ func (h handler) showAgent(w http.ResponseWriter, r *http.Request, _ string) {
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Agent any `json:"agent"`
-	}{Agent: selectFields(describeAgent(agent), requestedFields(r.URL.Query()))})
+	}{Agent: selectFields(describeAgent(agent), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) authorizeAgentChange(w http.ResponseWriter, r *http.Request, agentID, action string) bool {

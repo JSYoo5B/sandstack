@@ -3,7 +3,6 @@ package volume
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -238,6 +238,9 @@ func writeGroupTypeError(w http.ResponseWriter, err error) {
 }
 
 func (h handler) listGroupTypes(w http.ResponseWriter, r *http.Request, projectID string) {
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	params := orderedQuery(r.URL.RawQuery)
 	admin := h.isAdmin(r)
 	public, invalid := publicFilter(params)
@@ -254,7 +257,7 @@ func (h handler) listGroupTypes(w http.ResponseWriter, r *http.Request, projectI
 		response.GroupTypes[i] = h.describeGroupType(r, groupType)
 	}
 	if len(page.types) > 0 && page.limited {
-		query, err := url.ParseQuery(r.URL.RawQuery)
+		query, err := webob.ParseQuery(r.URL.RawQuery)
 		if err == nil {
 			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/group_types",
 				page.types[len(page.types)-1].ID)

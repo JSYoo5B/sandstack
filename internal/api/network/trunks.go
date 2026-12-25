@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"unicode/utf8"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const maxTrunkDescriptionLength = 1024
@@ -355,7 +355,7 @@ func (h handler) showTrunk(w http.ResponseWriter, r *http.Request, projectID str
 		return
 	}
 	writeJSON(w, http.StatusOK, trunkResponse{
-		Trunk: selectFields(describeTrunk(trunk), requestedFields(r.URL.Query())),
+		Trunk: selectFields(describeTrunk(trunk), requestedFields(webob.Query(r.URL.RawQuery))),
 	})
 }
 
@@ -512,7 +512,7 @@ func (h handler) removeSubPorts(w http.ResponseWriter, r *http.Request, projectI
 }
 
 func (h handler) listTrunks(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The trunk list query is malformed.")
 		return

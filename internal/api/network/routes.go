@@ -11,6 +11,7 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/api/authtoken"
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -134,6 +135,13 @@ func (h handler) withIdentity(next projectHandler) http.HandlerFunc {
 			return
 		}
 		route, core := corePattern(r)
+		// Pecan reads the parameters of every request, the older controllers those of a read.
+		// https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L523-L545
+		if (core || r.Method == http.MethodGet) && !webob.IsUTF8Query(r.URL.RawQuery) {
+			writeError(w, http.StatusInternalServerError, "HTTPInternalServerError",
+				"Request Failed: internal server error while processing your request.")
+			return
+		}
 		if core && !checkCoreBody(w, r, route) {
 			return
 		}

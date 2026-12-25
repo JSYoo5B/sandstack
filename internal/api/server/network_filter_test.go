@@ -102,7 +102,6 @@ func TestNetworkListFilterWire(t *testing.T) {
 		assertPortNeutronError(t, body, "InvalidInput")
 	}
 	for _, path := range []string{
-		networksPath + "?name=%zz",
 		networksPath + "?unknown_filter=" + active,
 		networksPath + "/" + active + "?unknown_filter=1",
 	} {

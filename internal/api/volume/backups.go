@@ -5,10 +5,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type backupSummaryBody struct {
@@ -129,7 +129,10 @@ func (h handler) createBackup(w http.ResponseWriter, r *http.Request, projectID 
 
 func (h handler) listBackups(detail bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		query, err := url.ParseQuery(r.URL.RawQuery)
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
+		query, err := webob.ParseQuery(r.URL.RawQuery)
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The backup list query is malformed.")
 			return

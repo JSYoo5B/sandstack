@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type volumeTypesResponse struct {
@@ -19,7 +20,10 @@ func (h handler) listVolumeTypes(w http.ResponseWriter, r *http.Request, project
 	if !h.authorize(w, r, projectID, volumeTypeGetAllPolicy) {
 		return
 	}
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", "The volume type list query is malformed.")
 		return

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type snapshotBody struct {
@@ -169,7 +169,10 @@ func (h handler) createSnapshot(w http.ResponseWriter, r *http.Request, projectI
 
 func (h handler) listSnapshots(detailed bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		query, err := url.ParseQuery(r.URL.RawQuery)
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
+		query, err := webob.ParseQuery(r.URL.RawQuery)
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The snapshot list query is malformed.")
 			return

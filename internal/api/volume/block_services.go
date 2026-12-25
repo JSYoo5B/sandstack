@@ -33,6 +33,9 @@ func (h handler) listBlockServices(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	query := map[string]string{}
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	for _, param := range orderedQuery(r.URL.RawQuery) {
 		query[param.key] = param.value
 	}

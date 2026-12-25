@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -239,6 +239,9 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 		if !h.authorize(w, r, projectID, groupGetAllPolicy) {
 			return
 		}
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
 		params := orderedQuery(r.URL.RawQuery)
 		spec := groupList
 		spec.dropped = nil
@@ -278,7 +281,7 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 			}
 			response.Groups = summaries
 		}
-		if query, err := url.ParseQuery(r.URL.RawQuery); err == nil && limited {
+		if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil && limited {
 			response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/consistencygroups",
 				page[len(page)-1].ID)
 		}

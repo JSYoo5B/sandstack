@@ -12,6 +12,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -90,7 +91,7 @@ func (h handler) showUsage(w http.ResponseWriter, r *http.Request, scope request
 func (h handler) usageReport(
 	w http.ResponseWriter, r *http.Request, scope requestScope, rule, tenantID string, target policy.Target,
 ) (usageReport, bool) {
-	given := r.URL.Query()
+	given := webob.Query(r.URL.RawQuery)
 	paged := scope.version.atLeast(usagePagingMicroversion)
 	page := limitMarkerPage{limit: maxServerListLimit}
 	if paged {
@@ -103,8 +104,9 @@ func (h handler) usageReport(
 	if !h.authorize(w, scope, usagePolicyPrefix+rule, target) {
 		return usageReport{}, false
 	}
-	start, startValid := parseUsageTime(firstNonEmpty(given["start"]))
-	stop, stopValid := parseUsageTime(firstNonEmpty(given["end"]))
+	times := stdlibQuery(r)
+	start, startValid := parseUsageTime(firstNonEmpty(times["start"]))
+	stop, stopValid := parseUsageTime(firstNonEmpty(times["end"]))
 	if !startValid || !stopValid {
 		writeFault(w, http.StatusBadRequest, "badRequest", usageDateFault)
 		return usageReport{}, false

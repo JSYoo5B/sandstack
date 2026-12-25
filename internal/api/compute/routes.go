@@ -343,6 +343,9 @@ func (h handler) withScope(
 					"' doesn't match Context's project_id '"+cmp.Or(projectID, "None")+"'")
 			return
 		}
+		if r.Method == http.MethodGet && refuseUndecodableQuery(w, r) {
+			return
+		}
 		credentials := policyCredentials(context)
 		next(w, r, requestScope{
 			projectID: projectID, userID: userID, requestID: requestID(r), pathProject: pathProject,

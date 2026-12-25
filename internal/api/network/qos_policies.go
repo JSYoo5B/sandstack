@@ -15,6 +15,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -405,7 +406,7 @@ func (h handler) showQoSPolicy(w http.ResponseWriter, r *http.Request, projectID
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Policy any `json:"policy"`
-	}{Policy: selectFields(h.presentQoSPolicy(r, projectID, item), requestedFields(r.URL.Query()))})
+	}{Policy: selectFields(h.presentQoSPolicy(r, projectID, item), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) authorizeQoSPolicyChange(
@@ -536,7 +537,7 @@ func (h handler) showQoSRule(kind qosRuleKind) projectHandler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			kind.member(): selectFields(describeQoSRule(rule), requestedFields(r.URL.Query())),
+			kind.member(): selectFields(describeQoSRule(rule), requestedFields(webob.Query(r.URL.RawQuery))),
 		})
 	}
 }
@@ -607,7 +608,7 @@ func (h handler) deleteQoSRule(kind qosRuleKind) projectHandler {
 }
 
 func parseQoSListQuery(w http.ResponseWriter, r *http.Request, known ...string) (url.Values, bool) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The QoS list query is malformed.")
 		return nil, false

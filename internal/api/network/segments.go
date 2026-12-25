@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -188,12 +188,12 @@ func (h handler) showSegment(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	writeJSON(w, http.StatusOK, segmentResponse{
-		Segment: selectFields(describeSegment(segment), requestedFields(r.URL.Query())),
+		Segment: selectFields(describeSegment(segment), requestedFields(webob.Query(r.URL.RawQuery))),
 	})
 }
 
 func (h handler) listSegments(w http.ResponseWriter, r *http.Request, _ string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The segment list query is malformed.")
 		return

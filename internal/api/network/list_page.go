@@ -11,6 +11,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 func parsePageOptions(query url.Values) (app.PageOptions, error) {
@@ -80,7 +81,7 @@ func (h handler) pageLinks(r *http.Request, path string, page app.PageLinks) []p
 
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/api/api_common.py#L262-L276
 func (h handler) shownLinks(r *http.Request, path string, shown []string) []pageLink {
-	options, err := parsePageOptions(r.URL.Query())
+	options, err := parsePageOptions(webob.Query(r.URL.RawQuery))
 	if err != nil || options.Limit <= 0 {
 		return nil
 	}
@@ -94,21 +95,9 @@ func (h handler) shownLinks(r *http.Request, path string, shown []string) []page
 
 func pageQuery(rawQuery string, omit ...string) [][2]string {
 	var pairs [][2]string
-	for part := range strings.SplitSeq(rawQuery, "&") {
-		if part == "" {
-			continue
-		}
-		rawKey, rawValue, _ := strings.Cut(part, "=")
-		key, err := url.QueryUnescape(rawKey)
-		if err != nil {
-			continue
-		}
-		value, err := url.QueryUnescape(rawValue)
-		if err != nil {
-			continue
-		}
-		if !slices.Contains(omit, key) {
-			pairs = append(pairs, [2]string{key, value})
+	for _, given := range webob.QueryParameters(rawQuery) {
+		if !slices.Contains(omit, given.Name) {
+			pairs = append(pairs, [2]string{given.Name, given.Value})
 		}
 	}
 	return pairs

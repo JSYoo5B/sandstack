@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 
 	"github.com/go-chi/chi/v5"
@@ -12,6 +11,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -225,7 +225,7 @@ func (h handler) showDefaultRule(w http.ResponseWriter, r *http.Request, _ strin
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		defaultRuleResource: selectFields(describeDefaultRule(template), requestedFields(r.URL.Query())),
+		defaultRuleResource: selectFields(describeDefaultRule(template), requestedFields(webob.Query(r.URL.RawQuery))),
 	})
 }
 
@@ -250,7 +250,7 @@ func (h handler) deleteDefaultRule(w http.ResponseWriter, r *http.Request, _ str
 }
 
 func (h handler) listDefaultRules(w http.ResponseWriter, r *http.Request, _ string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The default security group rule list query is malformed.")
 		return

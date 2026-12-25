@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -103,7 +104,7 @@ func (h handler) withSecurityGroupBody(
 func (h handler) listSecurityGroupProxy(
 	w http.ResponseWriter, r *http.Request, caller appcompute.SecurityGroupCaller,
 ) {
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	if fault := integerQueryFault(query, "limit", "offset"); fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return

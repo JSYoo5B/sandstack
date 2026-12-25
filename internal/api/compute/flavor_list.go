@@ -14,6 +14,7 @@ import (
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/flavors.py#L21-L27
@@ -111,13 +112,13 @@ func (h handler) pagedFlavors(
 		writeFault(w, http.StatusBadRequest, "badRequest", message)
 		return nil, nil, false
 	}
-	if _, err := url.ParseQuery(r.URL.RawQuery); err != nil {
+	if _, err := webob.ParseQuery(r.URL.RawQuery); err != nil {
 		return refuse("The flavor list query is malformed.")
 	}
 	if fault := checkQuerySchema(r, flavorListQuery(scope.version)); fault != "" {
 		return refuse(fault)
 	}
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	known := url.Values{}
 	parameters, _ := flavorListVocabulary(scope.version)
 	for _, name := range parameters {

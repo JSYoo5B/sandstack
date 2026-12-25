@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const autoAllocationDryRun = "dry-run"
@@ -49,7 +49,7 @@ func (h handler) autoAllocationTarget(
 }
 
 func (h handler) showAutoAllocatedTopology(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The auto allocated topology query is malformed.")
 		return

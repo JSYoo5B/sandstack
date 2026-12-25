@@ -56,11 +56,44 @@ the body's refusal:
 SandStack reports the mismatch for an unknown action name, where the services
 report the action. See the order in the [Nova resource] and [Cinder resource].
 
+## Malformed query strings
+
+No query is refused for its escapes. Every service except Identity reads the
+query as [WebOb 1.8.11][query parser] does: `&` and `;` both separate
+parameters, `+` is a space, a name without `=` has an empty value, and an escape
+that is not hexadecimal stays in the text. `name=%my%name%` therefore filters on
+that literal name, and `name=a;b` is a filter on `a` followed by a parameter
+`b`. Send `%3B` for a semicolon in a value. Identity [differs](identity.md) in
+that `;` is part of the value, as do the `start`, `end`, and `user_id` parameters
+that Nova takes [from the raw query][raw query] for usage reports and for changes
+to quota sets.
+
+A name or value whose bytes are not UTF-8 is refused where the service first
+reads the query:
+
+| Service | Status | Message or type |
+| --- | --- | --- |
+| Compute | `400` | [`Query string is not UTF-8 encoded`][compute query] |
+| Block Storage | `400` | [`Error decoding your request. ...`][volume query] |
+| Image | `400` | [`Error decoding your request. ...`](image-list-queries.md#check-order) |
+| Placement | `400` | [`Invalid query string parameters: 'utf-8' codec can't decode byte ...`][placement query] |
+| Networking | `500` | `HTTPInternalServerError` |
+| DNS | `500` | `unknown` |
+
+Load Balancer, Key Manager, and Bare Metal take such a value as text that
+matches nothing, where Octavia, Barbican, and Ironic fail with `500`. A list
+request with more than 10,000 parameters can be refused with `400`.
+
 ## Forwarded headers
 
 Links in responses ignore `Forwarded` and `X-Forwarded-*` headers, because the
 [proxy header filter] leaves `enable_proxy_headers_parsing` off by default.
 
+[query parser]: https://github.com/Pylons/webob/blob/ebf7054032ae2fb93c51c5fd3fc0adb24cc29af3/src/webob/compat.py#L96-L122
+[raw query]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/compute/simple_tenant_usage.py#L250-L255
+[compute query]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L404-L413
+[volume query]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/middleware/fault.py#L45-L50
+[placement query]: https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/util.py#L206-L217
 [size limit filter]: https://github.com/openstack/oslo.middleware/blob/a5251b660b48d01dbcf7bcdf6c596296834dc666/oslo_middleware/sizelimit.py#L92-L113
 [Nova resource]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L505-L572
 [Cinder resource]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L832-L901

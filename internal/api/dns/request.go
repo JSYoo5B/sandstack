@@ -73,6 +73,10 @@ func (h handler) serve(operate operation, identifiers []string, mediaType string
 		for _, role := range token.Roles {
 			credentials.Roles = append(credentials.Roles, role.Name)
 		}
+		if !webob.IsUTF8Query(r.URL.RawQuery) {
+			writeError(w, requestID, &app.Error{Kind: app.KindUnknown})
+			return
+		}
 		query := parseParameters(r.URL.RawQuery)
 		caller, err := h.service.Caller(credentials, readOptions(r.Header, &query))
 		if err != nil {
@@ -155,21 +159,10 @@ type parameters []parameter
 
 func parseParameters(raw string) parameters {
 	var query parameters
-	for _, part := range strings.Split(raw, "&") {
-		if part == "" {
-			continue
-		}
-		name, value, _ := strings.Cut(part, "=")
-		query = append(query, parameter{name: decodeParameter(name), value: decodeParameter(value)})
+	for _, given := range webob.QueryParameters(raw) {
+		query = append(query, parameter{name: given.Name, value: given.Value})
 	}
 	return query
-}
-
-func decodeParameter(text string) string {
-	if decoded, err := url.QueryUnescape(text); err == nil {
-		return decoded
-	}
-	return text
 }
 
 func (p *parameters) take(name string) (string, bool) {

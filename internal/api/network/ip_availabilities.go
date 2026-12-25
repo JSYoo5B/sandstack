@@ -3,7 +3,6 @@ package network
 import (
 	"math/big"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -11,6 +10,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -72,7 +72,7 @@ func (h handler) registerIPAvailabilities(router chi.Router) {
 }
 
 func (h handler) listIPAvailabilities(w http.ResponseWriter, r *http.Request, _ string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The IP availability list query is malformed.")
 		return
@@ -168,5 +168,5 @@ func (h handler) showIPAvailability(w http.ResponseWriter, r *http.Request, _ st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Availability any `json:"network_ip_availability"`
-	}{Availability: selectFields(describeIPAvailability(found[0]), requestedFields(r.URL.Query()))})
+	}{Availability: selectFields(describeIPAvailability(found[0]), requestedFields(webob.Query(r.URL.RawQuery)))})
 }

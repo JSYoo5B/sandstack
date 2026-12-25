@@ -2,7 +2,8 @@ package network
 
 import (
 	"net/http"
-	"net/url"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // showQuery holds what Neutron validates on a show of a resource it serves
@@ -23,8 +24,7 @@ var (
 // pagination, then sorting. It runs before the resource is looked up.
 func withShowQuery(accepted showQuery, next projectHandler) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		// A pair Go cannot decode is still checked by its key.
-		query, _ := url.ParseQuery(r.URL.RawQuery)
+		query := webob.Query(r.URL.RawQuery)
 		if rejectFilters(w, r.URL.RawQuery, accepted.converters, accepted.filters...) {
 			return
 		}

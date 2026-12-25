@@ -36,6 +36,9 @@ func (h handler) listPools(w http.ResponseWriter, r *http.Request, projectID str
 	}
 	var keys []string
 	query := map[string]string{}
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	for _, param := range orderedQuery(r.URL.RawQuery) {
 		if _, seen := query[param.key]; !seen {
 			keys = append(keys, param.key)

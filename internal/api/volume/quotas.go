@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -40,7 +40,10 @@ func (h handler) showQuotaSet(w http.ResponseWriter, r *http.Request, projectID 
 	if !h.authorize(w, r, target, quotaShowPolicy) {
 		return
 	}
-	query, _ := url.ParseQuery(r.URL.RawQuery)
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
+	query := webob.Query(r.URL.RawQuery)
 	usage := false
 	if _, requested := query["usage"]; requested {
 		var ok bool

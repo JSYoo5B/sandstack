@@ -5,14 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -129,12 +128,7 @@ func writeAvailabilityZoneError(w http.ResponseWriter, err error) bool {
 
 func invalidAvailabilityZoneFilters(rawQuery string) []string {
 	var invalid []string
-	for pair := range strings.SplitSeq(rawQuery, "&") {
-		key, _, _ := strings.Cut(pair, "=")
-		key, err := url.QueryUnescape(key)
-		if err != nil || pair == "" || slices.Contains(invalid, key) {
-			continue
-		}
+	for _, key := range webob.QueryNames(rawQuery) {
 		switch key {
 		case "name", "resource", "state", "fields", "sort_key", "sort_dir", "limit", "marker", "page_reverse":
 		default:
@@ -153,7 +147,7 @@ func pythonStringList(values []string) string {
 }
 
 func (h handler) listAvailabilityZones(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The availability zone list query is malformed.")
 		return

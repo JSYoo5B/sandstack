@@ -3,11 +3,12 @@ package keymanager
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"time"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/keymanager"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/validators.py#L826-L859
@@ -24,12 +25,10 @@ var listTransportKeys = action{
 	operation: "Transport Key(s) retrieval", allowed: allow("transport_keys:get"),
 	serve: func(c *call) error {
 		var plugin *string
-		if names, given := c.r.URL.Query()["plugin_name"]; given {
+		if names, given := webob.Query(c.r.URL.RawQuery)["plugin_name"]; given {
 			// Barbican unquotes the decoded name once more.
-			if unquoted, err := url.QueryUnescape(names[0]); err == nil {
-				names[0] = unquoted
-			}
-			plugin = &names[0]
+			name := pythontext.UnquotePlus(names[0])
+			plugin = &name
 		}
 		return writePage(c, "transport_keys", "transport_keys", c.service.TransportKeys(plugin),
 			func(key domain.TransportKey) string { return c.ref("transport_keys", key.ID) })
@@ -118,7 +117,7 @@ var errUnknownStoreKey = raise(http.StatusBadRequest, "Provided transport key wa
 // default secret store ignores them once they are complete.
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/secrets.py#L154-L197
 func (c *call) checkSessionKey() error {
-	query := c.r.URL.Query()
+	query := webob.Query(c.r.URL.RawQuery)
 	if query.Get("trans_wrapped_session_key") == "" {
 		return nil
 	}

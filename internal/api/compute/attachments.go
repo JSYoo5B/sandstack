@@ -6,6 +6,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	appvolume "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -141,7 +142,7 @@ func (h handler) listAttachments(w http.ResponseWriter, r *http.Request, scope r
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return
 	}
-	offset, limit, err := limitedPage(r.URL.Query())
+	offset, limit, err := limitedPage(webob.Query(r.URL.RawQuery))
 	if err != nil {
 		writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
 		return

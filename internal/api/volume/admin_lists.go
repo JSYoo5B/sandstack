@@ -32,6 +32,9 @@ func (h handler) listClusters(w http.ResponseWriter, r *http.Request, projectID 
 	}
 	query := map[string]string{}
 	var invalid []string
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	for _, param := range orderedQuery(r.URL.RawQuery) {
 		query[param.key] = param.value
 		if !slices.Contains(allowed, param.key) && !slices.Contains(invalid, param.key) {
@@ -106,6 +109,9 @@ func (h handler) listManageable(rule, member string) projectHandler {
 			return
 		}
 		query := map[string]string{}
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
 		for _, param := range orderedQuery(r.URL.RawQuery) {
 			query[param.key] = param.value
 		}

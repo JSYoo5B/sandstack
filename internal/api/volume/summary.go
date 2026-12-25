@@ -2,9 +2,10 @@ package volume
 
 import (
 	"net/http"
-	"net/url"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 func (h handler) registerSummaryRoutes(router chi.Router) {
@@ -17,7 +18,10 @@ func (h handler) showVolumeSummary(w http.ResponseWriter, r *http.Request, proje
 	}
 	summary := h.service.Summarize(projectID)
 	if h.isAdmin(r) {
-		query, _ := url.ParseQuery(r.URL.RawQuery)
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
+		query := webob.Query(r.URL.RawQuery)
 		allTenants, ok := queryBool(w, query, "all_tenants")
 		if !ok {
 			return

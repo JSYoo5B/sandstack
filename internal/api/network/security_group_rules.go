@@ -4,11 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type securityGroupRuleResponse struct {
@@ -22,7 +22,7 @@ var securityGroupRuleFilters = []string{
 }
 
 func (h handler) listSecurityGroupRules(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The security group rule list query is malformed.")
 		return
@@ -150,7 +150,7 @@ func (h handler) showSecurityGroupRule(w http.ResponseWriter, r *http.Request, p
 	default:
 		writeJSON(w, http.StatusOK, struct {
 			Rule any `json:"security_group_rule"`
-		}{Rule: selectFields(describeStandaloneSecurityGroupRule(detail), requestedFields(r.URL.Query()))})
+		}{Rule: selectFields(describeStandaloneSecurityGroupRule(detail), requestedFields(webob.Query(r.URL.RawQuery)))})
 	}
 }
 

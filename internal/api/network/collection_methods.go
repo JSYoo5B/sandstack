@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // registerCollectionMethods serves PUT, DELETE, and OPTIONS on collections.
@@ -60,7 +62,7 @@ func listUnqueried(list http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		query := url.Values{}
 		if _, core := corePattern(r); core {
-			if fields, requested := r.URL.Query()["fields"]; requested {
+			if fields, requested := webob.Query(r.URL.RawQuery)["fields"]; requested {
 				query["fields"] = fields
 			}
 		}

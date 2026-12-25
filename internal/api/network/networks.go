@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type networkBody struct {
@@ -83,7 +83,7 @@ func (h handler) describeNetwork(
 }
 
 func (h handler) listNetworks(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The network list query is malformed.")
 		return
@@ -220,7 +220,7 @@ func (h handler) showNetwork(w http.ResponseWriter, r *http.Request, projectID s
 		writeError(w, http.StatusInternalServerError, "HTTPInternalServerError", "Unable to read the network.")
 		return
 	}
-	fields := requestedFields(r.URL.Query())
+	fields := requestedFields(webob.Query(r.URL.RawQuery))
 	writeJSON(w, http.StatusOK, struct {
 		Network any `json:"network"`
 	}{Network: selectFields(h.describeNetwork(network, projectID, caller, target), fields)})

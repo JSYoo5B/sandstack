@@ -4,10 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -85,7 +86,7 @@ func (h handler) deleteDefaultStatefulness(w http.ResponseWriter, r *http.Reques
 }
 
 func (h handler) listDefaultStatefulness(w http.ResponseWriter, r *http.Request, _ string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The default statefulness list query is malformed.")
 		return

@@ -13,6 +13,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -149,7 +150,7 @@ func writeQuotaSet[T any](w http.ResponseWriter, id *string, values map[string]T
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L128-L129
 func parsedQueryUser(r *http.Request) string {
-	for _, value := range r.URL.Query()["user_id"] {
+	for _, value := range stdlibQuery(r)["user_id"] {
 		if value != "" {
 			return value
 		}
@@ -159,7 +160,7 @@ func parsedQueryUser(r *http.Request) string {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L147
 func lastQueryUser(r *http.Request) string {
-	values := r.URL.Query()["user_id"]
+	values := webob.Query(r.URL.RawQuery)["user_id"]
 	if len(values) == 0 {
 		return ""
 	}
@@ -223,7 +224,7 @@ func (h handler) showQuotaSetDefaults(w http.ResponseWriter, r *http.Request, sc
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L154-L218
 func (h handler) updateQuotaSet(w http.ResponseWriter, r *http.Request, scope requestScope) {
 	body, ok := readNovaBody(w, r, "quota set")
-	if !ok || !validateNovaBody(w, body, quotaSetUpdateSchema(scope.version)) {
+	if !ok || !validateNovaBody(w, body, quotaSetUpdateSchema(scope.version)) || refuseUndecodableQuery(w, r) {
 		return
 	}
 	projectID, ok := h.authorizeQuotaSet(w, r, scope, "update")
@@ -245,6 +246,9 @@ func (h handler) updateQuotaSet(w http.ResponseWriter, r *http.Request, scope re
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/quota_sets.py#L236-L257
 func (h handler) deleteQuotaSet(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	projectID, ok := h.authorizeQuotaSet(w, r, scope, "delete")
 	if !ok {
 		return

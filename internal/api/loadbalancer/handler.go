@@ -192,7 +192,7 @@ func (h handler) serve(status int, run func(call) (any, error)) http.HandlerFunc
 		}
 		current.caller = credentials(token)
 		if r.Method == http.MethodGet {
-			if current.page, err = readPage(r.URL.Query()); err != nil {
+			if current.page, err = readPage(webob.Query(r.URL.RawQuery)); err != nil {
 				writeError(w, err)
 				return
 			}

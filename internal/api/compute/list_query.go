@@ -15,6 +15,7 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const maxServerListLimit = 1000
@@ -65,13 +66,13 @@ func parseServerListQuery(raw string) (serverListOptions, string) {
 }
 
 func parseVersionedServerListQuery(raw string, version microversion) (serverListOptions, string) {
-	query, err := url.ParseQuery(raw)
+	query, err := webob.ParseQuery(raw)
 	if err != nil {
 		return serverListOptions{}, "The server list query is malformed."
 	}
 	options := serverListOptions{page: app.PageOptions{Limit: maxServerListLimit}, query: url.Values{}}
 	known := serverListParameters(version)
-	for _, field := range orderedQueryKeys(raw) {
+	for _, field := range webob.QueryNames(raw) {
 		values := query[field]
 		if len(values) == 0 {
 			continue
@@ -209,7 +210,7 @@ func parseVersionedServerListQuery(raw string, version microversion) (serverList
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/servers.py#L684-L719
 func unknownListParameterFault(raw string, known []string) string {
 	var unknown []string
-	for _, field := range orderedQueryKeys(raw) {
+	for _, field := range webob.QueryNames(raw) {
 		if !strings.HasPrefix(field, "_") && !slices.Contains(known, field) {
 			unknown = append(unknown, field)
 		}

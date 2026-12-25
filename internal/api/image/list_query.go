@@ -8,13 +8,12 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/image"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -49,7 +48,7 @@ type imageListParams struct {
 
 // https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/wsgi.py#L518-L522
 func decodeImageQuery(w http.ResponseWriter, r *http.Request) (imageListParams, bool) {
-	if !utf8.ValidString(unquoteImageQuery(r.URL.RawQuery)) {
+	if !webob.IsUTF8Query(r.URL.RawQuery) {
 		writeError(w, r, app.UndecodableRequest, http.StatusBadRequest)
 		return imageListParams{}, false
 	}
@@ -58,34 +57,13 @@ func decodeImageQuery(w http.ResponseWriter, r *http.Request) (imageListParams, 
 
 func readImageListParams(raw string) imageListParams {
 	params := imageListParams{values: url.Values{}}
-	for _, pair := range strings.Split(raw, "&") {
-		if pair == "" {
-			continue
+	for _, given := range webob.QueryParameters(raw) {
+		if _, seen := params.values[given.Name]; !seen {
+			params.keys = append(params.keys, given.Name)
 		}
-		key, value, _ := strings.Cut(pair, "=")
-		key, value = unquoteImageQuery(key), unquoteImageQuery(value)
-		if _, seen := params.values[key]; !seen {
-			params.keys = append(params.keys, key)
-		}
-		params.values.Add(key, value)
+		params.values.Add(given.Name, given.Value)
 	}
 	return params
-}
-
-func unquoteImageQuery(value string) string {
-	value = strings.ReplaceAll(value, "+", " ")
-	var decoded strings.Builder
-	for i := 0; i < len(value); i++ {
-		if value[i] == '%' && i+2 < len(value) {
-			if octet, err := strconv.ParseUint(value[i+1:i+3], 16, 8); err == nil {
-				decoded.WriteByte(byte(octet))
-				i += 2
-				continue
-			}
-		}
-		decoded.WriteByte(value[i])
-	}
-	return decoded.String()
 }
 
 func (p imageListParams) last(key string) (string, bool) {

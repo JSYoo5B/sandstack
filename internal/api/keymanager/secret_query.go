@@ -13,6 +13,8 @@ import (
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
+	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type dateCondition struct {
@@ -28,7 +30,7 @@ type sortKey struct {
 var listSecrets = action{
 	operation: "Secret(s) retrieval", allowed: allow("secrets:get"),
 	serve: func(c *call) error {
-		query := c.r.URL.Query()
+		query := webob.Query(c.r.URL.RawQuery)
 		filters, ok := secretFilters(query)
 		if !ok {
 			return invalidQuery()
@@ -73,9 +75,7 @@ func secretFilters(query url.Values) ([]func(domain.Secret) bool, bool) {
 		pattern := query.Get(name)
 		if name == "name" {
 			// Barbican unquotes the decoded name once more.
-			if unquoted, err := url.QueryUnescape(pattern); err == nil {
-				pattern = unquoted
-			}
+			pattern = pythontext.UnquotePlus(pattern)
 		}
 		if pattern != "" {
 			characters := []rune(pattern)

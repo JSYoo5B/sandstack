@@ -1,7 +1,9 @@
 package loadbalancer
 
+import "github.com/JSYoo5B/sandstack/internal/platform/webob"
+
 func (h handler) listL7Policies(c call) (any, error) {
-	found, err := h.service.ListL7Policies(c.caller, c.URL.Query().Get("project_id"))
+	found, err := h.service.ListL7Policies(c.caller, webob.Query(c.URL.RawQuery).Get("project_id"))
 	if err != nil {
 		return nil, err
 	}

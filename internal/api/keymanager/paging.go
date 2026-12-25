@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -40,7 +41,7 @@ func pageBounds(query url.Values) (offset, limit int) {
 
 // writePage answers with one page and links to its neighbours. An empty page has no links.
 func writePage[T, V any](c *call, collection, path string, records []T, view func(T) V) error {
-	offset, limit := pageBounds(c.r.URL.Query())
+	offset, limit := pageBounds(webob.Query(c.r.URL.RawQuery))
 	total := len(records)
 	page := records[min(offset, total):]
 	page = page[:min(limit, len(page))]
@@ -71,14 +72,10 @@ func writePage[T, V any](c *call, collection, path string, records []T, view fun
 // otherParameters encodes the query without its paging, in request order.
 func otherParameters(rawQuery string) string {
 	var kept []string
-	for _, pair := range strings.Split(rawQuery, "&") {
-		name, value, _ := strings.Cut(pair, "=")
-		name, nameErr := url.QueryUnescape(name)
-		value, valueErr := url.QueryUnescape(value)
-		if pair == "" || nameErr != nil || valueErr != nil || name == "limit" || name == "offset" {
-			continue
+	for _, given := range webob.QueryParameters(rawQuery) {
+		if given.Name != "limit" && given.Name != "offset" {
+			kept = append(kept, url.QueryEscape(given.Name)+"="+url.QueryEscape(given.Value))
 		}
-		kept = append(kept, url.QueryEscape(name)+"="+url.QueryEscape(value))
 	}
 	return strings.Join(kept, "&")
 }

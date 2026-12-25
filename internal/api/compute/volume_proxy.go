@@ -10,6 +10,8 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -345,7 +347,7 @@ func (h handler) withVolumeQuery(
 	action string, next func(http.ResponseWriter, *http.Request, requestScope),
 ) http.HandlerFunc {
 	return h.withVolumeProxy(func(w http.ResponseWriter, r *http.Request, scope requestScope) {
-		query, _ := url.ParseQuery(r.URL.RawQuery)
+		query := webob.Query(r.URL.RawQuery)
 		if fault := integerQueryFault(query, "limit", "offset"); fault != "" {
 			writeFault(w, http.StatusBadRequest, "badRequest", fault)
 			return
@@ -434,7 +436,7 @@ func cinderList[T any](
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L215-L231
 func limitedItems[T any](items []T, r *http.Request) []T {
-	query, _ := url.ParseQuery(r.URL.RawQuery)
+	query := webob.Query(r.URL.RawQuery)
 	last := func(name string) int {
 		values := query[name]
 		if len(values) == 0 {

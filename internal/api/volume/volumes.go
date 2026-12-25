@@ -3,13 +3,13 @@ package volume
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"time"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -166,7 +166,10 @@ type volumeSummaryBody struct {
 
 func (h handler) listVolumes(detail bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
-		query, err := url.ParseQuery(r.URL.RawQuery)
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
+		query, err := webob.ParseQuery(r.URL.RawQuery)
 		if err != nil {
 			writeFault(w, http.StatusBadRequest, "badRequest", "The volume list query is malformed.")
 			return

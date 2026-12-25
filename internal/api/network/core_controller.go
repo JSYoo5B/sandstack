@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type coreRoute struct {
@@ -91,7 +93,7 @@ func (b *bufferedResponse) Write(data []byte) (int, error) { return b.body.Write
 // function sends the response.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/pecan_wsgi/hooks/userfilters.py#L17-L51
 func filterUserFields(w http.ResponseWriter, r *http.Request, route coreRoute) (http.ResponseWriter, func()) {
-	fields, requested := r.URL.Query()["fields"]
+	fields, requested := webob.Query(r.URL.RawQuery)["fields"]
 	if !requested {
 		return w, func() {}
 	}

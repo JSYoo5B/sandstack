@@ -17,6 +17,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/baremetal"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -122,7 +123,7 @@ type arguments struct {
 
 func (c call) givenArguments() *arguments {
 	values := map[string]any{}
-	query, _ := url.ParseQuery(c.request.URL.RawQuery)
+	query := webob.Query(c.request.URL.RawQuery)
 	for name, given := range query {
 		if len(given) == 1 {
 			values[name] = given[0]

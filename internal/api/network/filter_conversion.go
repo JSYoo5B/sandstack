@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // filterConverters holds the filters whose values Neutron converts.
@@ -63,8 +63,8 @@ var (
 // keys, so a value that cannot be converted is refused first.
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/api/api_common.py#L102-L123
 func rejectFilters(w http.ResponseWriter, rawQuery string, converters filterConverters, filters ...string) bool {
-	query, _ := url.ParseQuery(rawQuery)
-	for _, key := range orderedQueryKeys(rawQuery) {
+	query := webob.Query(rawQuery)
+	for _, key := range webob.QueryNames(rawQuery) {
 		convert, found := converters[key]
 		if !found {
 			continue

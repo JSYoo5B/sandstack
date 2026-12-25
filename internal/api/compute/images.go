@@ -16,6 +16,7 @@ import (
 	appimage "github.com/JSYoo5B/sandstack/internal/app/image"
 	domainimage "github.com/JSYoo5B/sandstack/internal/domain/image"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -248,7 +249,7 @@ func (h handler) listImagesDetailed(
 func (h handler) listImages(
 	w http.ResponseWriter, r *http.Request, scope requestScope, caller appimage.Caller, detailed bool,
 ) {
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	if fault := checkQuerySchema(r, proxyImageListQuery); fault != "" {
 		writeFault(w, http.StatusBadRequest, "badRequest", fault)
 		return

@@ -10,6 +10,7 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -68,9 +69,9 @@ func singleParam(items schema) schema {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/validation/validators.py#L286-L322
 func checkQuerySchema(r *http.Request, rules schema) string {
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	value := pyValue{kind: pyDict, fields: map[string]pyValue{}}
-	for _, key := range orderedQueryKeys(r.URL.RawQuery) {
+	for _, key := range webob.QueryNames(r.URL.RawQuery) {
 		values, ok := query[key]
 		if !ok {
 			continue
@@ -251,7 +252,7 @@ func (h handler) listHypervisors(w http.ResponseWriter, r *http.Request, scope r
 		return
 	}
 
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	var request appcompute.HypervisorQuery
 	limit := maxServerListLimit
 	if paged {
@@ -312,7 +313,7 @@ func (h handler) hypervisorListLinks(r *http.Request, scope requestScope, detail
 	if scope.version.atLeast(hypervisorUUIDMicroversion) {
 		names = append(names, "with_servers")
 	}
-	query := nextLinkQuery(r.URL.Query(), fmt.Sprint(marker), names...)
+	query := nextLinkQuery(webob.Query(r.URL.RawQuery), fmt.Sprint(marker), names...)
 	collection := "/os-hypervisors"
 	if detail {
 		collection += "/detail"
@@ -330,7 +331,7 @@ func (h handler) showHypervisor(w http.ResponseWriter, r *http.Request, scope re
 			writeFault(w, http.StatusBadRequest, "badRequest", fault)
 			return
 		}
-		view.withServers, _ = strictBoolean(r.URL.Query().Get("with_servers"))
+		view.withServers, _ = strictBoolean(webob.Query(r.URL.RawQuery).Get("with_servers"))
 	}
 	if !h.authorize(w, scope, "os_compute_api:os-hypervisors:show", policy.Target{}) {
 		return

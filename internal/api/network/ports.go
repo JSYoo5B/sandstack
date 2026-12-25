@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type portBody struct {
@@ -349,7 +349,7 @@ func writePortAddressError(w http.ResponseWriter, err error) bool {
 }
 
 func (h handler) listPorts(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The port list query is malformed.")
 		return
@@ -428,7 +428,7 @@ func (h handler) showPort(w http.ResponseWriter, r *http.Request, projectID stri
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Port any `json:"port"`
-	}{Port: selectFields(h.describePortFor(caller, port), requestedFields(r.URL.Query()))})
+	}{Port: selectFields(h.describePortFor(caller, port), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID string) {
@@ -513,7 +513,7 @@ func (h handler) updatePort(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Port any `json:"port"`
-	}{Port: selectFields(h.describePortFor(h.policyCaller(r), port), requestedFields(r.URL.Query()))})
+	}{Port: selectFields(h.describePortFor(h.policyCaller(r), port), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) deletePort(w http.ResponseWriter, r *http.Request, projectID string) {

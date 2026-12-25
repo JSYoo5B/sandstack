@@ -13,6 +13,7 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -211,7 +212,7 @@ var (
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/schemas/instance_actions.py#L26-L38
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/instance_actions.py#L96-L115
 func parseActionPage(r *http.Request, version microversion) (appcompute.ActionPage, string) {
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	parameters := actionPageParameters
 	if version.atLeast(changesBeforeMicroversion) {
 		parameters = actionPageParametersV266
@@ -259,22 +260,6 @@ func parseActionPage(r *http.Request, version microversion) (appcompute.ActionPa
 	return page, ""
 }
 
-func orderedQueryKeys(rawQuery string) []string {
-	var keys []string
-	for part := range strings.SplitSeq(rawQuery, "&") {
-		if part == "" {
-			continue
-		}
-		name, _, _ := strings.Cut(part, "=")
-		key, err := url.QueryUnescape(name)
-		if err != nil || slices.Contains(keys, key) {
-			continue
-		}
-		keys = append(keys, key)
-	}
-	return keys
-}
-
 func pythonList(values []string) string {
 	items := make([]string, len(values))
 	for i, value := range values {
@@ -286,7 +271,7 @@ func pythonList(values []string) string {
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/views/instance_actions.py#L20-L23
 func (h handler) actionListLinks(r *http.Request, pathProject, marker string) []resourceLink {
 	query := url.Values{}
-	for key, values := range r.URL.Query() {
+	for key, values := range webob.Query(r.URL.RawQuery) {
 		query.Set(key, values[len(values)-1])
 	}
 	query.Set("marker", marker)

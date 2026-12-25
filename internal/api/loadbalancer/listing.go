@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const maxPage = 1000
@@ -335,14 +337,10 @@ func links(
 	}
 	var query strings.Builder
 	query.WriteString("limit=" + limit)
-	for part := range strings.SplitSeq(r.URL.RawQuery, "&") {
-		name, value, _ := strings.Cut(part, "=")
-		decodedName, nameErr := url.QueryUnescape(name)
-		decodedValue, valueErr := url.QueryUnescape(value)
-		if part == "" || nameErr != nil || valueErr != nil || slices.Contains(linkArguments, decodedName) {
-			continue
+	for _, given := range webob.QueryParameters(r.URL.RawQuery) {
+		if !slices.Contains(linkArguments, given.Name) {
+			query.WriteString("&" + quoteArgument(given.Name) + "=" + quoteArgument(given.Value))
 		}
-		query.WriteString("&" + quoteArgument(decodedName) + "=" + quoteArgument(decodedValue))
 	}
 	base := endpointURL(r, r.URL.Path) + "?" + query.String()
 	if read.marker != "" {

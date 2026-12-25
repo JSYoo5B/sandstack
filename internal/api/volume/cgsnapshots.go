@@ -34,6 +34,9 @@ func (h handler) listCgsnapshots(detail bool) projectHandler {
 		if !h.authorize(w, r, projectID, groupSnapshotGetAllPolicy) {
 			return
 		}
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
 		params := orderedQuery(r.URL.RawQuery)
 		var window []queryParam
 		if value, ok := messageQueryParam(params, "limit"); ok {

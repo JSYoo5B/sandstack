@@ -15,6 +15,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const maxFlavorTextLength = 1024
@@ -279,7 +280,7 @@ func (h handler) showFlavor(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"flavor": selectFields(describeFlavor(flavor), requestedFields(r.URL.Query())),
+		"flavor": selectFields(describeFlavor(flavor), requestedFields(webob.Query(r.URL.RawQuery))),
 	})
 }
 
@@ -362,7 +363,7 @@ func (h handler) listFlavors(w http.ResponseWriter, r *http.Request, _ string) {
 func parseFlavorListQuery(
 	w http.ResponseWriter, r *http.Request, sortKeys ...string,
 ) (url.Values, app.PageOptions, bool) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The list query is malformed.")
 		return nil, app.PageOptions{}, false
@@ -429,7 +430,7 @@ func (h handler) showServiceProfile(w http.ResponseWriter, r *http.Request, _ st
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"service_profile": selectFields(describeServiceProfile(profile), requestedFields(r.URL.Query())),
+		"service_profile": selectFields(describeServiceProfile(profile), requestedFields(webob.Query(r.URL.RawQuery))),
 	})
 }
 
@@ -594,7 +595,7 @@ func (h handler) unbindServiceProfile(w http.ResponseWriter, r *http.Request, _ 
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/servicetype_db.py#L31-L32
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/provider_configuration.py#L253-L266
 func (h handler) listServiceProviders(w http.ResponseWriter, r *http.Request, _ string) {
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	providers := []any{}
 	if h.policyCaller(r).allowed("get_service_provider", policy.Target{}) {
 		for _, provider := range h.service.ServiceProviders(

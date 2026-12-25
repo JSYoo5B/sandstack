@@ -8,6 +8,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -159,6 +160,9 @@ func (h handler) createVolumeTransfer(w http.ResponseWriter, r *http.Request, pr
 func (h handler) listTransfers(detail, current bool) projectHandler {
 	return func(w http.ResponseWriter, r *http.Request, projectID string) {
 		paged := current && volumeVersion(r).AtLeast(3, 59)
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
 		query, err := parseTransferListQuery(r.URL.RawQuery, paged)
 		if err != nil && paged {
 			writeFault(w, http.StatusBadRequest, "badRequest", err.Error())
@@ -204,7 +208,7 @@ func (h handler) listTransfers(detail, current bool) projectHandler {
 		}
 		var links []volumeLink
 		if len(transfers) > 0 && query.pageLimit <= len(listed) {
-			links = h.detailListLinks(r, r.URL.Query(), Path+projectLinkPath(r)+"/"+transferCollection,
+			links = h.detailListLinks(r, webob.Query(r.URL.RawQuery), Path+projectLinkPath(r)+"/"+transferCollection,
 				transfers[len(transfers)-1].ID)
 		}
 		writeJSON(w, http.StatusOK, struct {

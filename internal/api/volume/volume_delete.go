@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const forceDeletePolicy = "volume:force_delete"
@@ -15,7 +17,10 @@ var (
 )
 
 func (h handler) deleteVolumeByVersion(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, _ := url.ParseQuery(r.URL.RawQuery)
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
+	query := webob.Query(r.URL.RawQuery)
 	cascade, ok := queryBool(w, query, "cascade")
 	if !ok {
 		return

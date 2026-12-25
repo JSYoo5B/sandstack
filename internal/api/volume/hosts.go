@@ -55,6 +55,9 @@ func (h handler) listHosts(w http.ResponseWriter, r *http.Request, projectID str
 	if !h.authorize(w, r, projectID, hostsPolicy) {
 		return
 	}
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string][]hostSummary{"hosts": h.hostSummaries(r)})
 }
 

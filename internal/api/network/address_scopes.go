@@ -4,13 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 var addressScopeFields = []string{"id", "name", "project_id", "tenant_id", "shared", "ip_version"}
@@ -160,7 +160,7 @@ func (h handler) showAddressScope(w http.ResponseWriter, r *http.Request, projec
 	scope.Shared = h.service.AddressScopeShared(projectID, scopeID)
 	writeJSON(w, http.StatusOK, struct {
 		AddressScope any `json:"address_scope"`
-	}{AddressScope: selectFields(describeAddressScope(scope), requestedFields(r.URL.Query()))})
+	}{AddressScope: selectFields(describeAddressScope(scope), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) authorizeAddressScopeChange(
@@ -232,7 +232,7 @@ func (h handler) deleteAddressScope(w http.ResponseWriter, r *http.Request, proj
 }
 
 func (h handler) listAddressScopes(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The address scope list query is malformed.")
 		return

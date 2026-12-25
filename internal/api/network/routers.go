@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type routerBody struct {
@@ -219,7 +219,7 @@ func (h handler) createRouter(w http.ResponseWriter, r *http.Request, projectID 
 }
 
 func (h handler) listRouters(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "the router list query is malformed")
 		return
@@ -284,7 +284,7 @@ func (h handler) showRouter(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Router any `json:"router"`
-	}{Router: selectFields(h.describeRouter(router, h.policyCaller(r)), requestedFields(r.URL.Query()))})
+	}{Router: selectFields(h.describeRouter(router, h.policyCaller(r)), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) updateRouter(w http.ResponseWriter, r *http.Request, projectID string) {

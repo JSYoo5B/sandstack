@@ -10,6 +10,7 @@ import (
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domaincompute "github.com/JSYoo5B/sandstack/internal/domain/compute"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -98,7 +99,7 @@ func keyPairTypeField(pair domaincompute.KeyPair, version microversion) []viewFi
 
 func keyPairUser(r *http.Request, scope requestScope) string {
 	if scope.version.atLeast(10) {
-		if values := r.URL.Query()["user_id"]; len(values) > 0 && values[0] != "" {
+		if values := webob.Query(r.URL.RawQuery)["user_id"]; len(values) > 0 && values[0] != "" {
 			return values[0]
 		}
 	}
@@ -114,7 +115,7 @@ func (h handler) listKeyPairs(w http.ResponseWriter, r *http.Request, scope requ
 	var page limitMarkerPage
 	if paged {
 		var fault string
-		if page, fault = parseLimitMarkerPage(r.URL.Query()); fault != "" {
+		if page, fault = parseLimitMarkerPage(webob.Query(r.URL.RawQuery)); fault != "" {
 			writeFault(w, http.StatusBadRequest, "badRequest", fault)
 			return
 		}
@@ -181,7 +182,7 @@ func nonNegativeQueryFault(query url.Values, name string) string {
 
 // https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/common.py#L388-L396
 func (h handler) keyPairListLinks(r *http.Request, pathProject, marker string) []resourceLink {
-	query := nextLinkQuery(r.URL.Query(), marker, "user_id", "limit")
+	query := nextLinkQuery(webob.Query(r.URL.RawQuery), marker, "user_id", "limit")
 	href := h.endpointURL(r, Path+computeProjectPath(pathProject)+"/os-keypairs") + "?" + query.Encode()
 	return []resourceLink{{Rel: "next", Href: href}}
 }
@@ -208,6 +209,9 @@ func (h handler) showKeyPair(w http.ResponseWriter, r *http.Request, scope reque
 }
 
 func (h handler) deleteKeyPair(w http.ResponseWriter, r *http.Request, scope requestScope) {
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	userID := keyPairUser(r, scope)
 	if !h.authorize(w, scope, "os_compute_api:os-keypairs:delete", policy.Target{"user_id": userID}) {
 		return

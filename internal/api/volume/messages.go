@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -74,6 +75,9 @@ func (h handler) listMessages(w http.ResponseWriter, r *http.Request, projectID 
 		return
 	}
 	viewer := app.MessageQuery{ProjectID: projectID, Admin: h.allowed(r, projectID, "context_is_admin")}
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	query, empty, fault := h.messageListQuery(viewer, orderedQuery(r.URL.RawQuery), volumeVersion(r))
 	if fault != nil {
 		writeFault(w, fault.status, fault.kind, fault.message)
@@ -95,7 +99,7 @@ func (h handler) listMessages(w http.ResponseWriter, r *http.Request, projectID 
 		Messages []messageBody `json:"messages"`
 		Links    []volumeLink  `json:"messages_links,omitempty"`
 	}{Messages: bodies}
-	values := r.URL.Query()
+	values := webob.Query(r.URL.RawQuery)
 	limit := maxDetailPageLimit
 	if requested, ok := messageQueryParam(orderedQuery(r.URL.RawQuery), "limit"); ok {
 		parsed, err := parseLimitParam(requested)

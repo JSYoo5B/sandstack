@@ -163,7 +163,7 @@ func TestVolumeListFailureControlsRespectValidationCancellationAndReset(t *testi
 		{listPath, "invalid-token", http.StatusUnauthorized},
 		{listPath, unscoped.Token(), http.StatusForbidden},
 		{primaryList, second.Token(), http.StatusBadRequest},
-		{listPath + "?name=%zz", second.Token(), http.StatusBadRequest},
+		{listPath + "?name=%88", second.Token(), http.StatusBadRequest},
 		{listPath + "?limit=-1", second.Token(), http.StatusBadRequest},
 		{listPath + "?sort=id:up", second.Token(), http.StatusBadRequest},
 		{listPath + "?marker=" + missingVolumeMarker, second.Token(), http.StatusNotFound},

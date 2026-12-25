@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/validators.py#L862-L892
@@ -50,7 +51,7 @@ var showQuotas = action{
 var listProjectQuotas = action{
 	operation: "Project Quotas", allowed: allow("project_quotas:get"),
 	serve: func(c *call) error {
-		offset, limit := pageBounds(c.r.URL.Query())
+		offset, limit := pageBounds(webob.Query(c.r.URL.RawQuery))
 		records := c.service.ProjectQuotas()
 		total := len(records)
 		page := records[min(offset, total):]

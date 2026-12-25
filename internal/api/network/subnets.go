@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"net/url"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type subnetBody struct {
@@ -226,7 +226,7 @@ func writeSubnetCreateError(w http.ResponseWriter, networkID string, err error) 
 }
 
 func (h handler) listSubnets(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "the subnet list query is malformed")
 		return
@@ -302,7 +302,7 @@ func (h handler) showSubnet(w http.ResponseWriter, r *http.Request, projectID st
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Subnet any `json:"subnet"`
-	}{Subnet: selectFields(h.presentSubnet(r, subnet), requestedFields(r.URL.Query()))})
+	}{Subnet: selectFields(h.presentSubnet(r, subnet), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) updateSubnet(w http.ResponseWriter, r *http.Request, projectID string) {

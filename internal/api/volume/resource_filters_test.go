@@ -31,13 +31,13 @@ func TestResourceFiltersFollowUpstreamDefaultFile(t *testing.T) {
 }
 
 func TestOrderedQueryKeepsOrderDuplicatesAndBlankValues(t *testing.T) {
-	params := orderedQuery("name=a+b&&status&name=%41%zz&k%C3%A9y=%2&=v")
+	params := orderedQuery("name=a+b&&status&name=%41%zz&k%C3%A9y=%2x&=v")
 
 	assert.Equal(t, []queryParam{
 		{key: "name", value: "a b"},
 		{key: "status", value: ""},
 		{key: "name", value: "A%zz"},
-		{key: "kéy", value: "%2"},
+		{key: "kéy", value: "%2x"},
 		{key: "", value: "v"},
 	}, params)
 	assert.Empty(t, orderedQuery(""))

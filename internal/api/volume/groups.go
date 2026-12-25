@@ -3,7 +3,6 @@ package volume
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -12,6 +11,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -101,6 +101,9 @@ func (h handler) listGroups(detail bool) projectHandler {
 			_, ok := h.visibleGroup(r, projectID, marker)
 			return ok
 		}
+		if refuseUndecodableQuery(w, r) {
+			return
+		}
 		params := orderedQuery(r.URL.RawQuery)
 		if fault := checkGroupListQuery(params, volumeVersion(r), spec); fault != nil {
 			writeFault(w, fault.status, fault.kind, fault.message)
@@ -140,7 +143,7 @@ func (h handler) listGroups(detail bool) projectHandler {
 			response.Groups = summaries
 		}
 		if pageReachesLimit(params, len(page)) {
-			if query, err := url.ParseQuery(r.URL.RawQuery); err == nil {
+			if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil {
 				response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/groups", page[len(page)-1].ID)
 			}
 		}

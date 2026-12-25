@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -14,7 +16,7 @@ const (
 
 func unexpectedQueryFault(rawQuery string, allowed []string) string {
 	var unexpected []string
-	for _, key := range orderedQueryKeys(rawQuery) {
+	for _, key := range webob.QueryNames(rawQuery) {
 		if !slices.Contains(allowed, key) {
 			unexpected = append(unexpected, pythonRepr(key))
 		}
@@ -52,7 +54,7 @@ func nextLinkQuery(given url.Values, marker string, names ...string) url.Values 
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/validation/__init__.py#L351-L376
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/api/openstack/wsgi.py#L738-L819
 func refuseUndeclaredQuery(w http.ResponseWriter, r *http.Request) bool {
-	if len(orderedQueryKeys(r.URL.RawQuery)) == 0 {
+	if len(webob.QueryNames(r.URL.RawQuery)) == 0 {
 		return false
 	}
 	writeUnexpectedFault(w, "KeyError")

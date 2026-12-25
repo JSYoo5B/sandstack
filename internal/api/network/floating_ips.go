@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 var errInvalidFloatingIPRequest = errors.New("expected one floatingip object with valid fields")
@@ -287,7 +287,7 @@ func (h handler) createFloatingIP(w http.ResponseWriter, r *http.Request, projec
 }
 
 func (h handler) listFloatingIPs(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The floating IP list query is malformed.")
 		return
@@ -363,7 +363,7 @@ func (h handler) showFloatingIP(w http.ResponseWriter, r *http.Request, projectI
 	}
 	writeJSON(w, http.StatusOK, struct {
 		FloatingIP any `json:"floatingip"`
-	}{FloatingIP: selectFields(h.describeFloatingIP(floatingIP), requestedFields(r.URL.Query()))})
+	}{FloatingIP: selectFields(h.describeFloatingIP(floatingIP), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) updateFloatingIP(w http.ResponseWriter, r *http.Request, projectID string) {

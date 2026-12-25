@@ -2,11 +2,11 @@ package network
 
 import (
 	"net/http"
-	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type floatingIPPoolBody struct {
@@ -23,7 +23,7 @@ func (h handler) registerFloatingIPPools(router chi.Router) {
 }
 
 func (h handler) listFloatingIPPools(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The floating IP pool list query is malformed.")
 		return

@@ -3,7 +3,6 @@ package volume
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -68,6 +68,9 @@ func (h handler) listQoSSpecs(w http.ResponseWriter, r *http.Request, projectID 
 	if !h.authorize(w, r, projectID, qosSpecsGetAllPolicy) {
 		return
 	}
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	options, fault := parseQoSSpecsList(orderedQuery(r.URL.RawQuery))
 	if fault != nil {
 		writeFault(w, fault.status, fault.kind, fault.message)
@@ -85,7 +88,7 @@ func (h handler) listQoSSpecs(w http.ResponseWriter, r *http.Request, projectID 
 	for i, specs := range page.Specs {
 		response.QoSSpecs[i] = describeQoSSpecs(specs)
 	}
-	if query, err := url.ParseQuery(r.URL.RawQuery); err == nil {
+	if query, err := webob.ParseQuery(r.URL.RawQuery); err == nil {
 		response.Links = h.detailListLinks(r, query, Path+projectLinkPath(r)+"/"+qosSpecsCollection, page.NextMarker)
 	}
 	writeJSON(w, http.StatusOK, response)
@@ -224,7 +227,10 @@ func (h handler) deleteQoSSpecs(w http.ResponseWriter, r *http.Request, projectI
 	if !h.authorize(w, r, projectID, qosSpecsDeletePolicy) {
 		return
 	}
-	query, _ := url.ParseQuery(r.URL.RawQuery)
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
+	query := webob.Query(r.URL.RawQuery)
 	var force bool
 	if values, present := query["force"]; present {
 		text := values[len(values)-1]
@@ -287,8 +293,11 @@ func (h handler) changeQoSSpecsAssociation(
 	if !h.authorize(w, r, projectID, qosSpecsUpdatePolicy) {
 		return
 	}
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
 	typeID := ""
-	if values := r.URL.Query()["vol_type_id"]; len(values) > 0 {
+	if values := webob.Query(r.URL.RawQuery)["vol_type_id"]; len(values) > 0 {
 		typeID = values[len(values)-1]
 	}
 	if typeID == "" {

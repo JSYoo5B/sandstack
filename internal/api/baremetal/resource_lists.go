@@ -5,6 +5,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/baremetal"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // withoutArguments runs a controller that declares only what the path names.
@@ -21,7 +22,7 @@ func withoutArguments(operate operation) operation {
 // room for a query.
 func withoutQuery(operate operation) operation {
 	return func(c call) error {
-		for name := range c.request.URL.Query() {
+		for name := range webob.Query(c.request.URL.RawQuery) {
 			return invalid("Schema error: Additional properties are not allowed (%s was unexpected)", app.Repr(name))
 		}
 		return operate(c)

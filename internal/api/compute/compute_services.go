@@ -6,6 +6,7 @@ import (
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const (
@@ -31,7 +32,7 @@ func (h handler) listComputeServices(w http.ResponseWriter, r *http.Request, sco
 	if !h.authorize(w, scope, "os_compute_api:os-services:list", policy.Target{}) {
 		return
 	}
-	query := r.URL.Query()
+	query := webob.Query(r.URL.RawQuery)
 	host, binary := lastValue(query["host"]), lastValue(query["binary"])
 	bodies := []computeServiceBody{}
 	for _, service := range h.service.ListComputeServices() {

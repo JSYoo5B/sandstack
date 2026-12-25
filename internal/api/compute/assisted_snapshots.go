@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
 	appcompute "github.com/JSYoo5B/sandstack/internal/app/compute"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const assistedSnapshotPolicyPrefix = "os_compute_api:os-assisted-volume-snapshots:"
@@ -72,7 +72,10 @@ func (h handler) createAssistedSnapshot(w http.ResponseWriter, r *http.Request, 
 }
 
 func (h handler) deleteAssistedSnapshot(w http.ResponseWriter, r *http.Request, scope requestScope) {
-	query, _ := url.ParseQuery(r.URL.RawQuery)
+	if refuseUndecodableQuery(w, r) {
+		return
+	}
+	query := webob.Query(r.URL.RawQuery)
 	if scope.version.atLeast(apiCleanupVersion) {
 		if fault := unexpectedQueryFault(r.URL.RawQuery, []string{"delete_info"}); fault != "" {
 			writeFault(w, http.StatusBadRequest, "badRequest", fault)

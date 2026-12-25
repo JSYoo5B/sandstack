@@ -2,7 +2,6 @@ package placement
 
 import (
 	"math"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type parameter struct{ name, value string }
@@ -21,18 +21,8 @@ type queryValues []parameter
 
 func parseQuery(raw string) queryValues {
 	var values queryValues
-	unescape := func(text string) string {
-		if decoded, err := url.QueryUnescape(text); err == nil {
-			return decoded
-		}
-		return text
-	}
-	for _, pair := range strings.Split(raw, "&") {
-		if pair == "" {
-			continue
-		}
-		name, value, _ := strings.Cut(pair, "=")
-		values = append(values, parameter{name: unescape(name), value: unescape(value)})
+	for _, given := range webob.QueryParameters(raw) {
+		values = append(values, parameter{name: given.Name, value: given.Value})
 	}
 	return values
 }
@@ -60,6 +50,11 @@ func (q queryValues) last(name string) (value string, ok bool) {
 func (q queryValues) check(against schema) error {
 	document := newObject()
 	for _, entry := range q {
+		for _, text := range []string{entry.name, entry.value} {
+			if message := pythontext.UTF8Error(text); message != "" {
+				return badRequest("Invalid query string parameters: %s", message)
+			}
+		}
 		document.set(entry.name, entry.value)
 	}
 	if message := against.check(document); message != "" {

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const metaTimeFormat = "2006-01-02T15:04:05.000000"
@@ -58,7 +59,7 @@ var listOrders = action{
 	operation: "Order(s) retrieval", allowed: allow("orders:get"),
 	serve: func(c *call) error {
 		orders := c.service.Orders(c.caller.ProjectID)
-		if text := c.r.URL.Query().Get("meta"); text != "" {
+		if text := webob.Query(c.r.URL.RawQuery).Get("meta"); text != "" {
 			orders = slices.DeleteFunc(orders, func(order domain.Order) bool {
 				meta, err := json.Marshal(order.Meta)
 				return err != nil || !strings.Contains(string(meta), text)

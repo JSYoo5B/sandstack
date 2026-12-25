@@ -13,6 +13,7 @@ import (
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 // https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/api/definitions/portbindings_extended.py#L74-L120
@@ -124,7 +125,7 @@ func (h handler) seesBindingPort(w http.ResponseWriter, r *http.Request, project
 }
 
 func (h handler) listPortBindings(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The port binding list query is malformed.")
 		return
@@ -182,7 +183,7 @@ func (h handler) showPortBinding(w http.ResponseWriter, r *http.Request, project
 		return
 	}
 	writeJSON(w, http.StatusOK, hostBindingResponse{
-		Binding: selectFields(describeHostBinding(binding), requestedFields(r.URL.Query())),
+		Binding: selectFields(describeHostBinding(binding), requestedFields(webob.Query(r.URL.RawQuery))),
 	})
 }
 

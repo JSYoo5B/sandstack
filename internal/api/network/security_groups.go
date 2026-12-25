@@ -4,12 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 type securityGroupBody struct {
@@ -51,7 +51,7 @@ type securityGroupResponse struct {
 }
 
 func (h handler) listSecurityGroups(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The security group list query is malformed.")
 		return
@@ -146,7 +146,7 @@ func (h handler) showSecurityGroup(w http.ResponseWriter, r *http.Request, proje
 	default:
 		writeJSON(w, http.StatusOK, struct {
 			Group any `json:"security_group"`
-		}{Group: selectFields(h.describeSecurityGroup(projectID, group), requestedFields(r.URL.Query()))})
+		}{Group: selectFields(h.describeSecurityGroup(projectID, group), requestedFields(webob.Query(r.URL.RawQuery)))})
 	}
 }
 

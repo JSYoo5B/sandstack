@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/image"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 const imageListPath = Path + "/images"
@@ -87,20 +88,14 @@ type listLinkQuery struct {
 
 func newListLinkQuery(raw string) listLinkQuery {
 	links := listLinkQuery{values: map[string]string{}}
-	for _, pair := range strings.Split(raw, "&") {
-		if pair == "" {
+	for _, given := range webob.QueryParameters(raw) {
+		if given.Name == "marker" {
 			continue
 		}
-		rawKey, rawValue, _ := strings.Cut(pair, "=")
-		key, keyErr := url.QueryUnescape(rawKey)
-		value, valueErr := url.QueryUnescape(rawValue)
-		if keyErr != nil || valueErr != nil || key == "marker" {
-			continue
+		if _, seen := links.values[given.Name]; !seen {
+			links.keys = append(links.keys, given.Name)
 		}
-		if _, seen := links.values[key]; !seen {
-			links.keys = append(links.keys, key)
-		}
-		links.values[key] = value
+		links.values[given.Name] = given.Value
 	}
 	return links
 }

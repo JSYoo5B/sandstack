@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
@@ -14,6 +13,7 @@ import (
 	app "github.com/JSYoo5B/sandstack/internal/app/network"
 	"github.com/JSYoo5B/sandstack/internal/app/policy"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/network"
+	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
 var subnetPoolCreateFields = []string{
@@ -286,7 +286,7 @@ func (h handler) showSubnetPool(w http.ResponseWriter, r *http.Request, projectI
 	pool.Shared = h.service.SubnetPoolShared(projectID, poolID)
 	writeJSON(w, http.StatusOK, struct {
 		SubnetPool any `json:"subnetpool"`
-	}{SubnetPool: selectFields(describeSubnetPool(pool, false), requestedFields(r.URL.Query()))})
+	}{SubnetPool: selectFields(describeSubnetPool(pool, false), requestedFields(webob.Query(r.URL.RawQuery)))})
 }
 
 func (h handler) authorizeSubnetPoolChange(
@@ -433,7 +433,7 @@ func parsePrefixOperation(data []byte) ([]netip.Prefix, *resourceRequestError) {
 }
 
 func (h handler) listSubnetPools(w http.ResponseWriter, r *http.Request, projectID string) {
-	query, err := url.ParseQuery(r.URL.RawQuery)
+	query, err := webob.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "BadRequest", "The subnet pool list query is malformed.")
 		return

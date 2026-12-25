@@ -231,7 +231,7 @@ func TestSubnetListFaultControlsPreserveIgnoredAndSharedMarkerSemantics(t *testi
 		status       int
 	}{
 		{"", "", http.StatusUnauthorized}, {"", "invalid-token", http.StatusUnauthorized},
-		{"?name=%zz", secondary.Token(), http.StatusBadRequest},
+		{"?name=%88", secondary.Token(), http.StatusInternalServerError},
 		{"?unknown_filter=x", secondary.Token(), http.StatusBadRequest},
 		{"?ip_version=not-an-integer", secondary.Token(), http.StatusBadRequest},
 		{"?enable_dhcp=maybe", secondary.Token(), http.StatusBadRequest},
