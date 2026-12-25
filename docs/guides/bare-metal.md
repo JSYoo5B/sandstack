@@ -47,7 +47,7 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET`, `POST /inspection_rules` and `GET`, `PATCH`, `DELETE /inspection_rules/{rule}` | Checks and stores inspection rules. No inspection runs them. |
 | `GET /shards` | Counts the nodes of each shard. |
 | `GET`, `POST /allocations` and `GET`, `PATCH`, `DELETE /allocations/{allocation}` | Manages allocations. |
-| `GET /drivers` and `GET /drivers/{driver}` | Describes `fake-hardware`, the only driver. `/properties` and `/raid/logical_disk_properties` are below it. |
+| `GET /drivers` and `GET /drivers/{driver}` | Describes `fake-hardware`, the only driver. `/properties` and `/raid/logical_disk_properties` are below it. `/vendor_passthru/methods` lists no methods, and calling one returns `400`. |
 | `GET /conductors` and `GET /conductors/{host}` | Describes the conductor `sandstack`. |
 
 ## Microversions
