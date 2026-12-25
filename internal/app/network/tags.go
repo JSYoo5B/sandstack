@@ -204,7 +204,7 @@ func (s *Service) readableTags(projectID string, kind TagResource, id string, ad
 	if ok && admin {
 		return resource, nil
 	}
-	if !ok || ((kind == TagSecurityGroup || kind == TagSubnetPool) && !resource.visible) {
+	if !ok {
 		return taggedResource{}, ErrTagResourceNotFound
 	}
 	if !resource.visible {
@@ -218,7 +218,7 @@ func (s *Service) writableTags(projectID string, kind TagResource, id string, ad
 	if ok && admin {
 		return resource, nil
 	}
-	if !ok || ((kind == TagSecurityGroup || kind == TagSubnetPool) && !resource.visible) {
+	if !ok {
 		return taggedResource{}, ErrTagResourceNotFound
 	}
 	if !resource.owned {

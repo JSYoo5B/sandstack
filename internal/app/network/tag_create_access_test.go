@@ -140,12 +140,8 @@ func TestTagCreateAccessParentLookupPrecedesRoleAndRolePrecedesLimit(t *testing.
 			before := parent.attributes()
 			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, "missing", overLimit, app.TagWriteAccess{}),
 				app.ErrTagResourceNotFound)
-			foreignError := app.ErrTagResourceForbidden
-			if parent.kind == app.TagSecurityGroup {
-				foreignError = app.ErrTagResourceNotFound
-			}
 			assert.ErrorIs(t, service.AddResourceTagsWithAccess("foreign", parent.kind, parent.id, overLimit, app.TagWriteAccess{Member: true}),
-				foreignError)
+				app.ErrTagResourceForbidden)
 			assert.ErrorIs(t, service.AddResourceTagsWithAccess("foreign", parent.kind, parent.id, overLimit, app.TagWriteAccess{Admin: true}),
 				app.ErrTagLimitExceeded)
 			assert.ErrorIs(t, service.AddResourceTagsWithAccess("owner", parent.kind, parent.id, overLimit, app.TagWriteAccess{}),

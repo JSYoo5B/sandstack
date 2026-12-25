@@ -165,6 +165,10 @@ message is `rule:get_<resource>:tags is disallowed by policy`, where
 [network read policy], [subnet read policy], [port read policy],
 [router read policy], [security group read policy], and [floating IP read policy].
 
+Another project's private resource answers the same `403`, for reads and
+writes: Neutron [looks it up with an elevated context][tag lookup] and then
+applies the tag policy.
+
 Visible external networks and their subnets support tag reads with a valid
 unscoped token. A domain-scoped or system-scoped token, including an
 administrator's, receives `403 InvalidScope` for the tags of any network or
@@ -320,3 +324,4 @@ reference OpenStack deployment.
 [router read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/router.py#L224-L229
 [security group read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/security_group.py#L152-L160
 [floating IP read policy]: https://github.com/openstack/neutron/blob/be6fd1aa6e4e1761a2f7d001ee54b2c904e3343c/neutron/conf/policies/floatingip.py#L124-L129
+[tag lookup]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/extensions/tagging.py#L151-L204

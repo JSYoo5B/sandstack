@@ -94,7 +94,7 @@ func TestSecurityGroupRBACSharedReadsAttachmentAndOwnerOnlyMutation(t *testing.T
 	_, err = service.GetSecurityGroup("target", group.ID)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
 	_, err = service.ResourceTags("target", app.TagSecurityGroup, group.ID)
-	assert.ErrorIs(t, err, app.ErrTagResourceNotFound)
+	assert.ErrorIs(t, err, app.ErrTagResourceForbidden)
 	_, err = service.CreatePortWithOptions("target", targetNetwork.ID, "revoked", false, nil, nil, &selected)
 	assert.ErrorIs(t, err, app.ErrSecurityGroupNotFound)
 	current, err := service.GetSecurityGroup("owner", group.ID)

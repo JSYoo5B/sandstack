@@ -117,11 +117,7 @@ func TestTagWriteAccessParentAndLimitPrecedence(t *testing.T) {
 				missing.id = "missing"
 				assert.ErrorIs(t, operation.apply(service, missing, app.TagWriteAccess{}), app.ErrTagResourceNotFound)
 			}
-			foreignError := app.ErrTagResourceForbidden
-			if parent.kind == app.TagSecurityGroup {
-				foreignError = app.ErrTagResourceNotFound
-			}
-			assert.ErrorIs(t, service.ReplaceResourceTagsWithAccess("foreign", parent.kind, parent.id, overLimit, member), foreignError)
+			assert.ErrorIs(t, service.ReplaceResourceTagsWithAccess("foreign", parent.kind, parent.id, overLimit, member), app.ErrTagResourceForbidden)
 			assert.ErrorIs(t, service.ReplaceResourceTagsWithAccess("foreign", parent.kind, parent.id, overLimit, app.TagWriteAccess{Admin: true}), app.ErrTagLimitExceeded)
 			before := parent.attributes()
 			assert.ErrorIs(t, service.ReplaceResourceTagsWithAccess("owner", parent.kind, parent.id, overLimit, app.TagWriteAccess{}), app.ErrTagResourceForbidden)
