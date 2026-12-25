@@ -48,7 +48,7 @@ type credentialLinks struct {
 }
 
 func (h handler) createApplicationCredential(w http.ResponseWriter, r *http.Request) {
-	token, ok := h.requireToken(w, r)
+	token, ok := h.bodyToken(w, r)
 	if !ok {
 		return
 	}

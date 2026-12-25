@@ -61,3 +61,25 @@ func TestKeystoneLazySchemaReportsFirstError(t *testing.T) {
 		})
 	}
 }
+
+func TestKeystoneSchemaPrecedesMissingToken(t *testing.T) {
+	instance := startServer(t, "")
+	headers := map[string]string{"Content-Type": "application/json"}
+
+	for name, test := range map[string]struct{ method, path, body string }{
+		"application credential": {
+			http.MethodPost, "/identity/v3/users/nobody/application_credentials", `{}`,
+		},
+		"project list": {http.MethodGet, "/identity/v3/projects?domain_id=", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, _, body := request(t, instance, test.method, test.path, test.body, headers)
+
+			assert.Equal(t, http.StatusBadRequest, status, string(body))
+		})
+	}
+
+	status, _, body := request(t, instance, http.MethodGet, "/identity/v3/projects", "", headers)
+
+	assert.Equal(t, http.StatusUnauthorized, status, string(body))
+}

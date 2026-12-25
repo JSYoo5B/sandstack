@@ -26,7 +26,7 @@ func registerProjectAdministration(router chi.Router, h handler) {
 }
 
 func (h handler) listProjects(w http.ResponseWriter, r *http.Request) {
-	token, ok := h.requireToken(w, r)
+	token, ok := h.bodyToken(w, r)
 	if !ok {
 		return
 	}
