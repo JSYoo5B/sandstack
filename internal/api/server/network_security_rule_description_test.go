@@ -125,7 +125,7 @@ func TestNeutronSecurityRuleDescriptionFiltersAndAccess(t *testing.T) {
 			status int
 		}{
 			{"", http.StatusUnauthorized}, {"invalid-token", http.StatusUnauthorized},
-			{second.Token(), http.StatusNotFound}, {unscoped.ProviderClient.Token(), http.StatusForbidden},
+			{second.Token(), http.StatusNotFound}, {unscoped.ProviderClient.Token(), http.StatusNotFound},
 		} {
 			status, _, body := request(t, instance, method, securityGroupRulesPath+"/"+first.ID, "",
 				map[string]string{"X-Auth-Token": denied.token})
@@ -137,7 +137,7 @@ func TestNeutronSecurityRuleDescriptionFiltersAndAccess(t *testing.T) {
 		status int
 	}{
 		{"", http.StatusUnauthorized}, {"invalid-token", http.StatusUnauthorized},
-		{second.Token(), http.StatusForbidden}, {unscoped.ProviderClient.Token(), http.StatusForbidden},
+		{second.Token(), http.StatusForbidden}, {unscoped.ProviderClient.Token(), http.StatusBadRequest},
 	} {
 		payload := fmt.Sprintf(`{"security_group_rule":{"security_group_id":%q,"direction":"ingress",`+
 			`"ethertype":"IPv4","description":"must not create"}}`, group.ID)
@@ -153,7 +153,7 @@ func TestNeutronSecurityRuleDescriptionFiltersAndAccess(t *testing.T) {
 		status int
 	}{
 		{"", http.StatusUnauthorized}, {"invalid-token", http.StatusUnauthorized},
-		{unscoped.ProviderClient.Token(), http.StatusForbidden},
+		{unscoped.ProviderClient.Token(), http.StatusOK},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, securityGroupRulesPath+"?description="+url.QueryEscape(literal), "",
 			map[string]string{"X-Auth-Token": denied.token})

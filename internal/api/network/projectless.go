@@ -6,9 +6,20 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+
+	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
 var routeParameter = regexp.MustCompile(`\{[^}]*\}`)
+
+// https://github.com/openstack/neutron-lib/blob/0798dc5c39d7d4642365e76c0df04f93043c3062/neutron_lib/db/model_query.py#L134-L156
+func (h handler) projectOfUnscoped(token string) string {
+	context, err := h.tokenContext(token)
+	if err != nil || context.System || context.DomainID != "" {
+		return ""
+	}
+	return app.NoProject
+}
 
 var projectlessCollections = map[string]string{
 	"/address-groups":                            "address_groups",

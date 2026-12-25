@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
+	app "github.com/JSYoo5B/sandstack/internal/app/network"
 )
 
 func TestNetworkRequestIDFactoryRunsAfterIdentityBeforeScopePolicy(t *testing.T) {
@@ -26,6 +27,9 @@ func TestNetworkRequestIDFactoryRunsAfterIdentityBeforeScopePolicy(t *testing.T)
 				return "", errors.New("invalid token")
 			}
 		},
+		tokenContext: func(string) (appidentity.TokenContext, error) {
+			return appidentity.TokenContext{}, nil
+		},
 		newRequestID: func() string {
 			generated++
 			return fmt.Sprintf("injected-request-%d", generated)
@@ -36,7 +40,7 @@ func TestNetworkRequestIDFactoryRunsAfterIdentityBeforeScopePolicy(t *testing.T)
 		assert.Equal(t, fmt.Sprintf("injected-request-%d", generated),
 			w.Header().Get("X-Openstack-Request-Id"))
 		if r.Header.Get("X-Auth-Token") == "unscoped-token" {
-			assert.Empty(t, projectID)
+			assert.Equal(t, app.NoProject, projectID)
 		} else {
 			assert.Equal(t, "project", projectID)
 		}
@@ -62,7 +66,7 @@ func TestNetworkRequestIDFactoryRunsAfterIdentityBeforeScopePolicy(t *testing.T)
 		{"project-token", false, http.StatusBadRequest},
 		{"unscoped-token", false, http.StatusBadRequest},
 		{"project-token", true, http.StatusBadRequest},
-		{"unscoped-token", true, http.StatusForbidden},
+		{"unscoped-token", true, http.StatusBadRequest},
 	} {
 		request := httptest.NewRequest(http.MethodGet, Path+"/networks", nil)
 		request.Header.Set("X-Auth-Token", test.token)
@@ -81,10 +85,6 @@ func TestNetworkRequestIDFactoryRunsAfterIdentityBeforeScopePolicy(t *testing.T)
 		assert.Equal(t, []string{fmt.Sprintf("injected-request-%d", generated)},
 			response.Header().Values("X-Openstack-Request-Id"))
 		assert.Empty(t, response.Header().Get("X-Compute-Request-Id"))
-		if test.project && test.token == "unscoped-token" {
-			assert.Equal(t, beforeHandled, handled)
-		} else {
-			assert.Equal(t, beforeHandled+1, handled)
-		}
+		assert.Equal(t, beforeHandled+1, handled)
 	}
 }

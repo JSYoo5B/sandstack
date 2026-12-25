@@ -195,8 +195,8 @@ the cases below. A `manager`
 qualifies through the [Identity role implication] to `member`. The legacy
 `advsvc` role also qualifies for ports of every project. The ownership
 requirement covers resources on shared networks. An `admin` token writes the
-tags of any project's resource. Other token scopes receive `403` with
-`A project-scoped token is required.` See the [network], [subnet], [port],
+tags of any project's resource. An unscoped token gets the policy's `403`,
+or `500` for a missing resource; domain and system tokens receive `403`. See the [network], [subnet], [port],
 [router], [security group], and [floating IP] tag creation policies, the
 [Neutron tag update and delete actions], and the [Neutron port tag delete policy].
 

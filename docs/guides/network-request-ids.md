@@ -23,9 +23,9 @@ configuration and do not install an automatic retry callback.
 SandStack adds the header after accepting an identity on its registered
 Neutron routes. This includes project-scoped operations and the existing
 [unscoped external-resource reads](identity-unscoped.md). Policy checks
-still control access. A valid unscoped identity's forbidden port request,
-for example, receives an ID alongside its existing `403`; this does not
-grant that identity any new access. Handler validation and visibility
+still control access. A valid unscoped identity's create request without a
+project, for example, receives an ID alongside its `400`; this does not grant
+that identity any new access. Handler validation and visibility
 errors, mutations, and the injected network detail failure retain the
 header. The [request journal](requests.md) records the response ID as `request_id`.
 

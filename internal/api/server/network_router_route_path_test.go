@@ -86,7 +86,7 @@ func TestEncodedRouterRouteActionsPreserveWireAndBodyBoundaries(t *testing.T) {
 		}{
 			{"", http.StatusUnauthorized}, {"invalid", http.StatusUnauthorized},
 			{secondary.Token(), http.StatusNotFound},
-			{unscoped.ProviderClient.Token(), http.StatusForbidden},
+			{unscoped.ProviderClient.Token(), http.StatusNotFound},
 		} {
 			status, _, body := request(t, instance, http.MethodPut, path, payload,
 				map[string]string{"X-Auth-Token": denied.token})

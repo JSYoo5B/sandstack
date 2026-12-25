@@ -388,8 +388,8 @@ Lists, association updates, tag operations, and Nova's server IP views
 leave the detail failure pending. Network detail failures are independent.
 Authentication, project scope, request validation, and ownership checks run
 before consumption. Rejected requests leave the failure pending: invalid
-authentication returns `401`, a valid unscoped token receives the sandbox's
-project-scope `403`, and another project's detail request returns `404`.
+authentication returns `401`, and an unscoped token's or another project's
+detail request returns `404`.
 
 Send `DELETE` to the control URL to cancel a pending failure with `204`.
 Both methods require the administrator token and return `404` for a missing

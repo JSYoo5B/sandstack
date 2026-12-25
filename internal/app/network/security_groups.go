@@ -245,6 +245,9 @@ func (s *Service) resetSecurityGroups() {
 // filter names first. Only an administrator may create one for another project.
 // https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/securitygroups_db.py#L166-L189
 func (s *Service) ensureListedDefaultGroup(callerID string, admin bool, projectIDs, tenantIDs []string) error {
+	if callerID == NoProject {
+		return nil
+	}
 	projectID := callerID
 	if len(projectIDs) > 0 {
 		projectID = projectIDs[0]

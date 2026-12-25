@@ -55,9 +55,12 @@ func TestNetworkResourcesAreHiddenFromDomainAndSystemTokensWire(t *testing.T) {
 		assert.Equal(t, http.StatusForbidden, status, "%s: %s", scope, data)
 	}
 
-	for _, path := range append(items, routers) {
-		status, data := f.send(t, http.MethodGet, path, "", unscoped)
-		assert.Equal(t, http.StatusForbidden, status, "%s: %s", path, data)
+	status, data := f.send(t, http.MethodGet, routers, "", unscoped)
+	assert.Equal(t, http.StatusOK, status, "%s", data)
+	assert.JSONEq(t, `{"routers":[]}`, data)
+	for _, path := range items {
+		status, data = f.send(t, http.MethodGet, path, "", unscoped)
+		assert.Equal(t, http.StatusNotFound, status, "%s: %s", path, data)
 	}
 
 	for _, path := range append(items, networksPath+"/"+network) {

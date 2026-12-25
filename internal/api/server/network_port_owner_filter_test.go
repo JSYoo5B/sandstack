@@ -207,7 +207,7 @@ func TestNeutronPortOwnerFiltersUseLiteralValuesAndProjectVisibility(t *testing.
 		status int
 	}{
 		{"", http.StatusUnauthorized}, {"invalid-token", http.StatusUnauthorized},
-		{unscoped.ProviderClient.Token(), http.StatusForbidden},
+		{unscoped.ProviderClient.Token(), http.StatusOK},
 	} {
 		status, _, body := request(t, instance, http.MethodGet,
 			portsPath+"?project_id=not-a-uuid&tenant_id=", "", map[string]string{"X-Auth-Token": denied.token})

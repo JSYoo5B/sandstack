@@ -94,7 +94,7 @@ func TestNeutronSecurityGroupRuleRoutesDecodeIDOnce(t *testing.T) {
 				{encoded, "invalid-token", http.StatusUnauthorized},
 				{canonical, second.Token(), http.StatusNotFound},
 				{encoded, second.Token(), http.StatusNotFound},
-				{encoded, unscoped.ProviderClient.Token(), http.StatusForbidden},
+				{encoded, unscoped.ProviderClient.Token(), http.StatusNotFound},
 				{securityGroupRulesPath + "/" + strings.Replace(created.ID, "-", "%252D", 1), provider.Token(), http.StatusNotFound},
 			} {
 				status, _, body := request(t, instance, method, denied.path, "",

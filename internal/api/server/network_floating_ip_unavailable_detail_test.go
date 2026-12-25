@@ -114,7 +114,7 @@ func TestNeutronFloatingIPTransientDetailWireAndControls(t *testing.T) {
 		{detail, "", http.StatusUnauthorized},
 		{detail, "invalid-token", http.StatusUnauthorized},
 		{detail, second.Token(), http.StatusNotFound},
-		{detail, unscoped.Token(), http.StatusForbidden},
+		{detail, unscoped.Token(), http.StatusNotFound},
 		{floatingIPsPath + "/" + missingNetworkMarker, provider.Token(), http.StatusNotFound},
 	} {
 		status, _, body := request(t, instance, http.MethodGet, rejected.path, "",

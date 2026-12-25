@@ -985,10 +985,11 @@ extensions SandStack implements and to read one by alias.
 ### Discover external resources before choosing a project
 
 A valid [unscoped Identity token](identity-unscoped.md#resource-api-scope)
-can list and read external networks and subnets, read their tags, and
-discover extensions through a known Networking endpoint. Lists include
-external resources and those shared with all projects. Private network/subnet details return `404`.
-Writes and other read routes, including ports, require project scope.
+can list and read external networks and subnets and discover extensions
+through a known Networking endpoint. Lists include external resources and
+those shared with all projects. Private network/subnet details return `404`.
+[Tokens without a project](network-policy.md#unscoped-tokens) covers tags,
+other resources, and writes.
 
 ### Attach and remove a router interface
 

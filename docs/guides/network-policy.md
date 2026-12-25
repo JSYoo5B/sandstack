@@ -219,23 +219,45 @@ only what the read rules allow.
 
 ## Tokens without a project
 
+### Domain and system tokens
+
 `get_network` and `get_subnet` accept [project scope] only. A domain-scoped or
 system-scoped token, including an administrator's, therefore lists no network
-or subnet, and a read of one returns `404`. An unscoped token passes the scope
-check and has no role, so it reads networks that are external or shared with
-all projects, and their subnets, with their [tags](network-tags.md). Domain and
-system scopes get `403 InvalidScope` for the tags of any network or subnet.
+or subnet, and a read of one returns `404`. It gets `403 InvalidScope` for the
+tags of any network or subnet.
 
-For other resources, domain-scoped and system-scoped tokens get an empty list,
-and `404` from a read or delete of one resource, as the [Neutron policy hook]
-answers them. Their other writes, quotas, agent schedulers, tags of other
-resources, and member actions return `403`. Neutron instead checks a create or
-update body first, and it skips the scope check when the body sets an attribute
-with its own rule; SandStack does not. An unscoped token gets `403` from these
-resources, where Neutron would apply their rules to a caller without roles.
+For other resources, these tokens get an empty list, and `404` from a read or
+delete of one resource, as the [Neutron policy hook] answers them. Their other
+writes, quotas, agent schedulers, tags of other resources, and member actions
+return `403`. Neutron instead checks a create or update body first, and it
+skips the scope check when the body sets an attribute with its own rule;
+SandStack does not.
 
-[Neutron policy hook]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/pecan_wsgi/hooks/policy_enforcement.py#L154-L221
-[project scope]: https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/conf/policies/network.py#L196-L206
+### Unscoped tokens
+
+An unscoped token passes the scope check as a [project-scoped caller] with no
+project ID and no role. The rules above apply to it, and its
+[database view][Neutron unscoped query] holds only what is shared with all
+projects and external networks:
+
+- Lists return networks and subnets that are external or shared, and security
+  groups, address groups, QoS policies, subnet pools, and address scopes
+  shared with all projects. Other lists are empty, including ports on a shared
+  network. No default security group is created.
+- A read of anything else returns `404`, and so does an update or delete.
+  An update or delete of a listed resource returns `403`.
+- Tags are read from resources shared with all projects. An external network
+  that is not shared answers `403`, as [tag reads](network-tags.md) describe.
+- A create must [name a project][Neutron project population], which this
+  token may not do. Without `project_id` it returns `400` with
+  `Running without keystone AuthN requires that project_id is specified`,
+  before the attributes are checked. Naming any project returns `400`.
+  Resources without an owner attribute, such as flavors and agents, are
+  refused by their policy with `403`.
+- `GET /quotas/project` and `/quotas/tenant` return `400`
+  `QuotaMissingTenant`; other quota requests return `403`.
+- `/auto-allocated-topology/None` returns the deployment's requirement error,
+  or `404` when the requirements are met. A project ID returns `403`.
 
 ## Omissions
 

@@ -46,7 +46,7 @@ func TestAcceptedNeutronIdentitiesReceiveFreshResponseRequestIDs(t *testing.T) {
 	probe(http.MethodGet, networkPath+"/v2.0/quotas", "", provider.Token(), http.StatusForbidden)
 	probe(http.MethodGet, networksPath+"/"+externalNetworkID, "", unscoped.Token(), http.StatusOK)
 	probe(http.MethodGet, detail, "", unscoped.Token(), http.StatusNotFound)
-	probe(http.MethodGet, networkPath+"/v2.0/ports", "", unscoped.Token(), http.StatusForbidden)
+	probe(http.MethodGet, networkPath+"/v2.0/ports", "", unscoped.Token(), http.StatusOK)
 	probe(http.MethodGet, networkPath+"/v2.0/extensions", "", unscoped.Token(), http.StatusOK)
 
 	createdBody := probe(http.MethodPost, networksPath,

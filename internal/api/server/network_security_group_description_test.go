@@ -215,7 +215,7 @@ func TestNeutronSecurityGroupDescriptionFiltersAndAccess(t *testing.T) {
 			status int
 		}{
 			{"", http.StatusUnauthorized}, {"invalid-token", http.StatusUnauthorized},
-			{second.Token(), http.StatusNotFound}, {unscoped.ProviderClient.Token(), http.StatusForbidden},
+			{second.Token(), http.StatusNotFound}, {unscoped.ProviderClient.Token(), http.StatusNotFound},
 		} {
 			status, _, body := request(t, instance, method, securityGroupsPath+"/"+first.ID, payload,
 				map[string]string{"X-Auth-Token": denied.token})

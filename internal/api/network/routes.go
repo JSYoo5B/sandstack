@@ -128,6 +128,9 @@ func (h handler) withProject(next projectHandler) http.HandlerFunc {
 			writeError(w, http.StatusForbidden, "PolicyNotAuthorized", "A project-scoped token is required.")
 			return
 		}
+		if projectID == app.NoProject && refuseCreateWithoutProject(w, r) {
+			return
+		}
 		next(w, r, projectID)
 	})
 }
@@ -169,7 +172,7 @@ func (h handler) authenticated(next projectHandler) http.HandlerFunc {
 		}
 		projectID, err := h.projectForToken(tokens[0])
 		if errors.Is(err, appidentity.ErrProjectScopeRequired) {
-			projectID = ""
+			projectID = h.projectOfUnscoped(tokens[0])
 		} else if err != nil || projectID == "" {
 			writeUnauthorized(w)
 			return

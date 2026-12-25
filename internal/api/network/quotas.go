@@ -107,7 +107,7 @@ func (h handler) showQuota(w http.ResponseWriter, r *http.Request, projectID str
 }
 
 func writeQuotaProject(w http.ResponseWriter, name, projectID string) {
-	if projectID == "" {
+	if projectID == "" || projectID == app.NoProject {
 		writeError(w, http.StatusBadRequest, "QuotaMissingTenant", "Tenant-id was missing from quota request.")
 		return
 	}

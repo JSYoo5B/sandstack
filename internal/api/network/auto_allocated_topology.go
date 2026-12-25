@@ -75,6 +75,10 @@ func (h handler) showAutoAllocatedTopology(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad auto_allocate request: Unrecognized field.")
 		return
 	default:
+		if target == app.NoProject {
+			h.refuseTopologyWithoutProject(w, acting)
+			return
+		}
 		id, err = h.service.AutoAllocatedTopology(acting, target, match)
 	}
 	if err != nil {
@@ -101,6 +105,10 @@ func (h handler) deleteAutoAllocatedTopology(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	if target == app.NoProject {
+		h.refuseTopologyWithoutProject(w, acting)
+		return
+	}
 	// Neutron reads the topology, which builds a missing one, before it
 	// authorizes the delete.
 	if _, err := h.service.AutoAllocatedTopology(acting, target, match); err != nil {
@@ -116,6 +124,15 @@ func (h handler) deleteAutoAllocatedTopology(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	writeNoContent(w)
+}
+
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/auto_allocate/db.py#L206-L217
+func (h handler) refuseTopologyWithoutProject(w http.ResponseWriter, acting app.Caller) {
+	if err := h.service.CheckAutoAllocationRequirements(acting); err != nil {
+		writeAutoAllocationError(w, err)
+		return
+	}
+	writeResourceNotFound(w)
 }
 
 func writeAutoAllocationError(w http.ResponseWriter, err error) {

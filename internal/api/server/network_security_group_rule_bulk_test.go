@@ -195,7 +195,7 @@ func TestNeutronBulkSecurityGroupRulesAreAtomic(t *testing.T) {
 	unscoped, _ := newUnscopedIdentityClient(t, instance.URL+identityPath)
 	status, _, body := request(t, instance, http.MethodPost, securityGroupRulesPath, bulk(valid),
 		map[string]string{"X-Auth-Token": unscoped.Token()})
-	assert.Equal(t, http.StatusForbidden, status, "%s", body)
+	assert.Equal(t, http.StatusBadRequest, status, "%s", body)
 	payload := bulk(ruleBody(group.ID, "tcp", 22), `{"security_group_rule":`+ruleBody(group.ID, "tcp", 443)+`}`)
 
 	status, headers, body := request(t, instance, http.MethodPost, securityGroupRulesPath, payload, auth)

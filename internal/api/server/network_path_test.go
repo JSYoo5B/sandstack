@@ -124,7 +124,7 @@ func TestEncodedNetworkPathsPreserveVisibilityAndRequestGuards(t *testing.T) {
 	}{
 		{"", private, 401, 401}, {"invalid", private, 401, 401},
 		{secondary.Token(), private, 404, 404},
-		{unscoped.ProviderClient.Token(), private, 404, 403},
+		{unscoped.ProviderClient.Token(), private, 404, 404},
 		{provider.Token(), external, 200, 403},
 	} {
 		for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {

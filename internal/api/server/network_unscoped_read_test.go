@@ -113,24 +113,38 @@ func TestNeutronUnscopedReadVisibilityAndWriteBoundary(t *testing.T) {
 		assert.JSONEq(t, `{"NeutronError":{"type":"HTTPInternalServerError",`+
 			`"message":"Request Failed: internal server error while processing your request.","detail":""}}`, string(body))
 	}
+	for _, create := range []struct{ name, path, body string }{
+		{"network", networksPath, `{"network":{"name":"denied"}}`},
+		{"subnet", subnetsPath, fmt.Sprintf(`{"subnet":{"network_id":%q,"ip_version":4,"cidr":"198.51.100.0/24"}}`, externalNetworkID)},
+		{"port", portsPath, fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID)},
+		{"router", routersPath, `{"router":{"name":"denied"}}`},
+		{"security group", securityGroupsPath, `{"security_group":{"name":"denied"}}`},
+		{"floating IP", floatingIPsPath, fmt.Sprintf(`{"floatingip":{"floating_network_id":%q}}`, externalNetworkID)},
+	} {
+		t.Run("create "+create.name+" without a project", func(t *testing.T) {
+			status, _, body := request(t, instance, http.MethodPost, create.path, create.body, auth)
+
+			assert.Equal(t, http.StatusBadRequest, status, "%s", body)
+			assert.JSONEq(t, `{"NeutronError":{"type":"HTTPBadRequest",`+
+				`"message":"Running without keystone AuthN requires that project_id is specified","detail":""}}`, string(body))
+		})
+	}
+	status, _, ports := request(t, instance, http.MethodGet, portsPath+"?network_id="+externalNetworkID, "", auth)
+	assert.Equal(t, http.StatusOK, status, "%s", ports)
+	assert.JSONEq(t, `{"ports":[]}`, string(ports))
+	status, _, port := request(t, instance, http.MethodGet, portsPath+"/"+resources.portID, "", auth)
+	assert.Equal(t, http.StatusNotFound, status, "%s", port)
+	assertPortNeutronError(t, port, "PortNotFound")
 	for _, operation := range []struct{ name, method, path, body string }{
-		{"create network", http.MethodPost, networksPath, `{"network":{"name":"denied"}}`},
 		{"update network", http.MethodPut, networksPath + "/" + externalNetworkID, `{"network":{"name":"denied"}}`},
 		{"delete network", http.MethodDelete, networksPath + "/" + externalNetworkID, ""},
-		{"create subnet", http.MethodPost, subnetsPath, fmt.Sprintf(`{"subnet":{"network_id":%q,"ip_version":4,"cidr":"198.51.100.0/24"}}`, externalNetworkID)},
 		{"update subnet", http.MethodPut, subnetsPath + "/" + externalSubnetID, `{"subnet":{"name":"denied"}}`},
 		{"delete subnet", http.MethodDelete, subnetsPath + "/" + externalSubnetID, ""},
-		{"create port", http.MethodPost, portsPath, fmt.Sprintf(`{"port":{"network_id":%q}}`, resources.networkID)},
-		{"create router", http.MethodPost, routersPath, `{"router":{"name":"denied"}}`},
-		{"create security group", http.MethodPost, securityGroupsPath, `{"security_group":{"name":"denied"}}`},
-		{"create floating IP", http.MethodPost, floatingIPsPath, fmt.Sprintf(`{"floatingip":{"floating_network_id":%q}}`, externalNetworkID)},
 		{"create tags", http.MethodPost, networksPath + "/" + externalNetworkID + "/tags", `{"tags":["denied"]}`},
 		{"replace tags", http.MethodPut, networksPath + "/" + externalNetworkID + "/tags", `{"tags":["denied"]}`},
 		{"delete tags", http.MethodDelete, networksPath + "/" + externalNetworkID + "/tags", ""},
 		{"add tag", http.MethodPut, networksPath + "/" + externalNetworkID + "/tags/denied", ""},
 		{"delete tag", http.MethodDelete, networksPath + "/" + externalNetworkID + "/tags/denied", ""},
-		{"list external system ports", http.MethodGet, portsPath + "?network_id=" + externalNetworkID, ""},
-		{"show another project's port", http.MethodGet, portsPath + "/" + resources.portID, ""},
 	} {
 		t.Run(operation.name, func(t *testing.T) {
 			status, headers, body := request(t, instance, operation.method, operation.path, operation.body, auth)

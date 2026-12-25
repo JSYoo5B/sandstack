@@ -246,16 +246,12 @@ func TestNeutronNetworkDescriptionFiltersAndAccess(t *testing.T) {
 		if method == http.MethodPut {
 			payload = `{"network":{"description":"must not change"}}`
 		}
-		unscopedStatus := http.StatusForbidden
-		if method == http.MethodGet {
-			unscopedStatus = http.StatusNotFound
-		}
 		for _, denied := range []struct {
 			token  string
 			status int
 		}{
 			{"", http.StatusUnauthorized}, {"invalid-token", http.StatusUnauthorized},
-			{second.Token(), http.StatusNotFound}, {unscoped.ProviderClient.Token(), unscopedStatus},
+			{second.Token(), http.StatusNotFound}, {unscoped.ProviderClient.Token(), http.StatusNotFound},
 		} {
 			status, _, body := request(t, instance, method, networksPath+"/"+first.ID, payload,
 				map[string]string{"X-Auth-Token": denied.token})

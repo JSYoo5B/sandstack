@@ -113,18 +113,18 @@ discovered, err := networks.ExtractNetworks(networkPages)
 | Network and subnet lists | `200`, containing external resources and those shared with all projects. |
 | External network or subnet detail | `200`. |
 | Private or missing network/subnet detail | `404`. |
-| Network/subnet tag list or confirmation | `403`, also for external resources. A missing resource follows the existing tag endpoint's `500` behavior. |
+| Network/subnet tag list or confirmation | `200`/`204` when shared with all projects; otherwise `403`, also for external resources. A missing resource follows the existing tag endpoint's `500` behavior. |
+| Port, router, and floating IP lists | `200`, empty. |
 | Extension list and known alias | `200`. An unknown alias returns `404`. |
 
 A domain-scoped or system-scoped token
 [reads no network or subnet](network-policy.md#tokens-without-a-project).
 
-Neutron writes and other read routes, including ports, require project scope
-and return `403` for the unscoped caller. The sandbox models an external
-network and subnet. See [Neutron network read policy], [Neutron subnet read
-policy], and [Neutron external visibility]. The
-[tag guide](network-tags.md) and [extension guide](network-extensions.md)
-describe their response bodies.
+Neutron applies its [rules for a caller without a project](network-policy.md#unscoped-tokens)
+to every other read and write. The sandbox models an external network and
+subnet. See [Neutron network read policy], [Neutron subnet read policy], and
+[Neutron external visibility]. The [tag guide](network-tags.md) and
+[extension guide](network-extensions.md) describe their response bodies.
 
 Network detail faults apply to authorized external reads. An unscoped
 external detail request consumes its one-shot failure and can observe its

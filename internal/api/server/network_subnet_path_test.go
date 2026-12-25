@@ -92,19 +92,10 @@ func TestNeutronSubnetRoutesDecodeIDOnce(t *testing.T) {
 				status, _, body := request(t, instance, method, denied.path, payload, map[string]string{"X-Auth-Token": denied.token})
 				require.Equal(t, denied.status, status, "%s", body)
 			}
-			foreignCode, unscopedCode := http.StatusNotFound, http.StatusForbidden
-			if method == http.MethodGet {
-				foreignCode, unscopedCode = http.StatusNotFound, http.StatusNotFound
-			}
-			for _, denied := range []struct {
-				token  string
-				status int
-			}{
-				{second.Token(), foreignCode}, {unscoped.Token(), unscopedCode},
-			} {
+			for _, token := range []string{second.Token(), unscoped.Token()} {
 				for _, path := range []string{canonical, encoded} {
-					status, _, body := request(t, instance, method, path, payload, map[string]string{"X-Auth-Token": denied.token})
-					require.Equal(t, denied.status, status, "%s", body)
+					status, _, body := request(t, instance, method, path, payload, map[string]string{"X-Auth-Token": token})
+					require.Equal(t, http.StatusNotFound, status, "%s", body)
 				}
 			}
 			if method == http.MethodPut {

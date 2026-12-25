@@ -216,7 +216,7 @@ func TestPortListFaultControlsPreserveOwnerMarkerValidationAndReset(t *testing.T
 		status       int
 	}{
 		{"", "", http.StatusUnauthorized}, {"", "invalid-token", http.StatusUnauthorized},
-		{"", unscoped.Token(), http.StatusForbidden},
+		{"", unscoped.Token(), http.StatusOK},
 		{"?name=%88", secondary.Token(), http.StatusInternalServerError},
 		{"?unknown_filter=x", secondary.Token(), http.StatusBadRequest},
 		{"?fixed_ips=bad", secondary.Token(), http.StatusBadRequest},
