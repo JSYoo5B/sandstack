@@ -387,8 +387,8 @@ See the [Cinder group lookup].
   group that no backend takes.
 - A group snapshot reaches its final status at once, and its snapshots
   skip `creating`.
-- Deleting a volume without a host still returns `400` when it has snapshots or
-  attachments. Cinder deletes it and leaves its snapshots behind.
+- Deleting a volume without a host still returns `400` when it has attachments.
+  Cinder deletes it.
 - A generic group reaches its final status at once.
 - No group replicates data; see the
   [replication actions](#replication-actions).

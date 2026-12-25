@@ -26,6 +26,36 @@ TOKEN=$(curl --fail -s -D - -o /dev/null -X POST -H "Content-Type: application/j
 curl --fail -H "X-Auth-Token: $TOKEN" http://127.0.0.1:8080/identity/v3/auth/catalog
 ```
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli)
+as the administrator, create a project and a user who may use it:
+
+```sh
+openstack project create demo
+openstack user create --password demo-password demo
+openstack role add --project demo --user demo member
+```
+
+Act as that user, then invalidate its tokens:
+
+```sh
+export OS_USERNAME=demo OS_PASSWORD=demo-password OS_PROJECT_NAME=demo
+TOKEN=$(openstack token issue -f value -c id)
+curl -sS -o /dev/null -w '%{http_code}\n' -H "X-Auth-Token: $TOKEN" http://127.0.0.1:8080/identity/v3/auth/catalog
+curl --fail -X POST -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" http://127.0.0.1:8080/_sandstack/identity/invalidate-tokens
+curl -sS -o /dev/null -w '%{http_code}\n' -H "X-Auth-Token: $TOKEN" http://127.0.0.1:8080/identity/v3/auth/catalog
+```
+
+The first read returns `200` and the second `401`. A new command signs in again.
+As the administrator, delete both:
+
+```sh
+export OS_USERNAME=admin OS_PASSWORD="$SANDSTACK_ADMIN_PASSWORD" OS_PROJECT_NAME=admin
+openstack user delete demo
+openstack project delete demo
+```
+
 ## Bootstrap
 
 At startup and on every [sandbox reset](reset.md), SandStack runs the

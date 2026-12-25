@@ -35,6 +35,37 @@ and both roots without `lbaas` reach the same resources.
 | `GET /providers` | Lists `amphora` and its alias `octavia`. |
 | `GET /providers/{name}/flavor_capabilities` and `GET /providers/{name}/availability_zone_capabilities` | Lists the settings that profiles can hold. |
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli),
+build a load balancer on the seeded public subnet:
+
+```sh
+openstack loadbalancer create --name web --vip-subnet-id public-subnet
+openstack loadbalancer listener create --name http --protocol HTTP --protocol-port 80 web
+openstack loadbalancer pool create --name app --listener http --protocol HTTP --lb-algorithm ROUND_ROBIN
+openstack loadbalancer member create --address 192.0.2.10 --protocol-port 8080 app
+openstack loadbalancer status show web
+```
+
+[Hold an operation](#provisioning-states) to see it pending, then fail it:
+
+```sh
+LB=$(openstack loadbalancer show web -f value -c id)
+CONTROL=http://127.0.0.1:8080/_sandstack/load-balancer
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-operations"
+openstack loadbalancer set --description changed "$LB"
+openstack loadbalancer show "$LB" -c provisioning_status
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/loadbalancers/$LB/fail-operation"
+curl --fail -X DELETE -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-operations"
+```
+
+The load balancer is now in `ERROR`. Delete it with its children:
+
+```sh
+openstack loadbalancer delete --cascade "$LB"
+```
+
 ## VIP port
 
 A create names a `vip_port_id`, `vip_subnet_id`, or `vip_network_id`. Unless the

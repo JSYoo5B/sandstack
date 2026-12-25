@@ -239,12 +239,14 @@ returns `202`, and the volume changes only with `migration_policy`
 current or new encryption provider is LUKS, because Nova's libvirt driver
 refuses that [volume swap]; with another provider it changes. It also stays
 unchanged when an attachment was made through the Block Storage API, for a host
-or a server, because Nova cannot [swap an attachment] it did not make. The
-migration status becomes `success` when the volume changes and `error` when the
-migration fails; a volume that never migrates, because of the policy or a
-snapshot, keeps its own. A change also [renews the attachments](#migration) of
-an attached volume. [Transfers of encrypted
-volumes](volume-transfers.md#encrypted-volumes) depend on the resource and microversion.
+or a server, or when a server is not `ACTIVE`, `PAUSED`, or `VERIFY_RESIZE`,
+because Nova cannot [swap an attachment] there. The migration status becomes
+`success` when the volume changes and `error` when the migration fails; a volume
+that never migrates, because of the policy or a snapshot, keeps its own. As in a
+[migration](#migration), the servers record a `swap_volume` action, and a change
+renews the attachments of an attached volume.
+[Transfers of encrypted volumes](volume-transfers.md#encrypted-volumes) depend
+on the resource and microversion.
 Uploading one to an image requires `raw` and `bare`, and records
 `cinder_encryption_key_id` and its deletion policy on the image. A restored
 volume takes the backed-up key, or none for an unencrypted backup. Restoring an

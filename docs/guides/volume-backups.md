@@ -303,8 +303,9 @@ project, user, status, host, and availability zone of the record are ignored.
 ## Omissions
 
 See [Update backups and backup metadata](volume-backup-updates.md) for
-microversions 3.9 and 3.43. Restores do not copy volume data, and
-encryption key handling does not apply.
+microversions 3.9 and 3.43. Restores do not copy volume data. See
+[Encrypted volumes](volume-administration.md#encrypted-volumes) for backups of
+them.
 
 ## Verification
 

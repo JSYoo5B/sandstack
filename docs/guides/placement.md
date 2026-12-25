@@ -25,6 +25,38 @@ curl -sS http://127.0.0.1:8080/placement/resource_providers \
 `OpenStack-API-Version: placement 1.x` selects a microversion from `1.0`, the
 default, to `1.39`. `latest` selects the newest.
 
+Gophercloud v2.15.0 reaches the service with `openstack.NewPlacementV1`. Set
+`Microversion` on the service client.
+
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli)
+as the administrator, describe a host with a custom resource and claim it:
+
+```sh
+export OS_PLACEMENT_API_VERSION=1.39
+openstack resource class create CUSTOM_GPU
+HOST=$(openstack resource provider create gpu-host -f value -c uuid)
+openstack resource provider inventory set "$HOST" --resource CUSTOM_GPU=2
+openstack allocation candidate list --resource CUSTOM_GPU=1
+CONSUMER=00000000-0000-4000-8000-000000000001
+openstack resource provider allocation set "$CONSUMER" --allocation "rp=$HOST,CUSTOM_GPU=1" \
+  --project-id "$(openstack project show admin -f value -c id)" \
+  --user-id "$(openstack user show admin -f value -c id)" --consumer-type EXAMPLE
+openstack resource provider usage show "$HOST"
+```
+
+A claim beyond the inventory fails with `409`, and so does deleting a provider in
+use. Release the claim first:
+
+```sh
+openstack resource provider allocation delete "$CONSUMER"
+openstack resource provider delete "$HOST"
+openstack resource class delete CUSTOM_GPU
+```
+
+Placement has no hold control, because its requests finish at once.
+
 ## Resources
 
 | Path below `/placement` | Methods | From |

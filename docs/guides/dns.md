@@ -8,6 +8,36 @@ catalog lists a `dns` endpoint at `/dns`, which Gophercloud's `NewDNSV2` uses.
 SandStack runs no name server. It neither sends nor answers DNS queries, so a
 zone's records can be read only through this API.
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli),
+create a zone and a record set:
+
+```sh
+openstack zone create --email admin@example.com example.com.
+openstack recordset create example.com. www --type A --record 192.0.2.10
+openstack recordset list example.com.
+```
+
+[Hold a change](#zone-and-record-set-states) to see it pending, then fail it:
+
+```sh
+ZONE=$(openstack zone show example.com. -f value -c id)
+CONTROL=http://127.0.0.1:8080/_sandstack/dns
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-changes"
+openstack zone set --ttl 300 example.com.
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/zones/$ZONE/fail-change"
+openstack zone show example.com. -c status -c action
+curl --fail -X DELETE -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-changes"
+```
+
+The zone shows `ERROR` until the next change is applied. Delete it with its
+record sets:
+
+```sh
+openstack zone delete example.com.
+```
+
 ## Served operations
 
 | Resource | Operations |

@@ -142,8 +142,8 @@ router, and a revision in `If-Match` behave as for DHCP scheduling. See the
 
 - SandStack creates no `network:dhcp` port for a hosted network, so removing a
   binding reserves no port.
-- The host reaches every physical network, although its `bridge-mappings` name
-  only `public`, so a gateway on any external network is hosted.
+- A gateway on any external network is hosted, although the host's
+  `bridge-mappings` name only `public`.
 - After `enable_default_route_ecmp` is turned off, ML2/OVN keeps the default
   routes of the extra gateways until it builds the gateways again. SandStack
   counts them as removed, so the next update hosts the router again.

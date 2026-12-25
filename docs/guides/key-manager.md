@@ -14,6 +14,37 @@ and transport key.
 Behavior follows Barbican's default configuration at the
 [pinned commit][barbican].
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli),
+store a secret and read it back:
+
+```sh
+SECRET=$(openstack secret store --name example --payload 'made-up value' -f value -c 'Secret href')
+openstack secret get "$SECRET" --payload
+```
+
+[Hold an order](#orders) to see it pending, then fail it:
+
+```sh
+CONTROL=http://127.0.0.1:8080/_sandstack/key-manager
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-orders"
+ORDER=$(openstack secret order create key --algorithm aes --bit-length 256 -f value -c 'Order href')
+openstack secret order get "$ORDER" -c Status
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/orders/${ORDER##*/}/fail-create"
+openstack secret order get "$ORDER" -c Status -c 'Error message'
+curl --fail -X DELETE -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-orders"
+```
+
+Delete both:
+
+```sh
+openstack secret order delete "$ORDER"
+openstack secret delete "$SECRET"
+```
+
+Gophercloud v2.15.0 reaches the service with `openstack.NewKeyManagerV1`.
+
 ## Resources
 
 | Path below `/key-manager/v1` | Methods |
@@ -204,7 +235,7 @@ and `403` for others.
   drops those that Python's `mimetypes` knows, which depends on the Python
   version and the host.
 - Requests that Barbican opens to [every media type][media types], such as
-  reading or deleting a secret, accept any `Accept` value. Barbican returns
+  deleting a secret, accept any `Accept` value. Barbican returns
   `406` for a type that Python's `mimetypes` does not know. Reading a payload in
   such a type returns `406` here too, with a different description.
 - Extra path segments below a container, an order or a transport key return

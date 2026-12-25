@@ -61,6 +61,26 @@ with `curl`, get a token as in the
 [Identity guide](docs/guides/identity.md#configuration). SandStack controls are
 under `/_sandstack` and take `SANDSTACK_ADMIN_TOKEN` in the `X-SandStack-Admin-Token` header.
 
+## Use the `openstack` CLI
+
+Point the client at the sandbox as the fixture user:
+
+```sh
+export OS_AUTH_URL=http://127.0.0.1:8080/identity/v3 OS_IDENTITY_API_VERSION=3
+export OS_USERNAME=fixture-user OS_PASSWORD=fixture-password OS_USER_DOMAIN_NAME=Default
+export OS_PROJECT_NAME=fixture-project OS_PROJECT_DOMAIN_NAME=Default
+openstack catalog list
+```
+
+To act as the administrator, start SandStack with `SANDSTACK_ADMIN_PASSWORD` too,
+then set `OS_USERNAME` and `OS_PROJECT_NAME` to `admin` and `OS_PASSWORD` to that
+password. For a system-scoped token, unset `OS_PROJECT_NAME` and
+`OS_PROJECT_DOMAIN_NAME` and set `OS_SYSTEM_SCOPE=all`.
+
+The optional services need the client's plugins: `python-octaviaclient`,
+`python-designateclient`, `python-barbicanclient`, `osc-placement`, and
+`python-ironicclient`.
+
 ## Held states
 
 Some operations stay in a transitional status until a test finishes or fails

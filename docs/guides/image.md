@@ -63,6 +63,35 @@ Image `created_at` and `updated_at` are UTC with second precision, such as
 sub-second time. PATCH values, such as a name containing `%2F`, remain literal.
 See the [Glance metadata show controller] and [Glance update serializer].
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli), upload
+an image and download it again:
+
+```sh
+echo 'made-up data' > demo.raw
+openstack image create --disk-format raw --container-format bare --file demo.raw demo
+openstack image save --file copy.raw demo
+```
+
+[Fail its next download](image-data.md#fail-the-next-image-download). The client
+reports the `503` and retries by itself:
+
+```sh
+FAULT=http://127.0.0.1:8080/_sandstack/image/images/$(openstack image show demo -f value -c id)/unavailable-download
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$FAULT"
+openstack image save --file copy.raw demo
+```
+
+Delete the image and the files:
+
+```sh
+openstack image delete demo
+rm demo.raw copy.raw
+```
+
+[Hold an import](image-import.md#hold-an-import) to keep an image `importing`.
+
 ## Create a queued image
 
 Use `images.Create` in Gophercloud v2.15.0 with a nonempty `Name` and the

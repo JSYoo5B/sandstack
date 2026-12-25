@@ -26,6 +26,39 @@ Compute URLs also compare the decoded project ID with the token's project.
 Detail response links use the canonical IDs. See [URI unreserved characters]
 and [URI decoding].
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli),
+boot a server on a network of its own and stop it:
+
+```sh
+openstack network create demo
+openstack subnet create --network demo --subnet-range 10.0.0.0/24 demo-subnet
+openstack server create --image fixture-image --flavor m1.tiny --network demo --wait demo
+openstack server stop demo
+openstack server show demo -c status -c addresses
+```
+
+[Hold a build](compute-servers.md#wait-for-the-server) to see it in `BUILD`, then
+fail it:
+
+```sh
+CONTROL=http://127.0.0.1:8080/_sandstack/compute
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-builds"
+SERVER=$(openstack server create --image fixture-image --flavor m1.tiny --network demo held -f value -c id)
+openstack server show held -c status
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/servers/$SERVER/fail-create"
+openstack server show held -c status -c fault
+curl --fail -X DELETE -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-builds"
+```
+
+Delete the servers before the network:
+
+```sh
+openstack server delete --wait demo held
+openstack network delete demo
+```
+
 ## Microversions
 
 SandStack advertises Compute API microversions **2.1** to **2.104** and

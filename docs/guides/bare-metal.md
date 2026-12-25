@@ -50,10 +50,45 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET /drivers` and `GET /drivers/{driver}` | Describes `fake-hardware`, the only driver. `/properties` and `/raid/logical_disk_properties` are below it. `/vendor_passthru/methods` lists no methods, and calling one returns `400`. |
 | `GET /conductors` and `GET /conductors/{host}` | Describes the conductor `sandstack`. |
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli)
+with a system-scoped token, enroll a node and deploy it:
+
+```sh
+openstack baremetal node create --driver fake-hardware --name node-1
+openstack baremetal node manage node-1 --wait
+openstack baremetal node provide node-1 --wait
+openstack baremetal node deploy node-1 --wait
+openstack baremetal node show node-1 -c provision_state
+```
+
+[Hold an operation](#hold-and-fail-operations) to see its transitional state, then
+fail it:
+
+```sh
+NODE=$(openstack baremetal node show node-1 -f value -c uuid)
+CONTROL=http://127.0.0.1:8080/_sandstack/bare-metal
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-operations"
+openstack baremetal node rebuild node-1
+openstack baremetal node show node-1 -c provision_state -c reservation
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/nodes/$NODE/fail-operation"
+openstack baremetal node show node-1 -c provision_state -c last_error
+curl --fail -X DELETE -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/hold-operations"
+```
+
+A node can be deleted once it is `available` again:
+
+```sh
+openstack baremetal node undeploy node-1 --wait
+openstack baremetal node delete node-1
+```
+
 ## Microversions
 
 `X-OpenStack-Ironic-API-Version` or `OpenStack-API-Version: baremetal` selects a
-microversion from 1.1 to 1.115, or `latest`. The default is 1.1. Fields, filters,
+microversion from 1.1 to 1.115, or `latest`. The default is 1.1. With
+Gophercloud, set `Microversion` on the service client. Fields, filters,
 and paths that are newer than the microversion are hidden or refused as in
 Ironic.
 

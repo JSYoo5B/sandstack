@@ -299,6 +299,7 @@ A successful request records one of these actions:
 | [Interface attachment delete](compute-servers.md#attach-and-detach-interfaces) | `detach_interface` |
 | [`volume-extended` external event](compute-external-events.md#effects) | `extend_volume` |
 | [Migration of an attached volume](volume-administration.md#migration) | `swap_volume` |
+| [Retype of an attached volume to another encryption](volume-administration.md#encrypted-volumes) | `swap_volume` |
 | [`power-update` external event](compute-external-events.md#effects) with `POWER_ON` or `POWER_OFF` | `start` or `stop` |
 
 Nova checks the lock, server state, and volume state before it records an

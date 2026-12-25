@@ -14,7 +14,11 @@ const (
 	VolumeHost = VolumeServiceHost + "#sandstack"
 )
 
-const migrationStarting = "starting"
+const (
+	migrationStarting = "starting"
+	// migrationRunning marks a retype that waits for the servers.
+	migrationRunning = "migrating"
+)
 
 var ErrMigrationConflict = errors.New("the volume cannot be migrated to the destination")
 

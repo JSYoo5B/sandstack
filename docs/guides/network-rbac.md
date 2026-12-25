@@ -193,9 +193,8 @@ composition], and [policy refusal message].
 
 - Neutron wraps callback failures with the callback name and a
   process-specific hash. SandStack returns the inner message only.
-- A `null` or missing `object_type`, non-string `object_type`, and an
-  update without `target_tenant` return `400`. Upstream behavior in those
-  cases is not a stable contract.
+- A `null`, missing, or non-string `object_type` returns `400`. Upstream
+  behavior in those cases is not a stable contract.
 - A create body with both `rbac_policy` and `rbac_policies` returns `400`.
   Neutron validates the first, then takes the [second as the items][RBAC
   bulk dispatch] and fails.

@@ -15,7 +15,13 @@ func (s *Service) swapOnServers(volume domain.Volume, luks bool) bool {
 	if slices.ContainsFunc(volume.Attachments, func(a domain.Attachment) bool { return !a.Compute() }) {
 		return false
 	}
-	return len(volume.Attachments) == 0 || s.servers == nil || s.servers.SwapMigratedVolume(volume, luks)
+	if len(volume.Attachments) == 0 {
+		return true
+	}
+	if s.servers == nil {
+		return !luks
+	}
+	return s.servers.SwapMigratedVolume(volume, luks)
 }
 
 func (s *Service) completeMigration(volumeID string, failed bool) error {

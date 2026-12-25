@@ -79,13 +79,15 @@ func TestRetypeOfAttachedVolumeRefusesLUKSSwap(t *testing.T) {
 		{"plain", true, "success"},
 	} {
 		t.Run(test.provider, func(t *testing.T) {
-			seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateInUse}
+			seed := domain.Volume{ID: fixtureID, ProjectID: "project", Size: 1, State: domain.StateAvailable}
 			id := 64
 			service := app.New(seed, time.Now, func() string {
 				id++
 				return fmt.Sprintf("%08x-0000-4000-8000-000000000000", id)
 			})
 			secret, err := service.CreateVolumeType(app.VolumeTypeCreate{Name: "secret", Public: true})
+			require.NoError(t, err)
+			_, err = service.Attach(seed.ProjectID, "server", seed.ID)
 			require.NoError(t, err)
 			location, cipher := "front-end", "aes"
 			_, err = service.CreateTypeEncryption(secret.ID, app.TypeEncryptionChange{

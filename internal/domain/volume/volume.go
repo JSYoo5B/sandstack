@@ -30,6 +30,7 @@ const (
 	StateReverting        State = "reverting"
 	StateDownloading      State = "downloading"
 	StateMaintenance      State = "maintenance"
+	StateRetyping         State = "retyping"
 )
 
 type Volume struct {

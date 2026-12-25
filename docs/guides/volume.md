@@ -33,6 +33,35 @@ attachment checks; double-encoded IDs return `404`. JSON type references
 and image names stay literal. See the [Cinder volume action controllers]
 and [Cinder image metadata action].
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli),
+create a volume. It stays `creating` until a control finishes it, unless
+SandStack runs with
+[`SANDSTACK_COMPLETE_VOLUME_OPERATIONS=true`](../../README.md#held-states):
+
+```sh
+VOLUME=$(openstack volume create --size 1 demo -f value -c id)
+CONTROL=http://127.0.0.1:8080/_sandstack/volume
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/volumes/$VOLUME/complete-create"
+openstack volume show demo -c status
+```
+
+Fail a [snapshot](volume-snapshots.md) of it:
+
+```sh
+SNAPSHOT=$(openstack volume snapshot create --volume demo demo-snapshot -f value -c id)
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$CONTROL/snapshots/$SNAPSHOT/fail-create"
+openstack volume snapshot show demo-snapshot -c status
+```
+
+Delete the snapshot before the volume:
+
+```sh
+openstack volume snapshot delete demo-snapshot
+openstack volume delete demo
+```
+
 ## Projects
 
 The project ID in a project-qualified URL is decoded once before it is

@@ -1217,8 +1217,8 @@ request takes place. Schema errors return `400` with Nova's validation message.
 A server create takes a shared group by ID, not by name. An `admin` create may
 name the ID of another project's unshared group, and the build then fails with
 the same faults as another project's port. The reason for a forced host is
-`Security group {security_group_id} not found.` A create without networks
-never reads the group. See the [Nova create lookup].
+`Security group {security_group_id} not found.` Without networks, the build
+never reads the group and succeeds. See the [Nova create lookup].
 
 Interface attachments have no `tag` at v2.1. An address outside the
 network's subnets returns `500` naming

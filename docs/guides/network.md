@@ -43,6 +43,39 @@ ownership checks apply to the same resource. See [URI equivalence],
 [Neutron network mutation controller]. The [Neutron network attributes]
 define the JSON name and administrative state fields.
 
+## First steps
+
+With the [`openstack` CLI set up](../../README.md#use-the-openstack-cli),
+build a routed network with a port and a floating IP:
+
+```sh
+openstack network create demo
+openstack subnet create --network demo --subnet-range 10.0.0.0/24 demo-subnet
+openstack router create --external-gateway public demo-router
+openstack router add subnet demo-router demo-subnet
+openstack port create --network demo demo-port
+openstack floating ip create --port demo-port public
+```
+
+[Inject an outage](#inject-and-clear-a-network-outage) and clear it:
+
+```sh
+FAULT=http://127.0.0.1:8080/_sandstack/network/networks/$(openstack network show demo -f value -c id)/fault
+curl --fail -X PUT -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$FAULT"
+openstack network show demo -c admin_state_up -c status
+curl --fail -X DELETE -H "X-SandStack-Admin-Token: $SANDSTACK_ADMIN_TOKEN" "$FAULT"
+```
+
+Delete the resources in reverse order:
+
+```sh
+openstack floating ip delete "$(openstack floating ip list --port demo-port -f value -c ID)"
+openstack port delete demo-port
+openstack router remove subnet demo-router demo-subnet
+openstack router delete demo-router
+openstack network delete demo
+```
+
 ## List the core resources
 
 `GET /network/v2.0/`, with the trailing slash and a token, returns Neutron's
