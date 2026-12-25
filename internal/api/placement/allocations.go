@@ -27,18 +27,15 @@ func consumerType(consumer domain.Consumer) string {
 
 func listConsumerAllocations(c *call) error {
 	allocations := c.service.ConsumerAllocations(c.path("consumer_uuid"))
-	type held struct {
-		Generation int            `json:"generation"`
-		Resources  map[string]int `json:"resources"`
-	}
-	byProvider := map[string]held{}
+	byProvider := newObject()
 	for _, allocation := range allocations {
-		entry, ok := byProvider[allocation.ProviderUUID]
-		if !ok {
-			entry = held{Generation: allocation.ProviderGeneration, Resources: map[string]int{}}
-			byProvider[allocation.ProviderUUID] = entry
+		if !byProvider.has(allocation.ProviderUUID) {
+			entry := newObject()
+			entry.set("resources", newObject())
+			entry.set("generation", allocation.ProviderGeneration)
+			byProvider.set(allocation.ProviderUUID, entry)
 		}
-		entry.Resources[allocation.ResourceClass] = allocation.Used
+		byProvider.object(allocation.ProviderUUID).object("resources").set(allocation.ResourceClass, allocation.Used)
 	}
 	view := map[string]any{"allocations": byProvider}
 	if len(allocations) > 0 && c.version >= 12 {
@@ -61,21 +58,17 @@ func listProviderAllocations(c *call) error {
 	if err != nil {
 		return notFound("Resource provider '%s' not found: %s", uuid, err)
 	}
-	type held struct {
-		Resources  map[string]int `json:"resources"`
-		Generation *int           `json:"consumer_generation,omitempty"`
-	}
-	byConsumer := map[string]held{}
+	byConsumer := newObject()
 	for _, allocation := range allocations {
-		entry, ok := byConsumer[allocation.Consumer.UUID]
-		if !ok {
-			entry = held{Resources: map[string]int{}}
+		if !byConsumer.has(allocation.Consumer.UUID) {
+			entry := newObject()
+			entry.set("resources", newObject())
 			if c.version >= 28 {
-				entry.Generation = &allocation.Consumer.Generation
+				entry.set("consumer_generation", allocation.Consumer.Generation)
 			}
-			byConsumer[allocation.Consumer.UUID] = entry
+			byConsumer.set(allocation.Consumer.UUID, entry)
 		}
-		entry.Resources[allocation.ResourceClass] = allocation.Used
+		byConsumer.object(allocation.Consumer.UUID).object("resources").set(allocation.ResourceClass, allocation.Used)
 	}
 	c.modified(c.latestAllocation(allocations))
 	return c.write(http.StatusOK, map[string]any{
@@ -207,10 +200,10 @@ func reshape(c *call) error {
 	return c.empty(http.StatusNoContent)
 }
 
-func resourceMap(resources []app.ResourceAmount) map[string]int {
-	amounts := make(map[string]int, len(resources))
+func resourceMap(resources []app.ResourceAmount) *object {
+	amounts := newObject()
 	for _, resource := range resources {
-		amounts[resource.Class] = resource.Amount
+		amounts.set(resource.Class, resource.Amount)
 	}
 	return amounts
 }
@@ -248,18 +241,18 @@ func showTotalUsages(c *call) error {
 		filter.ConsumerType, _ = c.query.last("consumer_type")
 	}
 	usages := c.service.Usages(filter)
-	view := map[string]any{}
+	view := newObject()
 	for _, usage := range usages {
 		if c.version < 38 {
-			view = map[string]any{}
-			for class, amount := range resourceMap(usage.Resources) {
-				view[class] = amount
-			}
+			view = resourceMap(usage.Resources)
 			break
 		}
-		group := resourceMap(usage.Resources)
-		group["consumer_count"] = usage.ConsumerCount
-		view[usage.ConsumerType] = group
+		group := newObject()
+		for _, resource := range usage.Resources {
+			group.set(resource.Class, resource.Amount)
+			group.set("consumer_count", usage.ConsumerCount)
+		}
+		view.set(usage.ConsumerType, group)
 	}
 	c.modified(c.now())
 	return c.write(http.StatusOK, map[string]any{"usages": view})

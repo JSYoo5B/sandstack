@@ -43,3 +43,29 @@ func TestPlacementListsStandardNamesFirstWire(t *testing.T) {
 	require.NoError(t, json.Unmarshal(candidates, &found))
 	assert.Equal(t, []string{"HW_NUMA_ROOT", "CUSTOM_FAST"}, found.Summaries[placementRoot].Traits)
 }
+
+// Placement reads allocations in the order in which they were written.
+//
+// https://github.com/openstack/placement/blob/0f8123b47fc6948164ada868907497d12da890fb/placement/handlers/allocation.py#L58-L116
+func TestPlacementKeepsTheOrderOfAllocationsWire(t *testing.T) {
+	const second = "0f000000-0000-4000-8000-000000000001"
+	caller := newPlacementCaller(t)
+	for _, provider := range []string{placementRoot, second} {
+		caller.must(http.StatusCreated, http.MethodPost, "", "/resource_providers",
+			`{"name":"`+provider+`","uuid":"`+provider+`"}`)
+		for _, class := range []string{"DISK_GB", "VCPU"} {
+			caller.must(http.StatusCreated, http.MethodPost, "", "/resource_providers/"+provider+"/inventories",
+				`{"resource_class":"`+class+`","total":4}`)
+		}
+	}
+
+	for _, order := range [][]string{{placementRoot, second}, {second, placementRoot}} {
+		held := `{"` + order[0] + `":{"resources":{"VCPU":1,"DISK_GB":1}},"` + order[1] + `":{"resources":{"DISK_GB":2}}}`
+		caller.must(http.StatusNoContent, http.MethodPut, "1.12", "/allocations/"+placementOwner,
+			`{"allocations":`+held+`,"project_id":"project","user_id":"user"}`)
+
+		listed := string(caller.must(http.StatusOK, http.MethodGet, "1.12", "/allocations/"+placementOwner, ""))
+
+		assert.Regexp(t, order[0]+`.*"VCPU":1,"DISK_GB":1.*`+order[1]+`.*"DISK_GB":2`, listed)
+	}
+}

@@ -35,9 +35,9 @@ func listCandidates(c *call) error {
 			requested = append(requested, resource.Class)
 		}
 	}
-	described := map[string]any{}
+	described := newObject()
 	for _, summary := range summaries {
-		described[summary.Provider.UUID] = c.summaryView(summary, requested)
+		described.set(summary.Provider.UUID, c.summaryView(summary, requested))
 	}
 	c.modified(c.now())
 	return c.write(http.StatusOK, map[string]any{
@@ -58,9 +58,9 @@ func (c *call) candidateView(candidate app.Candidate) map[string]any {
 		}
 		return map[string]any{"allocations": list}
 	}
-	allocations := map[string]any{}
+	allocations := newObject()
 	for _, held := range candidate.Allocations {
-		allocations[held.ProviderUUID] = map[string]any{"resources": resourceMap(held.Resources)}
+		allocations.set(held.ProviderUUID, map[string]any{"resources": resourceMap(held.Resources)})
 	}
 	view := map[string]any{"allocations": allocations}
 	if c.version >= 34 {
@@ -74,10 +74,10 @@ func (c *call) candidateView(candidate app.Candidate) map[string]any {
 }
 
 func (c *call) summaryView(summary app.ProviderSummary, requested []string) map[string]any {
-	resources := map[string]any{}
+	resources := newObject()
 	for _, resource := range summary.Resources {
 		if c.version >= 27 || slices.Contains(requested, resource.Class) {
-			resources[resource.Class] = map[string]any{"capacity": resource.Capacity, "used": resource.Used}
+			resources.set(resource.Class, map[string]any{"capacity": resource.Capacity, "used": resource.Used})
 		}
 	}
 	view := map[string]any{"resources": resources}

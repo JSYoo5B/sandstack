@@ -68,9 +68,9 @@ func (c *call) writeInventory(status int, provider domain.ResourceProvider, inve
 func (c *call) writeInventories(
 	provider domain.ResourceProvider, inventories []domain.Inventory,
 ) error {
-	views, last := map[string]any{}, time.Time{}
+	views, last := newObject(), time.Time{}
 	for _, inventory := range inventories {
-		views[inventory.ResourceClass] = inventoryView(inventory)
+		views.set(inventory.ResourceClass, inventoryView(inventory))
 		at := inventory.ModifiedAt()
 		if at.IsZero() {
 			at = c.now()

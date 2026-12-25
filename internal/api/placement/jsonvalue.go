@@ -27,6 +27,30 @@ func (o *object) set(key string, value any) {
 
 func newObject() *object { return &object{values: map[string]any{}} }
 
+// MarshalJSON writes the members in the order in which they were set.
+func (o *object) MarshalJSON() ([]byte, error) {
+	var out bytes.Buffer
+	out.WriteByte('{')
+	for i, key := range o.keys {
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		name, err := json.Marshal(key)
+		if err != nil {
+			return nil, err
+		}
+		value, err := json.Marshal(o.values[key])
+		if err != nil {
+			return nil, err
+		}
+		out.Write(name)
+		out.WriteByte(':')
+		out.Write(value)
+	}
+	out.WriteByte('}')
+	return out.Bytes(), nil
+}
+
 // decode parses a request body into *object, []any, string, json.Number, bool
 // and nil.
 func decode(data []byte) (any, error) {
