@@ -190,6 +190,9 @@ func (s *Service) CreatePortBinding(portID string, create HostBindingChange) (Ho
 	if _, err := create.apply(&binding); err != nil {
 		return HostBinding{}, err
 	}
+	if err := fitsText(binding.Host, maximumBindingHost); err != nil {
+		return HostBinding{}, err
+	}
 	failed := binding.VIFType() == domain.VIFTypeBindingFailed
 	created := HostBinding{PortBinding: binding, Active: port.ActiveBindingDeleted}
 	switch {

@@ -210,6 +210,9 @@ func (s *Service) createPortLocked(
 	if err := checkQoSPortSupport(s.qosPolicies[effective], port); err != nil {
 		return domain.Port{}, err
 	}
+	if err := fitsText(port.Binding.Host, maximumBindingHost); err != nil {
+		return domain.Port{}, err
+	}
 	return s.publishPort(port), nil
 }
 

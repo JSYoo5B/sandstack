@@ -16,15 +16,16 @@ func TestImageDocumentLimitsAndChoices(t *testing.T) {
 		"X-Auth-Token": auth["X-Auth-Token"],
 		"Content-Type": "application/openstack-images-v2.1-json-patch",
 	}
-	large := strings.Repeat("v", 80<<10)
+	half := strings.Repeat("v", 40<<10)
+	large := half + half
 	const id = "11111111-2222-4333-8444-555555555555"
 
 	status, _, body := request(t, instance, http.MethodPost, imagesPath,
-		`{"id":"`+id+`","note":"`+large+`"}`, auth)
+		`{"id":"`+id+`","note":"`+half+`","other":"`+half+`"}`, auth)
 	require.Equal(t, http.StatusCreated, status, string(body))
 
 	status, _, _ = request(t, instance, http.MethodPatch, imagesPath+"/"+id,
-		`[{"op":"replace","path":"/note","value":"`+large+`"}]`, patch)
+		`[{"op":"replace","path":"/note","value":"`+half+`"},{"op":"replace","path":"/other","value":"`+half+`"}]`, patch)
 	assert.Equal(t, http.StatusOK, status)
 
 	status, _, body = request(t, instance, http.MethodPost, metadefNamespacesPath,

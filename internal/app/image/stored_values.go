@@ -1,6 +1,7 @@
 package image
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -15,6 +16,11 @@ import (
 type StoredValueError struct{ message string }
 
 func (e *StoredValueError) Error() string { return e.message }
+
+// maximumPropertyValue is the size of a MySQL TEXT column in bytes.
+const maximumPropertyValue = 65535
+
+var errPropertyTooLong = errors.New("image property does not fit its database column")
 
 // checkStoredImage checks the attributes that differ from the stored image.
 // https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/common/utils.py#L705-L743
@@ -36,6 +42,9 @@ func checkStoredImage(current, image domain.Image) error {
 		}
 		if hasFourByteRune(value) {
 			return fourByteValueError(name)
+		}
+		if len(value) > maximumPropertyValue {
+			return errPropertyTooLong
 		}
 	}
 	for _, minimum := range []struct {

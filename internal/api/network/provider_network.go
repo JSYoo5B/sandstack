@@ -283,6 +283,8 @@ func writeProviderSegmentError(w http.ResponseWriter, err error) bool {
 	case errors.As(err, &inUse):
 		writeError(w, http.StatusConflict, "TunnelIdInUse", fmt.Sprintf(
 			"Unable to create the network. The tunnel ID %d is in use.", inUse.SegmentationID))
+	case errors.Is(err, app.ErrColumnOverflow):
+		writeInternalError(w)
 	case errors.Is(err, app.ErrNoNetworkAvailable):
 		writeError(w, http.StatusServiceUnavailable, "NoNetworkAvailable",
 			"Unable to create the network. No project network is available for allocation.")

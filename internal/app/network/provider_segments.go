@@ -257,6 +257,9 @@ func (s *Service) reserveProviderSegmentLocked(segment domain.Segment, pending [
 		if err := checkSegmentationID(held, segment); err != nil {
 			return domain.Segment{}, err
 		}
+		if err := fitsColumn(segment.SegmentationID); err != nil {
+			return domain.Segment{}, err
+		}
 	}
 	return segment, nil
 }

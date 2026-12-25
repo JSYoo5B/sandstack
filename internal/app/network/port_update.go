@@ -151,6 +151,9 @@ func (s *Service) updatePort(
 		port.SecurityGroups = groupIDs
 	}
 	changes.PortBindingUpdate.apply(&port.Binding)
+	if err := fitsText(port.Binding.Host, maximumBindingHost); err != nil {
+		return domain.Port{}, err
+	}
 	port.Binding.Rebind(port.Binding != original.Binding)
 	if port.Binding.Host != original.Binding.Host && hasInactiveBinding(port, port.Binding.Host) {
 		return domain.Port{}, ErrPortBindingState

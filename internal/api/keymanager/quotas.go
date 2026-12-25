@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
 	"net/http"
 
@@ -101,7 +102,8 @@ var setProjectQuotas = action{
 		limits := map[string]int64{}
 		for resource, value := range body["project_quotas"].(map[string]any) {
 			limit, ok := new(big.Rat).SetString(value.(json.Number).String())
-			if !ok || !limit.IsInt() || !limit.Num().IsInt64() {
+			if !ok || !limit.IsInt() || !limit.Num().IsInt64() ||
+				limit.Num().Int64() > math.MaxInt32 || limit.Num().Int64() < math.MinInt32 {
 				return unexpected()
 			}
 			limits[resource] = limit.Num().Int64()

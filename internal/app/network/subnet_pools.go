@@ -289,6 +289,9 @@ func (s *Service) createSubnetPoolLocked(
 	if err := s.validateAddressScopeAssociationLocked(caller, pool); err != nil {
 		return domain.SubnetPool{}, err
 	}
+	if err := fitsColumn(request.DefaultQuota); err != nil {
+		return domain.SubnetPool{}, err
+	}
 	if request.Shared {
 		err := s.checkPoolScopeAccessLocked(id, pool.AddressScopeID, domain.RBACTargetAllProjects)
 		if err != nil {
@@ -403,6 +406,9 @@ func (s *Service) updateSubnetPoolLocked(
 	}
 	if changes.Description != nil {
 		pool.Description = *changes.Description
+	}
+	if err := fitsColumn(changes.DefaultQuota); err != nil {
+		return domain.SubnetPool{}, err
 	}
 	if changes.DefaultQuota != nil {
 		quota := *changes.DefaultQuota

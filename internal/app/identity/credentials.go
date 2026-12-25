@@ -3,6 +3,7 @@ package identity
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
 )
@@ -132,6 +133,9 @@ func (s *Service) CreateCredential(token string, request map[string]any) (domain
 	} else if record.ID, err = s.newResourceID(); err != nil {
 		return domain.CredentialRecord{}, err
 	}
+	if !credentialFits(record) {
+		return domain.CredentialRecord{}, ErrUnexpected
+	}
 	if !s.credentialRecords.Add(record) {
 		return domain.CredentialRecord{}, ConflictError{
 			Kind: "credential", Details: "Duplicate entry found with ID " + record.ID,
@@ -252,4 +256,13 @@ func CredentialTarget(record domain.CredentialRecord) map[string]any {
 	target["type"] = record.Type
 	target["blob"] = record.Blob
 	return target
+}
+
+// credentialFits reports whether the columns of Keystone's credential table
+// hold what its schema leaves unlimited.
+//
+// https://github.com/openstack/keystone/blob/f6ee80e153b7309b04bca598846431fe9c4a7249/keystone/credential/backends/sql.py
+func credentialFits(record domain.CredentialRecord) bool {
+	return utf8.RuneCountInString(record.UserID) <= 64 && utf8.RuneCountInString(record.ProjectID) <= 64 &&
+		utf8.RuneCountInString(record.Type) <= 255
 }

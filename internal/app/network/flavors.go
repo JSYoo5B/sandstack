@@ -260,7 +260,7 @@ func (s *Service) CreateServiceProfile(
 	} else if columns.BlankMetainfo || profile.Metainfo == nil || *profile.Metainfo == "" {
 		return domain.ServiceProfile{}, ErrServiceProfileEmpty
 	}
-	if columns.Unstorable {
+	if columns.Unstorable || fitsText(stringValue(profile.Metainfo), maximumMetainfo) != nil {
 		return domain.ServiceProfile{}, ErrFlavorValueUnstorable
 	}
 
@@ -322,7 +322,7 @@ func (s *Service) UpdateServiceProfile(
 	if err != nil {
 		return domain.ServiceProfile{}, err
 	}
-	if changes.Unstorable {
+	if changes.Unstorable || changes.Metainfo != nil && fitsText(stringValue(*changes.Metainfo), maximumMetainfo) != nil {
 		return domain.ServiceProfile{}, ErrFlavorValueUnstorable
 	}
 	if changes != (ServiceProfileUpdate{}) {
