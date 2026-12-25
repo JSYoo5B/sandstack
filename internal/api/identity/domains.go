@@ -3,7 +3,6 @@ package identity
 import (
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -43,7 +42,9 @@ func (h handler) listDomains(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, http.StatusBadRequest, detail)
 		return
 	}
-	domains, page, err := h.service.ListDomains(token, domainFilter(query), pageRequest(query))
+	domains, page, err := h.service.ListDomains(token, appidentity.DomainFilter{
+		Names: query["name"], Enabled: query["enabled"], Inexact: orderedInexactFilters(r, "name", "enabled"),
+	}, pageRequest(query))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_domains", "Unable to list domains.")
 		return
@@ -101,28 +102,6 @@ func queryObject(query map[string][]string) *object {
 	}
 	slices.Sort(values.keys)
 	return values
-}
-
-func domainFilter(query map[string][]string) appidentity.DomainFilter {
-	filter := appidentity.DomainFilter{
-		Names: query["name"], Enabled: query["enabled"], Inexact: appidentity.InexactListFilters(query, "enabled"),
-	}
-	for key, values := range query {
-		comparator, inexact := strings.CutPrefix(key, "name__")
-		if !inexact {
-			continue
-		}
-		caseSensitive := !strings.HasPrefix(comparator, "i")
-		if !caseSensitive {
-			comparator = comparator[1:]
-		}
-		for _, value := range values {
-			filter.NameMatches = append(filter.NameMatches, appidentity.DomainNameMatch{
-				Comparator: comparator, Value: value, CaseSensitive: caseSensitive,
-			})
-		}
-	}
-	return filter
 }
 
 func (h handler) writeDomainList(

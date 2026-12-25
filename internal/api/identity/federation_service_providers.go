@@ -33,7 +33,7 @@ func (h handler) listFederationServiceProviders(w http.ResponseWriter, r *http.R
 	}
 	limit := registeredLimitRequestLimit(query)
 	page, err := h.service.ListServiceProvidersPage(token,
-		appidentity.NewListFilters(query, appidentity.ServiceProviderListFilters...), limit)
+		orderedListFilters(r, appidentity.ServiceProviderListFilters...), limit)
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_service_providers", "Unable to list service providers.")
 		return

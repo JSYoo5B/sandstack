@@ -13,17 +13,10 @@ const federatedDomainName = "federated"
 
 var explicitDomainID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-type DomainNameMatch struct {
-	Comparator    string
-	Value         string
-	CaseSensitive bool
-}
-
 type DomainFilter struct {
-	Names       []string
-	Enabled     []string
-	NameMatches []DomainNameMatch
-	Inexact     []ListFilter
+	Names   []string
+	Enabled []string
+	Inexact []ListFilter
 }
 
 func (s *Service) ListDomains(
@@ -50,13 +43,12 @@ func (s *Service) ListDomains(
 	if err := s.checkProjectMarker(paging.Marker); err != nil {
 		return nil, ListPage{}, err
 	}
-	stored, deferred := filter.split()
 	domains := slices.DeleteFunc(s.resources.ListDomains(), func(record domain.DomainRecord) bool {
-		return !stored.matches(record)
+		return !filter.matches(record)
 	})
 	domains, page := driverPage(domains, domainID, paging.Marker, limit)
 	domains = slices.DeleteFunc(domains, func(record domain.DomainRecord) bool {
-		return !deferred.matches(record) || (current.domain != nil && record.ID != current.domain.ID)
+		return current.domain != nil && record.ID != current.domain.ID
 	})
 	if domains, err = filterByController(domains, deferredFilters(filter.Inexact), domainListAttributes); err != nil {
 		return nil, ListPage{}, err
@@ -348,19 +340,6 @@ func sortDomains(domains []domain.DomainRecord) {
 	slices.SortFunc(domains, func(a, b domain.DomainRecord) int { return strings.Compare(a.ID, b.ID) })
 }
 
-// SQL cannot satisfy case sensitive inexact filters, so they apply after the page.
-func (f DomainFilter) split() (stored, deferred DomainFilter) {
-	stored = DomainFilter{Names: f.Names, Enabled: f.Enabled, Inexact: f.Inexact}
-	for _, match := range f.NameMatches {
-		if match.CaseSensitive {
-			deferred.NameMatches = append(deferred.NameMatches, match)
-		} else {
-			stored.NameMatches = append(stored.NameMatches, match)
-		}
-	}
-	return stored, deferred
-}
-
 func domainID(record domain.DomainRecord) string { return record.ID }
 
 func (f DomainFilter) values() map[string]string {
@@ -385,30 +364,9 @@ func (f DomainFilter) matches(record domain.DomainRecord) bool {
 			return false
 		}
 	}
-	for _, match := range f.NameMatches {
-		if !match.matches(record.Name) {
-			return false
-		}
-	}
-	return matchStoredFilters(f.Inexact, domainListAttributes(record), nil)
+	return matchStoredFilters(f.Inexact, domainListAttributes(record), projectColumnLengths)
 }
 
 func domainListAttributes(record domain.DomainRecord) map[string]any {
-	return map[string]any{"enabled": record.Enabled}
-}
-
-func (m DomainNameMatch) matches(name string) bool {
-	value := m.Value
-	if !m.CaseSensitive {
-		value, name = strings.ToLower(value), strings.ToLower(name)
-	}
-	switch m.Comparator {
-	case "contains":
-		return strings.Contains(name, value)
-	case "startswith":
-		return strings.HasPrefix(name, value)
-	case "endswith":
-		return strings.HasSuffix(name, value)
-	}
-	return true
+	return map[string]any{"name": record.Name, "enabled": record.Enabled}
 }

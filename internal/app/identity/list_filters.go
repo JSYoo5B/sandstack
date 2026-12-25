@@ -19,12 +19,21 @@ type ListFilters struct {
 }
 
 func NewListFilters(query map[string][]string, supported ...string) ListFilters {
-	filters := ListFilters{Policy: map[string]string{}}
 	keys := make([]string, 0, len(query))
 	for key := range query {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+	return NewOrderedListFilters(keys, query, supported...)
+}
+
+// NewOrderedListFilters reads the keys in the given order. Keystone applies
+// filters in request order, so an earlier one decides whether a later one has a
+// value left to compare.
+//
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/common.py#L838-L854
+func NewOrderedListFilters(keys []string, query map[string][]string, supported ...string) ListFilters {
+	filters := ListFilters{Policy: map[string]string{}}
 	for _, key := range keys {
 		values := query[key]
 		if len(values) == 0 {

@@ -258,11 +258,11 @@ func (s *DomainSuite) TestListFiltersAndSortsDomains() {
 	named, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Names: []string{"beta"}}, app.PageRequest{})
 	disabled, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Enabled: []string{"false"}}, app.PageRequest{})
 	enabled, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Enabled: []string{"yes"}}, app.PageRequest{})
-	matched, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
-		{Comparator: "contains", Value: "A", CaseSensitive: false},
+	matched, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Inexact: []app.ListFilter{
+		{Name: "name", Comparator: "contains", Value: "A"},
 	}}, app.PageRequest{})
-	exact, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
-		{Comparator: "startswith", Value: "A", CaseSensitive: true},
+	exact, _, _ := s.service.ListDomains(s.admin, app.DomainFilter{Inexact: []app.ListFilter{
+		{Name: "name", Comparator: "startswith", Value: "A", CaseSensitive: true},
 	}}, app.PageRequest{})
 
 	s.Require().NoError(allErr)
@@ -424,8 +424,8 @@ func (s *DomainSuite) TestDomainRoutesDoNotReachRegularProjects() {
 }
 
 func (s *DomainSuite) TestDomainFilterIgnoresUnknownComparators() {
-	listed, _, err := s.service.ListDomains(s.admin, app.DomainFilter{NameMatches: []app.DomainNameMatch{
-		{Comparator: "equals", Value: "nothing", CaseSensitive: true},
+	listed, _, err := s.service.ListDomains(s.admin, app.DomainFilter{Inexact: []app.ListFilter{
+		{Name: "name", Comparator: "unknown", Value: "nothing", CaseSensitive: true},
 	}}, app.PageRequest{})
 
 	s.Require().NoError(err)

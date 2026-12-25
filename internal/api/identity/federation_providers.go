@@ -41,7 +41,7 @@ func (h handler) listIdentityProviders(w http.ResponseWriter, r *http.Request) {
 	}
 	limit := registeredLimitRequestLimit(query)
 	page, err := h.service.ListIdentityProvidersPage(token,
-		appidentity.NewListFilters(query, appidentity.IdentityProviderListFilters...), limit)
+		orderedListFilters(r, appidentity.IdentityProviderListFilters...), limit)
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_identity_providers", "Unable to list identity providers.")
 		return

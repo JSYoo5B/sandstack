@@ -47,7 +47,7 @@ func (h handler) listUserProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	query := requestQuery(r)
 	projects, page, err := h.service.ListUserProjects(token, pathParam(r, "userID"),
-		appidentity.NewListFilters(query, appidentity.UserProjectListFilters...), query.Get("limit"))
+		orderedListFilters(r, appidentity.UserProjectListFilters...), query.Get("limit"))
 	if err != nil {
 		h.writeServiceError(w, r, err, "identity:list_user_projects", "Unable to list projects.")
 		return

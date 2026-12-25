@@ -42,7 +42,7 @@ func (h handler) listProjects(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	projects, page, err := h.service.ListProjects(token, appidentity.ProjectListQuery{
-		Filters: appidentity.NewListFilters(query, appidentity.ProjectListFilters...),
+		Filters: orderedListFilters(r, appidentity.ProjectListFilters...),
 		Tags:    tags,
 		Page:    pageRequest(query),
 	})

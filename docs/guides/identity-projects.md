@@ -72,7 +72,9 @@ strings. A failure returns `400` with `Invalid input for field/attribute
   are wildcards, and a value longer than 64 characters matches nothing.
   Unknown comparators are ignored. On `enabled` and `is_domain`, `__contains`
   returns `400` and `__startswith` and `__endswith` return `500` when any
-  project is left to compare.
+  project is left to compare. Case-sensitive filters apply in request order, so
+  `name__contains=none&enabled__contains=true` returns an empty list and the
+  reverse order returns `400`. See the [Keystone filter order].
 - `tags`, `tags-any`, `not-tags`, and `not-tags-any` take a comma-separated
   list. Only the first value of each is used, and they combine as in
   Keystone's SQL driver: `tags` keeps projects with every listed tag,
@@ -80,6 +82,8 @@ strings. A failure returns `400` with `Invalid input for field/attribute
   listed tag, and `not-tags-any` drops those with any of them. When both
   `not-tags` and `not-tags-any` are given, Keystone adds back the projects
   `not-tags-any` would drop, and SandStack does the same.
+
+[Keystone filter order]: https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/server/flask/common.py#L838-L854
 
 The collection `links.self` is the request URL with its query string, and
 `previous` is `null`. `GET /projects` sorts by ID and follows the

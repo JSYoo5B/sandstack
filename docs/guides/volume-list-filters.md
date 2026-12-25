@@ -81,10 +81,14 @@ filters].
 A list, tuple, or set literal of strings, numbers, booleans, or `None`
 selects the volumes whose value it contains, as in
 `availability_zone=['nova','other']`. `None` inside it and an empty one match
-no volume. The admin column filters below accept the same literals, except
-`host` and `cluster_name`, where they select nothing. Dictionaries and nested
-literals also select nothing. See the [Cinder filter values].
+no volume. Dictionaries and nested literals also select nothing. Text in
+brackets that is not a Python literal, such as `[draft]`, is used as is. The
+admin column filters below accept the same literals. On `host` and
+`cluster_name`, `None`, `False`, a zero, and an empty container restrict
+nothing, and any other value that is not text returns [`400`][Cinder type
+errors]. See the [Cinder filter values].
 
+[Cinder type errors]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L606-L608
 [Cinder filter values]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3147-L3150
 [Cinder status reset]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/contrib/admin_actions.py#L70-L85
 [Cinder volume filters]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3038-L3158

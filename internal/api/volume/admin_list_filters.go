@@ -58,6 +58,11 @@ func (options *detailListOptions) selectAdminFilters(
 	return kept, nil
 }
 
+// selectPlacementFilters reads host and cluster_name, which Cinder compares as
+// text and skips when they are false in Python.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L699-L742
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3075-L3083
 func (options *detailListOptions) selectPlacementFilters(filters []queryParam) []queryParam {
 	var kept []queryParam
 	values := map[string][]string{}
@@ -75,10 +80,10 @@ func (options *detailListOptions) selectPlacementFilters(filters []queryParam) [
 	for key, all := range values {
 		if literal, ok := evaluated[key]; ok {
 			switch {
-			case literal.kind == literalNone:
+			case literal.falsy():
 				continue
 			case literal.kind != literalText:
-				options.matchNothing = true
+				options.placementNotText = true
 				continue
 			}
 			all = []string{literal.text}

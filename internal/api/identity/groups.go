@@ -164,7 +164,7 @@ func (h handler) listGroupUsers(w http.ResponseWriter, r *http.Request) {
 		Enabled:           query["enabled"],
 		Names:             query["name"],
 		PasswordExpiresAt: query["password_expires_at"],
-		Inexact:           appidentity.InexactListFilters(query, "domain_id", "enabled", "name"),
+		Inexact:           orderedInexactFilters(r, "domain_id", "enabled", "name"),
 	}, query.Get("limit"))
 	if err != nil {
 		h.writeGroupError(w, r, err, "identity:list_users_in_group", "Unable to list users.")

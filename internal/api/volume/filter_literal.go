@@ -17,6 +17,7 @@ const (
 	literalInteger
 	literalFloat
 	literalSequence
+	literalDictionary
 	literalOther
 )
 
@@ -77,76 +78,102 @@ func evalScalarLiteral(raw string) filterLiteral {
 	return filterLiteral{kind: literalText, text: raw}
 }
 
-// evalSequence reads a list, a set, or a tuple with or without parentheses.
-// Cinder turns all of them into an IN operator. A dictionary, a nested
-// container, and an element outside the scalar grammar match no column.
+const maxLiteralDepth = 200
+
+// evalSequence reads a list, a set, a dictionary, or a tuple with or without
+// parentheses. Cinder turns a sequence into an IN operator and keeps text that
+// Python cannot evaluate. A dictionary or a nested container matches no column.
 //
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/volume/api.py#L2366-L2374
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3147-L3150
 func evalSequence(source string) (filterLiteral, bool) {
 	p := metadataLiteral{text: source}
-	closing := byte(0)
-	if source != "" {
-		closing = map[byte]byte{'[': ']', '(': ')', '{': '}'}[source[0]]
-	}
-	unsupported := filterLiteral{kind: literalOther}
-	if closing != 0 {
-		p.pos++
-	}
+	literal, ok := p.sequence(0, 0)
+	return literal, ok && p.pos == len(p.text)
+}
+
+func (p *metadataLiteral) sequence(closing byte, depth int) (filterLiteral, bool) {
 	sequence := filterLiteral{kind: literalSequence}
-	commas := 0
-	for {
-		if closing != 0 && p.take(closing) {
-			break
+	commas, pairs, nested := 0, 0, false
+	for !p.ends(closing) {
+		if len(sequence.items) > commas {
+			return filterLiteral{}, false
 		}
-		if p.space(); closing == 0 && p.pos == len(p.text) {
-			break
-		}
-		item, ok := p.element()
+		item, ok := p.element(depth)
 		if !ok {
-			return unsupported, closing != 0
+			return filterLiteral{}, false
 		}
+		if closing == '}' && p.take(':') {
+			if _, ok := p.element(depth); !ok {
+				return filterLiteral{}, false
+			}
+			pairs++
+		}
+		nested = nested || item.kind >= literalSequence
 		sequence.items = append(sequence.items, item)
 		if p.take(',') {
 			commas++
-			continue
 		}
-		if closing != 0 && p.take(closing) {
-			break
-		}
-		if p.space(); closing == 0 && p.pos == len(p.text) {
-			break
-		}
-		return unsupported, closing != 0
 	}
-	p.space()
 	switch {
-	case p.pos != len(p.text), closing == '}' && len(sequence.items) == 0:
-		return unsupported, closing != 0
-	case commas == 0 && closing == 0:
+	case pairs > 0 && pairs != len(sequence.items), closing == 0 && len(sequence.items) == 0:
 		return filterLiteral{}, false
-	case commas == 0 && closing == ')' && len(sequence.items) == 1:
+	case commas == 0 && len(sequence.items) == 1 && (closing == 0 || closing == ')'):
 		return sequence.items[0], true
+	case closing == '}' && pairs == len(sequence.items):
+		sequence.kind = literalDictionary
+	case nested:
+		return filterLiteral{kind: literalOther}, true
 	}
 	return sequence, true
 }
 
-func (p *metadataLiteral) element() (filterLiteral, bool) {
+func (p *metadataLiteral) ends(closing byte) bool {
+	if closing != 0 {
+		return p.take(closing)
+	}
 	p.space()
-	if p.pos < len(p.text) && (p.text[p.pos] == '\'' || p.text[p.pos] == '"') {
+	return p.pos == len(p.text)
+}
+
+func (p *metadataLiteral) element(depth int) (filterLiteral, bool) {
+	p.space()
+	if p.pos == len(p.text) {
+		return filterLiteral{}, false
+	}
+	switch opening := p.text[p.pos]; opening {
+	case '\'', '"':
 		text, ok := p.quoted()
 		return filterLiteral{kind: literalText, text: text}, ok
+	case '[', '(', '{':
+		if depth == maxLiteralDepth {
+			return filterLiteral{}, false
+		}
+		p.pos++
+		return p.sequence(map[byte]byte{'[': ']', '(': ')', '{': '}'}[opening], depth+1)
 	}
 	end := len(p.text)
 	if offset := strings.IndexAny(p.text[p.pos:], ",:[](){}"); offset >= 0 {
 		end = p.pos + offset
 	}
-	text := strings.TrimRight(p.text[p.pos:end], " \t\r\n\f")
-	if text == "" {
-		return filterLiteral{}, false
-	}
-	literal := evalScalarLiteral(text)
+	literal := evalScalarLiteral(strings.TrimRight(p.text[p.pos:end], " \t\r\n\f"))
 	p.pos = end
-	return literal, literal.kind != literalText && literal.kind != literalOther
+	return literal, literal.kind != literalText
+}
+
+// falsy reports Python's truth value testing.
+func (l filterLiteral) falsy() bool {
+	switch l.kind {
+	case literalNone:
+		return true
+	case literalBool, literalInteger:
+		return l.integer == 0
+	case literalFloat:
+		return l.number == 0
+	case literalSequence, literalDictionary:
+		return len(l.items) == 0
+	}
+	return l.kind == literalText && l.text == ""
 }
 
 func (l filterLiteral) texts() []string {

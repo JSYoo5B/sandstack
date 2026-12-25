@@ -14,20 +14,25 @@ import (
 
 const maxDetailPageLimit = 1000
 
+// Cinder answers a TypeError with an unexplained 400.
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/openstack/wsgi.py#L606-L608
+var errPlacementNotText = errors.New(malformedRequestMessage)
+
 type detailListOptions struct {
-	filter         app.ListFilter
-	snapshotFilter app.SnapshotFilter
-	backupFilter   app.BackupFilter
-	marker         *string
-	limit          int
-	offset         int
-	sort           app.SortOrder
-	allTenants     *string
-	projectID      *string
-	matchNothing   bool
-	invalid        bool
-	columns        []app.ColumnMatch
-	withCount      bool
+	filter           app.ListFilter
+	snapshotFilter   app.SnapshotFilter
+	backupFilter     app.BackupFilter
+	marker           *string
+	limit            int
+	offset           int
+	sort             app.SortOrder
+	allTenants       *string
+	projectID        *string
+	matchNothing     bool
+	invalid          bool
+	columns          []app.ColumnMatch
+	placementNotText bool
+	withCount        bool
 }
 
 func parseDetailListQuery(rawQuery, resource string, version Version, admin bool) (detailListOptions, error) {
@@ -89,6 +94,9 @@ func parseDetailListQuery(rawQuery, resource string, version Version, admin bool
 	}
 	if err := options.applySort(params, resource, version); err != nil {
 		return detailListOptions{}, err
+	}
+	if options.placementNotText {
+		return detailListOptions{}, errPlacementNotText
 	}
 	return options, nil
 }

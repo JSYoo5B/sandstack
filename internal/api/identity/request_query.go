@@ -3,7 +3,10 @@ package identity
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+
+	appidentity "github.com/JSYoo5B/sandstack/internal/app/identity"
 )
 
 func requestQuery(r *http.Request) url.Values {
@@ -12,6 +15,25 @@ func requestQuery(r *http.Request) url.Values {
 		query.Add(pair[0], pair[1])
 	}
 	return query
+}
+
+func queryKeys(r *http.Request) []string {
+	var keys []string
+	for _, pair := range orderedQuery(r.URL.RawQuery) {
+		if !slices.Contains(keys, pair[0]) {
+			keys = append(keys, pair[0])
+		}
+	}
+	return keys
+}
+
+func orderedListFilters(r *http.Request, supported ...string) appidentity.ListFilters {
+	return appidentity.NewOrderedListFilters(queryKeys(r), requestQuery(r), supported...)
+}
+
+func orderedInexactFilters(r *http.Request, supported ...string) []appidentity.ListFilter {
+	keys := slices.DeleteFunc(queryKeys(r), func(key string) bool { return !strings.Contains(key, "__") })
+	return appidentity.NewOrderedListFilters(keys, requestQuery(r), supported...).Filters
 }
 
 // Keystone reads request.args, whose parse_qsl keeps malformed percent escapes
