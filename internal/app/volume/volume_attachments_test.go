@@ -308,7 +308,7 @@ func TestAttachmentRecordsCoverComputeAndLegacyAttachments(t *testing.T) {
 		CreatedAt: start.Add(time.Minute), AttachedAt: start.Add(time.Minute),
 	}, records[1])
 	assert.Equal(t, domain.Attachment{
-		ID: nova.ID, VolumeID: seed.ID, ServerID: attachmentServerID, Device: "/dev/vdb",
+		ID: nova.ID, VolumeID: seed.ID, ServerID: attachmentServerID, HostName: "sandstack", Device: "/dev/vdb",
 		Mode: app.AttachModeReadWrite, Status: domain.AttachStatusAttached,
 		ConnectionInfo: fakeConnectionInfo(seed.ID, nova.ID, "rw", false),
 		CreatedAt:      start, AttachedAt: start,

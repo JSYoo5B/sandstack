@@ -202,7 +202,10 @@ GET `/attachments` and
 Cinder does because both create attachment records:
 
 - A Nova attachment is `attached` with `attach_mode` `rw` (`ro` with a
-  read-only flag) and the fake connection info. A boot volume reserved
+  read-only flag) and the fake connection info. Its host is the compute
+  host `sandstack`, which Nova names in its connector: an administrator
+  sees it as `host_name` in the volume view and can filter by
+  `attached_host`. A boot volume reserved
   for a building server is `reserved` with `attach_mode` `"null"`,
   `attached_at` `""`, and `connection_info` `{}`.
 - An `os-attach` attachment is `attached` with the `os-attach` mode and
@@ -220,7 +223,7 @@ Cinder does because both create attachment records:
   reservation of a building server, and every attachment of a
   [shelved offloaded server](compute-shelve.md). One made while the server
   was offloaded is `attached` with `connection_info` `{}` and `attach_mode`
-  `"null"`. Nova keeps listing the volume on the server.
+  `"null"`, without a host. Nova keeps listing the volume on the server.
 - Completing either sets the volume to `in-use`, as Cinder does.
 - Updating either is accepted, as Cinder has no owner check: the connector
   replaces the host, mount point, and connection info, and the attachment

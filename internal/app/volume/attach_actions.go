@@ -185,7 +185,7 @@ func (s *Service) LegacyAttach(projectID, volumeID string, request AttachRequest
 	}
 	for _, existing := range volume.Attachments {
 		if (request.InstanceUUID != "" && existing.ServerID == request.InstanceUUID) ||
-			(request.InstanceUUID == "" && hostName != "" && existing.HostName == hostName) {
+			(request.InstanceUUID == "" && hostName != "" && AttachedHost(existing) == hostName) {
 			s.updateState(volume, domain.StateInUse)
 			return existing, nil
 		}

@@ -16,6 +16,7 @@ import (
 const (
 	AttachModeUnset      = "null"
 	FakeDriverVolumeType = "sandstack"
+	novaComputeHost      = "sandstack"
 )
 
 var (
@@ -385,6 +386,18 @@ func connectedToServer(attachment domain.Attachment) bool {
 	return attachment.Compute() && attachment.Status != domain.AttachStatusReserved && !attachment.Unconnected
 }
 
+// AttachedHost is the connector host Cinder keeps on an attachment. Nova sends
+// its compute host when it connects a volume to a server.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/block_device.py#L707-L709
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L1976-L1985
+func AttachedHost(attachment domain.Attachment) string {
+	if attachment.HostName == "" && !attachment.Stored() && connectedToServer(attachment) {
+		return novaComputeHost
+	}
+	return attachment.HostName
+}
+
 func (s *Service) takeOverRecord(volume domain.Volume, attachment domain.Attachment) domain.Attachment {
 	record := s.attachmentRecord(volume, attachment)
 	if record.Compute() {
@@ -397,7 +410,7 @@ func (s *Service) takeOverRecord(volume domain.Volume, attachment domain.Attachm
 
 func duplicateConnectors(volume domain.Volume) bool {
 	return len(volume.Attachments) > 1 && slices.ContainsFunc(volume.Attachments, func(a domain.Attachment) bool {
-		return a.HostName != ""
+		return AttachedHost(a) != ""
 	})
 }
 
@@ -478,6 +491,7 @@ func (s *Service) attachmentRecord(volume domain.Volume, record domain.Attachmen
 		record.AttachedAt = time.Time{}
 		return record
 	}
+	record.HostName = AttachedHost(record)
 	record.Mode = AttachModeReadWrite
 	if reservedAttachMode(volume) == AttachModeReadOnly {
 		record.Mode = AttachModeReadOnly

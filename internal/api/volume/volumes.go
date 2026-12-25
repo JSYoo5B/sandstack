@@ -85,7 +85,7 @@ func (h handler) describeVolume(r *http.Request, volume domain.Volume) volumeBod
 			AttachedAt:   optionalTimestamp(attachment.AttachedAt),
 		}
 		if h.isAdmin(r) || slices.Contains(credentialsOf(r).Roles, serviceRole) {
-			body.HostName = optionalText(attachment.HostName)
+			body.HostName = optionalText(app.AttachedHost(attachment))
 		}
 		attachments = append(attachments, body)
 	}

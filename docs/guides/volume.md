@@ -708,7 +708,9 @@ See [Transfer a volume](volume-transfers.md).
 An administrator's volume view adds `migration_status` and, from
 microversion 3.21, `provider_id`, which is `null`. An attachment's
 `host_name` is `null` unless the token is an administrator's or has the
-`service` role. `consistencygroup_id` names the volume's [consistency
+`service` role. For a volume that Compute connected to a server it is the
+[compute host](volume-attachments.md#nova-and-os-attach-attachments).
+`consistencygroup_id` names the volume's [consistency
 group](volume-groups.md#consistency-groups), or is `null`. From 3.64, volumes and backups add
 `encryption_key_id` when the key is not the fixed all-zero key; SandStack's
 encrypted volume types use the fixed key, so only an imported backup record
