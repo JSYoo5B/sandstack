@@ -115,7 +115,7 @@ func (s *Service) UpdateNode(caller Caller, ident string, body any, resetInterfa
 			return NodeView{}, err
 		}
 	}
-	updated, err := s.patchedNode(caller, stored, patch)
+	updated, err := s.patchedNode(caller, stored, ident, patch)
 	if err != nil {
 		return NodeView{}, err
 	}
@@ -182,7 +182,9 @@ func (s *Service) checkPatchable(caller Caller, node *domain.Node, ident string,
 }
 
 // patchedNode returns the node that the patch describes.
-func (s *Service) patchedNode(caller Caller, stored *domain.Node, patch patchDocument) (*domain.Node, error) {
+func (s *Service) patchedNode(
+	caller Caller, stored *domain.Node, ident string, patch patchDocument,
+) (*domain.Node, error) {
 	attributes := NodeAttributes(stored.Clone())
 	attributes["chassis_uuid"] = optional(stored.ChassisUUID)
 	patched, err := patch.apply(attributes)
@@ -216,6 +218,10 @@ func (s *Service) patchedNode(caller Caller, stored *domain.Node, patch patchDoc
 		if name, _ := updated.InstanceInfo["display_name"].(string); name != "" {
 			updated.InstanceName = &name
 		}
+	}
+	if stored.Driver != updated.Driver && stored.ConsoleEnabled {
+		return nil, conflict("Node %s can not update the driver while the console is enabled. "+
+			"Please stop the console first.", ident)
 	}
 	return &updated, checkConductor(&updated)
 }

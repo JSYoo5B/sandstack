@@ -698,3 +698,15 @@ func fixtureProjectOf(t *testing.T, instance *httptest.Server) string {
 	require.NoError(t, err)
 	return project.ID
 }
+
+func TestBareMetalNodeDriverCannotChangeWithAnEnabledConsole(t *testing.T) {
+	wire := newBareMetalWire(t)
+	node := wire.createNode(`{"driver":"fake-hardware"}`)
+	wire.send(http.MethodPut, "/nodes/"+node+"/states/console", `{"enabled":true}`, http.StatusAccepted)
+
+	message := wire.refused(http.MethodPatch, "/nodes/"+node,
+		`[{"op":"replace","path":"/driver","value":"ipmi"}]`, http.StatusConflict)
+
+	assert.Equal(t, "Node "+node+" can not update the driver while the console is enabled. "+
+		"Please stop the console first.", message)
+}

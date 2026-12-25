@@ -21,7 +21,7 @@ Paths below are relative to `/baremetal/v1`. `GET /baremetal/` and
 | `GET /nodes/{node}/states` | Shows the power and provision states. As in Ironic, the node may also follow `states`, `maintenance`, `management`, or `vendor_passthru`, as in `/nodes/states/console/{node}`. Without a node, `GET /nodes/states` returns `400`. |
 | `PUT /nodes/{node}/states/power` | Changes the power state and returns `202`. |
 | `PUT /nodes/{node}/states/provision` | Starts a provision state change and returns `202`. |
-| `GET`, `PUT /nodes/{node}/states/console` | Shows the console or turns it on or off. `console_info` is empty, since nothing serves a console. |
+| `GET`, `PUT /nodes/{node}/states/console` | Shows the console or turns it on or off. `console_info` is empty, since nothing serves a console. While it is enabled, [a node patch cannot change the driver](https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/node.py#L2732-L2752) and returns `409`. |
 | `PUT /nodes/{node}/states/raid` | Stores a target RAID configuration. |
 | `PUT /nodes/{node}/states/boot_mode`, `/secure_boot` | Returns `202`, then records in `last_error` that the driver lacks the operation. |
 | `GET`, `PUT /nodes/{node}/management/boot_device` | Reads or sets the boot device, which is always `pxe`. `/supported` lists it. |
