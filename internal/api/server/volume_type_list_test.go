@@ -147,3 +147,36 @@ func TestCinderVolumeTypeListWire(t *testing.T) {
 	status, _, body = request(t, instance, http.MethodGet, path, "", nil)
 	assert.Equal(t, http.StatusUnauthorized, status, "%s", body)
 }
+
+func TestCinderVolumeTypeZoneFilterMatchesPartOfTheList(t *testing.T) {
+	instance := startServer(t, "")
+	admin := issueAdminToken(t, instance, "")
+	path := volumePath + "/" + admin.Project.ID + "/types"
+	headers := map[string]string{"X-Auth-Token": admin.ID, "OpenStack-API-Version": "volume 3.52"}
+	for _, body := range []string{
+		`{"volume_type":{"name":"both","extra_specs":{"RESKEY:availability_zones":"az1,az2","tier":"gold"}}}`,
+		`{"volume_type":{"name":"one","extra_specs":{"RESKEY:availability_zones":"az1"}}}`,
+	} {
+		status, _, response := request(t, instance, http.MethodPost, path, body, headers)
+		require.Equal(t, http.StatusOK, status, "%s", response)
+	}
+
+	for filter, want := range map[string][]string{
+		`{"RESKEY:availability_zones":"az1"}`: {"both", "one"},
+		`{"RESKEY:availability_zones":"Z2"}`:  {"both"},
+		`{"tier":"gol"}`:                      {},
+	} {
+		query := url.Values{"extra_specs": {filter}}.Encode()
+		status, _, response := request(t, instance, http.MethodGet, path+"?"+query, "", headers)
+		require.Equal(t, http.StatusOK, status, "%s", response)
+		var page struct {
+			Types []struct{ Name string } `json:"volume_types"`
+		}
+		require.NoError(t, json.Unmarshal(response, &page))
+		names := []string{}
+		for _, volumeType := range page.Types {
+			names = append(names, volumeType.Name)
+		}
+		assert.ElementsMatch(t, want, names, filter)
+	}
+}

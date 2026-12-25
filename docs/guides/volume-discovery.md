@@ -124,6 +124,10 @@ the list holds `nova`, a request for another zone returns `400`
 is accepted with `202`, and the volume keeps its type. See the [Cinder zone
 selection], [Cinder type zones], and [Cinder retype zones].
 
+The type list filter `extra_specs={"RESKEY:availability_zones":"az1"}`
+matches every type whose list holds that text, without regard to case. Other
+extra specs match only their whole value. See [Cinder type filters].
+
 ## Verification
 
 Run `go test ./...` to check type and zone discovery and volume creation
@@ -141,6 +145,7 @@ without a reference OpenStack deployment.
 [Cinder default type reference]: https://docs.openstack.org/api-ref/block-storage/v3/#show-default-volume-type
 [Cinder default type migration]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/migrations/versions/921e1a36b076_initial.py#L1061-L1074
 [Cinder type marker lookup]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/db/api.py#L4761-L4771
+[Cinder type filters]: https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L4474-L4501
 [Cinder extra specs controller]: https://github.com/openstack/cinder/blob/e44a02bac805e89eacaf0cf0c0837396c1d94f75/cinder/api/contrib/types_extra_specs.py
 [Cinder type show controller]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/api/v3/types.py#L50-L66
 [Cinder type lookup]: https://github.com/openstack/cinder/blob/e0d047d05006cf2b9e14dc6ce782a58f3bd553f1/cinder/volume/volume_types.py#L172-L184

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/sqllike"
 )
 
 type VolumeTypePage struct {
@@ -155,11 +156,19 @@ func (s *Service) listedLocked(options VolumeTypeListOptions, volumeType domain.
 	}
 	for key, value := range options.ExtraSpecs {
 		spec, ok := volumeType.ExtraSpecs[key]
-		if !ok || !spec.Valid || spec.Value != value {
+		if !ok || !spec.Valid || !matchesExtraSpec(key, spec.Value, value) {
 			return false
 		}
 	}
 	return true
+}
+
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L4478-L4497
+func matchesExtraSpec(key, stored, wanted string) bool {
+	if key == typeAvailabilityZonesSpec {
+		return sqllike.Substring(stored, wanted)
+	}
+	return stored == wanted
 }
 
 // VisibleVolumeTypeName returns the name of the type with this ID or name

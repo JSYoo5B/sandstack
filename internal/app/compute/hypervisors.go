@@ -4,12 +4,12 @@ import (
 	"cmp"
 	"errors"
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/compute"
 	"github.com/JSYoo5B/sandstack/internal/platform/integers"
+	"github.com/JSYoo5B/sandstack/internal/platform/sqllike"
 )
 
 const (
@@ -94,7 +94,7 @@ func (s *Service) ListHypervisors(query HypervisorQuery) ([]Hypervisor, error) {
 	hypervisor := s.hypervisor()
 	gone := s.computeHost.gone()
 	if query.Pattern != nil {
-		if gone || !likeSubstring(hypervisor.Hostname, *query.Pattern) {
+		if gone || !sqllike.Substring(hypervisor.Hostname, *query.Pattern) {
 			return nil, ErrHypervisorNotFound
 		}
 		return []Hypervisor{hypervisor}, nil
@@ -208,28 +208,4 @@ func (h *Hypervisor) claim(server domain.Server, flavor domain.Flavor) {
 	h.VCPUsUsed += flavor.VCPUs
 	h.MemoryMiBUsed += flavor.RAMMiB
 	h.LocalGiBUsed += root + flavor.EphemeralGiB + flavor.SwapMiB/1024
-}
-
-// https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/db/main/api.py#L779-L791
-func likeSubstring(text, pattern string) bool {
-	var expression strings.Builder
-	expression.WriteString("(?is)^.*")
-	escaped := false
-	for _, char := range pattern {
-		switch {
-		case escaped:
-			expression.WriteString(regexp.QuoteMeta(string(char)))
-			escaped = false
-		case char == '\\':
-			escaped = true
-		case char == '%':
-			expression.WriteString(".*")
-		case char == '_':
-			expression.WriteString(".")
-		default:
-			expression.WriteString(regexp.QuoteMeta(string(char)))
-		}
-	}
-	expression.WriteString(".*$")
-	return regexp.MustCompile(expression.String()).MatchString(text)
 }
