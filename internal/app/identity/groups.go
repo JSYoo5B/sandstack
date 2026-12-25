@@ -1,12 +1,14 @@
 package identity
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/identity"
+	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 	"github.com/JSYoo5B/sandstack/internal/platform/pythontext"
 )
 
@@ -492,6 +494,12 @@ var passwordExpiryOperators = map[string]func(int) bool{
 	"neq": func(c int) bool { return c != 0 },
 }
 
+// passwordExpiryFilters reads the timestamp before it looks up the operator.
+// A time whose UTC form leaves the supported years fails only when the
+// column type normalizes it.
+//
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/identity/core.py#L1218-L1262
+// https://github.com/openstack/keystone/blob/bd7019c1d0638e43773ceeb05b8e4455e0201bc5/keystone/common/sql/core.py#L158-L175
 func passwordExpiryFilters(values []string) ([]passwordExpiryFilter, error) {
 	filters := make([]passwordExpiryFilter, 0, len(values))
 	for _, value := range values {
@@ -499,36 +507,21 @@ func passwordExpiryFilters(values []string) ([]passwordExpiryFilter, error) {
 		if strings.Contains(value[min(2, len(value)):min(4, len(value))], ":") {
 			operator, timestamp, _ = strings.Cut(value, ":")
 		}
-		at, ok := parseISOTime(timestamp)
-		if !ok {
+		at, err := isotime.Parse(timestamp)
+		overflow := errors.Is(err, isotime.ErrUTCOverflow)
+		if err != nil && !overflow {
 			return nil, ValidationError{Message: timestampFormatMessage}
 		}
 		compare, known := passwordExpiryOperators[operator]
 		if !known {
 			return nil, ValidationError{Message: fmt.Sprintf(invalidOperatorMessage, operator)}
 		}
+		if overflow {
+			return nil, ErrUnexpected
+		}
 		filters = append(filters, passwordExpiryFilter{compare: compare, at: at})
 	}
 	return filters, nil
-}
-
-var isoTimeLayouts = []string{
-	"2006-01-02T15:04:05.999999999Z07:00",
-	"2006-01-02T15:04:05.999999999",
-	"2006-01-02 15:04:05.999999999Z07:00",
-	"2006-01-02 15:04:05.999999999",
-	"2006-01-02T15:04Z07:00",
-	"2006-01-02T15:04",
-	"2006-01-02",
-}
-
-func parseISOTime(value string) (time.Time, bool) {
-	for _, layout := range isoTimeLayouts {
-		if parsed, err := time.Parse(layout, value); err == nil {
-			return parsed.UTC(), true
-		}
-	}
-	return time.Time{}, false
 }
 
 func groupID(group domain.GroupRecord) string { return group.ID }

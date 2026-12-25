@@ -67,7 +67,7 @@ func (c *call) parseSecret(body map[string]any, name string, order bool) (domain
 		Algorithm: optionalText(body, "algorithm"), Mode: optionalText(body, "mode"),
 		BitLength: integerValue(body, "bit_length"),
 	}
-	if value := textValue(body, "expiration"); value != "" {
+	if value := pythontext.TrimSpace(textValue(body, "expiration")); value != "" {
 		expiration, err := isotime.Parse(value)
 		if err != nil {
 			return secret, invalidProperty(name, "Invalid date for 'expiration'", "expiration")

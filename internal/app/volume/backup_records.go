@@ -10,6 +10,7 @@ import (
 	"time"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 )
 
 const (
@@ -228,6 +229,15 @@ func completeImport(backup domain.Backup, request BackupImport) domain.Backup {
 		return backup
 	}
 
+	dataTimestamp, err := parseRecordTime(record.DataTimestamp, backup.DataTimestamp)
+	if err != nil {
+		return backup
+	}
+	createdAt, err := parseRecordTime(record.CreatedAt, backup.CreatedAt)
+	if err != nil {
+		return backup
+	}
+
 	imported := backup
 	if record.VolumeID != "" {
 		imported.VolumeID = record.VolumeID
@@ -239,8 +249,8 @@ func completeImport(backup domain.Backup, request BackupImport) domain.Backup {
 	imported.Container = optionalText(record.Container)
 	imported.Metadata = maps.Clone(record.Metadata)
 	imported.DependentBackups = record.NumDependentBackups
-	imported.DataTimestamp = parseRecordTime(record.DataTimestamp, backup.DataTimestamp)
-	imported.CreatedAt = parseRecordTime(record.CreatedAt, backup.CreatedAt)
+	imported.DataTimestamp = dataTimestamp
+	imported.CreatedAt = createdAt
 	imported.RestoreVolumeID = stringValue(record.RestoreVolumeID)
 	imported.AvailabilityZone = StandardAvailabilityZone
 	imported.Source = importedSource(record.ServiceMetadata)
@@ -300,13 +310,11 @@ func recordTime(value time.Time) *string {
 	return &text
 }
 
-func parseRecordTime(value *string, fallback time.Time) time.Time {
+// parseRecordTime reads a time as the backup object's DateTime field does.
+// https://github.com/openstack/oslo.versionedobjects/blob/903ba23765c8024caa81766fe6965263c90bd09a/oslo_versionedobjects/fields.py#L573-L579
+func parseRecordTime(value *string, fallback time.Time) (time.Time, error) {
 	if value == nil {
-		return fallback
+		return fallback, nil
 	}
-	parsed, err := time.Parse(time.RFC3339Nano, *value)
-	if err != nil {
-		return fallback
-	}
-	return parsed.UTC()
+	return isotime.Parse(*value)
 }

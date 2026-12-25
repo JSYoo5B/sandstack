@@ -105,9 +105,14 @@ whitespace. Other values return `400` with
 units with operators `gt`, `gte`, `eq`, `neq`, `lt`, and `lte`. A volume
 matches when any unit holds, and an unset `updated_at` never matches. An
 unknown operator returns `400` with `Invalid <operator> operator`; a time
-that is not ISO 8601 returns `400` with `Invalid <time> value`. A time
-without an offset is UTC. Comparisons use the microsecond precision shown
-in the list.
+that is not ISO 8601 returns `400` with `Invalid <time> value`. As in
+oslo.utils, a time may leave out its month, day or clock, or use the compact
+form. A time without an offset is UTC. Comparisons use the microsecond
+precision shown in the list.
+
+An offset other than UTC is converted before the comparison. Cinder leaves
+that to its database: PostgreSQL converts it, while SQLite and MySQL drivers
+drop the offset.
 
 `consumes_quota` accepts the same boolean words as `bootable`, but without
 whitespace trimming. Other values return `400` with

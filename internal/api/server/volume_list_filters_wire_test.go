@@ -128,6 +128,10 @@ func TestVolumeListFiltersByMicroversionWire(t *testing.T) {
 		{"3.31", fromSecond, []string{second}},
 		{"3.31", "created_at=lt:2000-01-01,gte:2000-01-01", both},
 		{"3.31", "created_at=lt:2000-01-01", []string{}},
+		{"3.31", "created_at=gt:20000102T0304Z", both},
+		{"3.31", "created_at=gt:2000-01-02%0A", both},
+		{"3.31", "created_at=gt:0001-01-01T00:00:00%2B01:00", both},
+		{"3.31", "created_at=gt:9999-12-31T23:59:59-01:00", []string{}},
 		{"3.31", "consumes_quota=TRUE", both},
 		{"3.31", "consumes_quota=0", []string{}},
 		{"3.31", "all_tenants=1&size=1", []string{fixtureVolumeID}},
@@ -148,6 +152,8 @@ func TestVolumeListFiltersByMicroversionWire(t *testing.T) {
 	wire.rejected("3.31", detail+"consumes_quota=maybe", "Value 'maybe' for 'use_quota' is not a boolean.")
 	wire.rejected("3.31", detail+"created_at=after:2000-01-01", "Invalid after operator")
 	wire.rejected("3.31", detail+"created_at=gt:yesterday", "Invalid yesterday value")
+	wire.rejected("3.31", detail+"created_at=gt:2000-01-01T00:00:00%2B24:00",
+		"Invalid 2000-01-01T00:00:00+24:00 value")
 	wire.rejected("3.31", detail+"updated_at=gt", "Invalid gt value")
 }
 

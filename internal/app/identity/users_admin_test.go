@@ -252,6 +252,20 @@ func (s *userAdminSuite) TestListFiltersPasswordExpiryHistory() {
 	s.Equal([]string{"leo"}, before)
 	s.Equal([]string{"leo"}, exact)
 	s.Empty(after)
+	for _, value := range []string{
+		"gt:2000", "gt:20000102", "gt:2000-1-2", "gt:20000102T0304Z", "gt:2000-01-02T03Z",
+		"gt:2000-01-02 03:04:05,5+0900", "gt:2000-01-02T03:04:05-03",
+	} {
+		s.Equal([]string{"leo"}, s.listNames(app.ListFilter{Name: "password_expires_at", Value: value}), value)
+	}
+}
+
+func (s *userAdminSuite) TestListFailsWhenPasswordExpiryFilterLeavesTheCalendar() {
+	_, err := s.service.ListUsers(s.admin, app.UserListRequest{Filters: []app.ListFilter{
+		{Name: "password_expires_at", Value: "gt:0001-01-01T00:00:00+01:00", Comparator: "equals"},
+	}})
+
+	s.ErrorIs(err, app.ErrUnexpected)
 }
 
 func (s *userAdminSuite) TestListRejectsInvalidPasswordExpiryFilters() {

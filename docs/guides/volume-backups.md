@@ -279,7 +279,9 @@ the driver name, or a record missing `display_name`, `display_description`,
 `container`, `size`, `service_metadata`, `object_count`, or `id`, leaves an
 `error` backup with the reason in `fail_reason`. An empty `backup_service`
 is accepted. Otherwise the backup is `available` with the record's volume ID,
-names, metadata, incremental parent, and creation time.
+names, metadata, incremental parent, and creation time. A record time takes
+any ISO 8601 form that oslo.utils reads and is UTC without an offset. As in
+Cinder, a time that cannot be read leaves the backup `creating`.
 
 ## Omissions
 

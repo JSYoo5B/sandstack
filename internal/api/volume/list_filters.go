@@ -4,9 +4,11 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	app "github.com/JSYoo5B/sandstack/internal/app/volume"
 	domain "github.com/JSYoo5B/sandstack/internal/domain/volume"
+	"github.com/JSYoo5B/sandstack/internal/platform/isotime"
 )
 
 const glanceMetadataFilter = "glance_metadata"
@@ -287,6 +289,19 @@ var timeOperators = []app.TimeOperator{
 	app.TimeNotEqual, app.TimeLess, app.TimeLessOrEqual,
 }
 
+// parseFilterTime reads a time as oslo's parse_isotime does. Cinder never
+// normalizes it, so a time whose UTC form leaves the supported years is valid
+// there and stands for the edge year that it names.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/v3/volumes.py#L124-L152
+func parseFilterTime(stamp string) (time.Time, error) {
+	parsed, err := isotime.Parse(stamp)
+	if errors.Is(err, isotime.ErrUTCOverflow) {
+		return isotime.Parse(stamp[:len("9999")])
+	}
+	return parsed, err
+}
+
 func parseTimeComparisons(value string) (app.TimeFilter, error) {
 	filter := app.TimeFilter{}
 	for _, unit := range strings.Split(value, ",") {
@@ -297,8 +312,8 @@ func parseTimeComparisons(value string) (app.TimeFilter, error) {
 		if !slices.Contains(timeOperators, app.TimeOperator(operator)) {
 			return nil, errors.New("Invalid " + operator + " operator")
 		}
-		parsed, ok := parseISOTime(stamp)
-		if !ok {
+		parsed, err := parseFilterTime(stamp)
+		if err != nil {
 			return nil, errors.New("Invalid " + stamp + " value")
 		}
 		comparison := app.TimeComparison{Operator: app.TimeOperator(operator), Time: parsed}

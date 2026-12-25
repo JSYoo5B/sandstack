@@ -68,6 +68,10 @@ For the two-step form, create the secret without a payload, then send the raw
 bytes with `PUT /secrets/{id}` as `text/plain` or `application/octet-stream`.
 A second `PUT` returns `409`. A payload holds at most 20000 bytes.
 
+`expiration` takes any ISO 8601 form that oslo.utils reads, is UTC without an
+offset, and may have surrounding whitespace. A blank value sets none. An
+invalid or past time returns `400`.
+
 `GET /secrets/{id}/payload` returns the bytes in the type that `Accept` names.
 Without `Accept` that is `application/octet-stream`. With `Accept: */*` the
 stored type is used and the `Content-Type` header is `*/*`, as Barbican sends

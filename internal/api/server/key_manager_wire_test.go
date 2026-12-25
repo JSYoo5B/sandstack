@@ -358,6 +358,10 @@ func TestSecretExpiresWire(t *testing.T) {
 	k := keyManagerWire{instance: instance, token: authenticate(t, instance).Token()}
 	secret := k.create(t, "/secrets", `{"expiration":"2026-01-02T03:14:05Z"}`)
 	assert.Equal(t, "2026-01-02T03:14:05", k.read(t, secret)["expiration"])
+	padded := k.create(t, "/secrets", `{"expiration":" 2026-01-02T12:14:05+09:00\n"}`)
+	assert.Equal(t, "2026-01-02T03:14:05", k.read(t, padded)["expiration"])
+	blank := k.create(t, "/secrets", `{"expiration":"  "}`)
+	assert.Nil(t, k.read(t, blank)["expiration"])
 
 	now = now.Add(10 * time.Minute)
 

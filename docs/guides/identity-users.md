@@ -133,7 +133,9 @@ password change the user matches `lt:{later time}` although its current
 password has no expiry. An unknown operator returns `400` with
 `The given operator {op} is not valid. It must be one of the following: 'eq', 'neq', 'lt', 'lte', 'gt', or 'gte'.`,
 and an unparsable timestamp `400` with `Timestamp not in expected format.`
-followed by Keystone's client error sentence.
+followed by Keystone's client error sentence. The timestamp takes the ISO 8601
+forms of oslo.utils, such as `2030`, `20300102T0304Z` or an offset like
+`+0900`, and is UTC without an offset. It is checked before the operator.
 
 Without `limit` or `marker`, users appear in creation order. With either,
 they are ordered by ID, as Keystone's SQL driver paginates by ID. A

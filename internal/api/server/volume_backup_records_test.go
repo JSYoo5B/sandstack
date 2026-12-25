@@ -88,6 +88,39 @@ func TestBackupRecordImportOutcomesWire(t *testing.T) {
 	assert.Contains(t, post(body("x", `{}`), http.StatusServiceUnavailable), "Service x could not be found.")
 }
 
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/backup/manager.py#L1106-L1124
+// https://github.com/openstack/oslo.versionedobjects/blob/903ba23765c8024caa81766fe6965263c90bd09a/oslo_versionedobjects/fields.py#L573-L579
+func TestBackupRecordTimesWire(t *testing.T) {
+	f := newVolumePolicyWireFixture(t)
+	base := volumePath + "/" + f.adminProject + "/backups"
+
+	for id, test := range map[string]struct{ createdAt, status, shown string }{
+		"date":     {"2020-02-03", "available", "2020-02-03T00:00:00.000000"},
+		"zoneless": {"2020-02-03T04:05:06", "available", "2020-02-03T04:05:06.000000"},
+		"offset":   {"2020-02-03T04:05:06+0900", "available", "2020-02-02T19:05:06.000000"},
+		"unread":   {"last week", "creating", ""},
+	} {
+		record := base64.StdEncoding.EncodeToString([]byte(`{"id":"` + id + `","size":1,"container":null,` +
+			`"display_name":null,"display_description":null,"service_metadata":null,"object_count":0,` +
+			`"created_at":"` + test.createdAt + `"}`))
+		f.send(t, http.MethodPost, base+"/import_record",
+			`{"backup-record":{"backup_service":"","backup_url":"`+record+`"}}`, f.admin, http.StatusCreated)
+		var shown struct {
+			Backup struct {
+				Status    string `json:"status"`
+				CreatedAt string `json:"created_at"`
+			} `json:"backup"`
+		}
+		require.NoError(t, json.Unmarshal(
+			f.send(t, http.MethodGet, base+"/"+id, "", f.admin, http.StatusOK), &shown))
+
+		assert.Equal(t, test.status, shown.Backup.Status, id)
+		if test.shown != "" {
+			assert.Equal(t, test.shown, shown.Backup.CreatedAt, id)
+		}
+	}
+}
+
 func TestBackupRecordsAreAdminOnlyWire(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
 	base := volumePath + "/" + f.project + "/backups"
