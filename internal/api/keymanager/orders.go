@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	domain "github.com/JSYoo5B/sandstack/internal/domain/keymanager"
 	"github.com/JSYoo5B/sandstack/internal/platform/webob"
@@ -126,6 +127,9 @@ func (c *call) parseOrder(kind string, meta map[string]any) (domain.Order, error
 		Name: secret.Name, Algorithm: *secret.Algorithm, BitLength: *secret.BitLength, Mode: secret.Mode,
 		Expiration: secret.Expiration, ContentType: normalizeContentType(textValue(meta, "payload_content_type")),
 	}
+	if creator, named := meta["creator_id"]; named {
+		order.Spec.CreatorID, order.Spec.UnusableCreator = orderedCreator(creator)
+	}
 	switch passphrase := meta["passphrase"].(type) {
 	case string:
 		order.Spec.Passphrase = domain.Payload(passphrase)
@@ -133,6 +137,28 @@ func (c *call) parseOrder(kind string, meta map[string]any) (domain.Order, error
 		order.Spec.UnusablePassphrase = !isEmptyValue(passphrase)
 	}
 	return order, nil
+}
+
+// orderedCreator lets the metadata name the owner of what the order creates, as
+// Barbican does. A database column of 255 characters stores the value as text.
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/tasks/resources.py#L262-L266
+func orderedCreator(value any) (creator *string, unusable bool) {
+	var text string
+	switch value := value.(type) {
+	case nil:
+	case string:
+		text = value
+	case json.Number:
+		text = value.String()
+	case bool:
+		text = "0"
+		if value {
+			text = "1"
+		}
+	default:
+		return nil, true
+	}
+	return &text, utf8.RuneCountInString(text) > 255
 }
 
 // isEmptyValue reports whether Python treats a JSON value other than text as false.

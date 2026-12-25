@@ -122,13 +122,38 @@ func (s *Service) used(projectID, resource string) int64 {
 	return count
 }
 
+// leftoverConsumers counts, for each project, the consumers that outlive their
+// secret or container. Barbican removes one default page of them with it. The
+// others stay in its database, where they count toward the quota but no request
+// reaches them.
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/secrets.py#L258-L290
+// https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/containers.py#L81-L103
+type leftoverConsumers struct {
+	ofSecrets, ofContainers map[string]int64
+}
+
+const defaultPage = 10
+
+func leaveConsumers[T any](counts map[string]int64, consumers []T, projectOf func(T) string) map[string]int64 {
+	if len(consumers) <= defaultPage {
+		return counts
+	}
+	if counts == nil {
+		counts = make(map[string]int64)
+	}
+	for _, consumer := range consumers[defaultPage:] {
+		counts[projectOf(consumer)]++
+	}
+	return counts
+}
+
 // CheckSecretConsumerQuota counts the consumers of secrets that the project
 // registered, in any project's secrets.
 func (s *Service) CheckSecretConsumerQuota(projectID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	var used int64
+	used := s.leftovers.ofSecrets[projectID]
 	for _, secret := range s.secrets {
 		for _, consumer := range secret.Consumers {
 			if consumer.ProjectID == projectID {
@@ -145,7 +170,7 @@ func (s *Service) CheckContainerConsumerQuota(projectID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	var used int64
+	used := s.leftovers.ofContainers[projectID]
 	for _, container := range s.containers {
 		for _, consumer := range container.Consumers {
 			if consumer.ProjectID == projectID {

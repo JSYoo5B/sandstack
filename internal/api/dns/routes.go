@@ -88,6 +88,7 @@ func Register(
 		{http.MethodPut, recordSet, h.updateRecordSet},
 		{http.MethodDelete, recordSet, h.deleteRecordSet},
 		{http.MethodPost, zone + "/tasks/transfer_requests", h.createTransferRequest},
+		{http.MethodPost, transferRequests, h.createNamedTransferRequest},
 		{http.MethodGet, transferRequests, h.listTransferRequests},
 		{http.MethodGet, transferRequest, h.showTransferRequest},
 		{http.MethodPatch, transferRequest, h.updateTransferRequest},

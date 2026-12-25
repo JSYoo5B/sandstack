@@ -182,6 +182,9 @@ func (s *Service) process(id string) error {
 }
 
 func (s *Service) finishOrder(order *domain.Order, keys []generatedKey, fault *orderFault) {
+	if fault == nil && order.Spec.UnusableCreator {
+		fault = unexpectedFailure
+	}
 	if fault != nil {
 		s.failOrder(order, fault)
 		return
@@ -253,11 +256,15 @@ func (s *Service) completeOrder(order *domain.Order, keys []generatedKey) {
 	if contentType == "" {
 		contentType = defaultContentType
 	}
+	creatorID := order.CreatorID
+	if spec.CreatorID != nil {
+		creatorID = *spec.CreatorID
+	}
 	references := make([]domain.SecretReference, len(keys))
 	for i, key := range keys {
 		secret := s.addSecret(domain.Secret{
 			ProjectID:   order.ProjectID,
-			CreatorID:   order.CreatorID,
+			CreatorID:   creatorID,
 			Name:        spec.Name,
 			Type:        key.secretType,
 			Algorithm:   &spec.Algorithm,
@@ -271,7 +278,7 @@ func (s *Service) completeOrder(order *domain.Order, keys []generatedKey) {
 	}
 	if order.Type == domain.OrderAsymmetric {
 		order.ContainerID = s.addContainer(domain.Container{
-			ProjectID: order.ProjectID, CreatorID: order.CreatorID,
+			ProjectID: order.ProjectID, CreatorID: creatorID,
 			Name: spec.Name, Type: strings.ToLower(spec.Algorithm), Secrets: references,
 		}).ID
 	} else {

@@ -97,6 +97,8 @@ func (s *Service) DeleteSecret(id string, keepConsumed bool) error {
 		if keepConsumed && len(secret.Consumers) > 0 {
 			return ErrSecretHasConsumers
 		}
+		s.leftovers.ofSecrets = leaveConsumers(s.leftovers.ofSecrets, secret.Consumers,
+			func(consumer domain.SecretConsumer) string { return consumer.ProjectID })
 		s.secrets = slices.DeleteFunc(s.secrets, func(other *domain.Secret) bool { return other == secret })
 		for _, container := range s.containers {
 			container.Secrets = slices.DeleteFunc(container.Secrets, func(reference domain.SecretReference) bool {

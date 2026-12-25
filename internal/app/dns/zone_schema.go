@@ -196,7 +196,7 @@ func setZoneTTL(zone *domain.Zone, value any, changes zoneChanges) error {
 
 func setZoneType(zone *domain.Zone, value any) error {
 	switch kind := domain.ZoneType(pythonString(value)); kind {
-	case domain.ZonePrimary, domain.ZoneSecondary:
+	case domain.ZonePrimary, domain.ZoneSecondary, domain.ZoneCatalog:
 		zone.Type = kind
 		return nil
 	default:
@@ -276,14 +276,15 @@ func validateZone(zone domain.Zone, changes zoneChanges) error {
 		return Detail{Path: []any{"type"}, Validator: validator, ValidatorValue: value, Message: message}
 	}
 	var details []Detail
-	if zone.Type == domain.ZonePrimary {
+	switch zone.Type {
+	case domain.ZonePrimary:
 		if len(zone.Masters) > 0 {
 			details = append(details, refuse("maxItems", []string{"masters"}, "'masters' has more items than allowed"))
 		}
 		if zone.Email == "" {
 			details = append(details, missing("email", "email", "type"))
 		}
-	} else {
+	case domain.ZoneSecondary:
 		if len(zone.Masters) == 0 {
 			details = append(details, missing("masters", []string{"masters"}, "type"))
 		}

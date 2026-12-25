@@ -191,6 +191,9 @@ func pythonString(value any) string {
 	return pythonRepr(value)
 }
 
+// Text renders a value of a request body as Python does.
+func Text(value any) string { return pythonString(value) }
+
 func pythonRepr(value any) string {
 	switch value := value.(type) {
 	case bool:

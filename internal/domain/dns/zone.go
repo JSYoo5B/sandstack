@@ -32,6 +32,8 @@ type ZoneType string
 const (
 	ZonePrimary   ZoneType = "PRIMARY"
 	ZoneSecondary ZoneType = "SECONDARY"
+	// ZoneCatalog is only known to be refused.
+	ZoneCatalog ZoneType = "CATALOG"
 )
 
 // DefaultPort is the port Designate leaves out of a zone's masters.

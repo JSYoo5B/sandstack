@@ -35,6 +35,11 @@ type column[T any] func(item T, name string) any
 //
 // https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/base.py
 func paginate[T any](stored map[string]*T, visible []*T, query ListQuery, read column[*T]) ([]*T, error) {
+	for _, filter := range query.Filters {
+		if _, _, err := rangeOf(filter); err != nil {
+			return nil, err
+		}
+	}
 	key := cmp.Or(query.SortKey, "created_at")
 	if key == "records" {
 		return nil, &Error{Kind: KindInvalidSortKey, Message: "Sort key supplied is invalid: records"}
@@ -119,7 +124,32 @@ func matches(value any, filter string) bool {
 			return operator.holds(compareOperand(value, operand))
 		}
 	}
+	if isRange(filter) {
+		low, high, err := rangeOf(filter)
+		return err == nil && compareOperand(value, low) >= 0 && compareOperand(value, high) <= 0
+	}
 	return compareOperand(value, filter) == 0
+}
+
+// isRange reports a filter that no earlier rule of matches takes.
+func isRange(filter string) bool {
+	return strings.HasPrefix(filter, "BETWEEN") && !strings.Contains(filter, "%")
+}
+
+// rangeOf reads "BETWEEN low,high". Designate fails in Python when the space or
+// the comma is missing, and ignores further values.
+//
+// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/storage/sqlalchemy/base.py#L150-L155
+func rangeOf(filter string) (low, high string, err error) {
+	if !isRange(filter) {
+		return "", "", nil
+	}
+	_, bounds, _ := strings.Cut(filter, " ")
+	values := strings.Split(bounds, ",")
+	if len(values) < 2 {
+		return "", "", &Error{Kind: KindUnknown}
+	}
+	return strings.Trim(values[0], " "), strings.Trim(values[1], " "), nil
 }
 
 func compareOperand(value any, operand string) int {

@@ -17,7 +17,7 @@ zone's records can be read only through this API.
 | `/v2/zones/{zone_id}/recordsets` | List, create, show, update, delete |
 | `/v2/recordsets` | List over all zones; `/{recordset_id}` redirects to the zone's path |
 | `/v2/zones/{zone_id}/tasks/transfer_requests` | Create |
-| `/v2/zones/tasks/transfer_requests` | List, show, update, delete |
+| `/v2/zones/tasks/transfer_requests` | List, show, update, delete, and create with a `zone_id` |
 | `/v2/zones/tasks/transfer_accepts` | List, create, show |
 | `/v2/zones/{zone_id}/shares` | List, create, show, delete |
 | `/v2/zones/tasks/imports` | List, create, show, delete |
@@ -171,12 +171,7 @@ again.
 - Blacklist patterns are Go regular expressions. Lookaround and
   backreferences, which Python has, are refused as invalid.
 - TSIG keys are stored only. Nothing signs a message with them.
-- `POST /v2/zones/tasks/transfer_requests` returns `405`, where Designate
-  returns `500`.
 - The text of an `invalid_json` error differs.
-- In a filter with `*`, a part between two `*` that contains `_` matches nothing
-  when it is longer than 255 characters. Designate has no such limit.
-- `CATALOG` zones and the `BETWEEN` filter are not supported.
 - Networking does not create records from `dns_name` or `dns_domain`.
 - The pool is read-only. Its times are `null`, as after Designate's database
   migrations.

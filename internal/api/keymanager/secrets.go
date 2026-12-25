@@ -146,6 +146,14 @@ func findSecret(c *call) error {
 	return err
 }
 
+// creatorView shows null for what nobody created.
+func creatorView(id string) any {
+	if id == "" {
+		return nil
+	}
+	return id
+}
+
 func (c *call) secretView(secret domain.Secret) map[string]any {
 	view := map[string]any{
 		"created":     isoformat(secret.CreatedAt),
@@ -157,7 +165,7 @@ func (c *call) secretView(secret domain.Secret) map[string]any {
 		"algorithm":   secret.Algorithm,
 		"bit_length":  secret.BitLength,
 		"mode":        secret.Mode,
-		"creator_id":  secret.CreatorID,
+		"creator_id":  creatorView(secret.CreatorID),
 		"secret_ref":  c.ref("secrets", secret.ID),
 	}
 	if secret.HasPayload() {

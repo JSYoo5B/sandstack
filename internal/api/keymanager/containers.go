@@ -57,7 +57,7 @@ func (c *call) containerView(container domain.Container) map[string]any {
 		"container_ref": c.ref("containers", container.ID),
 		"name":          container.Name,
 		"type":          container.Type,
-		"creator_id":    container.CreatorID,
+		"creator_id":    creatorView(container.CreatorID),
 		"secret_refs":   secrets,
 		"consumers":     consumers,
 	}

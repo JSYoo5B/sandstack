@@ -70,6 +70,8 @@ func (s *Service) DeleteContainer(projectID, id string) error {
 		if container.ProjectID != projectID {
 			return ErrContainerNotFound
 		}
+		s.leftovers.ofContainers = leaveConsumers(s.leftovers.ofContainers, container.Consumers,
+			func(consumer domain.ContainerConsumer) string { return consumer.ProjectID })
 		s.containers = slices.DeleteFunc(s.containers, func(other *domain.Container) bool { return other == container })
 		return nil
 	})

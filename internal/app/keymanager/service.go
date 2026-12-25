@@ -50,6 +50,7 @@ type Service struct {
 	containers []*domain.Container
 	orders     []*domain.Order
 	quotas     []*domain.ProjectQuotas
+	leftovers  leftoverConsumers
 	holdOrders bool
 
 	// transportKeys belong to no project.
@@ -80,7 +81,7 @@ func (s *Service) Reset() {
 		s.cancelGeneration(id)
 	}
 	s.secrets, s.containers, s.orders, s.quotas, s.holdOrders = nil, nil, nil, nil, false
-	s.transportKeys = nil
+	s.transportKeys, s.leftovers = nil, leftoverConsumers{}
 	// What still runs keeps its old slot until it notices the cancellation.
 	s.generationSlots = map[generationLane]chan struct{}{}
 }

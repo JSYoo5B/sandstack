@@ -40,12 +40,27 @@ func TestLikeMatchesWildcardsWithoutCase(t *testing.T) {
 	}
 }
 
-func TestLikeBoundsAPartWithPlaceholders(t *testing.T) {
+func TestLikeFindsALongPartWithPlaceholders(t *testing.T) {
 	text := strings.Repeat("a", 400)
 
 	assert.True(t, like(text, "%"+strings.Repeat("a", 300)+"%"))
 	assert.True(t, like(text, "%"+strings.Repeat("_", 255)+"%"))
-	assert.False(t, like(text, "%"+strings.Repeat("_", 256)+"%"))
+	assert.True(t, like(text, "%"+strings.Repeat("_", 400)+"%"))
+	assert.False(t, like(text, "%"+strings.Repeat("_", 401)+"%"))
 	assert.True(t, like(text, strings.Repeat("_", 300)+"%"))
 	assert.True(t, like(text, "%"+strings.Repeat("_", 300)))
+}
+
+func TestLikeSearchesALongPartAsAShortOne(t *testing.T) {
+	// The part has rare and frequent characters, and starts across a word.
+	const start = 131
+	part := "x" + strings.Repeat("ab_", 99) + "가y"
+	text := strings.Repeat("ab", 200)
+	text = text[:start] + strings.ReplaceAll(part, "_", "c") + "%z" + text
+
+	assert.True(t, like(text, "%"+part+"%z%"))
+	assert.True(t, like("xab"+text, "%"+part+"%"))
+	assert.False(t, like(text, "%"+strings.Replace(part, "y", "z", 1)+"%"))
+	assert.False(t, like(text, "%"+strings.Replace(part, "b_a", "a_a", 1)+"%"))
+	assert.False(t, like(text, "%"+part+"%"+part+"%"))
 }

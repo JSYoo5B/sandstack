@@ -156,6 +156,13 @@ type KeySpec struct {
 	Expiration  *time.Time
 	ContentType string
 
+	// CreatorID owns what the order creates, in place of the order's creator.
+	// It is empty when nobody does.
+	CreatorID *string
+	// UnusableCreator marks one that the database cannot store. As with an
+	// unusable passphrase, the order is accepted and fails.
+	UnusableCreator bool
+
 	// Passphrase encrypts the private key of a key pair.
 	Passphrase Payload
 	// UnusablePassphrase marks one that is not text. Barbican accepts such an

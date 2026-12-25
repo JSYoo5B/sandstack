@@ -91,7 +91,7 @@ func (h handler) serve(operate operation, identifiers []string, mediaType string
 		}
 		for _, name := range identifiers {
 			if value := pathValue(r, name); !uuids.IsLike(value) {
-				writeError(w, requestID, &app.Error{Kind: "invalid_uuid", Message: "Invalid UUID " + name + ": " + value})
+				writeError(w, requestID, invalidUUID(name, value))
 				return
 			}
 		}
@@ -104,6 +104,10 @@ func (h handler) serve(operate operation, identifiers []string, mediaType string
 			writeError(w, requestID, err)
 		}
 	})
+}
+
+func invalidUUID(name, value string) error {
+	return &app.Error{Kind: "invalid_uuid", Message: "Invalid UUID " + name + ": " + value}
 }
 
 func (c call) path(name string) string { return pathValue(c.request, name) }

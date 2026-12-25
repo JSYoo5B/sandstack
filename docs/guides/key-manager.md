@@ -113,7 +113,12 @@ A private key is in PKCS #8 form and a public key in X.509 form. The member
 `passphrase` of `meta` encrypts the private key and adds the secret
 `private_key_passphrase`. As in Barbican, the order itself keeps showing the
 passphrase in its `meta`. The secrets have the name, content type and expiration
-of the order, and belong to the user who sent it. Key pairs differ on every run.
+of the order. Key pairs differ on every run.
+
+What an order creates belongs to the user who sent it, unless `meta` has a
+[`creator_id`][order creator]. Barbican does not check that this user exists, and
+`null` leaves the results without an owner. The order itself keeps the user who
+sent it.
 
 An `asymmetric` order also finishes before the response is sent, except for
 4096-bit `rsa` keys and `dsa` keys from 2048 bits. Their orders are `PENDING` at
@@ -153,7 +158,8 @@ allows no creation. A `PUT` keeps the limits that it does not name, and `DELETE`
 restores the defaults. A creation beyond a limit returns `403`. The secrets and
 the container that an order generates are not refused, but count for later
 requests. The consumers of secrets and of containers are counted separately
-against `consumers`.
+against `consumers`. Deleting a secret or a container frees only its first 10
+consumers. As in [Barbican][deleted consumers], the others count until a reset.
 
 ## Transport keys and secret stores
 
@@ -189,10 +195,6 @@ and `403` for others.
 - An `mldsa` order ends in `ERROR` with code `500`, as in a Barbican whose
   cryptography library lacks the algorithm. SandStack uses only Go's standard
   library, which has no ML-DSA in the Go version that it supports.
-- The caller owns what an order creates. Barbican takes the owner from a
-  [`creator_id`][order creator] in the order's `meta` when the request has one.
-- The consumers of a deleted secret or container no longer count toward the
-  `consumers` quota. Barbican keeps counting them.
 - Extensions other than `.json` are part of the path. [Pecan][extensions] also
   drops those that Python's `mimetypes` knows, which depends on the Python
   version and the host.
@@ -209,5 +211,6 @@ and `403` for others.
 [barbican]: https://github.com/openstack/barbican/tree/a65b3799cde32cba7aadba1b3dc16861518636e6
 [no authorities]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/releasenotes/notes/remove-certificate-resources-cdb4708332436144.yaml
 [order creator]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/tasks/resources.py#L262-L266
+[deleted consumers]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/api/controllers/secrets.py#L258-L290
 [extensions]: https://github.com/pecan/pecan/blob/5cbd61b98f679fafe04c798b1817922c2592c061/pecan/core.py#L434-L448
 [media types]: https://github.com/openstack/barbican/blob/a65b3799cde32cba7aadba1b3dc16861518636e6/barbican/common/utils.py#L46-L64

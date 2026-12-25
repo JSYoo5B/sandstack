@@ -57,6 +57,13 @@ func (s *Service) addZone(caller Caller, zone *domain.Zone, sets []*domain.Recor
 	if err := s.check(caller, "create_zone", ownedBy(zone.ProjectID)); err != nil {
 		return domain.Zone{}, err
 	}
+	// Designate leaves these zones to its management command.
+	// https://github.com/openstack/designate/blob/3efefa27fd3840492730a4e8d0381f155eeb305a/designate/central/service.py#L3179-L3190
+	if zone.Type == domain.ZoneCatalog {
+		return domain.Zone{}, &Error{
+			Kind: KindForbidden, Message: "This operation is not allowed for catalog zones.",
+		}
+	}
 	if err := requireProject(caller); err != nil {
 		return domain.Zone{}, err
 	}
@@ -219,15 +226,14 @@ func (s *Service) ListZones(caller Caller, query ListQuery) (Page[domain.Zone], 
 	if err := s.check(caller, "find_zones", ownedBy(caller.projectID())); err != nil {
 		return Page[domain.Zone]{}, err
 	}
-	filters := query.Filters
 	if !slices.Contains(caller.Credentials.Roles, "admin") {
-		filters = maps.Clone(filters)
-		delete(filters, "type")
+		query.Filters = maps.Clone(query.Filters)
+		delete(query.Filters, "type")
 	}
 	var visible []*domain.Zone
 	var page Page[domain.Zone]
 	for _, zone := range s.zones {
-		if !matchesAll(zone, filters, zoneColumn) {
+		if !matchesAll(zone, query.Filters, zoneColumn) {
 			continue
 		}
 		if caller.sees(zone.ProjectID) {
