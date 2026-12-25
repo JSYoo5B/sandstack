@@ -168,6 +168,9 @@ func (c call) readConductors() error {
 	arguments := c.arguments(declared...)
 	marker := arguments.text("marker")
 	delete(arguments.values, "marker")
+	if marker != nil && *marker == "" {
+		arguments.refuse(invalid("Missing host in marker"))
+	}
 	page, fields, detail := arguments.page(), arguments.list("fields"), arguments.boolean("detail")
 	if arguments.err != nil {
 		return arguments.err

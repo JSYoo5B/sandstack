@@ -230,7 +230,7 @@ func (s *Service) UpdatePortgroup(caller Caller, ident string, body any, nested 
 		return domain.Portgroup{}, err
 	}
 	for _, value := range patch.values("/name") {
-		if name := pythonString(value); value != nil && name != "" && !IsLogicalName(name) {
+		if name := pythonString(value); !falsy(value) && !IsLogicalName(name) {
 			return domain.Portgroup{}, invalid("Portgroup %s: Cannot change name to invalid name '%s'", ident, name)
 		}
 	}

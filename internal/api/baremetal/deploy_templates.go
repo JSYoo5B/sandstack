@@ -57,7 +57,7 @@ func (c call) renderTemplate(template domain.DeployTemplate) map[string]any {
 
 func (c call) listTemplates() error {
 	arguments := c.arguments(append([]string{"fields", "detail"}, pageArguments...)...)
-	page, fields, detail := arguments.pageByName(), arguments.list("fields"), arguments.boolean("detail")
+	page, fields, detail := arguments.pageByNamedMarker(), arguments.list("fields"), arguments.boolean("detail")
 	if arguments.err != nil {
 		return arguments.err
 	}

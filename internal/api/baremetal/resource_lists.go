@@ -49,6 +49,24 @@ func (a *arguments) pageByName() app.Page {
 	return page
 }
 
+func (a *arguments) pageByNamedMarker() app.Page {
+	if marker := a.text("marker"); marker != nil && !app.IsLogicalName(*marker) {
+		a.refuse(invalid("Expected name for marker: %s", *marker))
+	}
+	return a.pageByName()
+}
+
+func (a *arguments) listedNode() string {
+	node := a.text("node")
+	if node == nil || *node == "" {
+		return ""
+	}
+	if !uuids.IsLike(*node) && !app.IsLogicalName(*node) {
+		a.refuse(invalid("Expected a logical name or UUID but received %s.", *node))
+	}
+	return *node
+}
+
 // replyList renders the views of a page, which hold every member.
 func (c call) replyList(
 	name, resource string, views []map[string]any, page app.Page, fields []string, extra ...pair,

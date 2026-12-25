@@ -99,7 +99,7 @@ func (c call) renderRunbook(runbook domain.Runbook) map[string]any {
 
 func (c call) listRunbooks() error {
 	arguments := c.arguments(append([]string{"fields", "detail", "project"}, pageArguments...)...)
-	page, fields := arguments.pageByName(), arguments.list("fields")
+	page, fields := arguments.pageByNamedMarker(), arguments.list("fields")
 	detail, project := arguments.boolean("detail"), arguments.boolean("project")
 	if arguments.err != nil {
 		return arguments.err

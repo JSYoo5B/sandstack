@@ -1,0 +1,89 @@
+package server_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// https://github.com/openstack/ironic/tree/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api
+func TestBareMetalValidatesRequestsInIronicsOrder(t *testing.T) {
+	wire := newBareMetalWire(t)
+	node := wire.createNode(`{"driver":"fake-hardware","resource_class":"gold"}`)
+	allocation, _ := wire.send("POST", "/allocations", `{"resource_class":"gold","uuid":""}`, 201)
+	group, _ := wire.send("POST", "/portgroups", `{"node_uuid":"`+node+`","address":"52:54:00:00:00:11"}`, 201)
+	allocationPath := "/allocations/" + allocation["uuid"].(string)
+	groupPath := "/portgroups/" + group["uuid"].(string)
+	port := `"node_uuid":"` + node + `","address":"52:54:00:00:00:12"`
+
+	for name, given := range map[string]struct {
+		method, path, body string
+		status             int
+		message            string
+	}{
+		"allocation patch value before the patchable fields": {
+			"PATCH", allocationPath, `[{"op":"replace","path":"/candidate_nodes","value":1.5}]`, 400,
+			"Schema error: 1.5 is not of type 'string', 'object', 'null', 'integer', 'boolean'",
+		},
+		"candidate node that is no string": {
+			"POST", "/allocations", `{"resource_class":"gold","candidate_nodes":[1]}`, 400,
+			"Schema error: 1 is not valid under any of the given schemas. Possible root cause: " +
+				"1 is not of type 'string'",
+		},
+		"local link with an unknown member": {
+			"POST", "/ports", `{` + port + `,"local_link_connection":{"a":1}}`, 400,
+			"Possible root cause: Additional properties are not allowed ('a' was unexpected)",
+		},
+		"local link without a switch": {
+			"POST", "/ports", `{` + port + `,"local_link_connection":{"port_id":"1"}}`, 400,
+			"Possible root cause: 'switch_id' is a required property",
+		},
+		"two node names before a bad value": {
+			"POST", "/ports", `{` + port + `,"node_ident":1}`, 400,
+			"is valid under each of {'required': ['node_uuid']}",
+		},
+		"empty list as a portgroup name": {
+			"PATCH", groupPath, `[{"op":"replace","path":"/name","value":[]}]`, 400,
+			"Schema error for patch: [] is not of type 'string', 'null'",
+		},
+		"unchecked portgroup marker": {"GET", "/portgroups?marker=x", "", 404, "Portgroup x could not be found."},
+		"empty portgroup filters":    {"GET", "/portgroups?marker=&node=&address=", "", 200, "portgroups"},
+		"unchecked allocation marker": {
+			"GET", "/allocations?marker=x", "", 404, "Allocation x could not be found.",
+		},
+		"template marker that is no name": {
+			"GET", "/deploy_templates?marker=a+b", "", 400, "Expected name for marker: a b",
+		},
+		"empty runbook marker":   {"GET", "/runbooks?marker=", "", 400, "Expected name for marker: "},
+		"empty conductor marker": {"GET", "/conductors?marker=", "", 400, "Missing host in marker"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, _, data := request(t, wire.instance, given.method, "/baremetal/v1"+given.path, given.body,
+				map[string]string{
+					"X-Auth-Token": wire.token, "X-OpenStack-Ironic-API-Version": "latest",
+					"Content-Type": "application/json",
+				})
+
+			assert.Equal(t, given.status, status)
+			assert.Contains(t, faultText(t, data), given.message)
+		})
+	}
+}
+
+func faultText(t *testing.T, data []byte) string {
+	t.Helper()
+	var body struct {
+		Message string `json:"error_message"`
+	}
+	require.NoError(t, json.Unmarshal(data, &body))
+	if body.Message == "" {
+		return string(data)
+	}
+	var fault struct {
+		Text string `json:"faultstring"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body.Message), &fault))
+	return fault.Text
+}

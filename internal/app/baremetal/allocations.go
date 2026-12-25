@@ -1,6 +1,7 @@
 package baremetal
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -8,11 +9,47 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/uuids"
 )
 
+var candidateName = regexp.MustCompile(`(?i)^[A-Z0-9-._~]{1,255}$`)
+
+func candidateRefusal(value any) string {
+	name, ok := value.(string)
+	cause := " is not of type 'string'"
+	switch {
+	case ok && (uuids.IsLike(name) || candidateName.MatchString(name)):
+		return ""
+	case ok:
+		cause = " is not a 'uuid'"
+	}
+	return Repr(value) + " is not valid under any of the given schemas. Possible root cause: " + Repr(value) + cause
+}
+
+var allocationOperation = objectSchema{
+	required: []string{"op", "path"},
+	properties: map[string]property{
+		"op":    {enum: []string{"add", "replace", "remove"}},
+		"path":  textField,
+		"value": {types: []string{"string", "object", "null", "integer", "boolean"}},
+	},
+}
+
+func checkAllocationPatch(body any) error {
+	items, ok := body.([]any)
+	if !ok {
+		return invalid("Schema error: %s is not of type 'array'", Repr(body))
+	}
+	for _, item := range items {
+		if message := allocationOperation.refusal(item); message != "" {
+			return invalid("Schema error: %s", message)
+		}
+	}
+	return nil
+}
+
 func allocationSchema(minor int) objectSchema {
 	texts := property{types: []string{"array", "null"}, check: func(value any) string {
 		items, _ := value.([]any)
 		for _, item := range items {
-			if message := textField.refusal(item); message != "" {
+			if message := candidateRefusal(item); message != "" {
 				return message
 			}
 		}
@@ -33,7 +70,7 @@ func checkAllocationBody(caller Caller, body map[string]any) error {
 	if message := allocationSchema(caller.Minor).refusal(body); message != "" {
 		return invalid("Schema error: %s", message)
 	}
-	if uuid, ok := body["uuid"].(string); ok && !uuids.IsLike(uuid) {
+	if uuid, ok := body["uuid"].(string); ok && uuid != "" && !uuids.IsLike(uuid) {
 		return invalid("Schema error: %s is not a 'uuid'", Repr(uuid))
 	}
 	return nil
@@ -446,6 +483,9 @@ func (s *Service) UpdateAllocation(caller Caller, ident string, body any) (domai
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if err := checkAllocationPatch(body); err != nil {
+		return domain.Allocation{}, err
+	}
 	patch, err := parsePatch(body)
 	if err != nil {
 		return domain.Allocation{}, err
@@ -458,7 +498,7 @@ func (s *Service) UpdateAllocation(caller Caller, ident string, body any) (domai
 		return domain.Allocation{}, err
 	}
 	for _, value := range patch.values("/name") {
-		if name := pythonString(value); value != nil && name != "" && !IsLogicalName(name) {
+		if name := pythonString(value); !falsy(value) && !IsLogicalName(name) {
 			return domain.Allocation{}, invalid("Cannot update allocation with invalid name '%s'", name)
 		}
 	}

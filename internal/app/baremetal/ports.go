@@ -2,6 +2,8 @@ package baremetal
 
 import (
 	"cmp"
+	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -15,6 +17,7 @@ import (
 // https://github.com/openstack/ironic/blob/7b4423d8930cab69d3837aa4882fd7811dd7bef4/ironic/api/controllers/v1/port.py
 var portSchema = objectSchema{
 	required: []string{"address"},
+	between:  oneNodeNamed,
 	properties: map[string]property{
 		"address": textField, "extra": nullableObject, "is_smartnic": nullableBoolean,
 		"local_link_connection": nullableObject, "node_ident": textField, "node_uuid": textField,
@@ -25,6 +28,19 @@ var portSchema = objectSchema{
 		"category":                        {types: nullableText.types, maxLength: 80},
 		"available_for_dynamic_portgroup": booleanField,
 	},
+}
+
+func oneNodeNamed(body map[string]any) string {
+	_, byIdent := body["node_ident"]
+	_, byUUID := body["node_uuid"]
+	switch {
+	case byIdent && byUUID:
+		return Repr(body) + " is valid under each of {'required': ['node_uuid']}, {'required': ['node_ident']}"
+	case !byIdent && !byUUID:
+		return Repr(body) + " is not valid under any of the given schemas. Possible root cause: " +
+			"'node_ident' is a required property"
+	}
+	return ""
 }
 
 var portPatchFields = []string{
@@ -71,15 +87,6 @@ func checkPortBody(name string, body map[string]any) error {
 	if err := portSchema.check(name, body); err != nil {
 		return err
 	}
-	_, byIdent := body["node_ident"]
-	_, byUUID := body["node_uuid"]
-	switch {
-	case byIdent && byUUID:
-		return invalid("Schema error for %s: %s is valid under each of {'required': ['node_uuid']}, "+
-			"{'required': ['node_ident']}", name, Repr(body))
-	case !byIdent && !byUUID:
-		return invalid("Schema error for %s: %s is not valid under any of the given schemas", name, Repr(body))
-	}
 	address, ok := normalizeMAC(body["address"])
 	if !ok {
 		return invalid("Expected valid MAC address for address: %s", pythonString(body["address"]))
@@ -112,8 +119,8 @@ func checkLocalLink(link map[string]any) error {
 		has("port_id", "vtep-logical-switch", "vtep-physical-switch") || link["network_type"] == "unmanaged"
 	pairedSwitches := has("vtep-logical-switch") == has("vtep-physical-switch")
 	if schema.refusal(link) != "" || !described || !pairedSwitches {
-		return invalid("Schema error for local_link_connection: %s is not valid under any of the given schemas",
-			Repr(link))
+		return invalid("Schema error for local_link_connection: %s is not valid under any of the given schemas. "+
+			"Possible root cause: %s", Repr(link), localLinkCause(schema, link))
 	}
 	given, present := link["switch_id"].(string)
 	if !present {
@@ -128,6 +135,40 @@ func checkLocalLink(link map[string]any) error {
 		return nil
 	}
 	return invalid("Expected a MAC address or OpenFlow datapath ID but received %s.", given)
+}
+
+func localLinkCause(schema objectSchema, link map[string]any) string {
+	missing := func(names ...string) string {
+		for _, name := range names {
+			if _, ok := link[name]; !ok {
+				return fmt.Sprintf("'%s' is a required property", name)
+			}
+		}
+		return ""
+	}
+	unknown := maps.Clone(link)
+	maps.DeleteFunc(unknown, func(name string, _ any) bool {
+		_, known := schema.properties[name]
+		return known
+	})
+	if len(unknown) > 0 {
+		return objectSchema{properties: schema.properties}.refusal(unknown)
+	}
+	_, logical := link["vtep-logical-switch"]
+	_, physical := link["vtep-physical-switch"]
+	switch {
+	case logical && !physical:
+		return "'vtep-physical-switch' is a dependency of 'vtep-logical-switch'"
+	case physical && !logical:
+		return "'vtep-logical-switch' is a dependency of 'vtep-physical-switch'"
+	}
+	return cmp.Or(
+		missing("port_id", "switch_id"),
+		missing("port_id", "hostname"),
+		missing("network_type"),
+		missing("port_id", "vtep-logical-switch", "vtep-physical-switch"),
+		(objectSchema{}).refusal(link),
+	)
 }
 
 func storePort(port *domain.Port, body map[string]any) {

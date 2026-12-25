@@ -27,6 +27,7 @@ type objectSchema struct {
 	properties map[string]property
 	required   []string
 	open       bool
+	between    func(map[string]any) string
 }
 
 var (
@@ -118,6 +119,11 @@ func (s objectSchema) refusal(value any) string {
 				strings.Join(unexpected, ", "), verb)
 		}
 	}
+	if s.between != nil {
+		if message := s.between(document); message != "" {
+			return message
+		}
+	}
 	for _, name := range names {
 		if message := s.properties[name].refusal(document[name]); message != "" {
 			return message
@@ -137,5 +143,5 @@ func (s objectSchema) check(name string, value any) error {
 func withFields(schema objectSchema, added map[string]property) objectSchema {
 	merged := maps.Clone(schema.properties)
 	maps.Copy(merged, added)
-	return objectSchema{properties: merged, required: schema.required, open: schema.open}
+	return objectSchema{properties: merged, required: schema.required, open: schema.open, between: schema.between}
 }

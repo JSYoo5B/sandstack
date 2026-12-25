@@ -52,11 +52,9 @@ func (c call) listAllocations() error {
 		"node", "resource_class", "state", "fields", "owner",
 	}, pageArguments...)...)
 	filter := app.AllocationFilter{}
-	if node := arguments.uuidOrName("node"); node != nil {
-		filter.Node = *node
-	}
+	filter.Node = arguments.listedNode()
 	filter.ResourceClass, filter.State = arguments.text("resource_class"), arguments.text("state")
-	page := arguments.page()
+	page := arguments.pageByName()
 	fields := arguments.list("fields")
 	filter.Owner = arguments.text("owner")
 	if arguments.err != nil {

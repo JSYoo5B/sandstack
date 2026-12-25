@@ -88,11 +88,12 @@ func (c call) listPortgroups(parent string, detailed bool) error {
 		declared = append(declared, "fields", "detail")
 	}
 	arguments := c.arguments(declared...)
-	filter := app.PortgroupFilter{ParentNode: parent, Address: arguments.address("address")}
-	page := arguments.page()
-	if node := arguments.uuidOrName("node"); node != nil {
-		filter.Node = *node
+	filter := app.PortgroupFilter{ParentNode: parent}
+	if address := arguments.text("address"); address != nil && *address != "" {
+		filter.Address = address
 	}
+	page := arguments.pageByName()
+	filter.Node = arguments.listedNode()
 	resource := "portgroups/detail"
 	var fields []string
 	var detail *bool
