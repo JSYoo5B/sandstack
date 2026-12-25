@@ -121,6 +121,7 @@ func (h handler) imageCaller(r *http.Request) appimage.Caller {
 	caller := appimage.Caller{
 		UserID: context.UserID, UserDomainID: context.UserDomainID,
 		ProjectID: context.ProjectID, ProjectDomainID: context.ProjectDomainID,
+		DomainID: context.DomainID, System: context.System,
 	}
 	for _, role := range context.Roles {
 		caller.Roles = append(caller.Roles, role.Name)
