@@ -62,7 +62,7 @@ func (s *Service) detachForServiceLocked(volume domain.Volume, attachmentID stri
 // removeUsedAttachmentLocked removes an attachment that Nova may still list on
 // its server.
 func (s *Service) removeUsedAttachmentLocked(volume domain.Volume, attachmentID string) {
-	if attachment, ok := volume.FindAttachment(attachmentID); ok && connectedToServer(attachment) {
+	if attachment, ok := volume.FindAttachment(attachmentID); ok && attachment.Compute() {
 		s.forgetOrphanLocked(attachment.ServerID, volume.ID)
 		s.orphaned = append(s.orphaned, guestView(attachment))
 	}

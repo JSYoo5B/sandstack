@@ -148,7 +148,7 @@ func (s *Service) ForceDetachVolume(
 		s.updateState(volume, domain.StateAvailable)
 		return nil
 	}
-	s.removeAttachment(volume, volume.Attachments[0].ID)
+	s.removeUsedAttachmentLocked(volume, volume.Attachments[0].ID)
 	return nil
 }
 

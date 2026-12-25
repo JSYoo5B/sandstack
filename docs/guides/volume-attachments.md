@@ -242,10 +242,14 @@ attachment. A [sandbox reset](reset.md) removes all attachments.
 attachment behind Nova's back. The server keeps listing the volume, also
 after it is force-deleted or unmanaged. A Nova detach then returns `400`
 for the remaining volume and `404` for a removed one, and deleting the
-server clears the reference. See the [Cinder status reset] and [Nova
-volume detach].
+server clears the reference. If the volume is `in-use` through another
+attachment, the detach returns `202` and clears the reference, but Nova
+ignores that its own attachment is gone and the volume stays `detaching`.
+See the [Cinder status reset], [Nova volume detach], and [Nova attachment
+removal].
 
 [Cinder status reset]: https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/api/contrib/admin_actions.py#L56-L126
+[Nova attachment removal]: https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/volume/cinder.py#L789-L808
 [Nova volume detach]: https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/api/openstack/compute/volume_attachments.py#L390-L440
 
 ## List queries

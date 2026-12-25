@@ -268,7 +268,7 @@ func (s *Service) LegacyDetach(projectID, volumeID, attachmentID string, sources
 		if pendingCompletion(volume.State) {
 			return ActionStateError{Action: "detach", Expected: "in-use or detaching", State: volume.State}
 		}
-		s.removeAttachment(volume, attachment.ID)
+		s.removeUsedAttachmentLocked(volume, attachment.ID)
 		return nil
 	}
 	if pendingCompletion(volume.State) {

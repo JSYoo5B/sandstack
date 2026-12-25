@@ -312,15 +312,22 @@ func (a *Attachments) DetachVolume(
 			if _, err := a.volumes.Lookup(owner, volumeID); err != nil {
 				return err
 			}
-			return notDetachable()
-		}
-		if !retained {
-			if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
+			if a.volumes.BeginDetaching(owner, volumeID) != nil {
+				return notDetachable()
+			}
+			// Nova ignores that the attachment is gone, so the volume stays detaching.
+			//
+			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/volume/cinder.py#L789-L808
+			_ = a.volumes.ReleaseAttachment(serverID, volumeID)
+		} else {
+			if !retained {
+				if err := a.checkDetachable(owner, serverID, volumeID); err != nil {
+					return err
+				}
+			}
+			if err := a.volumes.Detach(serverID, volumeID); err != nil && !retained {
 				return err
 			}
-		}
-		if err := a.volumes.Detach(serverID, volumeID); err != nil && !retained {
-			return err
 		}
 	}
 	// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/api.py#L5408-L5435
