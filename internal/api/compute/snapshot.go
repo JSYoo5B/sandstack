@@ -58,6 +58,8 @@ func (h handler) createServerImage(w http.ResponseWriter, r *http.Request, scope
 		}
 		writeFault(w, http.StatusBadRequest, "badRequest", "Invalid input received: Invalid volume: "+reason+
 			" (HTTP 400) (Request-ID: "+w.Header().Get("X-Openstack-Request-Id")+")")
+	case errors.Is(err, appvolume.ErrVolumeNotFound), errors.As(err, new(appvolume.HiddenVolumeTypeError)):
+		writeUnexpectedFault(w, "nova.exception.VolumeNotFound")
 	case writeImageCreateBadRequest(w, err), writeImageCreateFault(w, err):
 	case writeImageFieldFault(w, err):
 	case err != nil:

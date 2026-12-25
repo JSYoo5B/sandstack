@@ -64,6 +64,11 @@ nor `in-use` returns `400` `Invalid input received: Invalid volume: Volume
 check](https://github.com/openstack/cinder/blob/a04d1ae208d2fb1273064cce13d83e2756fc598f/cinder/volume/api.py#L998-L1011)
 that Nova relays.
 
+A mapped volume that Cinder deleted, or one whose private volume type the
+project can no longer access, returns `500` with `<class
+'nova.exception.VolumeNotFound'>`, as [Nova unexpected errors] report the
+[Cinder client translation](https://github.com/openstack/nova/blob/441df858f0e2ac98f571143797c17c40e5bf21a4/nova/volume/cinder.py#L586-L594).
+
 ### Images that require a quiet guest
 
 The boot image property `os_require_quiesce` asks Nova to freeze the guest's
