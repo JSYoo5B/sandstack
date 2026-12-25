@@ -122,7 +122,9 @@ Creating or changing a network with a packet rate policy returns
 `409 QosRuleNotSupportedByNetwork`. Router interface, DHCP, and floating IP
 ports are not checked.
 
-A change of `binding:vnic_type` alone is not checked. See the
+A change of `binding:vnic_type` alone is not checked. Only the VIF type counts
+once a port is bound, so a `direct` subport of a trunk, which has the VIF type
+`ovs`, takes every rule but the packet rate ones. See the
 [driver checks] and the [port checks].
 
 ## Resource request

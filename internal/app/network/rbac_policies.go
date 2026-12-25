@@ -158,10 +158,6 @@ func (s *Service) UpdateRBACPolicyTarget(projectID, policyID, targetProject stri
 func (s *Service) UpdateRBACPolicyTargetAs(
 	projectID, policyID, targetProject string, admin bool, ifMatch ...*RevisionMatch,
 ) (domain.RBACPolicy, error) {
-	if targetProject == "" {
-		return domain.RBACPolicy{}, ErrRBACPolicyTargetRequired
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -171,6 +167,12 @@ func (s *Service) UpdateRBACPolicyTargetAs(
 	}
 	if err := s.validateRBACObjectOwner(projectID, policy.ObjectType, policy.ObjectID, admin); err != nil {
 		return domain.RBACPolicy{}, err
+	}
+	if targetProject == "" {
+		if !s.sharesNetworkWithOwner(policy) {
+			return domain.RBACPolicy{}, ErrRBACPolicyTargetRequired
+		}
+		targetProject = policy.TargetProject
 	}
 	if policy.TargetProject == targetProject {
 		if err := refuseRevision(ifMatch); err != nil {
@@ -197,6 +199,14 @@ func (s *Service) UpdateRBACPolicyTargetAs(
 	s.rbacPolicies[policyID] = policy
 	s.reviseRBACObject(policy)
 	return policy, nil
+}
+
+// sharesNetworkWithOwner reports the policies whose update Neutron accepts
+// before it reads the new target.
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/db_base_plugin_v2.py#L290-L298
+func (s *Service) sharesNetworkWithOwner(policy domain.RBACPolicy) bool {
+	return policy.ObjectType == domain.RBACObjectNetwork && policy.Action != domain.RBACActionAccessExternal &&
+		policy.TargetProject == s.networks[policy.ObjectID].ProjectID
 }
 
 func (s *Service) DeleteRBACPolicy(projectID, policyID string, ifMatch ...*RevisionMatch) error {

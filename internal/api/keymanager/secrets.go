@@ -69,6 +69,10 @@ func (c *call) parseSecret(body map[string]any, name string, order bool) (domain
 	}
 	if value := textValue(body, "expiration"); value != "" {
 		expiration, err := isotime.Parse(value)
+		// Barbican handles only the errors of an unreadable date.
+		if errors.Is(err, isotime.ErrUTCOverflow) {
+			return secret, unexpected()
+		}
 		if err != nil {
 			return secret, invalidProperty(name, "Invalid date for 'expiration'", "expiration")
 		}

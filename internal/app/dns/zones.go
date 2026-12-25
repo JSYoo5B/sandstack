@@ -326,9 +326,7 @@ func (s *Service) UpdateZone(caller Caller, zoneID string, body any) (domain.Zon
 	if pending {
 		zone.Begin(domain.ActionUpdate, moveSerial)
 	}
-	if pending || len(changes) > 0 {
-		zone.Touch(s.timestamp())
-	}
+	zone.Touch(s.timestamp())
 	*stored = zone
 	updated := zone.Clone()
 	if pending {

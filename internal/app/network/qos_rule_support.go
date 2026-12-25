@@ -19,10 +19,12 @@ func driverSupportsQoSRule(ruleType string) bool {
 	return ruleType != domain.QoSRuleMinimumPacketRate && ruleType != domain.QoSRulePacketRateLimit
 }
 
+// checkQoSPortSupport looks at the VNIC type only while the port is not bound.
 // https://github.com/openstack/neutron/blob/93b49a8faad520d763b6c88767164f98b92ecfb3/neutron/services/qos/drivers/manager.py#L137-L155
 func checkQoSPortSupport(policy domain.QoSPolicy, port domain.Port) error {
+	reachable := port.Binding.VNIC() == domain.VNICTypeNormal || port.Binding.VIFType() == domain.VIFTypeOVS
 	for _, rule := range policy.Rules {
-		if port.Binding.VNIC() != domain.VNICTypeNormal || !driverSupportsQoSRule(rule.Type) {
+		if !reachable || !driverSupportsQoSRule(rule.Type) {
 			return &QoSRuleUnsupportedError{RuleType: rule.Type, PortID: port.ID}
 		}
 	}

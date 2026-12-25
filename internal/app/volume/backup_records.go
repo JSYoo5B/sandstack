@@ -237,6 +237,10 @@ func completeImport(backup domain.Backup, request BackupImport) domain.Backup {
 	if err != nil {
 		return backup
 	}
+	// The final status change replaces this time, but it must be readable.
+	if _, err := parseRecordTime(record.UpdatedAt, backup.UpdatedAt); err != nil {
+		return backup
+	}
 
 	imported := backup
 	if record.VolumeID != "" {

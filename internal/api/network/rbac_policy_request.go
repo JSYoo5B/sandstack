@@ -136,6 +136,7 @@ func (c policyCaller) parseCreateRBACPolicy(data []byte, projectID string) (app.
 	}, owner, nil
 }
 
+// parseUpdateRBACPolicy returns an empty target when the request names none.
 func parseUpdateRBACPolicy(data []byte) (string, error) {
 	fields, err := readRBACPolicyFields(data)
 	if err != nil {
@@ -148,7 +149,7 @@ func parseUpdateRBACPolicy(data []byte) (string, error) {
 	}
 	raw, ok := fields["target_tenant"]
 	if !ok {
-		return "", rbacBadRequest("SandStack requires target_tenant in an RBAC policy update.")
+		return "", nil
 	}
 	return parseRBACTarget(raw)
 }

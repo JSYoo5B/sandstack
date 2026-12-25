@@ -281,7 +281,8 @@ the driver name, or a record missing `display_name`, `display_description`,
 is accepted. Otherwise the backup is `available` with the record's volume ID,
 names, metadata, incremental parent, and creation time. A record time takes
 any ISO 8601 form that oslo.utils reads and is UTC without an offset. As in
-Cinder, a time that cannot be read leaves the backup `creating`.
+Cinder, a `created_at`, `updated_at`, or `data_timestamp` that cannot be read
+leaves the backup `creating`.
 
 ## Omissions
 

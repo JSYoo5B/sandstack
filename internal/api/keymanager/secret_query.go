@@ -2,6 +2,7 @@ package keymanager
 
 import (
 	"cmp"
+	"errors"
 	"math"
 	"net/url"
 	"slices"
@@ -161,6 +162,10 @@ func parseDateFilter(filter string) ([]dateCondition, bool) {
 			return nil, false
 		}
 		at, err := isotime.Parse(value)
+		if errors.Is(err, isotime.ErrUTCOverflow) {
+			// The filter never moves the time to UTC, so it stands for its year.
+			at, err = isotime.Parse(value[:len("9999")])
+		}
 		if err != nil {
 			return nil, false
 		}

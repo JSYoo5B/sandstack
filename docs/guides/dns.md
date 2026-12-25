@@ -41,6 +41,7 @@ and the `action` under way. The change is applied right after that response,
 so the next read shows `ACTIVE` and the action `NONE`, or `404` after a
 deletion. A change to a record set also updates its zone. A zone whose
 description alone changes stays `ACTIVE`, as in Designate.
+Even an empty `PATCH` moves its `updated_at` and `version`.
 
 Applying a change sets the `serial` of a primary zone to the current Unix time
 and rewrites its SOA record. The managed SOA and NS record sets appear with

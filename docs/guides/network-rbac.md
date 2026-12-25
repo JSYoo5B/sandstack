@@ -100,7 +100,10 @@ names are ignored. Detail
 
 Call `rbacpolicies.Update` with a new `TargetTenant` to move the access,
 or `rbacpolicies.Delete` to revoke it. The previous target loses
-visibility immediately. Updating to the current target is a no-op.
+visibility immediately. Updating to the current target is a no-op. An update
+without `target_tenant` returns `409 RbacPolicyInUse` with `'target_project'`
+as its details, except for a network shared with its own project, where it
+changes nothing.
 
 A project that created a policy on an object it does not own, such as a
 member of the administrator project, cannot move it: the update returns

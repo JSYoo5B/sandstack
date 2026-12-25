@@ -222,8 +222,13 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 		writeRBACPolicyNotFound(w, policyID)
 		return
 	}
-	target = withTarget(target, policy.Target{"target_tenant": targetProject, "target_project": targetProject})
-	if !caller.authorizeChange(w, "update_rbac_policy", "get_rbac_policy", rbacUpdatePolicyAttributes, target) {
+	attributes := rbacUpdatePolicyAttributes
+	if targetProject == "" {
+		attributes = nil
+	} else {
+		target = withTarget(target, policy.Target{"target_tenant": targetProject, "target_project": targetProject})
+	}
+	if !caller.authorizeChange(w, "update_rbac_policy", "get_rbac_policy", attributes, target) {
 		return
 	}
 
@@ -246,6 +251,13 @@ func (h handler) updateRBACPolicy(w http.ResponseWriter, r *http.Request, projec
 	}
 	if errors.Is(err, app.ErrRBACPolicyInUse) {
 		writeRBACPolicyInUse(w, original.ObjectID, rbacSharingInUseDetail(original.ObjectID, err))
+		return
+	}
+	// Neutron's checks fail on the missing key, which reads as a policy in use.
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/objects/rbac_db.py#L166-L183
+	// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/db/rbac_db_mixin.py#L75-L93
+	if errors.Is(err, app.ErrRBACPolicyTargetRequired) {
+		writeRBACPolicyInUse(w, original.ObjectID, "'target_project'")
 		return
 	}
 	if errors.Is(err, app.ErrRBACPolicyDuplicate) {
