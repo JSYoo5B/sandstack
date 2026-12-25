@@ -116,7 +116,7 @@ func uploadImageBodySchema(withParams bool) jsonSchema {
 		property("disk_format", schemaOf(typeIs("string"), enumOf(uploadDiskFormatsEnum, func(value *jsonValue) bool {
 			return value.kind == kindString && slices.Contains(uploadDiskFormats, value.text)
 		}))),
-		property("container_format", optionalTextSchema),
+		property("container_format", descriptionSchema),
 	}
 	if withParams {
 		fields = append(fields,

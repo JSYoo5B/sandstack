@@ -38,12 +38,15 @@ func TestComputeRequestValueFaultsWire(t *testing.T) {
 }
 
 // https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/schemas/snapshots.py
-// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/validation/validators.py
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/api/schemas/volume_actions.py
 func TestVolumeRequestValueFaultsWire(t *testing.T) {
 	f := newVolumePolicyWireFixture(t)
 
 	for _, tc := range []struct{ path, body, message string }{
 		{"/snapshots", `{"snapshot":{"volume_id":"a\u0000b"}}`, `'a\x00b' is not valid`},
+		{"/volumes/missing/action",
+			`{"os-volume_upload_image":{"image_name":"a","container_format":"a\u0000b"}}`,
+			`'a\x00b' does not match`},
 	} {
 		data := f.adminRequest(t, http.MethodPost, tc.path, tc.body, http.StatusBadRequest)
 
