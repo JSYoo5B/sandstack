@@ -64,8 +64,16 @@ the same address, and ends in `ERROR` when that address is taken. See Octavia's
   update and a new L7 rule return `400`. A member batch returns `409` while the
   load balancer is changing.
 - A null `max_retries_down` in a new health monitor fails with `500`.
-- A null `client_authentication` returns `400` on a listener without a client CA.
-  It sets `NONE` on the others.
+- A null `client_authentication` returns `400` on a listener without a client CA,
+  also when it is new. It sets `NONE` on the others.
+- A new listener keeps a null `connection_limit`, `hsts_include_subdomains`, or
+  `hsts_preload`. An update sets the default instead.
+- A null `lb_algorithm` or `tls_enabled` in a pool update fails with `500`, as
+  does a null session persistence type in a new pool.
+- A null `tags` in an update changes nothing. It removes the tags of an L7 policy
+  or rule.
+- An update can give any listener a client CA. Only server certificates depend on
+  the protocol.
 - A null `alpn_protocols` leaves a pool without any. A listener gets the default
   ones.
 - A health monitor can lose its `http_version` and keep its `domain_name`.

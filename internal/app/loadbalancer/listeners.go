@@ -19,7 +19,7 @@ type ListenerCreate struct {
 	L7Policies           []L7PolicyCreate
 	Protocol             string
 	ProtocolPort         int
-	ConnectionLimit      int
+	ConnectionLimit      *int
 	InsertHeaders        map[string]string
 	AllowedCIDRs         []string
 	TimeoutClientData    int
@@ -33,9 +33,12 @@ type ListenerCreate struct {
 	ClientCAContainerRef   string
 	ClientCRLContainerRef  string
 	ClientAuthentication   string
-	HSTSMaxAge             *int
-	HSTSIncludeSubdomains  bool
-	HSTSPreload            bool
+	// ClientAuthenticationNull marks a null, which stands for NONE but needs a
+	// client CA like the other settings.
+	ClientAuthenticationNull bool
+	HSTSMaxAge               *int
+	HSTSIncludeSubdomains    *bool
+	HSTSPreload              *bool
 }
 
 // ListenerUpdate changes a listener; nil leaves a field alone and an empty
@@ -242,20 +245,21 @@ func (s *Service) addListener(
 func (s *Service) checkListener(
 	tls *tlsCheck, balancer *domain.LoadBalancer, request ListenerCreate,
 ) error {
-	hasRefs := request.DefaultTLSContainerRef != "" || len(request.SNIContainerRefs) > 0 ||
-		request.ClientCAContainerRef != "" || request.ClientCRLContainerRef != ""
+	// Octavia looks for the client CA under a key that a request never has, so
+	// it refuses only server certificates on a plain listener.
+	// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/api/v2/controllers/listener.py#L137-L140
 	hasCertificate := request.DefaultTLSContainerRef != "" || len(request.SNIContainerRefs) > 0
 	offloads := request.Protocol == domain.ProtocolTerminatedHTTPS ||
-		request.Protocol == domain.ProtocolPrometheus && hasRefs
+		request.Protocol == domain.ProtocolPrometheus && hasCertificate
 	if len(request.InsertHeaders) > 0 {
 		if err := checkInsertHeaders(request.InsertHeaders, request.Protocol); err != nil {
 			return err
 		}
 	}
-	if domain.Datagram(request.Protocol) && hasRefs {
+	if domain.Datagram(request.Protocol) && hasCertificate {
 		return invalid("%s protocol listener does not support TLS.", request.Protocol)
 	}
-	if !offloads && hasRefs {
+	if !offloads && hasCertificate {
 		return invalid("Certificate container references are not allowed on %s protocol listeners.", request.Protocol)
 	}
 	if request.ClientCAContainerRef != "" && !hasCertificate {
@@ -263,15 +267,16 @@ func (s *Service) checkListener(
 			"be provided with a client CA container reference.")
 	}
 	if offloads && !hasCertificate {
-		label := request.Protocol
-		if label == domain.ProtocolPrometheus {
-			label += " with TLS"
-		}
 		return invalid("An SNI or default certificate container reference must "+
-			"be provided for %s protocol listeners.", label)
+			"be provided for %s protocol listeners.", request.Protocol)
 	}
-	if request.ClientAuthentication != domain.ClientAuthNone && request.ClientCAContainerRef == "" {
-		return missingClientCA(request.ClientAuthentication)
+	if request.ClientCAContainerRef == "" {
+		if request.ClientAuthenticationNull {
+			return missingClientCA("None")
+		}
+		if request.ClientAuthentication != domain.ClientAuthNone {
+			return missingClientCA(request.ClientAuthentication)
+		}
 	}
 	if request.ClientCRLContainerRef != "" && request.ClientCAContainerRef == "" {
 		return missingRevocationCA()
@@ -303,7 +308,7 @@ func (s *Service) checkListener(
 			return err
 		}
 	}
-	if (request.HSTSIncludeSubdomains || request.HSTSPreload) && request.HSTSMaxAge == nil {
+	if (enables(request.HSTSIncludeSubdomains) || enables(request.HSTSPreload)) && request.HSTSMaxAge == nil {
 		return invalid("HSTS configuration options hsts_include_subdomains and " +
 			"hsts_preload only make sense if hsts_max_age is set as well.")
 	}
@@ -319,6 +324,8 @@ func (s *Service) checkListener(
 	}
 	return nil
 }
+
+func enables(value *bool) bool { return value != nil && *value }
 
 func missingClientCA(mode string) error {
 	return invalid("Client authentication setting %s requires a client CA container reference.", mode)
@@ -403,20 +410,20 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 	if err != nil {
 		return ListenerView{}, err
 	}
+	if err := s.checkListenerUpdate(caller, listener, update); err != nil {
+		return ListenerView{}, err
+	}
 	if update.DefaultPoolID != nil {
 		if err := s.checkDefaultPool(listener.LoadBalancerID, *update.DefaultPoolID, listener.Protocol); err != nil {
 			return ListenerView{}, err
 		}
-	}
-	if err := s.checkListenerUpdate(caller, listener, update); err != nil {
-		return ListenerView{}, err
 	}
 	if err := s.lockBalancer(listener.LoadBalancerID, listener); err != nil {
 		return ListenerView{}, err
 	}
 	update.SettingsUpdate.apply(&listener.Resource)
 	set(&listener.DefaultPoolID, update.DefaultPoolID)
-	set(&listener.ConnectionLimit, update.ConnectionLimit)
+	listener.ConnectionLimit = cmp.Or(update.ConnectionLimit, listener.ConnectionLimit)
 	set(&listener.InsertHeaders, update.InsertHeaders)
 	set(&listener.AllowedCIDRs, update.AllowedCIDRs)
 	set(&listener.TimeoutClientData, update.TimeoutClientData)
@@ -432,8 +439,8 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 		listener.ClientAuthentication = cmp.Or(*update.ClientAuthentication, domain.ClientAuthNone)
 	}
 	set(&listener.HSTSMaxAge, update.HSTSMaxAge)
-	set(&listener.HSTSIncludeSubdomains, update.HSTSIncludeSubdomains)
-	set(&listener.HSTSPreload, update.HSTSPreload)
+	listener.HSTSIncludeSubdomains = cmp.Or(update.HSTSIncludeSubdomains, listener.HSTSIncludeSubdomains)
+	listener.HSTSPreload = cmp.Or(update.HSTSPreload, listener.HSTSPreload)
 	listener.UpdatedAt = s.now().UTC()
 	s.start(listener.LoadBalancerID, &listener.Resource)
 	view := s.viewListener(listener)
@@ -444,13 +451,13 @@ func (s *Service) UpdateListener(caller Credentials, id string, update ListenerU
 func (s *Service) checkListenerUpdate(
 	caller Credentials, listener *domain.Listener, update ListenerUpdate,
 ) error {
-	hasRefs := given(update.DefaultTLSContainerRef) || given(update.ClientCAContainerRef) ||
-		given(update.ClientCRLContainerRef) || update.SNIContainerRefs != nil && len(*update.SNIContainerRefs) > 0
+	hasCertificate := given(update.DefaultTLSContainerRef) ||
+		update.SNIContainerRefs != nil && len(*update.SNIContainerRefs) > 0
 	hasHeaders := update.InsertHeaders != nil && len(*update.InsertHeaders) > 0
-	if domain.Datagram(listener.Protocol) && (hasRefs || hasHeaders) {
+	if domain.Datagram(listener.Protocol) && (hasCertificate || hasHeaders) {
 		return invalid("%s protocol listener does not support TLS or header insertion.", listener.Protocol)
 	}
-	if hasRefs && listener.Protocol != domain.ProtocolTerminatedHTTPS &&
+	if hasCertificate && listener.Protocol != domain.ProtocolTerminatedHTTPS &&
 		listener.Protocol != domain.ProtocolPrometheus {
 		return invalid("Certificate container references are not allowed on %s protocol listeners.", listener.Protocol)
 	}
@@ -481,7 +488,6 @@ func (s *Service) checkListenerUpdate(
 	if update.HSTSMaxAge != nil {
 		maxAge = *update.HSTSMaxAge
 	}
-	enables := func(value *bool) bool { return value != nil && *value }
 	if (enables(update.HSTSIncludeSubdomains) || enables(update.HSTSPreload)) &&
 		listener.HSTSMaxAge == nil && maxAge == nil {
 		return invalid("Cannot enable hsts_include_subdomains or hsts_preload if hsts_max_age was not set as well.")

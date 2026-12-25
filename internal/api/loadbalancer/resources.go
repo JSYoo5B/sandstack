@@ -329,11 +329,7 @@ func (h handler) updateMonitor(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	update, err := monitorUpdateRequest(given)
-	if err != nil {
-		return nil, err
-	}
-	updated, err := h.service.UpdateMonitor(c.caller, c.id("monitorID"), update)
+	updated, err := h.service.UpdateMonitor(c.caller, c.id("monitorID"), monitorUpdateRequest(given))
 	if err != nil {
 		return nil, err
 	}

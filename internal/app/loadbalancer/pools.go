@@ -29,13 +29,14 @@ type PoolCreate struct {
 
 type PoolUpdate struct {
 	SettingsUpdate
+	// Algorithm is empty for a null, which the database refuses.
 	Algorithm *string
 	// SessionPersistence points to nil to remove the persistence. An empty type
 	// keeps the current one.
 	SessionPersistence **domain.SessionPersistence
 
 	TLS             TLSUpdate
-	TLSEnabled      *bool
+	TLSEnabled      Field[bool]
 	TLSContainerRef *string
 	CAContainerRef  *string
 	CRLContainerRef *string
@@ -166,7 +167,8 @@ func (s *Service) addPool(
 	if err := checkAlgorithm(request.Algorithm); err != nil {
 		return nil, err
 	}
-	if request.Protocol == "" || request.Algorithm == "" {
+	untyped := request.SessionPersistence != nil && request.SessionPersistence.Type == ""
+	if request.Protocol == "" || request.Algorithm == "" || untyped {
 		return nil, missingColumn()
 	}
 	pool := &domain.Pool{
@@ -243,6 +245,9 @@ func (s *Service) UpdatePool(caller Credentials, id string, update PoolUpdate) (
 			return PoolView{}, err
 		}
 	}
+	if update.TLSEnabled.null() || update.Algorithm != nil && *update.Algorithm == "" {
+		return PoolView{}, missingColumn()
+	}
 	if err := s.lockBalancer(pool.LoadBalancerID, s.listenersUsing(id)...); err != nil {
 		return PoolView{}, err
 	}
@@ -252,7 +257,7 @@ func (s *Service) UpdatePool(caller Credentials, id string, update PoolUpdate) (
 		pool.SessionPersistence = requestedPersistence(pool, *update.SessionPersistence)
 	}
 	update.TLS.apply(&pool.TLS)
-	set(&pool.TLSEnabled, update.TLSEnabled)
+	set(&pool.TLSEnabled, update.TLSEnabled.Value)
 	set(&pool.TLSContainerRef, update.TLSContainerRef)
 	set(&pool.CAContainerRef, update.CAContainerRef)
 	set(&pool.CRLContainerRef, update.CRLContainerRef)

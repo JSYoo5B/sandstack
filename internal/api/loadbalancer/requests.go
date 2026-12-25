@@ -24,11 +24,25 @@ func settings(given object) app.Settings {
 	}
 }
 
+// settingsUpdate leaves the tags alone for a null.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/db/repositories.py#L105-L117
 func settingsUpdate(given object) app.SettingsUpdate {
-	return app.SettingsUpdate{
+	update := app.SettingsUpdate{
 		Name: changed(given, "name", ""), Description: changed(given, "description", ""),
-		Enabled: changed(given, "admin_state_up", false), Tags: given.changedTexts("tags", nil),
+		Enabled: changed(given, "admin_state_up", false),
 	}
+	if given["tags"] != nil {
+		update.Tags = given.changedTexts("tags", nil)
+	}
+	return update
+}
+
+// l7SettingsUpdate removes the tags for a null, unlike the other resources.
+// https://github.com/openstack/octavia/blob/3a4942cab2dcfb33753e8ae148825bcd5d768e3c/octavia/db/repositories.py#L1901
+func l7SettingsUpdate(given object) app.SettingsUpdate {
+	update := settingsUpdate(given)
+	update.Tags = given.changedTexts("tags", nil)
+	return update
 }
 
 func balancerCreateRequest(given object) app.LoadBalancerCreate {
@@ -78,7 +92,7 @@ func listenerCreateRequest(given object) app.ListenerCreate {
 		Settings:       settings(given),
 		LoadBalancerID: or(given, "loadbalancer_id", ""), DefaultPoolID: or(given, "default_pool_id", ""),
 		Protocol: or(given, "protocol", ""), ProtocolPort: or(given, "protocol_port", 0),
-		ConnectionLimit:      or(given, "connection_limit", defaultConnectionLimit),
+		ConnectionLimit:      nullable(given, "connection_limit", defaultConnectionLimit),
 		InsertHeaders:        or(given, "insert_headers", map[string]string(nil)),
 		AllowedCIDRs:         given.texts("allowed_cidrs"),
 		TimeoutClientData:    or(given, "timeout_client_data", defaultTimeoutClientData),
@@ -86,15 +100,16 @@ func listenerCreateRequest(given object) app.ListenerCreate {
 		TimeoutMemberData:    or(given, "timeout_member_data", defaultTimeoutMemberData),
 		TimeoutTCPInspect:    or(given, "timeout_tcp_inspect", defaultTimeoutTCPInspect),
 
-		TLS:                    tlsSettingsOf(given),
-		DefaultTLSContainerRef: or(given, "default_tls_container_ref", ""),
-		SNIContainerRefs:       given.texts("sni_container_refs"),
-		ClientCAContainerRef:   or(given, "client_ca_tls_container_ref", ""),
-		ClientCRLContainerRef:  or(given, "client_crl_container_ref", ""),
-		ClientAuthentication:   or(given, "client_authentication", domain.ClientAuthNone),
-		HSTSMaxAge:             given.number("hsts_max_age"),
-		HSTSIncludeSubdomains:  or(given, "hsts_include_subdomains", false),
-		HSTSPreload:            or(given, "hsts_preload", false),
+		TLS:                      tlsSettingsOf(given),
+		DefaultTLSContainerRef:   or(given, "default_tls_container_ref", ""),
+		SNIContainerRefs:         given.texts("sni_container_refs"),
+		ClientCAContainerRef:     or(given, "client_ca_tls_container_ref", ""),
+		ClientCRLContainerRef:    or(given, "client_crl_container_ref", ""),
+		ClientAuthentication:     or(given, "client_authentication", domain.ClientAuthNone),
+		ClientAuthenticationNull: given.has("client_authentication") && given["client_authentication"] == nil,
+		HSTSMaxAge:               given.number("hsts_max_age"),
+		HSTSIncludeSubdomains:    nullable(given, "hsts_include_subdomains", false),
+		HSTSPreload:              nullable(given, "hsts_preload", false),
 	}
 	for _, policy := range given.objects("l7policies") {
 		request.L7Policies = append(request.L7Policies, l7PolicyCreateRequest(policy))
@@ -131,7 +146,7 @@ func l7PolicyCreateRequest(given object) app.L7PolicyCreate {
 
 func l7PolicyUpdateRequest(given object) app.L7PolicyUpdate {
 	return app.L7PolicyUpdate{
-		SettingsUpdate: settingsUpdate(given), Action: changed(given, "action", ""),
+		SettingsUpdate: l7SettingsUpdate(given), Action: changed(given, "action", ""),
 		RedirectPoolID:   changed(given, "redirect_pool_id", ""),
 		RedirectURL:      changed(given, "redirect_url", ""),
 		RedirectPrefix:   changed(given, "redirect_prefix", ""),
@@ -149,7 +164,7 @@ func l7RuleCreateRequest(given object) app.L7RuleCreate {
 
 func l7RuleUpdateRequest(given object) app.L7RuleUpdate {
 	return app.L7RuleUpdate{
-		SettingsUpdate: settingsUpdate(given),
+		SettingsUpdate: l7SettingsUpdate(given),
 		Type:           changed(given, "type", ""), CompareType: changed(given, "compare_type", ""),
 		Key: changed(given, "key", ""), Value: changed(given, "value", ""),
 		Invert: changed(given, "invert", false),
@@ -227,7 +242,7 @@ func poolCreateRequest(given object) app.PoolCreate {
 func poolUpdateRequest(given object) app.PoolUpdate {
 	update := app.PoolUpdate{
 		SettingsUpdate: settingsUpdate(given), Algorithm: changed(given, "lb_algorithm", ""),
-		TLS: tlsUpdate(given), TLSEnabled: changed(given, "tls_enabled", false),
+		TLS: tlsUpdate(given), TLSEnabled: field[bool](given, "tls_enabled"),
 		TLSContainerRef: changed(given, "tls_container_ref", ""),
 		CAContainerRef:  changed(given, "ca_tls_container_ref", ""),
 		CRLContainerRef: changed(given, "crl_container_ref", ""),
@@ -250,7 +265,7 @@ func memberCreateRequest(given object) app.MemberCreate {
 		SubnetID:       or(given, "subnet_id", ""),
 		MonitorAddress: or(given, "monitor_address", ""), MonitorPort: or(given, "monitor_port", 0),
 		RequestSRIOV: or(given, "request_sriov", false),
-		NameGiven:    given.has("name"), SubnetGiven: given.has("subnet_id"), TagsGiven: given.has("tags"),
+		NameGiven:    given.has("name"), SubnetGiven: given.has("subnet_id"), TagsGiven: given["tags"] != nil,
 	}
 }
 
@@ -277,21 +292,16 @@ func monitorCreateRequest(given object) app.MonitorCreate {
 	}
 }
 
-func monitorUpdateRequest(given object) (app.MonitorUpdate, error) {
-	for _, name := range []string{"delay", "max_retries", "timeout"} {
-		if value, present := given[name]; present && value == nil {
-			return app.MonitorUpdate{}, &clientError{message: "None is not a valid option for " + name}
-		}
-	}
+func monitorUpdateRequest(given object) app.MonitorUpdate {
 	return app.MonitorUpdate{
 		SettingsUpdate: settingsUpdate(given),
-		Delay:          changed(given, "delay", 0), Timeout: changed(given, "timeout", 0),
-		MaxRetries:     changed(given, "max_retries", 0),
+		Delay:          field[int](given, "delay"), Timeout: field[int](given, "timeout"),
+		MaxRetries:     field[int](given, "max_retries"),
 		MaxRetriesDown: changed(given, "max_retries_down", defaultMaxRetriesDown),
 		HTTPMethod:     changed(given, "http_method", "GET"), URLPath: changed(given, "url_path", "/"),
 		ExpectedCodes: changed(given, "expected_codes", "200"),
 		HTTPVersion:   changed(given, "http_version", 0.0), DomainName: changed(given, "domain_name", ""),
-	}, nil
+	}
 }
 
 func quotaUpdateRequest(given object) app.QuotaUpdate {

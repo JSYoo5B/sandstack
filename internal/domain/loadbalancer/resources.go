@@ -66,13 +66,14 @@ type TLS struct {
 	ALPNProtocols []string
 }
 
+// Listener has no connection limit or HSTS option where its create gave null.
 type Listener struct {
 	Resource
 	LoadBalancerID       string
 	DefaultPoolID        string
 	Protocol             string
 	ProtocolPort         int
-	ConnectionLimit      int
+	ConnectionLimit      *int
 	InsertHeaders        map[string]string
 	AllowedCIDRs         []string
 	TimeoutClientData    int
@@ -87,8 +88,8 @@ type Listener struct {
 	ClientCRLContainerRef  string
 	ClientAuthentication   string
 	HSTSMaxAge             *int
-	HSTSIncludeSubdomains  bool
-	HSTSPreload            bool
+	HSTSIncludeSubdomains  *bool
+	HSTSPreload            *bool
 	Statistics             Statistics
 }
 

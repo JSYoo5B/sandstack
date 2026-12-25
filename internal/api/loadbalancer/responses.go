@@ -20,6 +20,13 @@ func orNull[T comparable](value T) any {
 	return value
 }
 
+func valueOrNull[T any](value *T) any {
+	if value == nil {
+		return nil
+	}
+	return *value
+}
+
 func listOrNull(values []string) any {
 	if len(values) == 0 {
 		return nil
@@ -138,14 +145,10 @@ func listenerBody(listener app.ListenerView) body {
 	for _, policy := range listener.L7Policies {
 		policies = append(policies, policy.ID)
 	}
-	var maxAge any
-	if listener.HSTSMaxAge != nil {
-		maxAge = *listener.HSTSMaxAge
-	}
 	response["description"] = listener.Description
 	response["protocol"] = listener.Protocol
 	response["protocol_port"] = listener.ProtocolPort
-	response["connection_limit"] = listener.ConnectionLimit
+	response["connection_limit"] = valueOrNull(listener.ConnectionLimit)
 	response["default_tls_container_ref"] = orNull(listener.DefaultTLSContainerRef)
 	response["sni_container_refs"] = list(slices.Sorted(slices.Values(listener.SNIContainerRefs)))
 	response["default_pool_id"] = orNull(listener.DefaultPoolID)
@@ -161,9 +164,9 @@ func listenerBody(listener app.ListenerView) body {
 	response["client_crl_container_ref"] = orNull(listener.ClientCRLContainerRef)
 	response["allowed_cidrs"] = listOrNull(listener.AllowedCIDRs)
 	addTLS(response, listener.TLS)
-	response["hsts_max_age"] = maxAge
-	response["hsts_include_subdomains"] = listener.HSTSIncludeSubdomains
-	response["hsts_preload"] = listener.HSTSPreload
+	response["hsts_max_age"] = valueOrNull(listener.HSTSMaxAge)
+	response["hsts_include_subdomains"] = valueOrNull(listener.HSTSIncludeSubdomains)
+	response["hsts_preload"] = valueOrNull(listener.HSTSPreload)
 	return response
 }
 

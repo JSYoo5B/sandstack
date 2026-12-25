@@ -381,6 +381,14 @@ func changed[T any](given object, name string, reset T) *T {
 	return &reset
 }
 
+// nullable returns fallback for a missing attribute and nothing for null.
+func nullable[T any](given object, name string, fallback T) *T {
+	if !given.has(name) {
+		return &fallback
+	}
+	return field[T](given, name).Value
+}
+
 // field keeps apart an attribute that is missing and one that is null.
 func field[T any](given object, name string) app.Field[T] {
 	result := app.Field[T]{Given: given.has(name)}

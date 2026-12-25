@@ -27,9 +27,9 @@ type MonitorCreate struct {
 
 type MonitorUpdate struct {
 	SettingsUpdate
-	Delay          *int
-	Timeout        *int
-	MaxRetries     *int
+	Delay          Field[int]
+	Timeout        Field[int]
+	MaxRetries     Field[int]
 	MaxRetriesDown *int
 	HTTPMethod     *string
 	URLPath        *string
@@ -244,11 +244,19 @@ func (s *Service) UpdateMonitor(caller Credentials, id string, update MonitorUpd
 			}
 		}
 	}
+	switch {
+	case update.Delay.null():
+		return domain.HealthMonitor{}, invalidOption("None", "delay")
+	case update.MaxRetries.null():
+		return domain.HealthMonitor{}, invalidOption("None", "max_retries")
+	case update.Timeout.null():
+		return domain.HealthMonitor{}, invalidOption("None", "timeout")
+	}
 	if err := checkMonitorDomainUpdate(monitor, update); err != nil {
 		return domain.HealthMonitor{}, err
 	}
 	if domain.Datagram(pool.Protocol) {
-		if err := checkMonitorProtocol(monitor.Type, update.Delay, pool.Protocol); err != nil {
+		if err := checkMonitorProtocol(monitor.Type, update.Delay.Value, pool.Protocol); err != nil {
 			return domain.HealthMonitor{}, err
 		}
 	}
@@ -256,9 +264,9 @@ func (s *Service) UpdateMonitor(caller Credentials, id string, update MonitorUpd
 		return domain.HealthMonitor{}, err
 	}
 	update.apply(&monitor.Resource)
-	set(&monitor.Delay, update.Delay)
-	set(&monitor.Timeout, update.Timeout)
-	set(&monitor.MaxRetries, update.MaxRetries)
+	set(&monitor.Delay, update.Delay.Value)
+	set(&monitor.Timeout, update.Timeout.Value)
+	set(&monitor.MaxRetries, update.MaxRetries.Value)
 	set(&monitor.MaxRetriesDown, update.MaxRetriesDown)
 	set(&monitor.HTTPMethod, update.HTTPMethod)
 	set(&monitor.URLPath, update.URLPath)
