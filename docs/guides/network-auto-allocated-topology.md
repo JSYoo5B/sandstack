@@ -59,6 +59,12 @@ without IPv6 address modes.
 the topology before deleting it, so deleting from a project without one
 builds it first, and returns `409` when the defaults are missing.
 
+The topology has no revision number, so a request with `If-Match` cannot write.
+A `DELETE` returns `400 BadRequest` and changes nothing. A `GET` that would
+build the topology returns `409` with `Unable to provide project private
+network.`, or the same `400` when the project has no default security group yet.
+A `GET` of an existing topology ignores the header.
+
 Reading needs the `reader` role and deleting the `member` role. Deleting the
 network forgets the topology, and a sandbox reset removes it.
 

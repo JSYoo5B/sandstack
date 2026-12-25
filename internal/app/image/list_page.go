@@ -224,12 +224,19 @@ func (s *Service) listPage(v viewer, options PageOptions) (ImagePage, error) {
 	return page, nil
 }
 
-// listMarker checks marker visibility with the service lock held.
+// listMarker checks marker visibility with the service lock held. Glance keeps
+// the rows of deleted images and shows them to an administrator here.
+//
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/db/sqlalchemy/api.py#L283-L310
+// https://github.com/openstack/glance/blob/6e785614000210615a12a50abf5b4879d06efd5c/glance/context.py#L87-L90
 func (s *Service) listMarker(v viewer, marker *string) (domain.Image, error) {
 	if marker == nil {
 		return domain.Image{}, nil
 	}
 	anchor, found := s.images[*marker]
+	if !found && v.admin {
+		anchor, found = s.deleted[*marker]
+	}
 	if !found || *marker == "" {
 		return domain.Image{}, ErrImageNotFound
 	}

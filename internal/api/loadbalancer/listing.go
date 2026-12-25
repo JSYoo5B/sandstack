@@ -57,12 +57,12 @@ type sortKey struct {
 type page struct {
 	limit  int
 	marker string
-	// gone is the marker's resource when it is no longer listed.
-	gone    body
-	reverse bool
-	sort    []sortKey
-	filters url.Values
-	fields  []string
+	// unlisted is the marker's resource when the list does not hold it.
+	unlisted body
+	reverse  bool
+	sort     []sortKey
+	filters  url.Values
+	fields   []string
 }
 
 var (
@@ -194,7 +194,7 @@ func (c collection) paginate(
 	slices.SortStableFunc(kept, order)
 	if read.marker != "" {
 		index := slices.IndexFunc(items, func(item body) bool { return item["id"] == read.marker })
-		marker := read.gone
+		marker := read.unlisted
 		if index >= 0 {
 			marker = items[index]
 		} else if marker == nil {

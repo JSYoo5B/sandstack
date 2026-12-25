@@ -334,6 +334,10 @@ error. Group snapshot lists ignore the query below 3.29.
 | 6 | A `marker` is present | `404` | `Group <marker> could not be found.` or `GroupSnapshot <marker> could not be found.` |
 | 7 | A sort key that is not a column | `400` | `Invalid input received: Invalid sort key` |
 
+A `marker` only gives a position in the order, so the list continues after it
+even when the filters exclude it. For group snapshots it may name one of
+another project.
+
 `all_tenants` is dropped from 3.31, `with_count` is a filter and is
 rejected, and `key~` filters stay rejected at 3.34 because none are
 configured. Before 3.31, a filter that is not a column, or a `metadata`

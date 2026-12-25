@@ -309,7 +309,10 @@ first name that the other disks leave free. See the [Nova CD-ROM bus].
 A volume with `device_type` `floppy` and no `disk_bus` uses the image's
 `hw_floppy_bus`, or `fdc`. One with `lun` has no default bus, so the server goes
 to `ERROR` with `Build of instance {server_id} aborted: Failure prepping block
-device.` See the [Nova device bus].
+device.` See the [Nova device bus]. An image whose `hw_disk_bus` or
+`hw_cdrom_bus` is `xen`, `lxc` or `uml` aborts every build the same way, because
+QEMU and KVM have no such bus. `hw_floppy_bus` does so when a floppy volume uses
+it.
 
 A volume attached while the server is [shelved and
 offloaded](compute-shelve.md) has no name until the server is unshelved. Nova then maps every

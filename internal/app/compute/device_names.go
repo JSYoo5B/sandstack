@@ -23,6 +23,12 @@ var diskBusPrefixes = map[string]string{
 	"virtio": "vd", "scsi": "sd", "usb": "sd", "sata": "sd", "ide": "hd", "fdc": "fd",
 }
 
+// guestBus tells whether a QEMU or KVM guest has the bus. An image may also name
+// xen, lxc and uml, which only other hypervisors have.
+//
+// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L95-L104
+func guestBus(bus string) bool { return diskBusPrefixes[bus] != "" }
+
 func effectiveDiskBus(requested, fallback string) string {
 	if _, ok := diskBusPrefixes[requested]; ok {
 		return requested
@@ -67,7 +73,8 @@ func cdromBus(meta *domain.ImageMeta) string {
 var scsiCDROMArchitectures = []string{"ppc", "ppc64", "ppcle", "ppc64le", "s390", "s390x", "aarch64"}
 
 // volumeBus is the bus of a data volume. Only a volume that names no bus
-// follows its device type. Nova finds no bus for a lun.
+// follows its device type. Nova finds no bus for a lun, nor for a floppy whose
+// image names one that the hypervisor lacks.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L364-L396
 func volumeBus(meta *domain.ImageMeta, hints domain.DeviceHints) string {
@@ -78,10 +85,13 @@ func volumeBus(meta *domain.ImageMeta, hints domain.DeviceHints) string {
 	case floppyDevice:
 		fallback = "fdc"
 		if meta != nil {
-			fallback = effectiveDiskBus(meta.Properties["hw_floppy_bus"], fallback)
+			fallback = cmp.Or(meta.Properties["hw_floppy_bus"], fallback)
+		}
+		if !guestBus(hints.DiskBus) && !guestBus(fallback) {
+			return ""
 		}
 	case lunDevice:
-		if diskBusPrefixes[hints.DiskBus] == "" {
+		if !guestBus(hints.DiskBus) {
 			return ""
 		}
 	}
@@ -165,22 +175,31 @@ func (s *Service) resizeLocalDisks(server *domain.Server, old domain.Flavor) {
 }
 
 // namingFailure is the reason that aborts a build whose disks Nova cannot name.
-// Its lookup of the bus of a lun fails with an error that the build hides.
+// Its lookup of a bus that the guest cannot have fails with an error that the
+// build hides. It looks up the CD-ROM bus of the image for every server.
 //
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/virt/libvirt/blockinfo.py#L235-L240
 // https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2927-L2966
-func namingFailure(devices appvolume.GuestDevices, mappings volumeMappings) string {
+func namingFailure(meta *domain.ImageMeta, devices appvolume.GuestDevices, mappings volumeMappings) string {
+	const unsupported = "Failure prepping block device."
+	if meta != nil {
+		for _, name := range []string{imageDiskBusField, "hw_cdrom_bus"} {
+			if bus := meta.Properties[name]; bus != "" && !guestBus(bus) {
+				return unsupported
+			}
+		}
+	}
 	withoutBus := func(hints domain.DeviceHints) bool {
-		return hints.DeviceType == lunDevice && diskBusPrefixes[hints.DiskBus] == ""
+		return (hints.DeviceType == lunDevice || hints.DeviceType == floppyDevice) && !guestBus(hints.DiskBus)
 	}
 	for _, attached := range mappings.attached {
 		if withoutBus(attached.Hints) {
-			return "Failure prepping block device."
+			return unsupported
 		}
 	}
 	for _, pending := range mappings.pending {
 		if withoutBus(pending.Hints) {
-			return "Failure prepping block device."
+			return unsupported
 		}
 	}
 	return diskLimitFailure(devices, mappings)

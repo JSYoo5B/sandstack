@@ -27,7 +27,7 @@ type Service struct {
 	mu                   sync.RWMutex
 	seed                 domain.Image
 	images               map[string]domain.Image
-	deletedIDs           map[string]struct{}
+	deleted              map[string]domain.Image
 	payloads             map[string]string
 	staged               map[string]string
 	members              map[string]map[string]domain.Member
@@ -286,9 +286,9 @@ func (s *Service) remove(image domain.Image) error {
 	delete(s.unavailableDetails, imageID)
 	delete(s.unavailableDownloads, imageID)
 	maps.DeleteFunc(s.tasks, func(_ string, task domain.ImportTask) bool { return task.ImageID == imageID })
-	if imageID != s.seed.ID {
-		s.deletedIDs[imageID] = struct{}{}
-	}
+	image.Deleted, image.UpdatedAt = true, s.now().UTC()
+	image.Tags, image.Properties, image.NullProperties = nil, nil, nil
+	s.deleted[imageID] = image
 	return nil
 }
 
@@ -427,7 +427,7 @@ func (s *Service) Reset() {
 	s.images = map[string]domain.Image{s.seed.ID: s.seed}
 	s.payloads = map[string]string{s.seed.ID: s.seedData}
 	s.staged = make(map[string]string)
-	s.deletedIDs = make(map[string]struct{})
+	s.deleted = make(map[string]domain.Image)
 	s.members = make(map[string]map[string]domain.Member)
 	s.tasks = make(map[string]domain.ImportTask)
 	s.holdImports = false

@@ -248,7 +248,9 @@ parameters return `400`. A page holds at most 1000 entries.
 
 A deleted load balancer still works as a `marker` for seven days, so a client can
 delete one page of load balancers and then ask for the next. The marker of any
-other deleted resource returns `400`.
+other deleted resource returns `400`. A marker only gives a position in the
+order, so it may name a resource of another project, or a member or rule of
+another pool or policy. The list never shows that resource.
 
 ## Access
 

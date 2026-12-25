@@ -144,7 +144,7 @@ func (e *ImageExistsError) Error() string { return "Image ID " + e.ID + " alread
 // idTaken runs with the lock held.
 func (s *Service) idTaken(id string) bool {
 	_, exists := s.images[id]
-	_, deleted := s.deletedIDs[id]
+	_, deleted := s.deleted[id]
 	return id == s.seed.ID || exists || deleted
 }
 

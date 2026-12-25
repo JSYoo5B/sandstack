@@ -50,9 +50,7 @@ func (h handler) listBalancers(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if deleted, found := h.service.DeletedLoadBalancer(c.page.marker); found {
-		c.page.gone = balancerBody(deleted)
-	}
+	c = markedBy(c, h.service.MarkedLoadBalancer, balancerBody)
 	return h.list(c, balancers, "loadbalancers", bodies(found, balancerBody))
 }
 
@@ -137,6 +135,7 @@ func (h handler) listListeners(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	c = markedBy(c, h.service.MarkedListener, listenerBody)
 	return h.list(c, listeners, "listeners", bodies(found, listenerBody))
 }
 
@@ -189,6 +188,7 @@ func (h handler) listPools(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	c = markedBy(c, h.service.MarkedPool, poolBody)
 	return h.list(c, pools, "pools", bodies(found, poolBody))
 }
 
@@ -233,6 +233,7 @@ func (h handler) listMembers(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	c = markedBy(c, h.service.MarkedMember, memberBody)
 	return h.list(c, members, "members", bodies(found, memberBody))
 }
 
@@ -304,6 +305,7 @@ func (h handler) listMonitors(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	c = markedBy(c, h.service.MarkedMonitor, monitorBody)
 	return h.list(c, monitors, "healthmonitors", bodies(found, monitorBody))
 }
 

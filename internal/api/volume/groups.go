@@ -125,7 +125,7 @@ func (h handler) listGroups(detail bool) projectHandler {
 		if groupFiltersMatch(filters, spec) {
 			groups = h.service.Groups(projectID, allProjects)
 		}
-		page, _ := groupPage(params, filters, groups)
+		page, _ := groupPage(params, filters, groups, h.service.Group)
 		reserved := h.service.DefaultCGSnapshotGroupTypeID()
 		page = slices.DeleteFunc(page, func(group domain.Group) bool { return group.GroupTypeID == reserved })
 		response := groupsResponse{}

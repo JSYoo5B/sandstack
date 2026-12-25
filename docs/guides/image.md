@@ -191,7 +191,8 @@ Use `images.Delete` on an image owned by the fixture project. It sends
 `DELETE /images/{image_id}` and receives `204` with an empty body. The
 image disappears from the list, and subsequent detail, download, or
 delete requests for its ID return `404`. A list request with that ID as
-its marker returns `400`. See the [Glance delete reference] and
+its marker returns `400`, except to an administrator, for whom the list
+continues after the deleted image as in Glance. See the [Glance delete reference] and
 [Gophercloud image delete].
 
 Deleting the startup image also removes its stored bytes from the

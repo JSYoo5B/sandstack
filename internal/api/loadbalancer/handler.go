@@ -269,6 +269,18 @@ func credentials(token appidentity.TokenContext) app.Credentials {
 	return caller
 }
 
+// markedBy supplies the resource of a list marker that the list may leave out,
+// such as one of another project.
+func markedBy[T any](c call, find func(id string) (T, bool), render func(T) body) call {
+	if c.page.marker == "" {
+		return c
+	}
+	if marked, found := find(c.page.marker); found {
+		c.page.unlisted = render(marked)
+	}
+	return c
+}
+
 func (h handler) list(
 	c call, resources collection, name string, items []body,
 ) (any, error) {

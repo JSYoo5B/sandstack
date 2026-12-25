@@ -266,7 +266,7 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 		if groupFiltersMatch(filters, spec) {
 			groups = h.service.Groups(projectID, allProjects)
 		}
-		page, limited := groupPage(params, filters, groups)
+		page, limited := groupPage(params, filters, groups, h.service.Group)
 		response := consistencyGroupList{}
 		if detail {
 			details := make([]consistencyGroupDetail, len(page))
@@ -291,13 +291,19 @@ func (h handler) listConsistencyGroups(detail bool) projectHandler {
 
 // groupPage filters, sorts, and pages groups. It reports whether
 // the page is as long as the limit, which Cinder answers with a next link.
-func groupPage(params, filters []queryParam, groups []domain.Group) ([]domain.Group, bool) {
-	return pageByColumns(params, filters, groups, groupColumn,
+func groupPage(
+	params, filters []queryParam, groups []domain.Group, find func(string) (domain.Group, bool),
+) ([]domain.Group, bool) {
+	return pageByColumns(params, filters, groups, find, groupColumn,
 		func(group domain.Group) time.Time { return group.CreatedAt })
 }
 
+// pageByColumns starts after the marker, which find looks up because the filters
+// may exclude it, as when its status changed since the previous page.
+//
+// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/db/api.py#L3000-L3019
 func pageByColumns[T any](
-	params, filters []queryParam, items []T,
+	params, filters []queryParam, items []T, find func(id string) (T, bool),
 	column func(T, string) (string, bool), createdAt func(T) time.Time,
 ) ([]T, bool) {
 	items = slices.DeleteFunc(items, func(item T) bool {
@@ -319,7 +325,7 @@ func pageByColumns[T any](
 			keys, directions = append(keys, key), append(directions, first)
 		}
 	}
-	slices.SortStableFunc(items, func(a, b T) int {
+	compare := func(a, b T) int {
 		for i, key := range keys {
 			left, _ := column(a, key)
 			right, _ := column(b, key)
@@ -335,13 +341,12 @@ func pageByColumns[T any](
 			}
 		}
 		return 0
-	})
-	if marker, ok := messageQueryParam(params, "marker"); ok {
-		index := slices.IndexFunc(items, func(item T) bool {
-			id, _ := column(item, "id")
-			return id == marker
-		})
-		items = items[index+1:]
+	}
+	slices.SortStableFunc(items, compare)
+	if id, ok := messageQueryParam(params, "marker"); ok {
+		if marker, found := find(id); found {
+			items = slices.DeleteFunc(items, func(item T) bool { return compare(item, marker) <= 0 })
+		}
 	}
 	if value, ok := messageQueryParam(params, "offset"); ok {
 		offset, _ := parseVolumeListOffset(value)

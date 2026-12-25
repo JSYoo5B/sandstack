@@ -14,7 +14,10 @@ import (
 	"github.com/JSYoo5B/sandstack/internal/platform/webob"
 )
 
-const autoAllocationDryRun = "dry-run"
+const (
+	autoAllocationDryRun     = "dry-run"
+	autoAllocationCollection = "auto_allocated_topologies"
+)
 
 type autoAllocatedTopologyBody struct {
 	ID        string `json:"id"`
@@ -54,6 +57,10 @@ func (h handler) showAutoAllocatedTopology(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusBadRequest, "BadRequest", "The auto allocated topology query is malformed.")
 		return
 	}
+	w, match, ok := refuseRevisionMatch(w, r, autoAllocationCollection)
+	if !ok {
+		return
+	}
 	caller, acting, target, ok := h.autoAllocationTarget(w, r, projectID)
 	if !ok {
 		return
@@ -68,7 +75,7 @@ func (h handler) showAutoAllocatedTopology(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusBadRequest, "BadRequest", "Bad auto_allocate request: Unrecognized field.")
 		return
 	default:
-		id, err = h.service.AutoAllocatedTopology(acting, target)
+		id, err = h.service.AutoAllocatedTopology(acting, target, match)
 	}
 	if err != nil {
 		writeAutoAllocationError(w, err)
@@ -86,13 +93,17 @@ func (h handler) deleteAutoAllocatedTopology(w http.ResponseWriter, r *http.Requ
 	if !requireEmptyDeleteBody(w, r) {
 		return
 	}
+	w, match, ok := refuseRevisionMatch(w, r, autoAllocationCollection)
+	if !ok {
+		return
+	}
 	caller, acting, target, ok := h.autoAllocationTarget(w, r, projectID)
 	if !ok {
 		return
 	}
 	// Neutron reads the topology, which builds a missing one, before it
 	// authorizes the delete.
-	if _, err := h.service.AutoAllocatedTopology(acting, target); err != nil {
+	if _, err := h.service.AutoAllocatedTopology(acting, target, match); err != nil {
 		writeAutoAllocationError(w, err)
 		return
 	}
@@ -100,7 +111,7 @@ func (h handler) deleteAutoAllocatedTopology(w http.ResponseWriter, r *http.Requ
 		policy.Target{"project_id": target}) {
 		return
 	}
-	if err := h.service.DeleteAutoAllocatedTopology(target); err != nil {
+	if err := h.service.DeleteAutoAllocatedTopology(target, match); err != nil {
 		writeAutoAllocationError(w, err)
 		return
 	}

@@ -73,14 +73,18 @@ func (s *Service) CheckAutoAllocationRequirements(caller Caller) error {
 
 // AutoAllocatedTopology returns the network of the project's topology,
 // building the topology when the project has none.
-func (s *Service) AutoAllocatedTopology(caller Caller, projectID string) (string, error) {
+func (s *Service) AutoAllocatedTopology(
+	caller Caller, projectID string, ifMatch ...*RevisionMatch,
+) (string, error) {
 	s.autoTopologyMu.Lock()
 	defer s.autoTopologyMu.Unlock()
 
-	return s.autoAllocatedTopology(caller, projectID)
+	return s.autoAllocatedTopology(caller, projectID, ifMatch)
 }
 
-func (s *Service) autoAllocatedTopology(caller Caller, projectID string) (string, error) {
+func (s *Service) autoAllocatedTopology(
+	caller Caller, projectID string, ifMatch []*RevisionMatch,
+) (string, error) {
 	s.mu.Lock()
 	topology, ok := s.autoTopologies[projectID]
 	if ok {
@@ -91,11 +95,30 @@ func (s *Service) autoAllocatedTopology(caller Caller, projectID string) (string
 		delete(s.autoTopologies, projectID)
 	}
 	external, ok := s.defaultExternalNetworkLocked()
+	_, grouped := s.defaultSecurityGroups[projectID]
 	s.mu.Unlock()
 	if !ok {
 		return "", &AutoAllocationError{Reason: noDefaultExternalNetwork}
 	}
+	if err := refuseConstrainedBuild(ifMatch, grouped); err != nil {
+		return "", err
+	}
 	return s.buildAutoTopology(caller, projectID, external)
+}
+
+// refuseConstrainedBuild fails a build on its first write. Neutron reports an
+// unmet requirement when that write creates the network, but passes the refusal
+// on when it creates the default security group of the project.
+//
+// https://github.com/openstack/neutron/blob/8b7193b8b7d88f216b6ab89814750d9e8a2ed779/neutron/services/auto_allocate/db.py#L272-L308
+func refuseConstrainedBuild(ifMatch []*RevisionMatch, grouped bool) error {
+	if !grouped {
+		return refuseRevision(ifMatch)
+	}
+	if slices.ContainsFunc(ifMatch, func(match *RevisionMatch) bool { return match != nil }) {
+		return &AutoAllocationError{Reason: noProjectNetwork}
+	}
+	return nil
 }
 
 func (s *Service) buildAutoTopology(caller Caller, projectID, externalID string) (string, error) {
@@ -171,7 +194,7 @@ func (s *Service) createAutoTopologyResources(
 
 // DeleteAutoAllocatedTopology deletes the project's topology. Neutron reads the
 // topology before deleting it, so a project without one gets it built first.
-func (s *Service) DeleteAutoAllocatedTopology(projectID string) error {
+func (s *Service) DeleteAutoAllocatedTopology(projectID string, ifMatch ...*RevisionMatch) error {
 	s.autoTopologyMu.Lock()
 	defer s.autoTopologyMu.Unlock()
 
@@ -187,6 +210,9 @@ func (s *Service) DeleteAutoAllocatedTopology(projectID string) error {
 	s.mu.RUnlock()
 	if !ok {
 		return nil
+	}
+	if err := refuseRevision(ifMatch); err != nil {
+		return err
 	}
 	if err := s.cleanupAutoTopology(projectID, topology.networkID, topology.routerID, subnetIDs); err != nil {
 		return err

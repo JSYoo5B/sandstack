@@ -81,8 +81,10 @@ func (h handler) listGroupSnapshots(detail bool) projectHandler {
 		var params, filters []queryParam
 		matches, allProjects := true, false
 		spec := groupSnapshotList
+		// Cinder lists with elevated rights, so the marker may be of any project.
+		// https://github.com/openstack/cinder/blob/b6b0b13f4b7d62ca15f0464160c85976522270b8/cinder/group/api.py#L931-L942
 		spec.knownMarker = func(marker string) bool {
-			_, ok := h.visibleGroupSnapshot(r, projectID, marker)
+			_, ok := h.service.GroupSnapshot(marker)
 			return ok
 		}
 		if version.AtLeast(3, 29) {
@@ -111,7 +113,7 @@ func (h handler) listGroupSnapshots(detail bool) projectHandler {
 		if matches {
 			snapshots = h.service.GroupSnapshots(projectID, allProjects)
 		}
-		page, _ := pageByColumns(params, filters, snapshots, groupSnapshotColumn,
+		page, _ := pageByColumns(params, filters, snapshots, h.service.GroupSnapshot, groupSnapshotColumn,
 			func(snapshot domain.GroupSnapshot) time.Time { return snapshot.CreatedAt })
 		full := pageReachesLimit(params, len(page))
 		var last string

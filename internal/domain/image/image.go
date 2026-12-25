@@ -54,6 +54,7 @@ type Image struct {
 	UpdatedAt       time.Time
 	Deactivated     bool
 	Queued          bool
+	Deleted         bool
 	Staged          bool
 	Importing       bool
 	Protected       bool
@@ -72,6 +73,9 @@ func (i Image) HasKnownSize() bool {
 }
 
 func (i Image) Status() string {
+	if i.Deleted {
+		return "deleted"
+	}
 	if i.Staged {
 		return "uploading"
 	}

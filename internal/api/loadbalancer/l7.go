@@ -7,6 +7,7 @@ func (h handler) listL7Policies(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	c = markedBy(c, h.service.MarkedL7Policy, l7PolicyBody)
 	return h.list(c, l7Policies, "l7policies", bodies(found, l7PolicyBody))
 }
 
@@ -51,6 +52,7 @@ func (h handler) listL7Rules(c call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	c = markedBy(c, h.service.MarkedL7Rule, l7RuleBody)
 	return h.list(c, l7Rules, "rules", bodies(found, l7RuleBody))
 }
 

@@ -65,7 +65,9 @@ type serverNetworks interface {
 	NetworkShared(projectID, networkID string) bool
 	AvailableNetworks(projectID string) []networkdomain.Network
 	CheckAutoAllocationRequirements(caller appnetwork.Caller) error
-	AutoAllocatedTopology(caller appnetwork.Caller, projectID string) (string, error)
+	AutoAllocatedTopology(
+		caller appnetwork.Caller, projectID string, ifMatch ...*appnetwork.RevisionMatch,
+	) (string, error)
 	ListSecurityGroups(projectID string, filter appnetwork.SecurityGroupFilter) ([]networkdomain.SecurityGroup, error)
 	GetPort(projectID, portID string) (networkdomain.Port, error)
 	CreateDevicePort(
@@ -440,7 +442,7 @@ func (s *Servers) Create(request ActionRequest, spec ServerCreate) (CreatedServe
 		case !held || build.failure != "":
 			// Nova creates the volumes before it meets a network failure.
 			// https://github.com/openstack/nova/blob/f965b100c43f86fb9a92da68223ce60fce532bcb/nova/compute/manager.py#L2906-L2998
-			failure := namingFailure(disks, build.mappings)
+			failure := namingFailure(imageMeta, disks, build.mappings)
 			unnamed := failure != ""
 			if !unnamed {
 				failure = s.prepareVolumes(projectID, request.UserID, serverID, &build.mappings)

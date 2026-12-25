@@ -55,7 +55,8 @@ keys, `os_hidden` and `protected` before the `get_images` policy. The other
 filters are read after it, in the order their names appear, and the marker
 comes last. A marker that does not exist returns `400` with
 `No image found with ID <marker>`, and one the project cannot see returns `403`
-with `Forbidding request, image <marker> not visible`.
+with `Forbidding request, image <marker> not visible`. An administrator can also
+name a deleted image.
 
 ## Differences from Glance
 
